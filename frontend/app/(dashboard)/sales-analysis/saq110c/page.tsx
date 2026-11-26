@@ -1,956 +1,1005 @@
 "use client"
 
-import React, { useState, useEffect, useCallback, useMemo } from "react"
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { useRouter } from "next/navigation"
 import {
   Search,
   RefreshCw,
-  Printer,
-  FileSpreadsheet,
-  Building2,
-  Package,
-  Calendar,
-  DollarSign,
-  TrendingUp,
-  BarChart3,
   ChevronLeft,
   ChevronRight,
+  FileSpreadsheet,
+  BarChart3,
+  Layers,
   ArrowLeft,
-  Eye,
+  BookOpen,
+  AlertCircle,
 } from "lucide-react"
-import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import { formatCurrency, cn, as400SortCompare } from "@/lib/utils"
+import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { cn } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
 import {
-  CustomerLookupModal,
-  ProductLookupModal,
-  SalVoucherModal,
-} from "../components/SalLookupModals"
+  SaqFKeyType,
+  LookupOption,
+  CustomerLookupItem,
+  ProductLookupItem,
+  SerialLookupItem,
+  NavSnapshot,
+  PRIMARY_FKEY_TABS,
+  SECONDARY_FKEY_TABS,
+  ALL_FKEY_TABS,
+} from "./types"
+import { Saq110DetailTables } from "./Saq110DetailTables"
+import { Saq110SummaryTables } from "./Saq110SummaryTables"
+import { Saq110Modals } from "./Saq110Modals"
+import { Saq110ChartModal } from "./Saq110ChartModal"
 
-type TabType = "by_date" | "by_customer" | "by_product" | "ranking"
 const PAGE_SIZE = 10
-
-interface SaqNavSnapshot {
-  tab: TabType
-  page: number
-  search: string
-  customerFilter: string
-  productFilter: string
-}
-
-const TAB_FKEY_LABEL: Record<TabType, string> = {
-  by_date: "F3",
-  by_customer: "F5",
-  by_product: "F2",
-  ranking: "F9",
-}
 
 export default function SAQ110CPage() {
   const router = useRouter()
 
-  const [activeTab, setActiveTab] = useState<TabType>("by_date")
-  const [navHistory, setNavHistory] = useState<SaqNavSnapshot[]>([])
-  const previousSnapshot = navHistory.length > 0 ? navHistory[navHistory.length - 1] : null
-  const [search, setSearch] = useState("")
-  const [customerFilter, setCustomerFilter] = useState("")
-  const [productFilter, setProductFilter] = useState("")
+  const [activeTab, setActiveTab] = useState<SaqFKeyType | null>(null)
+  const [navHistory, setNavHistory] = useState<NavSnapshot[]>([])
+  const previousTab: SaqFKeyType | null =
+    navHistory.length > 0 ? navHistory[navHistory.length - 1].tab : null
+  const preservedPageRef = useRef<number | null>(null)
+
+  const [companies, setCompanies] = useState<LookupOption[]>([
+    { code: "99", name: "บ.ระยองอีซูซุเซลส์ จก." },
+  ])
+  const [branches, setBranches] = useState<LookupOption[]>([
+    { code: "00", name: "สำนักงานใหญ่", company_code: "99" },
+    { code: "01", name: "สาขาปลวกแดง", company_code: "99" },
+  ])
+  const [departments, setDepartments] = useState<LookupOption[]>([])
+  const [docTypes, setDocTypes] = useState<LookupOption[]>([
+    { code: "112", name: "ขายสินค้าทั่วไป" },
+    { code: "115", name: "ขายรถยนต์" },
+    { code: "131", name: "เพิ่มหนี้ลูกหนี้" },
+    { code: "151", name: "ลดหนี้/รับคืนสินค้า" },
+    { code: "171", name: "รายได้อื่น/บริการ" },
+    { code: "902", name: "ปรับปรุงลดหนี้" },
+  ])
+
+  const [filterCompany, setFilterCompany] = useState("99")
+  const [filterBranch, setFilterBranch] = useState("00")
+  const [filterDept, setFilterDept] = useState("ALL")
+  const [filterDocCode, setFilterDocCode] = useState("ALL")
+  const [filterDateFrom, setFilterDateFrom] = useState(() => {
+    const d = new Date()
+    return `01/${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getFullYear()).slice(-2)}`
+  })
+  const [filterDateTo, setFilterDateTo] = useState(() => {
+    const d = new Date()
+    return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getFullYear()).slice(-2)}`
+  })
+  const [criteriaMonthYear, setCriteriaMonthYear] = useState(() => {
+    const d = new Date()
+    return `${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getFullYear()).slice(-2)}`
+  })
+  const [filterDocNo, setFilterDocNo] = useState("")
+  const [criteriaCustomerCode, setCriteriaCustomerCode] = useState("")
+  const [criteriaCustomerName, setCriteriaCustomerName] = useState("")
+  const [criteriaProductCode, setCriteriaProductCode] = useState("")
+  const [criteriaProductName, setCriteriaProductName] = useState("")
+  const [criteriaFrame, setCriteriaFrame] = useState("")
+
+  const [loading, setLoading] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [errorField, setErrorField] = useState<"customer" | "product" | "serial" | null>(null)
+  const [items, setItems] = useState<any[]>([])
+  const [summaryMeta, setSummaryMeta] = useState<Record<string, any>>({})
   const [page, setPage] = useState(1)
 
-  // Data states
-  const [loading, setLoading] = useState(false)
-  const [dailyItems, setDailyItems] = useState<any[]>([])
-  const [customerItems, setCustomerItems] = useState<any[]>([])
-  const [productItems, setProductItems] = useState<any[]>([])
-  const [rankingItems, setRankingItems] = useState<any[]>([])
-  const [summaryKpis, setSummaryKpis] = useState({
-    total_deals: 351,
-    total_revenue: 62246803.84,
-    total_customers: 110,
-    total_products: 42,
-  })
+  const [isCustModalOpen, setIsCustModalOpen] = useState(false)
+  const [custQuery, setCustQuery] = useState("")
+  const [custList, setCustList] = useState<CustomerLookupItem[]>([])
+  const [loadingCust, setLoadingCust] = useState(false)
 
-  // Modal and Selection states
-  const [customerLookupOpen, setCustomerLookupOpen] = useState(false)
-  const [productLookupOpen, setProductLookupOpen] = useState(false)
-  const [voucherModalOpen, setVoucherModalOpen] = useState(false)
-  const [selectedVoucher, setSelectedVoucher] = useState<any>(null)
-  const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(null)
+  const [isProdModalOpen, setIsProdModalOpen] = useState(false)
+  const [prodQuery, setProdQuery] = useState("")
+  const [prodList, setProdList] = useState<ProductLookupItem[]>([])
+  const [loadingProd, setLoadingProd] = useState(false)
 
-  const handleOpenVoucher = (row: any) => {
-    if (!row) return
-    setSelectedVoucher(row)
-    setVoucherModalOpen(true)
-  }
+  const [isSerialModalOpen, setIsSerialModalOpen] = useState(false)
+  const [serialQuery, setSerialQuery] = useState("")
+  const [serialList, setSerialList] = useState<SerialLookupItem[]>([])
+  const [loadingSerial, setLoadingSerial] = useState(false)
 
-  const pushSnapshot = () => {
-    setNavHistory((prev) => [
-      ...prev,
-      {
-        tab: activeTab,
-        page,
-        search,
-        customerFilter,
-        productFilter,
-      },
-    ])
-  }
+  const [selectedDetailDoc, setSelectedDetailDoc] = useState<any | null>(null)
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false)
+  const [isChartModalOpen, setIsChartModalOpen] = useState(false)
 
-  const handleDrillDownCustomer = (custCode: string) => {
-    if (!custCode) return
-    pushSnapshot()
-    setCustomerFilter(custCode.trim())
-    setActiveTab("by_date")
-    setPage(1)
-  }
+  const filteredBranches = useMemo(() => {
+    if (!filterCompany || filterCompany === "ALL") return branches
+    const matched = branches.filter((b) => !b.company_code || b.company_code === filterCompany)
+    return matched.length > 0 ? matched : branches
+  }, [branches, filterCompany])
 
-  const handleDrillDownProduct = (prodCode: string) => {
-    if (!prodCode) return
-    pushSnapshot()
-    setProductFilter(prodCode.trim())
-    setActiveTab("by_date")
-    setPage(1)
-  }
-
-  const handleBackToPreviousTab = useCallback(
-    (targetIdx?: number) => {
-      if (navHistory.length === 0) return
-      const idx = typeof targetIdx === "number" ? targetIdx : navHistory.length - 1
-      const snap = navHistory[idx]
-      if (!snap) return
-      setNavHistory((prev) => prev.slice(0, idx))
-      setSearch(snap.search)
-      setCustomerFilter(snap.customerFilter)
-      setProductFilter(snap.productFilter)
-      setActiveTab(snap.tab)
-      setPage(snap.page)
-    },
-    [navHistory]
-  )
-
-  const handleSelectTab = useCallback(
-    (targetTab: TabType) => {
-      const histIdx = navHistory.map((h) => h.tab).lastIndexOf(targetTab)
-      if (histIdx !== -1) {
-        handleBackToPreviousTab(histIdx)
-        return
-      }
-      if (navHistory.length > 0) {
-        const root = navHistory[0]
-        setSearch(root.search)
-        setCustomerFilter(root.customerFilter)
-        setProductFilter(root.productFilter)
-        setNavHistory([])
-      }
-      setActiveTab(targetTab)
-      setPage(1)
-    },
-    [navHistory, handleBackToPreviousTab]
-  )
-
-  // 1. Fetch KPIs
-  const fetchKpis = useCallback(async () => {
-    try {
-      const res = await fetch("/api/v1/sal/kpis")
-      if (res.ok) {
-        const d = await res.json()
-        setSummaryKpis(d)
-      }
-    } catch (e) {
-      console.error(e)
-    }
+  useEffect(() => {
+    fetch("/api/v1/sal/saq110/lookups")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data) return
+        if (data.companies?.length) setCompanies(data.companies)
+        if (data.branches?.length) setBranches(data.branches)
+        if (data.departments?.length) setDepartments(data.departments)
+        if (data.doc_types?.length) setDocTypes(data.doc_types)
+      })
+      .catch(() => {})
   }, [])
 
-  // 2. Fetch Data according to activeTab
-  const fetchData = useCallback(async () => {
-    setLoading(true)
-    try {
-      const q = new URLSearchParams()
-      if (search.trim()) q.set("search", search.trim())
-      if (customerFilter.trim()) q.set("customer_code", customerFilter.trim())
-      if (productFilter.trim()) q.set("product_code", productFilter.trim())
-      q.set("limit", "500")
-
-      if (activeTab === "by_date") {
-        const res = await fetch(`/api/v1/sal/inquiry?${q.toString()}`)
-        if (res.ok) {
-          const d = await res.json()
-          setDailyItems(d.items || [])
-        }
-      } else if (activeTab === "by_customer") {
-        const res = await fetch(`/api/v1/sal/reports/by-customer?${q.toString()}`)
-        if (res.ok) {
-          const d = await res.json()
-          setCustomerItems(d.items || [])
-        }
-      } else if (activeTab === "by_product") {
-        const res = await fetch(`/api/v1/sal/reports/by-product?${q.toString()}`)
-        if (res.ok) {
-          const d = await res.json()
-          setProductItems(d.items || [])
-        }
-      } else if (activeTab === "ranking") {
-        const res = await fetch("/api/v1/sal/reports/ranking?limit=100")
-        if (res.ok) {
-          const d = await res.json()
-          setRankingItems(d.items || [])
-        }
-      }
-    } catch (err) {
-      console.error("Error loading SAQ110 data:", err)
-    } finally {
-      setLoading(false)
-    }
-  }, [activeTab, search, customerFilter, productFilter])
-
-  useEffect(() => {
-    fetchKpis()
-  }, [fetchKpis])
-
-  useEffect(() => {
-    fetchData()
-  }, [fetchData])
-
-  // Current active data list
-  const currentList = useMemo(() => {
-    if (activeTab === "by_date") return dailyItems
-    if (activeTab === "by_customer") return customerItems
-    if (activeTab === "by_product") return productItems
-    return rankingItems
-  }, [activeTab, dailyItems, customerItems, productItems, rankingItems])
-
-  // Pagination
-  const totalPages = Math.max(1, Math.ceil(currentList.length / PAGE_SIZE))
-  const paginatedList = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE
-    return currentList.slice(start, start + PAGE_SIZE)
-  }, [currentList, page])
-
-  // Total sum
-  const totalSalesSum = useMemo(() => {
-    return currentList.reduce((acc, it) => {
-      const val = Number(it.sales_amount || it.ytd_amount || it.revenue || 0)
-      return acc + val
-    }, 0)
-  }, [currentList])
-
-  // Keyboard shortcuts (F1=Cust, F2=Prod, F3=Date, F5=CustTab, F9=Ranking, F12=Refresh, Enter=Voucher)
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (customerLookupOpen || productLookupOpen || voucherModalOpen) return
-      if (e.key === "F1") {
-        e.preventDefault()
-        setCustomerLookupOpen(true)
-      } else if (e.key === "F2") {
-        e.preventDefault()
-        setProductLookupOpen(true)
-      } else if (e.key === "F3") {
-        e.preventDefault()
-        setActiveTab("by_date")
-        setPage(1)
-      } else if (e.key === "F5") {
-        e.preventDefault()
-        setActiveTab("by_customer")
-        setPage(1)
-      } else if (e.key === "F9") {
-        e.preventDefault()
-        setActiveTab("ranking")
-        setPage(1)
-      } else if (e.key === "F12") {
-        e.preventDefault()
-        fetchData()
-        fetchKpis()
-      } else if (e.key === "Enter") {
-        if (selectedRowIndex !== null && paginatedList.length > 0) {
-          const localIdx = selectedRowIndex - (page - 1) * PAGE_SIZE
-          if (localIdx >= 0 && localIdx < paginatedList.length) {
-            e.preventDefault()
-            handleOpenVoucher(paginatedList[localIdx])
-          }
-        }
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [customerLookupOpen, productLookupOpen, voucherModalOpen, selectedRowIndex, page, paginatedList, fetchData, fetchKpis])
-
-  // Excel Export
-  const handleExportExcel = () => {
-    if (currentList.length === 0) return
-    exportReportToExcel({
-      reportCode: "SAQ110C",
-      reportTitle: `สอบถามข้อมูลระบบวิเคราะห์ขาย (${activeTab})`,
-      params: {
-        "บริษัท": "99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)",
-        "มุมมอง": activeTab,
-        "จำนวนรายการ": `${currentList.length} รายการ`,
+  const fetchInquiryData = useCallback(
+    async (
+      overrideTab?: SaqFKeyType | null,
+      overrides?: {
+        customerCode?: string
+        productCode?: string
+        frameNo?: string
+        docNo?: string
+        monthYear?: string
+        companyCode?: string
+        branchCode?: string
+        deptCode?: string
+        docCode?: string
+        dateFrom?: string
+        dateTo?: string
       },
-      headers: ["ลำดับ", "รหัส", "ชื่อรายการ", "จำนวน", "ยอดขาย"],
-      rows: currentList.map((it, idx) => [
-        idx + 1,
-        it.doc_no || it.customer_code || it.product_code || it.code,
-        it.product_name || it.customer_name || it.name,
-        it.qty || it.deal_count || it.unit_count || it.units_sold || 1,
-        it.sales_amount || it.ytd_amount || it.revenue || 0,
-      ]),
-      summary: { "ยอดขายรวมทั้งสิ้น": formatCurrency(totalSalesSum) },
+      targetPage?: number
+    ) => {
+      const targetTab = overrideTab !== undefined ? overrideTab : activeTab
+      if (!targetTab) return
+      const pageToUse =
+        typeof targetPage === "number"
+          ? targetPage
+          : preservedPageRef.current !== null
+            ? preservedPageRef.current
+            : 1
+      preservedPageRef.current = null
+      setLoading(true)
+      setFormError(null)
+      setErrorField(null)
+      try {
+        const q = new URLSearchParams()
+        q.set("tab", targetTab)
+        const cmp = overrides?.companyCode ?? filterCompany
+        const brn = overrides?.branchCode ?? filterBranch
+        const dep = overrides?.deptCode ?? filterDept
+        const dcd = overrides?.docCode ?? filterDocCode
+        const dFrom = overrides?.dateFrom ?? filterDateFrom
+        const dTo = overrides?.dateTo ?? filterDateTo
+        const my = overrides?.monthYear ?? criteriaMonthYear
+        const cno = overrides?.customerCode ?? criteriaCustomerCode
+        const prd = overrides?.productCode ?? criteriaProductCode
+        const ser = overrides?.frameNo ?? criteriaFrame
+        const dno = overrides?.docNo ?? filterDocNo
+
+        if (cmp && cmp !== "ALL") q.set("company_code", cmp)
+        if (brn && brn !== "ALL") q.set("branch_code", brn)
+        if (dep && dep !== "ALL") q.set("dept_code", dep)
+        if (dcd && dcd !== "ALL") q.set("doc_code", dcd)
+        if (dFrom.trim()) q.set("from_date", dFrom.trim())
+        if (dTo.trim()) q.set("to_date", dTo.trim())
+        if (my.trim()) q.set("month_year", my.trim())
+        if (cno.trim()) q.set("customer_code", cno.trim())
+        if (prd.trim()) q.set("product_code", prd.trim())
+        if (ser.trim()) q.set("frame_no", ser.trim())
+        if (dno.trim()) q.set("doc_no", dno.trim())
+        q.set("limit", "1000")
+
+        const res = await fetch(`/api/v1/sal/saq110?${q.toString()}`)
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}))
+          setFormError(errData.detail || "ไม่สามารถดึงข้อมูลวิเคราะห์ขายได้ กรุณาตรวจสอบเงื่อนไขอีกครั้ง")
+          setItems([])
+          setSummaryMeta({})
+          return
+        }
+        const data = await res.json()
+        setItems(data.items || [])
+        const { items: _omit, ...meta } = data
+        setSummaryMeta(meta)
+        setPage(pageToUse)
+      } catch {
+        setFormError("เกิดข้อผิดพลาดในการเชื่อมต่อระบบฐานข้อมูล กรุณาลองใหม่อีกครั้ง")
+        setItems([])
+      } finally {
+        setLoading(false)
+      }
+    },
+    [
+      activeTab,
+      filterCompany,
+      filterBranch,
+      filterDept,
+      filterDocCode,
+      filterDateFrom,
+      filterDateTo,
+      criteriaMonthYear,
+      criteriaCustomerCode,
+      criteriaProductCode,
+      criteriaFrame,
+      filterDocNo,
+    ]
+  )
+
+  const captureSnapshot = useCallback((): NavSnapshot | null => {
+    if (!activeTab) return null
+    return {
+      tab: activeTab,
+      page,
+      criteriaCustomerCode,
+      criteriaCustomerName,
+      criteriaProductCode,
+      criteriaProductName,
+      criteriaFrame,
+      criteriaMonthYear,
+      filterDocNo,
+      filterCompany,
+      filterBranch,
+      filterDept,
+      filterDocCode,
+      filterDateFrom,
+      filterDateTo,
+      items,
+      summaryMeta,
+    }
+  }, [
+    activeTab, page, criteriaCustomerCode, criteriaCustomerName, criteriaProductCode,
+    criteriaProductName, criteriaFrame, criteriaMonthYear, filterDocNo, filterCompany,
+    filterBranch, filterDept, filterDocCode, filterDateFrom, filterDateTo, items, summaryMeta,
+  ])
+
+  const handleSelectRibbonTab = useCallback(
+    (nextTab: SaqFKeyType) => {
+      setNavHistory([])
+      setActiveTab(nextTab)
+      fetchInquiryData(nextTab, undefined, 1)
+    },
+    [fetchInquiryData]
+  )
+
+  const handleBackToPreviousTab = useCallback(() => {
+    if (navHistory.length === 0) {
+      router.push("/sales-analysis")
+      return
+    }
+    const snap = navHistory[navHistory.length - 1]
+    setNavHistory((prev) => prev.slice(0, -1))
+    setCriteriaCustomerCode(snap.criteriaCustomerCode)
+    setCriteriaCustomerName(snap.criteriaCustomerName)
+    setCriteriaProductCode(snap.criteriaProductCode)
+    setCriteriaProductName(snap.criteriaProductName)
+    setCriteriaFrame(snap.criteriaFrame)
+    setCriteriaMonthYear(snap.criteriaMonthYear)
+    setFilterDocNo(snap.filterDocNo)
+    setFilterCompany(snap.filterCompany)
+    setFilterBranch(snap.filterBranch)
+    setFilterDept(snap.filterDept)
+    setFilterDocCode(snap.filterDocCode)
+    setFilterDateFrom(snap.filterDateFrom)
+    setFilterDateTo(snap.filterDateTo)
+    setActiveTab(snap.tab)
+    setItems(snap.items)
+    setSummaryMeta(snap.summaryMeta)
+    setPage(snap.page)
+  }, [navHistory, router])
+
+  const handleDrillCustomer = useCallback(
+    (code: string, name?: string, target: "F5" | "F7" = "F7") => {
+      const snap = captureSnapshot()
+      if (snap) setNavHistory((prev) => [...prev, snap])
+      setCriteriaCustomerCode(code)
+      setCriteriaCustomerName(name || "")
+      setActiveTab(target)
+      fetchInquiryData(target, { customerCode: code }, 1)
+    },
+    [captureSnapshot, fetchInquiryData]
+  )
+
+  const handleDrillSerial = useCallback(
+    (serial: string, target: "F4" | "F8" = "F8") => {
+      const snap = captureSnapshot()
+      if (snap) setNavHistory((prev) => [...prev, snap])
+      setCriteriaFrame(serial)
+      setActiveTab(target)
+      fetchInquiryData(target, { frameNo: serial }, 1)
+    },
+    [captureSnapshot, fetchInquiryData]
+  )
+
+  const handleDrillMonth = useCallback(
+    (monthNo: string) => {
+      const snap = captureSnapshot()
+      if (snap) setNavHistory((prev) => [...prev, snap])
+      const yy = criteriaMonthYear.split("/")[1] || String(new Date().getFullYear()).slice(-2)
+      const nextMY = `${String(monthNo).padStart(2, "0")}/${yy}`
+      setCriteriaMonthYear(nextMY)
+      setActiveTab("F5")
+      fetchInquiryData("F5", { monthYear: nextMY }, 1)
+    },
+    [captureSnapshot, criteriaMonthYear, fetchInquiryData]
+  )
+
+  const handleOpenCustModal = useCallback(async (qOverride?: string) => {
+    setIsCustModalOpen(true)
+    setLoadingCust(true)
+    try {
+      const q = (qOverride !== undefined ? qOverride : custQuery).trim()
+      const res = await fetch(`/api/v1/sal/saq110?tab=F1&search=${encodeURIComponent(q)}&limit=100`)
+      if (res.ok) {
+        const data = await res.json()
+        setCustList(data.items || [])
+      }
+    } finally {
+      setLoadingCust(false)
+    }
+  }, [custQuery])
+
+  const handleOpenProdModal = useCallback(async (qOverride?: string) => {
+    setIsProdModalOpen(true)
+    setLoadingProd(true)
+    try {
+      const q = (qOverride !== undefined ? qOverride : prodQuery).trim()
+      const res = await fetch(`/api/v1/sal/saq110?tab=F2&search=${encodeURIComponent(q)}&limit=100`)
+      if (res.ok) {
+        const data = await res.json()
+        setProdList(data.items || [])
+      }
+    } finally {
+      setLoadingProd(false)
+    }
+  }, [prodQuery])
+
+  const handleOpenSerialModal = useCallback(async (qOverride?: string) => {
+    setIsSerialModalOpen(true)
+    setLoadingSerial(true)
+    try {
+      const q = (qOverride !== undefined ? qOverride : serialQuery).trim()
+      const res = await fetch(`/api/v1/sal/saq110?tab=SERIAL_LOOKUP&search=${encodeURIComponent(q)}&limit=100`)
+      if (res.ok) {
+        const data = await res.json()
+        setSerialList(data.items || [])
+      }
+    } finally {
+      setLoadingSerial(false)
+    }
+  }, [serialQuery])
+
+  const handleClearCriteria = () => {
+    setFilterDocNo("")
+    setCriteriaCustomerCode("")
+    setCriteriaCustomerName("")
+    setCriteriaProductCode("")
+    setCriteriaProductName("")
+    setCriteriaFrame("")
+    setFormError(null)
+    setErrorField(null)
+    if (activeTab) {
+      fetchInquiryData(activeTab, { customerCode: "", productCode: "", frameNo: "", docNo: "" }, 1)
+    }
+  }
+
+  const handleExportExcel = () => {
+    if (!activeTab) {
+      setFormError("กรุณาเลือกฟังก์ชันสอบถาม (F3 – F10) ก่อนส่งออก Excel")
+      return
+    }
+    let headers: string[] = []
+    let rows: (string | number | null | undefined)[][] = []
+    const tabTitle = ALL_FKEY_TABS.find((t) => t.key === activeTab)?.label || activeTab
+
+    if (activeTab === "F3" || activeTab === "F4") {
+      headers = ["#", "วันที่ขาย", "เลขที่งาน / คัสซี", "รหัสสินค้า", "สี", "ชื่อสินค้า", "รหัสลูกค้า", "ชื่อลูกค้า", "ปริมาณ #1", "ปริมาณ #2", "ยอดขาย"]
+      rows = items.map((r, i) => [
+        i + 1, r.sale_date_formatted || "-", r.serial_no || "-", r.product_code, r.color_code || "-",
+        r.product_name, r.customer_code || "-", r.customer_name || "-", r.qty1 || 0, r.qty2 || 0, r.sales_amount || 0,
+      ])
+    } else if (activeTab === "F5" || activeTab === "F6") {
+      headers = activeTab === "F5"
+        ? ["#", "รหัสลูกค้า", "ชื่อลูกค้า", "เลขที่งาน / คัสซี", "รหัสสินค้า", "ชื่อสินค้า", "ยอดขาย #1", "ยอดขาย #2", "มูลค่าขาย", "รับคืน #1", "รับคืน #2", "มูลค่ารับคืน", "ยอดสุทธิ", "% รับคืน"]
+        : ["#", "เลขที่งาน / คัสซี", "รหัสสินค้า", "ชื่อสินค้า", "ยอดขาย #1", "ยอดขาย #2", "มูลค่าขาย", "รับคืน #1", "รับคืน #2", "มูลค่ารับคืน", "ยอดสุทธิ", "% รับคืน"]
+      rows = items.map((r, i) => activeTab === "F5"
+        ? [i + 1, r.customer_code, r.customer_name, r.serial_no, r.product_code, r.product_name, r.sales_qty1, r.sales_qty2, r.sales_amount, r.ret_qty1, r.ret_qty2, r.ret_amount, r.net_amount, r.ret_pct]
+        : [i + 1, r.serial_no, r.product_code, r.product_name, r.sales_qty1, r.sales_qty2, r.sales_amount, r.ret_qty1, r.ret_qty2, r.ret_amount, r.net_amount, r.ret_pct]
+      )
+    } else if (activeTab === "F7") {
+      headers = ["งวด", "เดือน", "ยอดขาย", "ยอดรับคืน", "ยอดขายสุทธิ", "% รับคืน"]
+      rows = items.map((r) => [r.month_no, r.month_name, r.sales_amount, r.ret_amount, r.net_sales, r.ret_pct])
+    } else if (activeTab === "F8") {
+      headers = ["#", "เลขที่งาน / คัสซี", "รหัสสินค้า", "ชื่อสินค้า", "ปริมาณ #1", "ปริมาณ #2", "ยอดขาย", "ต้นทุนขาย", "กำไร/ขาดทุน", "% กำไร"]
+      rows = items.map((r, i) => [i + 1, r.serial_no, r.product_code, r.product_name, r.qty1, r.qty2, r.sales_amount, r.cost_amount, r.profit_loss, r.margin_pct])
+    } else if (activeTab === "F9") {
+      headers = ["รหัสลูกค้า", "ชื่อลูกค้า", "อันดับปีนี้", "เดือนนี้ (ปีนี้)", "สะสม (ปีนี้)", "อันดับปีก่อน", "เดือนนี้ (ปีก่อน)", "สะสม (ปีก่อน)"]
+      rows = items.map((r) => [r.customer_code, r.customer_name, r.cur_rank, r.cur_month_amt, r.cur_ytd_amt, r.last_rank, r.last_month_amt, r.last_ytd_amt])
+    } else {
+      headers = ["อันดับ", "เลขที่งาน / คัสซี", "รายละเอียด / รุ่นสินค้า", "ยอดเดือนนี้", "ยอดสะสม"]
+      rows = items.map((r) => [r.rank, r.serial_no, r.article_name, r.cur_month_amt, r.cur_ytd_amt])
+    }
+
+    exportReportToExcel({
+      reportCode: `SAQ110_${activeTab}`,
+      reportTitle: `${tabTitle} (${activeTab})`,
+      params: {
+        "บริษัท": filterCompany,
+        "สาขา": filterBranch,
+        "งวดเดือน/ปี": criteriaMonthYear,
+        "ลูกค้า": criteriaCustomerCode || "ทั้งหมด",
+        "สินค้า": criteriaProductCode || "ทั้งหมด",
+        "เลขที่งาน": criteriaFrame || "ทั้งหมด",
+      },
+      headers,
+      rows,
     })
   }
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F1") { e.preventDefault(); handleOpenCustModal() }
+      else if (e.key === "F2") { e.preventDefault(); handleOpenProdModal() }
+      else if (e.key === "F3") { e.preventDefault(); handleSelectRibbonTab("F3") }
+      else if (e.key === "F4") { e.preventDefault(); handleSelectRibbonTab("F4") }
+      else if (e.key === "F5") { e.preventDefault(); handleSelectRibbonTab("F5") }
+      else if (e.key === "F6") { e.preventDefault(); handleSelectRibbonTab("F6") }
+      else if (e.key === "F7") { e.preventDefault(); handleSelectRibbonTab("F7") }
+      else if (e.key === "F8") { e.preventDefault(); handleSelectRibbonTab("F8") }
+      else if (e.key === "F9") { e.preventDefault(); handleSelectRibbonTab("F9") }
+      else if (e.key === "F10") { e.preventDefault(); handleSelectRibbonTab("F10") }
+      else if (e.key === "F12") { e.preventDefault(); handleBackToPreviousTab() }
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [handleOpenCustModal, handleOpenProdModal, handleSelectRibbonTab, handleBackToPreviousTab])
+
+  const totalPages = activeTab === "F7" ? 1 : Math.max(1, Math.ceil(items.length / PAGE_SIZE))
+  const pagedItems = useMemo(() => {
+    if (activeTab === "F7") return items
+    const start = (page - 1) * PAGE_SIZE
+    return items.slice(start, start + PAGE_SIZE)
+  }, [activeTab, items, page])
+
+  const selectedCompanyName = companies.find((c) => c.code === filterCompany)?.name || ""
+  const selectedBranchName = filteredBranches.find((b) => b.code === filterBranch)?.name || ""
+  const activeTabCfg = ALL_FKEY_TABS.find((t) => t.key === activeTab)
+  const canShowChart = activeTab === "F7" || activeTab === "F8" || activeTab === "F9" || activeTab === "F10"
+
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-4 md:p-6 text-slate-800 dark:text-slate-100 flex flex-col justify-between">
-      <div className="space-y-3 max-w-[1700px] mx-auto w-full">
-
-        {/* ── 1. Header Card (Gold Standard) ── */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-xs font-bold px-1.5 py-0.5 bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded border border-blue-200 dark:border-blue-800">
-                  SAQ110C
-                </span>
-                <h1 className="text-base font-bold text-slate-800 dark:text-slate-100">
-                  สอบถามข้อมูลระบบวิเคราะห์ขาย (Inquiry Sales Analysis Information)
-                </h1>
-                <Badge variant="outline" className="font-mono text-xs font-semibold px-2 py-0.5 bg-slate-100 text-slate-800 border-slate-300 hidden md:inline-flex">
-                  99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)
-                </Badge>
-                <Badge variant="outline" className="text-[10px] px-1.5 py-0.5 bg-slate-100 text-slate-600 border-slate-300">
-                  INQUIRY MODE
-                </Badge>
-                <span className="text-[10px] text-slate-400 font-mono hidden lg:inline">ISZLIB/SALSRC/SAQ110</span>
-              </div>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                สอบถามยอดขายรายวัน ยอดขายตามลูกค้า สินค้า และการจัดอันดับยอดขาย (iszdta.BIKSV1 / BIKPM1 / BIKCM1)
-              </p>
-            </div>
-          </div>
-
+    <div className="h-[calc(100vh-80px)] flex flex-col gap-2 overflow-hidden">
+      {/* ── 1. Header Card + 2-Row Function Key Ribbon (PAQ110C Style) ── */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xs px-3 py-2 space-y-2 shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Button
+            <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+              <BookOpen className="w-4 h-4" />
+            </div>
+            <h1 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-tight">
+              สอบถามข้อมูลระบบวิเคราะห์ขาย
+            </h1>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
               type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleExportExcel}
-              className="border-slate-300 text-xs h-8 flex items-center gap-1.5"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Excel</span>
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => window.print()}
-              className="border-slate-300 text-xs h-8 flex items-center gap-1.5"
-            >
-              <Printer className="w-3.5 h-3.5 text-slate-600" />
-              <span>พิมพ์</span>
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={fetchData}
-              disabled={loading}
-              className="border-slate-300 text-xs h-8 flex items-center gap-1.5"
+              onClick={() => activeTab && fetchInquiryData(activeTab)}
+              className="h-7 px-2.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
             >
               <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
-              <span>รีเฟรช (F12)</span>
-            </Button>
-          </div>
-        </div>
-
-        {/* ── 2. Metric Cards Banner ── */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded p-3 flex items-center gap-3 shadow-sm">
-            <div className="w-8 h-8 rounded bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
-              <DollarSign className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="text-[11px] text-slate-500">ยอดขายรวมสุทธิ</div>
-              <div className="text-sm font-bold font-mono text-blue-700 dark:text-blue-400">
-                {formatCurrency(summaryKpis.total_revenue)}
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded p-3 flex items-center gap-3 shadow-sm">
-            <div className="w-8 h-8 rounded bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
-              <BarChart3 className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="text-[11px] text-slate-500">จำนวนการขายทั้งหมด</div>
-              <div className="text-sm font-bold font-mono text-slate-900 dark:text-slate-100">
-                {summaryKpis.total_deals.toLocaleString()} ใบ
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded p-3 flex items-center gap-3 shadow-sm">
-            <div className="w-8 h-8 rounded bg-purple-50 text-purple-700 flex items-center justify-center shrink-0">
-              <Building2 className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="text-[11px] text-slate-500">จำนวนลูกค้าที่ซื้อ</div>
-              <div className="text-sm font-bold font-mono text-slate-900 dark:text-slate-100">
-                {summaryKpis.total_customers.toLocaleString()} ราย
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded p-3 flex items-center gap-3 shadow-sm">
-            <div className="w-8 h-8 rounded bg-rose-50 text-rose-700 flex items-center justify-center shrink-0">
-              <Package className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="text-[11px] text-slate-500">จำนวนรุ่นสินค้า</div>
-              <div className="text-sm font-bold font-mono text-slate-900 dark:text-slate-100">
-                {summaryKpis.total_products.toLocaleString()} รุ่น
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* ── 3. Inquiry Tabs (AS/400 Function Keys) ── */}
-        <div className="flex items-center justify-between gap-2 border-b border-slate-300 dark:border-slate-800 px-1 overflow-x-auto">
-          <div className="flex items-center gap-1">
+              <span>รีเฟรชข้อมูล</span>
+            </button>
             <button
               type="button"
-              onClick={() => handleSelectTab("by_date")}
-              className={cn(
-                "px-3.5 py-2 text-xs font-semibold rounded-t border-t border-x transition-colors flex items-center gap-1.5 whitespace-nowrap",
-                activeTab === "by_date"
-                  ? "bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-blue-700 dark:text-blue-400 border-b-white dark:border-b-slate-900 -mb-px z-10"
-                  : "bg-slate-100 dark:bg-slate-800/60 border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-200/60"
-              )}
+              onClick={handleExportExcel}
+              className="h-7 px-2.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
             >
-              <Calendar className="w-3.5 h-3.5" />
-              <span>[F3] ยอดขายตามวันที่ (Sale by Date)</span>
-              <span className="text-[10px] font-mono px-1 py-0.2 bg-slate-200 dark:bg-slate-700 rounded ml-1">
-                {dailyItems.length}
-              </span>
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span>ส่งออก Excel</span>
             </button>
-
             <button
               type="button"
-              onClick={() => handleSelectTab("by_customer")}
+              onClick={handleBackToPreviousTab}
               className={cn(
-                "px-3.5 py-2 text-xs font-semibold rounded-t border-t border-x transition-colors flex items-center gap-1.5 whitespace-nowrap",
-                activeTab === "by_customer"
-                  ? "bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-blue-700 dark:text-blue-400 border-b-white dark:border-b-slate-900 -mb-px z-10"
-                  : "bg-slate-100 dark:bg-slate-800/60 border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-200/60"
+                "h-7 px-2.5 rounded text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer",
+                previousTab
+                  ? "bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300"
+                  : "border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200"
               )}
-            >
-              <Building2 className="w-3.5 h-3.5" />
-              <span>[F5] วิเคราะห์ตามลูกค้า (Sale by Cust)</span>
-              <span className="text-[10px] font-mono px-1 py-0.2 bg-slate-200 dark:bg-slate-700 rounded ml-1">
-                {customerItems.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleSelectTab("by_product")}
-              className={cn(
-                "px-3.5 py-2 text-xs font-semibold rounded-t border-t border-x transition-colors flex items-center gap-1.5 whitespace-nowrap",
-                activeTab === "by_product"
-                  ? "bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-blue-700 dark:text-blue-400 border-b-white dark:border-b-slate-900 -mb-px z-10"
-                  : "bg-slate-100 dark:bg-slate-800/60 border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-200/60"
-              )}
-            >
-              <Package className="w-3.5 h-3.5" />
-              <span>[F2] ยอดขายตามสินค้า (Sale by Prod)</span>
-              <span className="text-[10px] font-mono px-1 py-0.2 bg-slate-200 dark:bg-slate-700 rounded ml-1">
-                {productItems.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleSelectTab("ranking")}
-              className={cn(
-                "px-3.5 py-2 text-xs font-semibold rounded-t border-t border-x transition-colors flex items-center gap-1.5 whitespace-nowrap",
-                activeTab === "ranking"
-                  ? "bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-blue-700 dark:text-blue-400 border-b-white dark:border-b-slate-900 -mb-px z-10"
-                  : "bg-slate-100 dark:bg-slate-800/60 border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-200/60"
-              )}
-            >
-              <TrendingUp className="w-3.5 h-3.5" />
-              <span>[F9] อันดับยอดขาย (Ranking Analysis)</span>
-              <span className="text-[10px] font-mono px-1 py-0.2 bg-slate-200 dark:bg-slate-700 rounded ml-1">
-                {rankingItems.length}
-              </span>
-            </button>
-          </div>
-          {previousSnapshot && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => handleBackToPreviousTab()}
-              className="h-7 text-xs border-blue-300 bg-blue-50/70 hover:bg-blue-100 text-blue-700 font-semibold flex items-center gap-1 shrink-0 mb-1"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>กลับหน้า {TAB_FKEY_LABEL[previousSnapshot.tab]}</span>
-            </Button>
-          )}
-        </div>
-
-        {/* ── 3.1 Filters Bar with F4 Lookups ── */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded px-4 py-2 flex flex-wrap items-center justify-between gap-3 text-xs shadow-sm">
-          <div className="flex items-center gap-2 flex-1 max-w-sm">
-            <div className="relative w-full">
-              <Input
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value)
-                  setPage(1)
-                }}
-                placeholder="ค้นหาข้อความ, เลขที่, ชื่อ, แชสซี..."
-                className="h-7 text-xs pl-7 bg-white dark:bg-slate-800 border-slate-300"
-              />
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2 top-2" />
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Customer filter with F4 lookup */}
-            <div className="flex items-center gap-1">
-              <span className="text-slate-500 font-medium">ลูกค้า:</span>
-              <div className="flex items-center">
-                <Input
-                  value={customerFilter}
-                  onChange={(e) => {
-                    setCustomerFilter(e.target.value)
-                    setPage(1)
-                  }}
-                  placeholder="รหัสลูกค้า"
-                  className="h-7 w-28 text-xs font-mono border-r-0 rounded-r-none border-slate-300"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setCustomerLookupOpen(true)}
-                  className="h-7 px-2 border-slate-300 rounded-l-none bg-slate-100 hover:bg-slate-200 text-xs font-mono"
-                  title="ค้นหาลูกค้า (F1 / F4)"
-                >
-                  F4
-                </Button>
-              </div>
-              {customerFilter && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCustomerFilter("")
-                    setPage(1)
-                  }}
-                  className="text-slate-400 hover:text-slate-600 text-xs ml-0.5"
-                >
-                  ✕
-                </button>
-              )}
-            </div>
-
-            {/* Product filter with F4 lookup */}
-            <div className="flex items-center gap-1 ml-2">
-              <span className="text-slate-500 font-medium">สินค้า:</span>
-              <div className="flex items-center">
-                <Input
-                  value={productFilter}
-                  onChange={(e) => {
-                    setProductFilter(e.target.value)
-                    setPage(1)
-                  }}
-                  placeholder="รหัสสินค้า"
-                  className="h-7 w-28 text-xs font-mono border-r-0 rounded-r-none border-slate-300"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setProductLookupOpen(true)}
-                  className="h-7 px-2 border-slate-300 rounded-l-none bg-slate-100 hover:bg-slate-200 text-xs font-mono"
-                  title="ค้นหาสินค้า (F2 / F4)"
-                >
-                  F4
-                </Button>
-              </div>
-              {productFilter && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setProductFilter("")
-                    setPage(1)
-                  }}
-                  className="text-slate-400 hover:text-slate-600 text-xs ml-0.5"
-                >
-                  ✕
-                </button>
-              )}
-            </div>
-
-            {(search || customerFilter || productFilter) && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setSearch("")
-                  setCustomerFilter("")
-                  setProductFilter("")
-                  setPage(1)
-                }}
-                className="h-7 text-xs text-red-600 hover:bg-red-50"
-              >
-                ล้างตัวกรอง
-              </Button>
-            )}
+              <span>{previousTab ? `ย้อนกลับ ${previousTab} (F12)` : "ออก (F12)"}</span>
+            </button>
           </div>
         </div>
 
-        {/* ── 4. Main Data Table Container ── */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader className="bg-slate-100 dark:bg-slate-800/80">
-                <TableRow className="h-8">
-                  <TableHead className="w-12 text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                    ลำดับ
-                  </TableHead>
-
-                  {/* Dynamic Headers */}
-                  {activeTab === "by_date" && (
-                    <>
-                      <TableHead className="w-28 text-center text-xs font-bold text-slate-700">วันที่ขาย</TableHead>
-                      <TableHead className="w-32 text-center text-xs font-bold text-slate-700">เลขที่เอกสาร</TableHead>
-                      <TableHead className="w-44 text-center text-xs font-bold text-slate-700">เลขคัสซี/ตัวถัง</TableHead>
-                      <TableHead className="w-28 text-center text-xs font-bold text-slate-700">รหัสสินค้า</TableHead>
-                      <TableHead className="text-xs font-bold text-slate-700">ชื่อสินค้า/รุ่น</TableHead>
-                      <TableHead className="w-28 text-center text-xs font-bold text-slate-700">รหัสลูกค้า</TableHead>
-                      <TableHead className="text-xs font-bold text-slate-700">ชื่อลูกค้า</TableHead>
-                      <TableHead className="w-32 text-right text-xs font-bold text-slate-700">ยอดขายรวม</TableHead>
-                    </>
-                  )}
-
-                  {activeTab === "by_customer" && (
-                    <>
-                      <TableHead className="w-28 text-center text-xs font-bold text-slate-700">รหัสลูกค้า</TableHead>
-                      <TableHead className="text-xs font-bold text-slate-700">ชื่อลูกค้า</TableHead>
-                      <TableHead className="w-24 text-center text-xs font-bold text-slate-700">จำนวนบิล</TableHead>
-                      <TableHead className="w-24 text-center text-xs font-bold text-slate-700">จำนวนคัน</TableHead>
-                      <TableHead className="w-36 text-right text-xs font-bold text-slate-700">ยอดขายเดือนนี้</TableHead>
-                      <TableHead className="w-36 text-right text-xs font-bold text-slate-700">ยอดขายสะสมทั้งปี</TableHead>
-                      <TableHead className="w-24 text-center text-xs font-bold text-slate-700">สัดส่วน (%)</TableHead>
-                    </>
-                  )}
-
-                  {activeTab === "by_product" && (
-                    <>
-                      <TableHead className="w-28 text-center text-xs font-bold text-slate-700">รหัสสินค้า</TableHead>
-                      <TableHead className="text-xs font-bold text-slate-700">ชื่อสินค้า/รุ่น</TableHead>
-                      <TableHead className="w-28 text-center text-xs font-bold text-slate-700">จำนวนที่ขาย</TableHead>
-                      <TableHead className="w-32 text-right text-xs font-bold text-slate-700">ราคาเฉลี่ย</TableHead>
-                      <TableHead className="w-36 text-right text-xs font-bold text-slate-700">ยอดขายเดือนนี้</TableHead>
-                      <TableHead className="w-36 text-right text-xs font-bold text-slate-700">ยอดขายสะสมทั้งปี</TableHead>
-                      <TableHead className="w-24 text-center text-xs font-bold text-slate-700">สัดส่วน (%)</TableHead>
-                    </>
-                  )}
-
-                  {activeTab === "ranking" && (
-                    <>
-                      <TableHead className="w-20 text-center text-xs font-bold text-slate-700">อันดับ</TableHead>
-                      <TableHead className="w-28 text-center text-xs font-bold text-slate-700">รหัส</TableHead>
-                      <TableHead className="text-xs font-bold text-slate-700">ชื่อรายการ</TableHead>
-                      <TableHead className="w-28 text-center text-xs font-bold text-slate-700">จำนวนหน่วย</TableHead>
-                      <TableHead className="w-36 text-right text-xs font-bold text-slate-700">ยอดขายรวม</TableHead>
-                      <TableHead className="w-28 text-center text-xs font-bold text-slate-700">ส่วนแบ่ง (%)</TableHead>
-                      <TableHead className="w-28 text-center text-xs font-bold text-slate-700">ส่วนแบ่งสะสม</TableHead>
-                    </>
-                  )}
-                </TableRow>
-              </TableHeader>
-
-              <TableBody>
-                {loading ? (
-                  <TableRow>
-                    <TableCell colSpan={9} className="text-center py-12 text-xs text-slate-400">
-                      <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-600" />
-                      กำลังโหลดข้อมูล...
-                    </TableCell>
-                  </TableRow>
-                ) : paginatedList.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={9} className="text-center py-12 text-xs text-slate-400">
-                      ไม่พบข้อมูลตามเงื่อนไขที่ระบุ
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  paginatedList.map((it, idx) => {
-                    const globalIdx = (page - 1) * PAGE_SIZE + idx
-                    const isSelected = selectedRowIndex === globalIdx
-                    return (
-                      <TableRow
-                        key={idx}
-                        onClick={() => setSelectedRowIndex(globalIdx)}
-                        onDoubleClick={(e) => {
-                          e.stopPropagation()
-                          setSelectedRowIndex(globalIdx)
-                          handleOpenVoucher(it)
-                        }}
-                        title="ดับเบิลคลิก หรือกด Enter เพื่อดูรายละเอียดและพิมพ์เอกสาร"
-                        className={cn(
-                          "h-8 py-1 cursor-pointer transition-colors border-b border-slate-200 dark:border-slate-800 text-xs",
-                          isSelected
-                            ? "bg-blue-50/90 dark:bg-blue-950/60 font-medium"
-                            : "hover:bg-slate-50 dark:hover:bg-slate-800/50"
-                        )}
-                      >
-                        <TableCell className="text-center text-slate-400 py-1">
-                          {globalIdx + 1}
-                        </TableCell>
-
-                        {activeTab === "by_date" && (
-                          <>
-                            <TableCell className="text-center font-mono py-1">{it.sale_date}</TableCell>
-                            <TableCell className="text-center font-mono font-medium py-1">{it.doc_no}</TableCell>
-                            <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400 py-1">
-                              {it.chassis_no}
-                            </TableCell>
-                            <TableCell className="text-center font-mono py-1">{it.product_code}</TableCell>
-                            <TableCell className="py-1">{it.product_name}</TableCell>
-                            <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400 py-1">
-                              {it.customer_code}
-                            </TableCell>
-                            <TableCell className="py-1">{it.customer_name}</TableCell>
-                            <TableCell className="text-right font-mono font-bold py-1">
-                              {formatCurrency(it.sales_amount)}
-                            </TableCell>
-                          </>
-                        )}
-
-                        {activeTab === "by_customer" && (
-                          <>
-                            <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  handleDrillDownCustomer(it.customer_code)
-                                }}
-                                className="underline hover:text-blue-900 cursor-pointer"
-                                title="คลิกเพื่อดูรายการขายของลูกค้ารายนี้ (F3)"
-                              >
-                                {it.customer_code}
-                              </button>
-                            </TableCell>
-                            <TableCell className="font-medium py-1">{it.customer_name}</TableCell>
-                            <TableCell className="text-center font-mono py-1">{it.deal_count}</TableCell>
-                            <TableCell className="text-center font-mono py-1">{it.total_qty}</TableCell>
-                            <TableCell className="text-right font-mono py-1">{formatCurrency(it.mtd_amount)}</TableCell>
-                            <TableCell className="text-right font-mono font-bold text-blue-700 dark:text-blue-400 py-1">
-                              {formatCurrency(it.ytd_amount)}
-                            </TableCell>
-                            <TableCell className="text-center font-mono text-emerald-600 font-medium py-1">
-                              {it.contribution_pct}
-                            </TableCell>
-                          </>
-                        )}
-
-                        {activeTab === "by_product" && (
-                          <>
-                            <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  handleDrillDownProduct(it.product_code)
-                                }}
-                                className="underline hover:text-blue-900 cursor-pointer"
-                                title="คลิกเพื่อดูรายการขายของสินค้ารุ่นนี้ (F3)"
-                              >
-                                {it.product_code}
-                              </button>
-                            </TableCell>
-                            <TableCell className="font-medium py-1">{it.product_name}</TableCell>
-                            <TableCell className="text-center font-mono py-1">{it.unit_count}</TableCell>
-                            <TableCell className="text-right font-mono py-1">{formatCurrency(it.avg_price)}</TableCell>
-                            <TableCell className="text-right font-mono py-1">{formatCurrency(it.mtd_amount)}</TableCell>
-                            <TableCell className="text-right font-mono font-bold text-blue-700 dark:text-blue-400 py-1">
-                              {formatCurrency(it.ytd_amount)}
-                            </TableCell>
-                            <TableCell className="text-center font-mono text-emerald-600 font-medium py-1">
-                              {it.contribution_pct}
-                            </TableCell>
-                          </>
-                        )}
-
-                        {activeTab === "ranking" && (
-                          <>
-                            <TableCell className="text-center font-mono font-bold text-sm text-slate-800 dark:text-slate-100 py-1">
-                              {it.rank}
-                            </TableCell>
-                            <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400 py-1">
-                              {it.code}
-                            </TableCell>
-                            <TableCell className="font-medium py-1">{it.name}</TableCell>
-                            <TableCell className="text-center font-mono py-1">{it.units_sold}</TableCell>
-                            <TableCell className="text-right font-mono font-bold text-blue-700 dark:text-blue-400 py-1">
-                              {formatCurrency(it.revenue)}
-                            </TableCell>
-                            <TableCell className="text-center font-mono text-emerald-600 font-medium py-1">
-                              {it.market_share_pct}
-                            </TableCell>
-                            <TableCell className="text-center font-mono text-slate-500 py-1">
-                              {it.cumulative_pct}
-                            </TableCell>
-                          </>
-                        )}
-                      </TableRow>
-                    )
-                  })
-                )}
-              </TableBody>
-            </Table>
-          </div>
-
-          {/* Footer */}
-          <div className="bg-slate-100 dark:bg-slate-800/90 border-t border-slate-300 dark:border-slate-700 px-4 py-2.5 flex items-center justify-between text-xs">
-            <span className="font-semibold text-slate-700 dark:text-slate-300">
-              จำนวน: {currentList.length} รายการ
-            </span>
-            <div className="flex items-center gap-6">
-              <div>
-                <span className="text-slate-500 mr-2">ยอดรวม:</span>
-                <strong className="font-mono text-blue-700 dark:text-blue-400 text-sm">
-                  {formatCurrency(totalSalesSum)}
-                </strong>{" "}
-                บาท
-              </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    if (selectedRowIndex !== null) {
-                      const localIdx = selectedRowIndex - (page - 1) * PAGE_SIZE
-                      if (localIdx >= 0 && localIdx < paginatedList.length) {
-                        handleOpenVoucher(paginatedList[localIdx])
-                        return
-                      }
-                    }
-                    if (paginatedList.length > 0) {
-                      handleOpenVoucher(paginatedList[0])
-                    }
-                  }}
-                  className="h-7 text-xs border-blue-300 text-blue-700 hover:bg-blue-50 flex items-center gap-1 mr-1"
-                >
-                  <Eye className="w-3.5 h-3.5 text-blue-600" />
-                  <span>ดูรายละเอียด (Enter)</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="h-6 w-6 p-0"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                </Button>
-                <span className="font-mono px-2 text-xs">
-                  {page} / {totalPages}
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="h-6 w-6 p-0"
-                >
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </Button>
-              </div>
+        <div className="space-y-1.5">
+          {[PRIMARY_FKEY_TABS, SECONDARY_FKEY_TABS].map((rowTabs, rIdx) => (
+            <div key={rIdx} className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              {rowTabs.map((t) => {
+                const isActive = activeTab === t.key
+                return (
+                  <button
+                    key={t.key}
+                    type="button"
+                    onClick={() => handleSelectRibbonTab(t.key)}
+                    title={t.title}
+                    className={cn(
+                      "h-7 px-2 rounded-md border text-left flex items-center gap-1.5 transition-all cursor-pointer select-none",
+                      isActive
+                        ? "bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500 text-emerald-900 dark:text-emerald-200 ring-1 ring-emerald-400/50 shadow-xs"
+                        : "bg-slate-50/70 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100"
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "px-1 py-0.5 rounded text-[10px] font-bold shrink-0 leading-none",
+                        isActive ? "bg-emerald-600 text-white" : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200"
+                      )}
+                    >
+                      {t.key}
+                    </span>
+                    <span className="text-[11px] font-semibold truncate">{t.label}</span>
+                  </button>
+                )
+              })}
             </div>
-          </div>
+          ))}
         </div>
-
-        {/* ── 5. AS/400 Function Keys Bar ── */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded px-4 py-2 flex flex-wrap items-center justify-between text-xs text-slate-500">
-          <div className="flex items-center gap-3">
-            <span className="font-mono bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-              F1=ค้นหาลูกค้า
-            </span>
-            <span className="font-mono bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-              F2=ค้นหาสินค้า
-            </span>
-            <span className="font-mono bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-              F3=ยอดขายตามวันที่
-            </span>
-            <span className="font-mono bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-              F5=ยอดขายตามลูกค้า
-            </span>
-            <span className="font-mono bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-              F9=จัดอันดับยอดขาย
-            </span>
-            <span className="font-mono bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-              F12=รีเฟรช
-            </span>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="font-mono text-[11px] text-slate-400">
-              IBM AS/400 (iSeries) ISZLIB/SALSRC/SAQ110 Modernized
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => router.push("/sales-analysis")}
-              className="h-7 text-xs text-slate-600 dark:text-slate-300 border-slate-300 hover:bg-slate-100"
-            >
-              ออก (F3)
-            </Button>
-          </div>
-        </div>
-
       </div>
 
-      {/* F4 Lookup Modals & Voucher Dialog */}
-      <CustomerLookupModal
-        open={customerLookupOpen}
-        onOpenChange={setCustomerLookupOpen}
-        onSelect={(cust) => {
-          setCustomerFilter(cust.customer_code)
-          setPage(1)
+      {/* ── 2. Filter Bar (3 Compact Inline Rows) ── */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xs px-3 py-1.5 text-xs space-y-1.5 shrink-0">
+        <div className="grid grid-cols-12 gap-2 items-center">
+          <div className="col-span-3 flex items-center gap-1.5 min-w-0">
+            <span className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">บริษัท</span>
+            <select
+              value={filterCompany}
+              onChange={(e) => {
+                setFilterCompany(e.target.value)
+                if (activeTab) fetchInquiryData(activeTab, { companyCode: e.target.value }, 1)
+              }}
+              className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 rounded px-2 text-xs h-7 truncate"
+            >
+              <option value="ALL">ทุกบริษัท</option>
+              {companies.map((c) => (
+                <option key={c.code} value={c.code}>{c.code} — {c.name}</option>
+              ))}
+            </select>
+          </div>
+          <div className="col-span-3 flex items-center gap-1.5 min-w-0">
+            <span className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">สาขา</span>
+            <select
+              value={filterBranch}
+              onChange={(e) => {
+                setFilterBranch(e.target.value)
+                if (activeTab) fetchInquiryData(activeTab, { branchCode: e.target.value }, 1)
+              }}
+              className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 rounded px-2 text-xs h-7 truncate"
+            >
+              <option value="ALL">ทุกสาขา</option>
+              {filteredBranches.map((b) => (
+                <option key={`${b.company_code || ""}-${b.code}`} value={b.code}>{b.code} — {b.name}</option>
+              ))}
+            </select>
+          </div>
+          <div className="col-span-3 flex items-center gap-1.5 min-w-0">
+            <span className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">แผนก</span>
+            <select
+              value={filterDept}
+              onChange={(e) => {
+                setFilterDept(e.target.value)
+                if (activeTab) fetchInquiryData(activeTab, { deptCode: e.target.value }, 1)
+              }}
+              className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 rounded px-2 text-xs h-7 truncate"
+            >
+              <option value="ALL">ทุกแผนก</option>
+              {departments.map((d) => (
+                <option key={d.code} value={d.code}>{d.code} — {d.name}</option>
+              ))}
+            </select>
+          </div>
+          <div className="col-span-3 flex items-center gap-1.5 min-w-0">
+            <span className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ประเภท</span>
+            <select
+              value={filterDocCode}
+              onChange={(e) => {
+                setFilterDocCode(e.target.value)
+                if (activeTab) fetchInquiryData(activeTab, { docCode: e.target.value }, 1)
+              }}
+              className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 rounded px-2 text-xs h-7 truncate"
+            >
+              <option value="ALL">ทุกประเภทเอกสาร</option>
+              {docTypes.map((dt) => (
+                <option key={dt.code} value={dt.code}>{dt.code} — {dt.name}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="text-[11px] font-semibold text-slate-600 whitespace-nowrap">ช่วงวันที่</span>
+            <div className="w-28 shrink-0">
+              <AS400DatePicker
+                value={filterDateFrom}
+                onChange={(v) => {
+                  setFilterDateFrom(v)
+                  if (activeTab) fetchInquiryData(activeTab, { dateFrom: v }, 1)
+                }}
+                className="w-full text-xs h-7"
+              />
+            </div>
+            <span className="text-slate-400 text-[11px]">ถึง</span>
+            <div className="w-28 shrink-0">
+              <AS400DatePicker
+                value={filterDateTo}
+                onChange={(v) => {
+                  setFilterDateTo(v)
+                  if (activeTab) fetchInquiryData(activeTab, { dateTo: v }, 1)
+                }}
+                className="w-full text-xs h-7"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (!filterDateFrom && !filterDateTo) {
+                  const d = new Date()
+                  const mm = String(d.getMonth() + 1).padStart(2, "0")
+                  const yy = String(d.getFullYear()).slice(-2)
+                  const dd = String(d.getDate()).padStart(2, "0")
+                  const f = `01/${mm}/${yy}`
+                  const t = `${dd}/${mm}/${yy}`
+                  setFilterDateFrom(f)
+                  setFilterDateTo(t)
+                  if (activeTab) fetchInquiryData(activeTab, { dateFrom: f, dateTo: t }, 1)
+                } else {
+                  setFilterDateFrom("")
+                  setFilterDateTo("")
+                  if (activeTab) fetchInquiryData(activeTab, { dateFrom: "", dateTo: "" }, 1)
+                }
+              }}
+              className="h-7 px-2 rounded border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-medium cursor-pointer"
+            >
+              {!filterDateFrom && !filterDateTo ? "เดือนนี้" : "ทุกช่วงวันที่"}
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="text-[11px] font-semibold text-slate-600 whitespace-nowrap">งวด</span>
+            <select
+              value={(criteriaMonthYear.split("/")[0] || "01").padStart(2, "0")}
+              onChange={(e) => {
+                const yy = (criteriaMonthYear.split("/")[1] || "26").padStart(2, "0")
+                const nextMY = `${e.target.value}/${yy}`
+                setCriteriaMonthYear(nextMY)
+                if (activeTab) fetchInquiryData(activeTab, { monthYear: nextMY }, 1)
+              }}
+              className="h-7 rounded border border-slate-300 bg-white px-1.5 text-xs font-mono font-semibold"
+            >
+              {Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0")).map((m) => (
+                <option key={m} value={m}>{m}</option>
+              ))}
+            </select>
+            <span className="text-slate-400 font-bold text-xs">/</span>
+            <select
+              value={(criteriaMonthYear.split("/")[1] || "26").padStart(2, "0")}
+              onChange={(e) => {
+                const mm = (criteriaMonthYear.split("/")[0] || "01").padStart(2, "0")
+                const nextMY = `${mm}/${e.target.value}`
+                setCriteriaMonthYear(nextMY)
+                if (activeTab) fetchInquiryData(activeTab, { monthYear: nextMY }, 1)
+              }}
+              className="h-7 rounded border border-slate-300 bg-white px-1.5 text-xs font-mono font-semibold"
+            >
+              {Array.from({ length: 11 }, (_, i) => new Date().getFullYear() - i).map((yr) => (
+                <option key={yr} value={String(yr).slice(-2)}>{yr}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-1 min-w-[180px]">
+            <span className="text-[11px] font-semibold text-slate-600 whitespace-nowrap">เลขที่เอกสาร</span>
+            <Input
+              value={filterDocNo}
+              onChange={(e) => setFilterDocNo(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && activeTab && fetchInquiryData(activeTab)}
+              className="text-xs h-7 flex-1 min-w-0"
+            />
+            <button
+              type="button"
+              onClick={handleClearCriteria}
+              className="h-7 px-2 rounded border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-medium cursor-pointer"
+            >
+              ล้าง
+            </button>
+          </div>
+        </div>
+
+        {/* Row 3: ลูกค้า · สินค้า · เลขที่งาน / ตัวถัง */}
+        <div className="grid grid-cols-12 gap-2 items-center">
+          <div className="col-span-4 flex items-center gap-1.5 min-w-0">
+            <span className="text-[11px] font-semibold text-slate-600 whitespace-nowrap">ลูกค้า</span>
+            <Input
+              value={criteriaCustomerCode}
+              onChange={(e) => {
+                const v = e.target.value.toUpperCase()
+                setCriteriaCustomerCode(v)
+                if (errorField === "customer") { setErrorField(null); setFormError(null) }
+                if (!v.trim()) setCriteriaCustomerName("")
+              }}
+              onKeyDown={(e) => e.key === "Enter" && activeTab && fetchInquiryData(activeTab)}
+              maxLength={10}
+              className={cn(
+                "text-xs h-7 w-20 shrink-0 font-mono font-bold",
+                errorField === "customer" && "!bg-rose-50 !border-rose-400 ring-1 ring-rose-300 text-rose-700"
+              )}
+            />
+            <Input
+              value={criteriaCustomerName}
+              disabled
+              className="text-xs h-7 flex-1 min-w-0 bg-slate-50 font-medium [&:disabled]:[-webkit-text-fill-color:currentColor]"
+            />
+            <button
+              type="button"
+              onClick={() => handleOpenCustModal()}
+              className="h-7 px-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+              title="ค้นหาลูกค้า (F1)"
+            >
+              <Search className="w-3 h-3" />
+              ค้นหา
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setCriteriaCustomerCode("")
+                setCriteriaCustomerName("")
+                if (activeTab) fetchInquiryData(activeTab, { customerCode: "" }, 1)
+              }}
+              className="h-7 px-1.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-[11px] cursor-pointer"
+            >
+              ล้าง
+            </button>
+          </div>
+
+          <div className="col-span-4 flex items-center gap-1.5 min-w-0">
+            <span className="text-[11px] font-semibold text-slate-600 whitespace-nowrap">สินค้า</span>
+            <Input
+              value={criteriaProductCode}
+              onChange={(e) => {
+                const v = e.target.value.toUpperCase()
+                setCriteriaProductCode(v)
+                if (errorField === "product") { setErrorField(null); setFormError(null) }
+                if (!v.trim()) setCriteriaProductName("")
+              }}
+              onKeyDown={(e) => e.key === "Enter" && activeTab && fetchInquiryData(activeTab)}
+              maxLength={20}
+              className={cn(
+                "text-xs h-7 w-20 shrink-0 font-mono font-bold",
+                errorField === "product" && "!bg-rose-50 !border-rose-400 ring-1 ring-rose-300 text-rose-700"
+              )}
+            />
+            <Input
+              value={criteriaProductName}
+              disabled
+              className="text-xs h-7 flex-1 min-w-0 bg-slate-50 font-medium [&:disabled]:[-webkit-text-fill-color:currentColor]"
+            />
+            <button
+              type="button"
+              onClick={() => handleOpenProdModal()}
+              className="h-7 px-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+              title="ค้นหาสินค้า (F2)"
+            >
+              <Search className="w-3 h-3" />
+              ค้นหา
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setCriteriaProductCode("")
+                setCriteriaProductName("")
+                if (activeTab) fetchInquiryData(activeTab, { productCode: "" }, 1)
+              }}
+              className="h-7 px-1.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-[11px] cursor-pointer"
+            >
+              ล้าง
+            </button>
+          </div>
+
+          <div className="col-span-4 flex items-center gap-1.5 min-w-0">
+            <span className="text-[11px] font-semibold text-slate-600 whitespace-nowrap">เลขที่งาน/ตัวถัง</span>
+            <Input
+              value={criteriaFrame}
+              onChange={(e) => {
+                setCriteriaFrame(e.target.value.toUpperCase())
+                if (errorField === "serial") { setErrorField(null); setFormError(null) }
+              }}
+              onKeyDown={(e) => e.key === "Enter" && activeTab && fetchInquiryData(activeTab)}
+              maxLength={20}
+              className={cn(
+                "text-xs h-7 flex-1 min-w-0 font-mono font-bold",
+                errorField === "serial" && "!bg-rose-50 !border-rose-400 ring-1 ring-rose-300 text-rose-700"
+              )}
+            />
+            <button
+              type="button"
+              onClick={() => handleOpenSerialModal()}
+              className="h-7 px-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+            >
+              <Search className="w-3 h-3" />
+              ค้นหา
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setCriteriaFrame("")
+                if (activeTab) fetchInquiryData(activeTab, { frameNo: "" }, 1)
+              }}
+              className="h-7 px-1.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-[11px] cursor-pointer"
+            >
+              ล้าง
+            </button>
+          </div>
+        </div>
+
+        {formError && (
+          <div className="mt-1.5 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{formError}</span>
+          </div>
+        )}
+      </div>
+
+      {/* ── 3. Main Content Card ── */}
+      <div className="flex-1 min-h-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xs flex flex-col overflow-hidden">
+        {activeTab === null ? (
+          <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-400 select-none">
+            <Layers className="w-10 h-10 mb-2 text-slate-300" />
+            <p className="text-sm font-medium text-slate-500">
+              กรุณาเลือกฟังก์ชันสอบถาม (F3 – F10) จากแถบด้านบน
+            </p>
+            <p className="text-xs text-slate-400 mt-1">
+              หรือระบุเงื่อนไขลูกค้า / สินค้า / เลขที่งาน แล้วกดเลือกเมนูสอบถามที่ต้องการ
+            </p>
+          </div>
+        ) : (
+          <>
+            <div className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600 dark:text-slate-300">
+                <span>บริษัท <strong className="text-slate-900 dark:text-white">{filterCompany} {selectedCompanyName}</strong></span>
+                <span>สาขา <strong className="text-slate-900 dark:text-white">{filterBranch} {selectedBranchName}</strong></span>
+                <span>ลูกค้า <strong className="text-slate-900 dark:text-white">{criteriaCustomerCode || "ทั้งหมด"} {criteriaCustomerName}</strong></span>
+                <span>งวด <strong className="font-mono text-blue-700 dark:text-blue-400">{criteriaMonthYear}</strong></span>
+              </div>
+              <div className="flex items-center gap-2">
+                {canShowChart && (
+                  <button
+                    type="button"
+                    onClick={() => setIsChartModalOpen(true)}
+                    className="h-6 px-2.5 rounded bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 shadow-xs cursor-pointer"
+                  >
+                    <BarChart3 className="w-3.5 h-3.5" />
+                    <span>กราฟ</span>
+                  </button>
+                )}
+                <span className="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 text-[11px] font-semibold">
+                  {activeTabCfg?.key} — {activeTabCfg?.label}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex-1 min-h-0 overflow-auto flex flex-col">
+              {(activeTab === "F3" || activeTab === "F4" || activeTab === "F5" || activeTab === "F6") && (
+                <Saq110DetailTables
+                  activeTab={activeTab}
+                  items={items}
+                  pagedItems={pagedItems}
+                  summaryMeta={summaryMeta}
+                  onOpenDetail={(doc) => { setSelectedDetailDoc(doc); setIsDetailModalOpen(true) }}
+                  onDrillCustomer={(code, name, target) => handleDrillCustomer(code, name, target)}
+                  onDrillSerial={(ser, target) => handleDrillSerial(ser, target)}
+                />
+              )}
+              {(activeTab === "F7" || activeTab === "F8" || activeTab === "F9" || activeTab === "F10") && (
+                <Saq110SummaryTables
+                  activeTab={activeTab}
+                  items={items}
+                  pagedItems={pagedItems}
+                  summaryMeta={summaryMeta}
+                  onDrillMonth={handleDrillMonth}
+                  onDrillCustomer={(code, name) => handleDrillCustomer(code, name, "F7")}
+                  onDrillSerial={(ser, target) => handleDrillSerial(ser, target)}
+                />
+              )}
+            </div>
+
+            <div className="px-3 py-1.5 border-t border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 flex items-center justify-between text-xs shrink-0">
+              <span className="text-[11px] text-slate-500">
+                แสดง {items.length === 0 ? 0 : activeTab === "F7" ? 1 : (page - 1) * PAGE_SIZE + 1} ถึง{" "}
+                {activeTab === "F7" ? items.length : Math.min(page * PAGE_SIZE, items.length)} จากทั้งหมด{" "}
+                {items.length.toLocaleString()} รายการ (แสดงหน้าละ {activeTab === "F7" ? 12 : PAGE_SIZE} แถว)
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="h-6 px-2 rounded border border-slate-300 bg-white disabled:opacity-40 inline-flex items-center gap-1 text-[11px] cursor-pointer"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" /> ก่อนหน้า
+                </button>
+                <span className="font-mono text-[11px] font-semibold">
+                  หน้า {page} / {totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="h-6 px-2 rounded border border-slate-300 bg-white disabled:opacity-40 inline-flex items-center gap-1 text-[11px] cursor-pointer"
+                >
+                  ถัดไป <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+
+      <Saq110Modals
+        isCustModalOpen={isCustModalOpen}
+        setIsCustModalOpen={setIsCustModalOpen}
+        custQuery={custQuery}
+        setCustQuery={setCustQuery}
+        custList={custList}
+        loadingCust={loadingCust}
+        onSearchCust={handleOpenCustModal}
+        onSelectCust={(c) => {
+          setCriteriaCustomerCode(c.customer_code)
+          setCriteriaCustomerName(c.customer_name)
+          setIsCustModalOpen(false)
+          if (activeTab) fetchInquiryData(activeTab, { customerCode: c.customer_code }, 1)
         }}
+        isProdModalOpen={isProdModalOpen}
+        setIsProdModalOpen={setIsProdModalOpen}
+        prodQuery={prodQuery}
+        setProdQuery={setProdQuery}
+        prodList={prodList}
+        loadingProd={loadingProd}
+        onSearchProd={handleOpenProdModal}
+        onSelectProd={(p) => {
+          setCriteriaProductCode(p.product_code)
+          setCriteriaProductName(p.product_name)
+          setIsProdModalOpen(false)
+          if (activeTab) fetchInquiryData(activeTab, { productCode: p.product_code }, 1)
+        }}
+        isSerialModalOpen={isSerialModalOpen}
+        setIsSerialModalOpen={setIsSerialModalOpen}
+        serialQuery={serialQuery}
+        setSerialQuery={setSerialQuery}
+        serialList={serialList}
+        loadingSerial={loadingSerial}
+        onSearchSerial={handleOpenSerialModal}
+        onSelectSerial={(s) => {
+          setCriteriaFrame(s.serial_no)
+          setIsSerialModalOpen(false)
+          if (activeTab) fetchInquiryData(activeTab, { frameNo: s.serial_no }, 1)
+        }}
+        selectedDetailDoc={selectedDetailDoc}
+        isDetailModalOpen={isDetailModalOpen}
+        setIsDetailModalOpen={setIsDetailModalOpen}
+        onDrillCustomer={(code, name, target) => handleDrillCustomer(code, name, target)}
+        onDrillSerial={(ser, target) => handleDrillSerial(ser, target)}
       />
 
-      <ProductLookupModal
-        open={productLookupOpen}
-        onOpenChange={setProductLookupOpen}
-        onSelect={(prod) => {
-          setProductFilter(prod.product_code)
-          setPage(1)
-        }}
-      />
-
-      <SalVoucherModal
-        open={voucherModalOpen}
-        onOpenChange={setVoucherModalOpen}
-        data={selectedVoucher}
-        programCode="SAQ110C"
+      <Saq110ChartModal
+        open={isChartModalOpen}
+        onOpenChange={setIsChartModalOpen}
+        activeTab={activeTab}
+        items={items}
+        summaryMeta={summaryMeta}
+        filterCompany={filterCompany}
+        filterBranch={filterBranch}
+        criteriaMonthYear={criteriaMonthYear}
+        criteriaCustomerCode={criteriaCustomerCode}
+        criteriaCustomerName={criteriaCustomerName}
       />
     </div>
   )
