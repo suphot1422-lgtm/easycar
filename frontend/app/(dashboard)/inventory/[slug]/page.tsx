@@ -36,7 +36,7 @@ export default function System6ProgramPage({
 
   useEffect(() => {
     if (slug === "icm110" || slug === "icm110c") {
-      router.replace("/inventory/icm110")
+      router.replace("/inventory/icm110c")
     } else if (slug.endsWith("c") && INVENTORY_PROGRAMS.includes(slug)) {
       router.replace(`/inventory/${slug}`)
     } else if (!slug.endsWith("c") && INVENTORY_PROGRAMS.includes(`${slug}c`)) {

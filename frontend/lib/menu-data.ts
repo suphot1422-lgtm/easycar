@@ -782,7 +782,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "label": "ขั้นตอนการรับ/เบิก/โอน สินค้าเข้าคลัง",
             "fullLabel": "ขั้นตอนการรับ/เบิก/โอน สินค้าเข้าคลัง (ICM110C)",
             "code": "ICM110C",
-            "href": "/inventory/icm110"
+            "href": "/inventory/icm110c"
           },
           {
             "id": "inventory-cat-1-item-8",

@@ -49,7 +49,6 @@ const nextConfig: NextConfig = {
       { source: "/gl/glr350c", destination: "/gl/glr350", permanent: false },
       { source: "/gl/glr410c", destination: "/gl/glr410", permanent: false },
       { source: "/gl/glp310c", destination: "/gl/glp310", permanent: false },
-      { source: "/inventory/icm110c", destination: "/inventory/icm110", permanent: false },
     ];
   },
   async rewrites() {

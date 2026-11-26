@@ -33,7 +33,13 @@ from app.api.billing import router as billing_router           # ✅ CUSSRC — 
 from app.api.daily import router as daily_router               # ✅ DAYSRC — Daily Operations & EOD (BIL120, APR120)
 from app.api.gl import router as gl_router                     # ✅ GLSRC — General Ledger (GLM110, GLM130, GLQ110)
 from app.api.idea import router as idea_router                 # ✅ IDEASRC — Subcontractors & Service Jobs (IDM110)
-from app.api.inv import router as inv_router                   # ✅ INVSRC — Inventory Control (ICM110, ICM120, ICQ110)
+from app.api.inv import router as inv_router                   # ✅ INVSRC — Inventory Control (ICM120, ICQ110, ICR*)
+from app.api.icm110c_router import router as icm110c_router      # ✅ INVSRC — ICM110C (Stock Adjustment/Issue/Transfer)
+from app.api.icm220c_router import router as icm220c_router      # ✅ INVSRC — ICM220C (Transfer Out to Workshop)
+from app.api.icm230c_router import router as icm230c_router      # ✅ INVSRC — ICM230C (Receive Return from Workshop)
+from app.api.icm250c_router import router as icm250c_router      # ✅ INVSRC — ICM250C (Inter-branch Transfer Out)
+from app.api.icm260c_router import router as icm260c_router      # ✅ INVSRC — ICM260C (Inter-branch Transfer In)
+from app.api.icm270c_router import router as icm270c_router      # ✅ INVSRC — ICM270C (Receive from Carrier)
 from app.api.kb import router as kb_router                     # ✅ KBSRC — Kick Back & Commission (KBM110, KBM210)
 from app.api.monthly import router as monthly_router           # ✅ MONSRC — Monthly Operations & EOM (ICM200, ICP120)
 from app.api.payroll import router as payroll_router           # ✅ PAYSRC — Payroll & Compensation (PRM110, PRC201)
@@ -227,7 +233,13 @@ app.include_router(daily_router, prefix="/api/v1/daily", tags=["Daily Operations
 app.include_router(gl_router, prefix="/api/v1/gl", tags=["General Ledger (GLSRC)"]) # ✅ GLM110, GLM130, GLQ110
 app.include_router(gl_router, prefix="/api/gl", tags=["General Ledger Alias"])
 app.include_router(idea_router, prefix="/api/v1/idea", tags=["Service & Ideas (IDEASRC)"]) # ✅ IDM110, IDP110
-app.include_router(inv_router, prefix="/api/v1/inv", tags=["Inventory Control (INVSRC)"]) # ✅ ICM110, ICM120, ICQ110
+app.include_router(icm110c_router)
+app.include_router(icm220c_router)
+app.include_router(icm230c_router)
+app.include_router(icm250c_router)
+app.include_router(icm260c_router)
+app.include_router(icm270c_router)
+app.include_router(inv_router, prefix="/api/v1/inv", tags=["Inventory Control (INVSRC)"]) # ✅ ICM120, ICM210, ICQ110, ICR*
 app.include_router(inv_router, prefix="/api/inv", tags=["Inventory Control Alias"])
 app.include_router(kb_router, prefix="/api/v1/kb", tags=["Kick Back Control (KBSRC)"]) # ✅ KBM110, KBM210
 app.include_router(monthly_router, prefix="/api/v1/monthly", tags=["Monthly Operations (MONSRC)"]) # ✅ ICM200, ICP120

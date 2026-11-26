@@ -49,7 +49,7 @@ import { exportReportToExcel } from "@/lib/report-exporter"
 import {
   getICR110Vouchers,
   getICR110BatchVouchers,
-  getICM110VoucherDetail,
+  getICR110VoucherDetail,
   type ICR110VoucherItem,
   type ICM110VoucherDetailResponse,
   type ICM110LineItem,
@@ -236,7 +236,7 @@ export default function ICR110CPage() {
     setSingleLoading(true)
     setSinglePrintModalOpen(true)
     try {
-      const detail = await getICM110VoucherDetail(docCode, docNo, companyCode, branchCode)
+      const detail = await getICR110VoucherDetail(docCode, docNo, companyCode, branchCode)
       setSingleVoucherDetail(detail)
     } catch (err) {
       console.error("Failed to load voucher detail for printing:", err)

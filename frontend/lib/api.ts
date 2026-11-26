@@ -3037,6 +3037,15 @@ export async function getICR110Vouchers(params: ICR110FilterParams = {}): Promis
   return fetchAPI(`/inv/icr110?${query.toString()}`)
 }
 
+export async function getICR110VoucherDetail(
+  docCode: string,
+  docNo: number,
+  companyCode: string = "99",
+  branchCode: string = "00"
+): Promise<ICM110VoucherDetailResponse> {
+  return fetchAPI(`/inv/icr110/${encodeURIComponent(docCode)}/${encodeURIComponent(docNo)}?company_code=${encodeURIComponent(companyCode)}&branch_code=${encodeURIComponent(branchCode)}`)
+}
+
 export async function getICR110BatchVouchers(
   vouchers: Array<{ doc_code: string; doc_no: number; company_code?: string; branch_code?: string }>
 ): Promise<{ count: number; vouchers: ICM110VoucherDetailResponse[] }> {
