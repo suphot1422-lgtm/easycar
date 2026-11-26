@@ -1732,98 +1732,19 @@ def get_paq110_inquiry(
     # Current Year vs Last Year (12 Months Jan..Dec + Total)
     # ══════════════════════════════════════════════════════════════════════════
     elif tab_upper in ("F8", "F9"):
+        from app.api.paq110_summary_helper import fetch_paq110_f8_f9
         mm, yy = parse_paq_month_year(month_year)
-        last_yy = (yy - 1) % 100
-        conds = ['m."YARMP1" IN (:cur_yy, :last_yy)']
-        p_f89: Dict[str, Any] = {"cur_yy": yy, "last_yy": last_yy}
-        if company_code and company_code.strip() and company_code.strip().upper() != "ALL":
-            conds.append('TRIM(m."CMPMP1") = :cmp')
-            p_f89["cmp"] = company_code.strip()
-        if branch_code and branch_code.strip() and branch_code.strip().upper() != "ALL":
-            conds.append('TRIM(m."BRNMP1") = :brn')
-            p_f89["brn"] = branch_code.strip()
-
-        if tab_upper == "F8":
-            if vendor_code and vendor_code.strip():
-                conds.append('TRIM(m."VNOMP1") ILIKE :vno')
-                p_f89["vno"] = f"%{vendor_code.strip()}%"
-        else:
-            if product_code and product_code.strip():
-                conds.append('TRIM(m."ITNMP1") ILIKE :prd')
-                p_f89["prd"] = f"%{product_code.strip()}%"
-
-        where_clause = " AND ".join(conds)
-
-        col_selects = []
-        for i in range(1, 13):
-            col_selects.append(f'SUM(COALESCE(m."Q{i:02d}MP1", 0) - COALESCE(m."R{i:02d}MP1", 0)) AS q_{i:02d}')
-            col_selects.append(f'SUM(COALESCE(m."Q{i+12:02d}MP1", 0) - COALESCE(m."R{i+12:02d}MP1", 0)) AS q_{i+12:02d}')
-            col_selects.append(f'SUM(COALESCE(m."C{i:02d}MP1", 0) - COALESCE(m."T{i:02d}MP1", 0)) AS c_{i:02d}')
-
-        cols_sql = ",\n                ".join(col_selects)
-
-        sql = text(f"""
-            SELECT
-                m."YARMP1" AS yar,
-                {cols_sql}
-            FROM iszdta."BIKMP1" m
-            WHERE {where_clause}
-            GROUP BY m."YARMP1"
-        """)
-        rows = db.execute(sql, p_f89).mappings().fetchall()
-        by_yar = {int(r["yar"]): dict(r) for r in rows}
-
-        cur_row = by_yar.get(yy, {})
-        las_row = by_yar.get(last_yy, {})
-
-        items = []
-        tot_cur_q1 = 0
-        tot_cur_q2 = 0
-        tot_cur_cost = 0.0
-        tot_las_q1 = 0
-        tot_las_q2 = 0
-        tot_las_cost = 0.0
-
-        for m_idx in range(1, 13):
-            cq1 = int(cur_row.get(f"q_{m_idx:02d}") or 0)
-            cq2 = int(cur_row.get(f"q_{m_idx+12:02d}") or 0)
-            ccost = float(cur_row.get(f"c_{m_idx:02d}") or 0.0)
-
-            lq1 = int(las_row.get(f"q_{m_idx:02d}") or 0)
-            lq2 = int(las_row.get(f"q_{m_idx+12:02d}") or 0)
-            lcost = float(las_row.get(f"c_{m_idx:02d}") or 0.0)
-
-            tot_cur_q1 += cq1
-            tot_cur_q2 += cq2
-            tot_cur_cost += ccost
-            tot_las_q1 += lq1
-            tot_las_q2 += lq2
-            tot_las_cost += lcost
-
-            items.append({
-                "month_no": f"{m_idx:02d}",
-                "month_name": THAI_MONTHS[m_idx],
-                "cur_qty1": cq1,
-                "cur_qty2": cq2,
-                "cur_cost": round(ccost, 2),
-                "last_qty1": lq1,
-                "last_qty2": lq2,
-                "last_cost": round(lcost, 2),
-            })
-
-        return {
-            "tab": tab_upper,
-            "current_year": f"20{yy:02d}",
-            "last_year": f"20{last_yy:02d}",
-            "total": 12,
-            "tot_cur_qty1": tot_cur_q1,
-            "tot_cur_qty2": tot_cur_q2,
-            "tot_cur_cost": round(tot_cur_cost, 2),
-            "tot_last_qty1": tot_las_q1,
-            "tot_last_qty2": tot_las_q2,
-            "tot_last_cost": round(tot_las_cost, 2),
-            "items": items,
-        }
+        return fetch_paq110_f8_f9(
+            db=db,
+            tab_upper=tab_upper,
+            mm=mm,
+            yy=yy,
+            company_code=company_code,
+            branch_code=branch_code,
+            vendor_code=vendor_code,
+            product_code=product_code,
+            thai_months=THAI_MONTHS,
+        )
 
     # ══════════════════════════════════════════════════════════════════════════
     # F10: SFL10 — Top Ranking By Vendor (BIKPW1)

@@ -43,6 +43,7 @@ import {
 import { AS400DatePicker, parseAS400Date } from "@/components/ui/as400-date-picker"
 import { formatCurrency, cn } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
+import { Paq110SummaryTable } from "./Paq110SummaryTable"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://opensoft.aimar.cloud"
 const PAGE_SIZE = 10
@@ -1242,16 +1243,28 @@ export default function PAQ110CPage() {
       }
     } else if (activeTab === "F8" || activeTab === "F9") {
       title = activeTab === "F8" ? "สรุปยอดรับตามเจ้าหนี้ 12 เดือน (F8)" : "สรุปยอดรับตามสินค้า 12 เดือน (F9)"
-      headers = ["งวดเดือน", "ชื่อเดือน", "ปีนี้ จำนวน #1", "ปีนี้ จำนวน #2", "ปีนี้ มูลค่าต้นทุน", "ปีก่อน จำนวน #1", "ปีก่อน จำนวน #2", "ปีก่อน มูลค่าต้นทุน"]
+      headers = [
+        "งวดเดือน", "ชื่อเดือน",
+        "ปีนี้ จำนวนรับ #1", "ปีนี้ จำนวนรับ #2", "ปีนี้ มูลค่าต้นทุนรับ", "ปีนี้ จำนวนคืน #1", "ปีนี้ จำนวนคืน #2", "ปีนี้ มูลค่าต้นทุนคืน", "ปีนี้ สุทธิ",
+        "ปีก่อน จำนวนรับ #1", "ปีก่อน จำนวนรับ #2", "ปีก่อน มูลค่าต้นทุนรับ", "ปีก่อน จำนวนคืน #1", "ปีก่อน จำนวนคืน #2", "ปีก่อน มูลค่าต้นทุนคืน", "ปีก่อน สุทธิ",
+      ]
       rows = items.map(r => [
         r.month_no,
         r.month_name,
-        r.cur_qty1 || 0,
-        r.cur_qty2 || 0,
-        r.cur_cost || 0,
-        r.last_qty1 || 0,
-        r.last_qty2 || 0,
-        r.last_cost || 0,
+        r.cur_recv_qty1 || 0,
+        r.cur_recv_qty2 || 0,
+        r.cur_recv_cost || 0,
+        r.cur_ret_qty1 || 0,
+        r.cur_ret_qty2 || 0,
+        r.cur_ret_cost || 0,
+        r.cur_net_cost || 0,
+        r.last_recv_qty1 || 0,
+        r.last_recv_qty2 || 0,
+        r.last_recv_cost || 0,
+        r.last_ret_qty1 || 0,
+        r.last_ret_qty2 || 0,
+        r.last_ret_cost || 0,
+        r.last_net_cost || 0,
       ])
     } else if (activeTab === "F10" || activeTab === "F11" || activeTab === "F13") {
       title = `จัดอันดับยอดรับสูงสุด (${activeTab} - งวด ${criteriaMonthYear})`
@@ -2436,7 +2449,7 @@ export default function PAQ110CPage() {
                 aria-label={`ตารางข้อมูลสอบถามวิเคราะห์การรับสินค้า ${activeTab}`}
                 className={cn(
                   "overflow-y-auto flex-1 min-h-0 focus:outline-none",
-                  activeTab === "F3" || activeTab === "F4" ? "overflow-x-hidden" : "overflow-x-auto"
+                  activeTab === "F3" || activeTab === "F4" || activeTab === "F8" || activeTab === "F9" ? "overflow-x-hidden" : "overflow-x-auto"
                 )}
               >
                 {/* ═════════════════ F3 & F4: Received By Date / By Engine & Date (SFL03 / SFL04) ═════════════════ */}
@@ -2894,119 +2907,12 @@ export default function PAQ110CPage() {
 
                 {/* ═════════════════ F8 & F9: 12-Month Summary Comparison Current Year vs Last Year (SFL08 / SFL09) ═════════════════ */}
                 {(activeTab === "F8" || activeTab === "F9") && (
-                  <Table containerClassName="overflow-visible" className="w-full">
-                    <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 shadow-sm">
-                      <TableRow className="h-7 text-[11px] text-slate-700 font-bold divide-x divide-slate-200 bg-slate-200/70">
-                        <TableHead rowSpan={2} className="w-16 text-center">งวดที่</TableHead>
-                        <TableHead rowSpan={2} className="w-36">เดือน (Month)</TableHead>
-                        <TableHead colSpan={3} className="text-center bg-blue-100/80 text-blue-900">
-                          ปีปัจจุบัน (Current Year {summaryMeta.current_year || "2026"})
-                        </TableHead>
-                        <TableHead colSpan={3} className="text-center bg-amber-100/70 text-amber-900">
-                          ปีก่อนหน้า (Last Year {summaryMeta.last_year || "2025"})
-                        </TableHead>
-                      </TableRow>
-                      <TableRow className="h-7 text-[11px] text-slate-700 font-semibold divide-x divide-slate-200">
-                        <TableHead className="text-right bg-blue-50/70">จำนวน #1 (Qty#1)</TableHead>
-                        <TableHead className="text-right bg-blue-50/70">จำนวน #2 (Qty#2)</TableHead>
-                        <TableHead className="text-right bg-blue-50/70">มูลค่าต้นทุน (Cost Amount)</TableHead>
-                        <TableHead className="text-right bg-amber-50/50">จำนวน #1 (Qty#1)</TableHead>
-                        <TableHead className="text-right bg-amber-50/50">จำนวน #2 (Qty#2)</TableHead>
-                        <TableHead className="text-right bg-amber-50/50">มูลค่าต้นทุน (Cost Amount)</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody className="text-xs divide-y divide-slate-200">
-                      {items.map((mRow, idx) => {
-                        const hasValue = (mRow.cur_cost || 0) !== 0 || (mRow.last_cost || 0) !== 0
-                        const targetRankTab = activeTab === "F8" ? "F10" : "F11"
-                        const targetRankDesc =
-                          activeTab === "F8"
-                            ? `คลิกเพื่อดูการจัดอันดับเจ้าหนี้งวดเดือน ${mRow.month_name} (F10)`
-                            : `คลิกเพื่อดูการจัดอันดับสินค้างวดเดือน ${mRow.month_name} (F11)`
-                        return (
-                          <TableRow
-                            key={mRow.month_no || idx}
-                            onClick={() => handleDrillDownMonth(mRow.month_no, targetRankTab)}
-                            className={cn(
-                              "h-8 divide-x divide-slate-200 font-mono transition-colors cursor-pointer hover:bg-blue-50/80 dark:hover:bg-slate-800/80",
-                              hasValue ? "bg-rose-50/60 font-semibold" : "bg-white text-slate-500"
-                            )}
-                            title={targetRankDesc}
-                          >
-                            <TableCell className="text-center">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  handleDrillDownMonth(mRow.month_no, targetRankTab)
-                                }}
-                                className="font-bold text-blue-600 dark:text-blue-400 hover:text-blue-800 underline cursor-pointer"
-                                title={targetRankDesc}
-                              >
-                                {String(mRow.month_no).padStart(2, "0")}
-                              </button>
-                            </TableCell>
-                            <TableCell className="font-sans font-semibold text-slate-800">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  handleDrillDownMonth(mRow.month_no, targetRankTab)
-                                }}
-                                className="font-bold text-slate-800 hover:text-blue-700 hover:underline cursor-pointer text-left"
-                                title={targetRankDesc}
-                              >
-                                {mRow.month_name}
-                              </button>
-                            </TableCell>
-                            <TableCell className="text-right text-blue-700">
-                              {mRow.cur_qty1 ? Number(mRow.cur_qty1).toLocaleString() : "0"}
-                            </TableCell>
-                            <TableCell className="text-right">
-                              {mRow.cur_qty2 ? Number(mRow.cur_qty2).toLocaleString() : "0"}
-                            </TableCell>
-                            <TableCell className="text-right font-bold text-rose-700">
-                              {formatCurrency(mRow.cur_cost || 0)}
-                            </TableCell>
-                            <TableCell className="text-right">
-                              {mRow.last_qty1 ? Number(mRow.last_qty1).toLocaleString() : "0"}
-                            </TableCell>
-                            <TableCell className="text-right">
-                              {mRow.last_qty2 ? Number(mRow.last_qty2).toLocaleString() : "0"}
-                            </TableCell>
-                            <TableCell className="text-right">
-                              {formatCurrency(mRow.last_cost || 0)}
-                            </TableCell>
-                          </TableRow>
-                        )
-                      })}
-                    </TableBody>
-                    <TableFooter className="sticky bottom-0 z-20 bg-slate-100 border-t-2 border-slate-300 font-mono font-bold text-xs shadow-md">
-                      <TableRow className="divide-x divide-slate-200">
-                        <TableCell colSpan={2} className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 shadow-xs text-right pr-4 font-sans text-slate-800 dark:text-slate-200">
-                          รวม (Total):
-                        </TableCell>
-                        <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 shadow-xs text-right text-blue-700 dark:text-blue-400">
-                          {Number(summaryMeta.tot_cur_qty1 || 0).toLocaleString()}
-                        </TableCell>
-                        <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 shadow-xs text-right">
-                          {Number(summaryMeta.tot_cur_qty2 || 0).toLocaleString()}
-                        </TableCell>
-                        <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 shadow-xs text-right text-rose-700 dark:text-rose-400">
-                          {formatCurrency(summaryMeta.tot_cur_cost || 0)}
-                        </TableCell>
-                        <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 shadow-xs text-right">
-                          {Number(summaryMeta.tot_last_qty1 || 0).toLocaleString()}
-                        </TableCell>
-                        <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 shadow-xs text-right">
-                          {Number(summaryMeta.tot_last_qty2 || 0).toLocaleString()}
-                        </TableCell>
-                        <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 shadow-xs text-right">
-                          {formatCurrency(summaryMeta.tot_last_cost || 0)}
-                        </TableCell>
-                      </TableRow>
-                    </TableFooter>
-                  </Table>
+                  <Paq110SummaryTable
+                    activeTab={activeTab}
+                    items={items}
+                    summaryMeta={summaryMeta}
+                    onDrillDownMonth={handleDrillDownMonth}
+                  />
                 )}
 
                 {/* ═════════════════ F10, F11, F13: Top Ranking By Vendor / Product / Engine (SFL10 / SFL11 / SFL13) ═════════════════ */}
