@@ -173,15 +173,15 @@ export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
               <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 sticky top-0 z-10">
                 <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold border-b border-slate-200 dark:border-slate-700">
                   <TableHead rowSpan={2} className="w-8 h-auto text-center align-middle px-0.5 py-1 text-[11px]">ลำดับ</TableHead>
-                  <TableHead rowSpan={2} className="w-24 h-auto text-center align-middle px-1 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">รหัสสินค้า</TableHead>
+                  <TableHead rowSpan={2} className="w-22 h-auto text-center align-middle px-1 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">รหัสสินค้า</TableHead>
                   <TableHead rowSpan={2} className="min-w-[140px] h-auto text-left align-middle px-1.5 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">ชื่อสินค้า / รายละเอียด</TableHead>
                   <TableHead rowSpan={2} className="w-16 h-auto text-center align-middle px-1 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">รหัสสี</TableHead>
-                  <TableHead rowSpan={2} className="w-36 h-auto text-center align-middle px-1 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">คัสซี / เลขตัวถัง</TableHead>
+                  <TableHead rowSpan={2} className="w-32 h-auto text-center align-middle px-1 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">คัสซี / เลขตัวถัง</TableHead>
                   <TableHead rowSpan={2} className="w-24 h-auto text-center align-middle px-1 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">เลขเครื่อง</TableHead>
                   <TableHead colSpan={2} className="h-auto text-center px-0.5 py-0.5 text-[11px] border-l border-slate-200 dark:border-slate-700">ปริมาณ</TableHead>
                   <TableHead colSpan={2} className="h-auto text-center px-0.5 py-0.5 text-[11px] border-l border-slate-200 dark:border-slate-700">ราคา/หน่วย</TableHead>
                   <TableHead rowSpan={2} className="w-14 h-auto text-right align-middle px-0.5 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">ส่วนลด (%)</TableHead>
-                  <TableHead rowSpan={2} className="w-28 h-auto text-right align-middle px-1.5 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">จำนวนเงิน</TableHead>
+                  <TableHead rowSpan={2} className="w-32 min-w-[118px] h-auto text-right align-middle px-1.5 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">จำนวนเงิน</TableHead>
                   <TableHead rowSpan={2} className="w-24 h-auto text-left align-middle px-1 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">ใบกำกับเดิม</TableHead>
                   <TableHead rowSpan={2} className="w-20 h-auto text-center align-middle px-1 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">สถานะ</TableHead>
                   {!isReadOnly && <TableHead rowSpan={2} className="w-8 h-auto text-center align-middle px-0.5 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">ลบ</TableHead>}
@@ -189,7 +189,7 @@ export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
                 <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold">
                   <TableHead className="w-14 h-auto text-center px-0.5 py-0.5 text-[11px] border-l border-slate-200 dark:border-slate-700">#1</TableHead>
                   <TableHead className="w-12 h-auto text-center px-0.5 py-0.5 text-[11px] border-l border-slate-200 dark:border-slate-700">#2</TableHead>
-                  <TableHead className="w-28 h-auto text-center px-1 py-0.5 text-[11px] border-l border-slate-200 dark:border-slate-700">#1</TableHead>
+                  <TableHead className="w-32 min-w-[118px] h-auto text-center px-1 py-0.5 text-[11px] border-l border-slate-200 dark:border-slate-700">#1</TableHead>
                   <TableHead className="w-16 h-auto text-center px-0.5 py-0.5 text-[11px] border-l border-slate-200 dark:border-slate-700">#2</TableHead>
                 </TableRow>
               </TableHeader>
@@ -450,21 +450,18 @@ export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
                   {vatFlag !== "N" ? `ภาษีมูลค่าเพิ่ม (${vatRate}%)` : "ภาษีมูลค่าเพิ่ม (0%)"}
                 </span>
                 {!isReadOnly && vatFlag === "Y" && onVatOverrideChange ? (
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
+                  <AS400AmountInput
                     value={vatOverride !== null && vatOverride !== undefined ? vatOverride : vatAmount}
-                    onChange={(e) => {
-                      const v = e.target.value.trim()
-                      if (v === "") onVatOverrideChange(null)
-                      else {
-                        const n = Number(v)
-                        if (!Number.isNaN(n) && n >= 0) onVatOverrideChange(n)
+                    onChange={(val) => {
+                      const clean = Math.max(0, val)
+                      if (vatOverride !== null && vatOverride !== undefined) {
+                        onVatOverrideChange(clean)
+                      } else if (Math.abs(clean - vatAmount) > 0.0001) {
+                        onVatOverrideChange(clean)
                       }
                     }}
                     title="ปรับยอดภาษีมูลค่าเพิ่มได้โดยตรงกรณีมีเศษปัดสตางค์"
-                    className="w-24 text-right font-mono font-bold text-xs text-slate-900 dark:text-slate-100 bg-transparent border-b border-dashed border-slate-300 focus:border-blue-500 focus:outline-none"
+                    className="h-5 w-28 px-1 py-0 text-right font-mono font-bold text-xs text-slate-900 dark:text-slate-100 bg-transparent border-0 border-b border-dashed border-slate-300 rounded-none focus-visible:ring-0 focus-visible:border-blue-500"
                   />
                 ) : (
                   <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{formatCurrency(vatAmount)}</span>

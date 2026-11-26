@@ -206,15 +206,7 @@ export default function Arm150CreditDebitNotePage() {
     }
     if (vatOverride !== null && !Number.isNaN(vatOverride) && vatOverride >= 0) {
       const va = Math.round(vatOverride * 100) / 100
-      if (vatCalcType === "I") {
-        return { beforeVat: Math.round((wa03 - va) * 100) / 100, vatAmount: va, totalAmount: wa03 }
-      }
       return { beforeVat: wa03, vatAmount: va, totalAmount: Math.round((wa03 + va) * 100) / 100 }
-    }
-    if (vatCalcType === "I") {
-      const bv = Math.round((wa03 / (1 + vatRate / 100)) * 100) / 100
-      const va = Math.round((wa03 - bv) * 100) / 100
-      return { beforeVat: bv, vatAmount: va, totalAmount: wa03 }
     }
     const rawVatCents = (Math.round(wa03 * 100) * vatRate) / 100
     let va = Math.round(rawVatCents) / 100
@@ -226,7 +218,7 @@ export default function Arm150CreditDebitNotePage() {
       }
     }
     return { beforeVat: wa03, vatAmount: va, totalAmount: Math.round((wa03 + va) * 100) / 100 }
-  }, [items, vatFlag, vatRate, vatCalcType, vatOverride])
+  }, [items, vatFlag, vatRate, vatOverride])
 
   const allocatedAmount = useMemo(
     () =>
@@ -463,6 +455,7 @@ export default function Arm150CreditDebitNotePage() {
     setVatFlag("Y")
     setVatRate(defaultVatRate)
     setVatCalcType("E")
+    setVatOverride(null)
     setOriginalInvoiceTotal(0)
     setReason1("")
     setReason2("")
@@ -527,6 +520,7 @@ export default function Arm150CreditDebitNotePage() {
         setVatFlag(d.vat_flag)
         setVatRate(d.vat_rate)
         setVatCalcType(d.vat_calc_type)
+        setVatOverride(null)
         setOriginalInvoiceTotal(d.original_invoice_total)
         setReason1(d.reason_1)
         setReason2(d.reason_2)
@@ -690,11 +684,9 @@ export default function Arm150CreditDebitNotePage() {
             next.unit_major = hit.unit_major
             next.unit_minor = hit.unit_minor
             next.pack_size = hit.pack_size || 1
-            const pickMajor = vatCalcType === "I" ? (hit.unit_price_major_inc_vat ?? hit.unit_price_major) : hit.unit_price_major
-            const pickMinor = vatCalcType === "I" ? (hit.unit_price_minor_inc_vat ?? hit.unit_price_minor) : hit.unit_price_minor
-            if (next.unit_price_major === 0 && pickMajor > 0) {
-              next.unit_price_major = pickMajor
-              next.unit_price_minor = pickMinor
+            if (next.unit_price_major === 0 && hit.unit_price_major > 0) {
+              next.unit_price_major = hit.unit_price_major
+              next.unit_price_minor = hit.unit_price_minor
             }
             if (!next.color_code && hit.default_color) next.color_code = hit.default_color
           }
@@ -755,16 +747,14 @@ export default function Arm150CreditDebitNotePage() {
   }
 
   const handleSelectProduct = (p: ProductLookupItem) => {
-    const pickMajor = vatCalcType === "I" ? (p.unit_price_major_inc_vat ?? p.unit_price_major) : p.unit_price_major
-    const pickMinor = vatCalcType === "I" ? (p.unit_price_minor_inc_vat ?? p.unit_price_minor) : p.unit_price_minor
     handleUpdateLine(lookupLineIdx, {
       product_code: p.product_code,
       description: p.name.slice(0, 40),
       unit_major: p.unit_major,
       unit_minor: p.unit_minor,
       pack_size: p.pack_size || 1,
-      unit_price_major: pickMajor,
-      unit_price_minor: pickMinor,
+      unit_price_major: p.unit_price_major,
+      unit_price_minor: p.unit_price_minor,
       color_code: p.default_color || items[lookupLineIdx]?.color_code || "",
     })
   }
@@ -803,7 +793,12 @@ export default function Arm150CreditDebitNotePage() {
         setCustomerName(inv.customer_name)
       }
     }
-    setOriginalInvoiceTotal(inv.invoice_amount)
+    setVatOverride(null)
+    const estPreVat =
+      vatFlag === "Y" && vatRate > 0
+        ? Math.round((inv.invoice_amount / (1 + vatRate / 100)) * 100) / 100
+        : inv.invoice_amount
+    setOriginalInvoiceTotal(estPreVat)
     if (inv.chassis_no) setChassisNo(inv.chassis_no)
     try {
       const qs = new URLSearchParams({
@@ -815,6 +810,7 @@ export default function Arm150CreditDebitNotePage() {
       const res = await fetch(`${API_PREFIX}/lookups/invoice-items?${qs.toString()}`)
       if (res.ok) {
         const d = await res.json()
+        let refPreVatTotal = estPreVat
         if (d.header) {
           if (d.header.department_code) setDepartmentCode(d.header.department_code)
           if (d.header.salesman_code) {
@@ -829,6 +825,11 @@ export default function Arm150CreditDebitNotePage() {
           if (d.header.vat_flag) setVatFlag(d.header.vat_flag)
           if (typeof d.header.vat_rate === "number") setVatRate(d.header.vat_rate)
           if (d.header.vat_calc_type) setVatCalcType(d.header.vat_calc_type)
+          if (d.header.vat_flag === "Y" && Number(d.header.vat_rate) > 0) {
+            refPreVatTotal = Math.round((inv.invoice_amount / (1 + Number(d.header.vat_rate) / 100)) * 100) / 100
+          } else if (d.header.vat_flag === "N") {
+            refPreVatTotal = inv.invoice_amount
+          }
         }
         if (Array.isArray(d.items) && d.items.length > 0) {
           const hdrChassis = d.header?.chassis_no || inv.chassis_no || ""
@@ -845,7 +846,7 @@ export default function Arm150CreditDebitNotePage() {
           setItems((prev) =>
             prev.map((ln, idx) =>
               idx === 0
-                ? { ...ln, ref_invoice_no: inv.invoice_no, ref_invoice_date: inv.invoice_date, ref_invoice_amount: inv.invoice_amount }
+                ? { ...ln, ref_invoice_no: inv.invoice_no, ref_invoice_date: inv.invoice_date, ref_invoice_amount: refPreVatTotal }
                 : ln
             )
           )

@@ -1051,21 +1051,30 @@ def get_arm150_reference_invoice_items(
             "line_department": r["dep"],
             "lot_no": int(r["lot_no"] or 0),
         })
-    if hdr and hdr.get("vat_calc_type") != "I" and vam_sum > 0 and before_vat_sum > 0:
-        am1_amt = float(
-            db.execute(
-                text("""
-                    SELECT COALESCE("AMTAM1", 0) FROM iszdta."BIKAM1"
-                    WHERE TRIM("CMPAM1") = :cmp AND TRIM("DCDAM1") = :dcd
-                      AND (TRIM("DNOAM1") = :raw OR REGEXP_REPLACE(TRIM("DNOAM1"), '^0+', '') = :dno_s)
-                    LIMIT 1
-                """),
-                {"cmp": cmp, "dcd": dcd, "raw": raw_no, "dno_s": str(dno_int)},
-            ).scalar()
-            or 0
-        )
-        if am1_amt > 0 and abs(before_vat_sum - am1_amt) < 0.05:
-            hdr["vat_calc_type"] = "I"
+    if hdr and hdr.get("vat_flag") == "Y" and float(hdr.get("vat_rate") or 0) > 0:
+        is_inc = hdr.get("vat_calc_type") == "I"
+        target_bv: Optional[float] = None
+        if vam_sum > 0 and before_vat_sum > 0:
+            am1_amt = float(
+                db.execute(
+                    text("""
+                        SELECT COALESCE("AMTAM1", 0) FROM iszdta."BIKAM1"
+                        WHERE TRIM("CMPAM1") = :cmp AND TRIM("DCDAM1") = :dcd
+                          AND (TRIM("DNOAM1") = :raw OR REGEXP_REPLACE(TRIM("DNOAM1"), '^0+', '') = :dno_s)
+                        LIMIT 1
+                    """),
+                    {"cmp": cmp, "dcd": dcd, "raw": raw_no, "dno_s": str(dno_int)},
+                ).scalar()
+                or 0
+            )
+            if am1_amt > 0 and abs(before_vat_sum - am1_amt) < 0.05:
+                hdr["vat_calc_type"] = "I"
+                is_inc = True
+                target_bv = _r2(am1_amt - vam_sum)
+        if is_inc and before_vat_sum > 0:
+            if target_bv is None:
+                target_bv = _r2(before_vat_sum / (1.0 + float(hdr["vat_rate"]) / 100.0))
+            before_vat_sum = _strip_vat_from_arm150_items(items, float(hdr["vat_rate"]), target_before_vat=target_bv)
     return {
         "invoice_doc_code": dcd,
         "invoice_no": raw_no,
@@ -1139,6 +1148,37 @@ def _check_arm150_lock_state(
     return True, ""
 
 
+def _strip_vat_from_arm150_items(
+    items: List[Dict[str, Any]],
+    vat_rate: float,
+    target_before_vat: Optional[float] = None,
+    doc_sts: str = "A",
+) -> float:
+    div = 1.0 + (vat_rate / 100.0)
+    if div <= 1.0:
+        return _r2(sum(float(it.get("amount") or 0) for it in items if it.get("status") != "I" or doc_sts == "I"))
+    active_indices: List[int] = []
+    new_sum = 0.0
+    for i, it in enumerate(items):
+        it["unit_price_major"] = _r2(float(it.get("unit_price_major") or 0) / div)
+        it["unit_price_minor"] = _r3(float(it.get("unit_price_minor") or 0) / div)
+        it["amount"] = _r2(float(it.get("amount") or 0) / div)
+        if float(it.get("ref_invoice_amount") or 0) > 0:
+            it["ref_invoice_amount"] = _r2(float(it["ref_invoice_amount"]) / div)
+        if it.get("status") != "I" or doc_sts == "I":
+            active_indices.append(i)
+            new_sum = _r2(new_sum + it["amount"])
+    if target_before_vat is not None and active_indices:
+        diff = _r2(target_before_vat - new_sum)
+        if abs(diff) > 0 and abs(diff) <= 0.05:
+            last = items[active_indices[-1]]
+            last["amount"] = _r2(last["amount"] + diff)
+            if float(last.get("qty_major") or 0) == 1.0 and float(last.get("qty_minor") or 0) == 0.0 and float(last.get("discount_pct") or 0) == 0.0:
+                last["unit_price_major"] = last["amount"]
+            new_sum = _r2(new_sum + diff)
+    return new_sum
+
+
 def _compute_vat_and_totals(
     raw_lines_sum: float,
     vat_flag: str,
@@ -1151,13 +1191,7 @@ def _compute_vat_and_totals(
         return wa03, 0.0, wa03
     if vat_override is not None and float(vat_override) >= 0:
         va = _r2(vat_override)
-        if (vat_calc_type or "E").strip().upper() == "I":
-            return _r2(wa03 - va), va, wa03
         return wa03, va, _r2(wa03 + va)
-    if (vat_calc_type or "E").strip().upper() == "I":
-        before_vat = _r2(wa03 / (1.0 + (vat_rate / 100.0)))
-        vat_amt = _r2(wa03 - before_vat)
-        return before_vat, vat_amt, wa03
     d_base = Decimal(str(wa03))
     d_rate = Decimal(str(vat_rate))
     raw_vat = (d_base * d_rate) / Decimal("100")
@@ -1235,11 +1269,16 @@ def list_arm150_documents(
                      THEN COALESCE(it."AT1IT1", s."SQ1ST3" * s."UP1ST3") + COALESCE(it."AT2IT1", s."SQ2ST3" * s."UP2ST3")
                      ELSE 0 END
                    ) AS raw_sum,
+                   MAX(ABS(COALESCE(sv."AT1SV1", 0))) AS sv_base,
+                   MAX(ABS(COALESCE(sv."VAMSV1", 0))) AS sv_vat,
                    MAX(TRIM(COALESCE(cm."TNMCM1", ''))) AS cust_name
             FROM iszdta."BIKST3" s
             LEFT JOIN iszdta."BIKIT1" it
               ON TRIM(it."CMPIT1") = TRIM(s."CMPST3") AND TRIM(it."BRNIT1") = TRIM(s."BRNST3")
              AND TRIM(it."DCDIT1") = TRIM(s."DCDST3") AND it."DNOIT1" = s."DNOST3" AND it."SEQIT1" = s."SEQST3"
+            LEFT JOIN iszdta."BIKSV1" sv
+              ON TRIM(sv."CMPSV1") = TRIM(s."CMPST3") AND TRIM(sv."BRNSV1") = TRIM(s."BRNST3")
+             AND sv."YARSV1" = s."YARST3" AND TRIM(sv."RNOSV1") = '417/' || LPAD(CAST(s."DNOST3" AS TEXT), 6, '0')
             LEFT JOIN iszdta."BIKCM1" cm ON TRIM(cm."CNOCM1") = TRIM(s."CNOST3")
             WHERE TRIM(s."CMPST3") = :cmp
               AND (:brn = '' OR TRIM(s."BRNST3") = :brn)
@@ -1281,9 +1320,16 @@ def list_arm150_documents(
         if status_filter == "I" and sts != "I":
             continue
         vte = "I" if r["vte"] == "I" else "E"
-        before_vat, vat_amt, total_amt = _compute_vat_and_totals(
-            float(r["raw_sum"] or 0), r["vat_flag"], float(r["vat_rate"] or 0), vte
-        )
+        raw_sum = float(r["raw_sum"] or 0)
+        sv_base = _r2(r["sv_base"] or 0)
+        sv_vat = _r2(r["sv_vat"] or 0)
+        sv_total = _r2(sv_base + sv_vat)
+        vf = r["vat_flag"]
+        vr = float(r["vat_rate"] or 0)
+        if sv_base > 0 and ((abs(raw_sum - sv_base) < 0.05) or (vte == "I" and vf == "Y" and vr > 0 and sv_vat > 0 and abs(raw_sum - sv_total) < 0.05)):
+            before_vat, vat_amt, total_amt = sv_base, sv_vat, sv_total
+        else:
+            before_vat, vat_amt, total_amt = _compute_vat_and_totals(raw_sum, vf, vr, "E")
         cust_nm = r["cust_name"]
         if not cust_nm and r["cno"]:
             prof = _resolve_party_profile(db, r["cmp"], "1" if r["cno"].startswith("1") and len(r["cno"]) == 7 else "2", r["cno"], strict=False)
@@ -1484,7 +1530,37 @@ def get_arm150_document_detail(
     vat_flag = (first["VATST3"] or "Y").strip() or "Y"
     vat_rate = float(first["VPCST3"] or 0)
     vte = "I" if (first["VTEST3"] or "").strip() == "I" else "E"
-    before_vat, vat_amt, total_amt = _compute_vat_and_totals(raw_sum, vat_flag, vat_rate, vte)
+    sv1_pre = db.execute(
+        text("""
+            SELECT COALESCE("AT1SV1", 0) AS base_amt, COALESCE("VAMSV1", 0) AS vat_amt
+            FROM iszdta."BIKSV1"
+            WHERE TRIM("CMPSV1") = :cmp AND TRIM("BRNSV1") = :brn
+              AND "YARSV1" = :yar AND TRIM("RNOSV1") = :rno
+            LIMIT 1
+        """),
+        {"cmp": cmp_val, "brn": brn_val, "yar": yar_val, "rno": f"417/{dno:06d}"},
+    ).mappings().first()
+    sv_base = _r2(abs(float(sv1_pre["base_amt"] or 0))) if sv1_pre else 0.0
+    sv_vat = _r2(abs(float(sv1_pre["vat_amt"] or 0))) if sv1_pre else 0.0
+    vam_sum = _r2(sum(float(r["VAMST3"] or 0) for r in st3_rows if (r["STSST3"] or "A").strip() != "I" or doc_sts == "I"))
+    is_legacy_inc = False
+    target_bv: Optional[float] = None
+    if vte == "I" and vat_flag == "Y" and vat_rate > 0:
+        if sv_base > 0 and sv_vat > 0 and abs(raw_sum - _r2(sv_base + sv_vat)) < 0.05 and abs(raw_sum - sv_base) > 0.05:
+            is_legacy_inc = True
+            target_bv = sv_base
+        elif sv_base == 0 and vam_sum > 0:
+            exp_inc_vat = _r2(raw_sum - _r2(raw_sum / (1.0 + vat_rate / 100.0)))
+            exp_pre_vat = _r2(raw_sum * vat_rate / 100.0)
+            if abs(vam_sum - exp_inc_vat) < abs(vam_sum - exp_pre_vat) and abs(vam_sum - exp_inc_vat) < 0.05:
+                is_legacy_inc = True
+                target_bv = _r2(raw_sum - vam_sum)
+    if is_legacy_inc:
+        raw_sum = _strip_vat_from_arm150_items(items, vat_rate, target_before_vat=target_bv, doc_sts=doc_sts)
+    if sv_base > 0 and abs(raw_sum - sv_base) < 0.05:
+        before_vat, vat_amt, total_amt = sv_base, sv_vat, _r2(sv_base + sv_vat)
+    else:
+        before_vat, vat_amt, total_amt = _compute_vat_and_totals(raw_sum, vat_flag, vat_rate, vte)
     can_edit, lock_reason = _check_arm150_lock_state(db, cmp_val, brn_val, yar_val, dcd_val, dno, idt_ymd, doc_sts)
     return _enrich_arm150_detail_relations(
         db, cmp_val, brn_val, yar_val, dcd_val, dno, idt_ymd, gl_period, doc_sts,
@@ -1560,6 +1636,7 @@ def _enrich_arm150_detail_relations(
 
     settlements: List[Dict[str, Any]] = []
     alloc_sum = 0.0
+    am1_fallback_sum = 0.0
     for rr in rt2_rows:
         amt = _r2(rr["alloc_amt"])
         if rr["sts"] != "I" or doc_sts == "I":
@@ -1583,7 +1660,12 @@ def _enrich_arm150_detail_relations(
             "narration": rr["nar"],
         })
         if orig_inv_sum <= 0 and float(rr["inv_amt"] or 0) > 0:
-            orig_inv_sum = _r2(orig_inv_sum + float(rr["inv_amt"] or 0))
+            am1_fallback_sum = _r2(am1_fallback_sum + float(rr["inv_amt"] or 0))
+    if orig_inv_sum <= 0 and am1_fallback_sum > 0:
+        if vat_flag == "Y" and vat_rate > 0:
+            orig_inv_sum = _r2(am1_fallback_sum / (1.0 + vat_rate / 100.0))
+        else:
+            orig_inv_sum = _r2(am1_fallback_sum)
 
     sv1 = db.execute(
         text("""
