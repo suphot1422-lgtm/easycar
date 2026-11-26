@@ -217,23 +217,44 @@ export function Arm140DetailTabs(p: Arm140DetailTabsProps) {
       {p.activeTab === "ITEMS" && (
         <div className="w-full">
           <Table containerClassName="overflow-x-hidden" className="w-full table-fixed text-xs">
-            <TableHeader>
-              <TableRow className="bg-slate-100/80 dark:bg-slate-800/80 h-8">
-                <TableHead className="w-[26px] px-0.5 text-center font-bold">#</TableHead>
-                <TableHead className="w-[46px] px-0.5 text-center font-bold">ประเภท</TableHead>
-                <TableHead className="w-[90px] px-1 font-bold">รหัสสินค้า *</TableHead>
-                <TableHead className="px-1 font-bold">ชื่อรายการ / คำอธิบาย</TableHead>
-                <TableHead className="w-[54px] px-0.5 font-bold">รหัสสี</TableHead>
-                <TableHead className="w-[116px] px-1 font-bold">คัสซี / เลขตัวถัง</TableHead>
-                <TableHead className="w-[82px] px-1 font-bold">เลขเครื่อง</TableHead>
-                <TableHead className="w-[54px] px-0.5 text-center font-bold">คลัง</TableHead>
-                <TableHead className="w-[56px] px-0.5 text-right font-bold leading-tight">จำนวนส่ง #1</TableHead>
-                <TableHead className="w-[56px] px-0.5 text-right font-bold leading-tight">จำนวนส่ง #2</TableHead>
-                <TableHead className="w-[76px] px-0.5 text-right font-bold leading-tight">ราคา/หน่วย #1</TableHead>
-                <TableHead className="w-[68px] px-0.5 text-right font-bold leading-tight">ราคา/หน่วย #2</TableHead>
-                <TableHead className="w-[46px] px-0.5 text-right font-bold">ส่วนลด%</TableHead>
-                <TableHead className="w-[92px] px-1 text-right font-bold">จำนวนเงิน</TableHead>
-                {!p.isReadOnly && <TableHead className="w-[34px] px-0.5 text-center font-bold">ลบ</TableHead>}
+            <colgroup>
+              <col className="w-[26px]" />
+              <col className="w-[46px]" />
+              <col className="w-[90px]" />
+              <col className="w-auto" />
+              <col className="w-[54px]" />
+              <col className="w-[116px]" />
+              <col className="w-[82px]" />
+              <col className="w-[54px]" />
+              <col className="w-[56px]" />
+              <col className="w-[56px]" />
+              <col className="w-[76px]" />
+              <col className="w-[68px]" />
+              <col className="w-[46px]" />
+              <col className="w-[92px]" />
+              {!p.isReadOnly && <col className="w-[34px]" />}
+            </colgroup>
+            <TableHeader className="bg-slate-100/80 dark:bg-slate-800/80 border-b border-slate-300 dark:border-slate-700">
+              <TableRow className="border-b border-slate-200 dark:border-slate-700 text-[11px]">
+                <TableHead rowSpan={2} className="h-auto py-1 px-0.5 text-center align-middle font-bold">#</TableHead>
+                <TableHead rowSpan={2} className="h-auto py-1 px-0.5 text-center align-middle font-bold border-l border-slate-200 dark:border-slate-700">ประเภท</TableHead>
+                <TableHead rowSpan={2} className="h-auto py-1 px-1 align-middle font-bold border-l border-slate-200 dark:border-slate-700">รหัสสินค้า *</TableHead>
+                <TableHead rowSpan={2} className="h-auto py-1 px-1 align-middle font-bold border-l border-slate-200 dark:border-slate-700">ชื่อรายการ / คำอธิบาย</TableHead>
+                <TableHead rowSpan={2} className="h-auto py-1 px-0.5 align-middle font-bold border-l border-slate-200 dark:border-slate-700">รหัสสี</TableHead>
+                <TableHead rowSpan={2} className="h-auto py-1 px-1 align-middle font-bold border-l border-slate-200 dark:border-slate-700">คัสซี / เลขตัวถัง</TableHead>
+                <TableHead rowSpan={2} className="h-auto py-1 px-1 align-middle font-bold border-l border-slate-200 dark:border-slate-700">เลขเครื่อง</TableHead>
+                <TableHead rowSpan={2} className="h-auto py-1 px-0.5 text-center align-middle font-bold border-l border-slate-200 dark:border-slate-700">คลัง</TableHead>
+                <TableHead colSpan={2} className="h-auto py-0.5 px-0.5 text-center font-bold border-l border-slate-200 dark:border-slate-700">ปริมาณ</TableHead>
+                <TableHead colSpan={2} className="h-auto py-0.5 px-0.5 text-center font-bold border-l border-slate-200 dark:border-slate-700">ราคา/หน่วย</TableHead>
+                <TableHead rowSpan={2} className="h-auto py-1 px-0.5 text-right align-middle font-bold border-l border-slate-200 dark:border-slate-700">ส่วนลด%</TableHead>
+                <TableHead rowSpan={2} className="h-auto py-1 px-1 text-right align-middle font-bold border-l border-slate-200 dark:border-slate-700">จำนวนเงิน</TableHead>
+                {!p.isReadOnly && <TableHead rowSpan={2} className="h-auto py-1 px-0.5 text-center align-middle font-bold border-l border-slate-200 dark:border-slate-700">ลบ</TableHead>}
+              </TableRow>
+              <TableRow className="text-[11px]">
+                <TableHead className="h-auto py-0.5 px-0.5 text-center font-bold border-l border-slate-200 dark:border-slate-700">#1</TableHead>
+                <TableHead className="h-auto py-0.5 px-0.5 text-center font-bold border-l border-slate-200 dark:border-slate-700">#2</TableHead>
+                <TableHead className="h-auto py-0.5 px-0.5 text-center font-bold border-l border-slate-200 dark:border-slate-700">#1</TableHead>
+                <TableHead className="h-auto py-0.5 px-0.5 text-center font-bold border-l border-slate-200 dark:border-slate-700">#2</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

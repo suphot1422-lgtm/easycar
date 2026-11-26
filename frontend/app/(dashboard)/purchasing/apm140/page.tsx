@@ -2322,21 +2322,25 @@ export default function APM140Page() {
                   <div className="flex-1 min-h-0 overflow-auto">
                     <Table className="w-full">
                       <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 sticky top-0 z-10">
-                        <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold divide-x divide-slate-200 dark:divide-slate-700">
-                          <TableHead className="w-10 text-center px-1 py-1.5">ลำดับ</TableHead>
-                          <TableHead className="w-24 text-center px-1 py-1.5">รหัสสินค้า</TableHead>
-                          <TableHead className="min-w-[140px] text-left px-1.5 py-1.5">ชื่อสินค้า</TableHead>
-                          <TableHead className="w-14 text-center px-1 py-1.5">รหัสสี</TableHead>
-                          <TableHead className="w-36 text-center px-1 py-1.5">คัสซี / เลขตัวถัง</TableHead>
-                          <TableHead className="w-24 text-center px-1 py-1.5">เลขเครื่อง</TableHead>
-                          <TableHead className="w-16 text-right px-1 py-1.5">จำนวน (#1)</TableHead>
-                          <TableHead className="w-14 text-right px-1 py-1.5">จำนวน (#2)</TableHead>
-                          <TableHead className="w-28 text-right px-1 py-1.5">ราคา/หน่วย (#1)</TableHead>
-                          <TableHead className="w-16 text-right px-1 py-1.5">ราคา (#2)</TableHead>
-                          <TableHead className="w-28 text-right px-1.5 py-1.5">จำนวนเงิน (บาท)</TableHead>
-                          <TableHead className="w-32 text-left px-1.5 py-1.5">คำอธิบายรายการ</TableHead>
-                          <TableHead className="w-18 text-center px-1 py-1.5">สถานะ</TableHead>
-                          {canEditFields && <TableHead className="w-8 text-center px-0.5 py-1.5">ลบ</TableHead>}
+                        <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold border-b border-slate-200 dark:border-slate-700">
+                          <TableHead rowSpan={2} className="w-10 h-auto text-center align-middle px-1 py-1">ลำดับ</TableHead>
+                          <TableHead rowSpan={2} className="w-24 h-auto text-center align-middle px-1 py-1 border-l border-slate-200 dark:border-slate-700">รหัสสินค้า</TableHead>
+                          <TableHead rowSpan={2} className="min-w-[140px] h-auto text-left align-middle px-1.5 py-1 border-l border-slate-200 dark:border-slate-700">ชื่อสินค้า</TableHead>
+                          <TableHead rowSpan={2} className="w-14 h-auto text-center align-middle px-1 py-1 border-l border-slate-200 dark:border-slate-700">รหัสสี</TableHead>
+                          <TableHead rowSpan={2} className="w-36 h-auto text-center align-middle px-1 py-1 border-l border-slate-200 dark:border-slate-700">คัสซี / เลขตัวถัง</TableHead>
+                          <TableHead rowSpan={2} className="w-24 h-auto text-center align-middle px-1 py-1 border-l border-slate-200 dark:border-slate-700">เลขเครื่อง</TableHead>
+                          <TableHead colSpan={2} className="h-auto text-center px-1 py-0.5 border-l border-slate-200 dark:border-slate-700">ปริมาณ</TableHead>
+                          <TableHead colSpan={2} className="h-auto text-center px-1 py-0.5 border-l border-slate-200 dark:border-slate-700">ราคา/หน่วย</TableHead>
+                          <TableHead rowSpan={2} className="w-28 h-auto text-right align-middle px-1.5 py-1 border-l border-slate-200 dark:border-slate-700">จำนวนเงิน</TableHead>
+                          <TableHead rowSpan={2} className="w-32 h-auto text-left align-middle px-1.5 py-1 border-l border-slate-200 dark:border-slate-700">คำอธิบายรายการ</TableHead>
+                          <TableHead rowSpan={2} className="w-18 h-auto text-center align-middle px-1 py-1 border-l border-slate-200 dark:border-slate-700">สถานะ</TableHead>
+                          {canEditFields && <TableHead rowSpan={2} className="w-8 h-auto text-center align-middle px-0.5 py-1 border-l border-slate-200 dark:border-slate-700">ลบ</TableHead>}
+                        </TableRow>
+                        <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold">
+                          <TableHead className="w-16 h-auto text-center px-1 py-0.5 border-l border-slate-200 dark:border-slate-700">#1</TableHead>
+                          <TableHead className="w-14 h-auto text-center px-1 py-0.5 border-l border-slate-200 dark:border-slate-700">#2</TableHead>
+                          <TableHead className="w-28 h-auto text-center px-1 py-0.5 border-l border-slate-200 dark:border-slate-700">#1</TableHead>
+                          <TableHead className="w-16 h-auto text-center px-1 py-0.5 border-l border-slate-200 dark:border-slate-700">#2</TableHead>
                         </TableRow>
                       </TableHeader>
 

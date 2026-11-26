@@ -1308,20 +1308,24 @@ export default function APM120Page() {
             <div className="overflow-x-auto">
               <Table className="w-full">
                 <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
-                  <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
-                    <TableHead className="w-8 text-center px-0.5 py-1.5 text-[11px]">ลำดับ</TableHead>
-                    <TableHead className="w-20 text-center px-1 py-1.5 text-[11px]">รหัสสินค้า</TableHead>
-                    <TableHead className="w-28 text-left px-1.5 py-1.5 text-[11px]">ชื่อสินค้า</TableHead>
-                    <TableHead className="w-12 text-center px-0.5 py-1.5 text-[11px]">รหัสสี</TableHead>
-                    <TableHead className="w-40 text-center px-1 py-1.5 text-[11px]">คัสซี / เลขตัวถัง</TableHead>
-                    <TableHead className="w-24 text-center px-1 py-1.5 text-[11px]">เลขเครื่อง</TableHead>
-                    <TableHead className="w-14 text-right px-0.5 py-1.5 text-[11px]">จำนวน (#1)</TableHead>
-                    <TableHead className="w-12 text-right px-0.5 py-1.5 text-[11px]">จำนวน (#2)</TableHead>
-                    <TableHead className="w-24 text-right px-1 py-1.5 text-[11px]">ราคา/หน่วย (#1)</TableHead>
-                    <TableHead className="w-14 text-right px-0.5 py-1.5 text-[11px]">ราคา (#2)</TableHead>
-                    <TableHead className="w-24 text-right px-1.5 py-1.5 text-[11px]">จำนวนเงิน (บาท)</TableHead>
-                    <TableHead className="w-28 text-left px-1.5 py-1.5 text-[11px]">คำอธิบายรายการ</TableHead>
-                    <TableHead className="w-20 text-center px-1 py-1.5 text-[11px]">สถานะ</TableHead>
+                  <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider border-b border-slate-200 dark:border-slate-700">
+                    <TableHead rowSpan={2} className="w-8 h-auto text-center align-middle px-0.5 py-1 text-[11px]">ลำดับ</TableHead>
+                    <TableHead rowSpan={2} className="w-20 h-auto text-center align-middle px-1 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">รหัสสินค้า</TableHead>
+                    <TableHead rowSpan={2} className="w-28 h-auto text-left align-middle px-1.5 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">ชื่อสินค้า</TableHead>
+                    <TableHead rowSpan={2} className="w-12 h-auto text-center align-middle px-0.5 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">รหัสสี</TableHead>
+                    <TableHead rowSpan={2} className="w-40 h-auto text-center align-middle px-1 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">คัสซี / เลขตัวถัง</TableHead>
+                    <TableHead rowSpan={2} className="w-24 h-auto text-center align-middle px-1 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">เลขเครื่อง</TableHead>
+                    <TableHead colSpan={2} className="h-auto text-center px-0.5 py-0.5 text-[11px] border-l border-slate-200 dark:border-slate-700">ปริมาณ</TableHead>
+                    <TableHead colSpan={2} className="h-auto text-center px-0.5 py-0.5 text-[11px] border-l border-slate-200 dark:border-slate-700">ราคา/หน่วย</TableHead>
+                    <TableHead rowSpan={2} className="w-24 h-auto text-right align-middle px-1.5 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">จำนวนเงิน</TableHead>
+                    <TableHead rowSpan={2} className="w-28 h-auto text-left align-middle px-1.5 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">คำอธิบายรายการ</TableHead>
+                    <TableHead rowSpan={2} className="w-20 h-auto text-center align-middle px-1 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">สถานะ</TableHead>
+                  </TableRow>
+                  <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold">
+                    <TableHead className="w-14 h-auto text-center px-0.5 py-0.5 text-[11px] border-l border-slate-200 dark:border-slate-700">#1</TableHead>
+                    <TableHead className="w-12 h-auto text-center px-0.5 py-0.5 text-[11px] border-l border-slate-200 dark:border-slate-700">#2</TableHead>
+                    <TableHead className="w-24 h-auto text-center px-1 py-0.5 text-[11px] border-l border-slate-200 dark:border-slate-700">#1</TableHead>
+                    <TableHead className="w-14 h-auto text-center px-0.5 py-0.5 text-[11px] border-l border-slate-200 dark:border-slate-700">#2</TableHead>
                   </TableRow>
                 </TableHeader>
 
@@ -1679,17 +1683,21 @@ export default function APM120Page() {
               <div className="my-1 border border-slate-300 rounded overflow-x-auto">
                 <table className="w-full text-[11px] border-collapse min-w-[760px]">
                   <thead className="bg-slate-100 font-bold border-b border-slate-300 text-slate-800">
+                    <tr className="border-b border-slate-200">
+                      <th rowSpan={2} className="py-1.5 px-2 text-center w-24 border-r border-slate-200">รหัสสินค้า</th>
+                      <th rowSpan={2} className="py-1.5 px-2 text-left border-r border-slate-200">ชื่อสินค้า</th>
+                      <th rowSpan={2} className="py-1.5 px-1 text-center w-14 border-r border-slate-200">รหัสสี</th>
+                      <th rowSpan={2} className="py-1.5 px-2 text-center w-32 border-r border-slate-200">คัสซี / เลขตัวถัง</th>
+                      <th rowSpan={2} className="py-1.5 px-2 text-center w-28 border-r border-slate-200">เลขเครื่อง</th>
+                      <th colSpan={2} className="py-1 px-1.5 text-center border-r border-slate-200">ปริมาณ</th>
+                      <th colSpan={2} className="py-1 px-2 text-center border-r border-slate-200">ราคา/หน่วย</th>
+                      <th rowSpan={2} className="py-1.5 px-2 text-right w-28">จำนวนเงิน</th>
+                    </tr>
                     <tr>
-                      <th className="py-2 px-2 text-center w-24 border-r border-slate-200">รหัสสินค้า</th>
-                      <th className="py-2 px-2 text-left border-r border-slate-200">ชื่อสินค้า</th>
-                      <th className="py-2 px-1 text-center w-14 border-r border-slate-200">รหัสสี</th>
-                      <th className="py-2 px-2 text-center w-32 border-r border-slate-200">คัสซี / เลขตัวถัง</th>
-                      <th className="py-2 px-2 text-center w-28 border-r border-slate-200">เลขเครื่อง</th>
-                      <th className="py-2 px-1.5 text-right w-16 border-r border-slate-200">จำนวน (#1)</th>
-                      <th className="py-2 px-1.5 text-right w-16 border-r border-slate-200">จำนวน (#2)</th>
-                      <th className="py-2 px-2 text-right w-28 border-r border-slate-200">ราคา/หน่วย (#1)</th>
-                      <th className="py-2 px-2 text-right w-24 border-r border-slate-200">ราคา (#2)</th>
-                      <th className="py-2 px-2 text-right w-28">จำนวนเงิน (บาท)</th>
+                      <th className="py-1 px-1.5 text-center w-16 border-r border-slate-200">#1</th>
+                      <th className="py-1 px-1.5 text-center w-16 border-r border-slate-200">#2</th>
+                      <th className="py-1 px-2 text-center w-28 border-r border-slate-200">#1</th>
+                      <th className="py-1 px-2 text-center w-24 border-r border-slate-200">#2</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">

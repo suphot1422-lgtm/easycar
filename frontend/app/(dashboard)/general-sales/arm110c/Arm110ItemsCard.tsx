@@ -137,23 +137,27 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
 
         <div className="flex-1 overflow-auto min-h-0">
           <Table className="text-xs border-collapse">
-            <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b">
-              <TableRow className="h-8 hover:bg-transparent">
-                <TableHead className="w-10 text-center font-semibold">ลำดับ</TableHead>
-                <TableHead className="w-28 font-semibold">รหัสสินค้า</TableHead>
-                <TableHead className="min-w-[160px] font-semibold">ชื่อสินค้า</TableHead>
-                <TableHead className="w-20 text-center font-semibold">รหัสสี</TableHead>
-                <TableHead className="w-40 font-semibold">คัสซี / เลขตัวถัง</TableHead>
-                <TableHead className="w-24 font-semibold">เลขเครื่อง</TableHead>
-                <TableHead className="w-16 text-right font-semibold">จำนวน (#1)</TableHead>
-                <TableHead className="w-16 text-right font-semibold">จำนวน (#2)</TableHead>
-                <TableHead className="w-24 text-right font-semibold">ราคา/หน่วย (#1)</TableHead>
-                <TableHead className="w-24 text-right font-semibold">ราคา (#2)</TableHead>
-                <TableHead className="w-16 text-right font-semibold">ส่วนลด (%)</TableHead>
-                <TableHead className="w-28 text-right font-semibold">จำนวนเงิน (บาท)</TableHead>
-                <TableHead className="w-32 font-semibold">คำอธิบายรายการ</TableHead>
-                <TableHead className="w-20 text-center font-semibold">สถานะ</TableHead>
-                {!isReadOnly && <TableHead className="w-10 text-center font-semibold">ลบ</TableHead>}
+            <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
+              <TableRow className="hover:bg-transparent border-b border-slate-200 dark:border-slate-700 text-[11px]">
+                <TableHead rowSpan={2} className="w-10 h-auto py-1 text-center align-middle font-semibold">ลำดับ</TableHead>
+                <TableHead rowSpan={2} className="w-28 h-auto py-1 align-middle font-semibold border-l border-slate-200 dark:border-slate-700">รหัสสินค้า</TableHead>
+                <TableHead rowSpan={2} className="min-w-[160px] h-auto py-1 align-middle font-semibold border-l border-slate-200 dark:border-slate-700">ชื่อสินค้า</TableHead>
+                <TableHead rowSpan={2} className="w-20 h-auto py-1 text-center align-middle font-semibold border-l border-slate-200 dark:border-slate-700">รหัสสี</TableHead>
+                <TableHead rowSpan={2} className="w-40 h-auto py-1 align-middle font-semibold border-l border-slate-200 dark:border-slate-700">คัสซี / เลขตัวถัง</TableHead>
+                <TableHead rowSpan={2} className="w-24 h-auto py-1 align-middle font-semibold border-l border-slate-200 dark:border-slate-700">เลขเครื่อง</TableHead>
+                <TableHead colSpan={2} className="h-auto py-0.5 text-center font-semibold border-l border-slate-200 dark:border-slate-700">ปริมาณ</TableHead>
+                <TableHead colSpan={2} className="h-auto py-0.5 text-center font-semibold border-l border-slate-200 dark:border-slate-700">ราคา/หน่วย</TableHead>
+                <TableHead rowSpan={2} className="w-16 h-auto py-1 text-right align-middle font-semibold border-l border-slate-200 dark:border-slate-700">ส่วนลด (%)</TableHead>
+                <TableHead rowSpan={2} className="w-28 h-auto py-1 text-right align-middle font-semibold border-l border-slate-200 dark:border-slate-700">จำนวนเงิน</TableHead>
+                <TableHead rowSpan={2} className="w-32 h-auto py-1 align-middle font-semibold border-l border-slate-200 dark:border-slate-700">คำอธิบายรายการ</TableHead>
+                <TableHead rowSpan={2} className="w-20 h-auto py-1 text-center align-middle font-semibold border-l border-slate-200 dark:border-slate-700">สถานะ</TableHead>
+                {!isReadOnly && <TableHead rowSpan={2} className="w-10 h-auto py-1 text-center align-middle font-semibold border-l border-slate-200 dark:border-slate-700">ลบ</TableHead>}
+              </TableRow>
+              <TableRow className="hover:bg-transparent text-[11px]">
+                <TableHead className="w-16 h-auto py-0.5 text-center font-semibold border-l border-slate-200 dark:border-slate-700">#1</TableHead>
+                <TableHead className="w-16 h-auto py-0.5 text-center font-semibold border-l border-slate-200 dark:border-slate-700">#2</TableHead>
+                <TableHead className="w-24 h-auto py-0.5 text-center font-semibold border-l border-slate-200 dark:border-slate-700">#1</TableHead>
+                <TableHead className="w-24 h-auto py-0.5 text-center font-semibold border-l border-slate-200 dark:border-slate-700">#2</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
