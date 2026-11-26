@@ -43,26 +43,28 @@ export function Saq110ChartModal({
 
   const chartData = useMemo(() => {
     if (activeTab === "F7" || activeTab === "F11") {
+      const curYear = summaryMeta.current_year || "ปีนี้"
+      const lastYear = summaryMeta.last_year || "ปีก่อน"
       const bars = items.map((m) => ({
         label: String(m.month_name || m.month_no).slice(0, 6),
         fullLabel: m.month_name || m.month_no,
-        val1: Number(m.sales_amount || 0),
-        val2: Number(chartMode === "primary" ? m.net_sales || 0 : m.ret_amount || 0),
+        val1: Number(chartMode === "primary" ? (m.cur_net_amount ?? m.net_sales ?? 0) : (m.cur_sales_amount ?? m.sales_amount ?? 0)),
+        val2: Number(chartMode === "primary" ? (m.last_net_amount ?? 0) : (m.last_sales_amount ?? 0)),
       }))
-      const maxVal = Math.max(1, ...bars.map((b) => Math.max(b.val1, b.val2)))
+      const maxVal = Math.max(1, ...bars.map((b) => Math.max(Math.abs(b.val1), Math.abs(b.val2))))
       return {
         mode: "MONTHLY" as const,
         title:
           activeTab === "F11"
-            ? "กราฟวิเคราะห์ยอดขายตามสินค้ารายเดือน (12 เดือน)"
-            : "กราฟวิเคราะห์ยอดขายรายเดือน (12 เดือน)",
-        legend1: "ยอดขาย",
-        legend2: chartMode === "primary" ? "ยอดขายสุทธิ" : "ยอดรับคืน",
+            ? `กราฟเปรียบเทียบยอดขายตามสินค้า (${curYear} vs ${lastYear})`
+            : `กราฟเปรียบเทียบยอดขายตามลูกค้า (${curYear} vs ${lastYear})`,
+        legend1: chartMode === "primary" ? `ยอดสุทธิปี ${curYear}` : `ยอดขายปี ${curYear}`,
+        legend2: chartMode === "primary" ? `ยอดสุทธิปี ${lastYear}` : `ยอดขายปี ${lastYear}`,
         kpis: [
-          { label: "ยอดขายรวม", value: formatCurrency(summaryMeta.tot_sales_amount || 0), cls: "bg-blue-50 border-blue-200 text-blue-900" },
-          { label: "ยอดรับคืนรวม", value: formatCurrency(summaryMeta.tot_ret_amount || 0), cls: "bg-rose-50 border-rose-200 text-rose-900" },
-          { label: "ยอดขายสุทธิ", value: formatCurrency(summaryMeta.tot_net_sales || 0), cls: "bg-emerald-50 border-emerald-200 text-emerald-900" },
-          { label: "สัดส่วนรับคืน", value: `${Number(summaryMeta.tot_ret_pct || 0).toFixed(2)}%`, cls: "bg-slate-50 border-slate-200 text-slate-900" },
+          { label: `ยอดขายสุทธิปี ${curYear}`, value: formatCurrency(summaryMeta.tot_cur_net_amount ?? summaryMeta.tot_net_sales ?? 0), cls: "bg-emerald-50 border-emerald-200 text-emerald-900" },
+          { label: `ยอดขายสุทธิปี ${lastYear}`, value: formatCurrency(summaryMeta.tot_last_net_amount ?? 0), cls: "bg-amber-50 border-amber-200 text-amber-900" },
+          { label: `ยอดขายรวมปี ${curYear}`, value: formatCurrency(summaryMeta.tot_cur_sales_amount ?? summaryMeta.tot_sales_amount ?? 0), cls: "bg-blue-50 border-blue-200 text-blue-900" },
+          { label: `ยอดรับคืนปี ${curYear}`, value: formatCurrency(summaryMeta.tot_cur_ret_amount ?? summaryMeta.tot_ret_amount ?? 0), cls: "bg-rose-50 border-rose-200 text-rose-900" },
         ],
         bars,
         rankBars: [],

@@ -5,19 +5,18 @@ from sqlalchemy.orm import Session
 from app.api.saq110_service import THAI_MONTHS, _apply_common_filters
 
 
-def fetch_saq110_f11_product_12m(
+def _query_sm1_year_totals(
     db: Session,
-    mm: int,
-    yy: int,
+    target_yy: int,
     company_code: Optional[str] = None,
     branch_code: Optional[str] = None,
     customer_code: Optional[str] = None,
     product_code: Optional[str] = None,
     frame_no: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """F11: สรุปยอดขายตามสินค้า 12 เดือน (ปริมาณ/มูลค่าขาย-รับคืน-ยอดสุทธิ)"""
+    """Query monthly quantities and amounts from BIKSM1 for a given 2-digit year."""
     conds = ["COALESCE(NULLIF(TRIM(m.\"STSSM1\"), ''), 'A') = 'A'", 'm."YARSM1" = :yy']
-    p: Dict[str, Any] = {"yy": yy}
+    p: Dict[str, Any] = {"yy": target_yy}
     _apply_common_filters(conds, p, 'm."CMPSM1"', 'm."BRNSM1"', company_code, branch_code)
     if customer_code and customer_code.strip():
         conds.append('TRIM(m."CNOSM1") ILIKE :cno')
@@ -39,51 +38,105 @@ def fetch_saq110_f11_product_12m(
             f'COALESCE(SUM(m."R{i + 12:02d}SM1"), 0) AS rq2_{i:02d}, '
             f'COALESCE(SUM(m."T{i:02d}SM1"), 0) AS t_{i:02d}'
         )
-    row = db.execute(text(f'SELECT {", ".join(cols)} FROM iszdta."BIKSM1" m WHERE {" AND ".join(conds)}'), p).mappings().first() or {}
+    row = db.execute(
+        text(f'SELECT {", ".join(cols)} FROM iszdta."BIKSM1" m WHERE {" AND ".join(conds)}'),
+        p,
+    ).mappings().first()
+    return dict(row) if row else {}
+
+
+def fetch_saq110_12m_yoy_summary(
+    db: Session,
+    tab_code: str,
+    mm: int,
+    yy: int,
+    company_code: Optional[str] = None,
+    branch_code: Optional[str] = None,
+    customer_code: Optional[str] = None,
+    product_code: Optional[str] = None,
+    frame_no: Optional[str] = None,
+) -> Dict[str, Any]:
+    """F7/F11: สรุปยอดขาย 12 เดือน เปรียบเทียบปีปัจจุบัน vs ปีก่อนหน้า"""
+    prev_yy = (yy - 1) % 100
+    cur_row = _query_sm1_year_totals(db, yy, company_code, branch_code, customer_code, product_code, frame_no)
+    last_row = _query_sm1_year_totals(db, prev_yy, company_code, branch_code, customer_code, product_code, frame_no)
 
     items: List[Dict[str, Any]] = []
-    tot_sq1 = tot_sq2 = tot_rq1 = tot_rq2 = 0
-    tot_s = tot_r = 0.0
+    tot_cur_sq1 = tot_cur_sq2 = tot_cur_rq1 = tot_cur_rq2 = 0
+    tot_cur_s = tot_cur_r = 0.0
+    tot_last_sq1 = tot_last_sq2 = tot_last_rq1 = tot_last_rq2 = 0
+    tot_last_s = tot_last_r = 0.0
+
     for i in range(1, 13):
-        sq1 = int(row.get(f"sq1_{i:02d}") or 0)
-        sq2 = int(row.get(f"sq2_{i:02d}") or 0)
-        s_amt = round(float(row.get(f"s_{i:02d}") or 0.0), 2)
-        rq1 = int(row.get(f"rq1_{i:02d}") or 0)
-        rq2 = int(row.get(f"rq2_{i:02d}") or 0)
-        r_amt = round(float(row.get(f"t_{i:02d}") or 0.0), 2)
-        net = round(s_amt - r_amt, 2)
-        rpct = round((r_amt * 100.0 / s_amt), 2) if s_amt > 0 else 0.0
-        tot_sq1 += sq1; tot_sq2 += sq2; tot_s += s_amt
-        tot_rq1 += rq1; tot_rq2 += rq2; tot_r += r_amt
+        c_sq1 = int(cur_row.get(f"sq1_{i:02d}") or 0)
+        c_sq2 = int(cur_row.get(f"sq2_{i:02d}") or 0)
+        c_s = round(float(cur_row.get(f"s_{i:02d}") or 0.0), 2)
+        c_rq1 = int(cur_row.get(f"rq1_{i:02d}") or 0)
+        c_rq2 = int(cur_row.get(f"rq2_{i:02d}") or 0)
+        c_r = round(float(cur_row.get(f"t_{i:02d}") or 0.0), 2)
+        c_net = round(c_s - c_r, 2)
+
+        l_sq1 = int(last_row.get(f"sq1_{i:02d}") or 0)
+        l_sq2 = int(last_row.get(f"sq2_{i:02d}") or 0)
+        l_s = round(float(last_row.get(f"s_{i:02d}") or 0.0), 2)
+        l_rq1 = int(last_row.get(f"rq1_{i:02d}") or 0)
+        l_rq2 = int(last_row.get(f"rq2_{i:02d}") or 0)
+        l_r = round(float(last_row.get(f"t_{i:02d}") or 0.0), 2)
+        l_net = round(l_s - l_r, 2)
+        rpct = round((c_r * 100.0 / c_s), 2) if c_s > 0 else 0.0
+
+        tot_cur_sq1 += c_sq1; tot_cur_sq2 += c_sq2; tot_cur_s += c_s
+        tot_cur_rq1 += c_rq1; tot_cur_rq2 += c_rq2; tot_cur_r += c_r
+        tot_last_sq1 += l_sq1; tot_last_sq2 += l_sq2; tot_last_s += l_s
+        tot_last_rq1 += l_rq1; tot_last_rq2 += l_rq2; tot_last_r += l_r
+
         items.append({
             "month_no": f"{i:02d}",
             "month_name": THAI_MONTHS[i],
-            "sales_qty1": sq1,
-            "sales_qty2": sq2,
-            "sales_amount": s_amt,
-            "ret_qty1": rq1,
-            "ret_qty2": rq2,
-            "ret_amount": r_amt,
-            "net_sales": net,
-            "ret_pct": rpct,
+            "cur_sales_qty1": c_sq1, "cur_sales_qty2": c_sq2, "cur_sales_amount": c_s,
+            "cur_ret_qty1": c_rq1, "cur_ret_qty2": c_rq2, "cur_ret_amount": c_r, "cur_net_amount": c_net,
+            "last_sales_qty1": l_sq1, "last_sales_qty2": l_sq2, "last_sales_amount": l_s,
+            "last_ret_qty1": l_rq1, "last_ret_qty2": l_rq2, "last_ret_amount": l_r, "last_net_amount": l_net,
+            "sales_qty1": c_sq1, "sales_qty2": c_sq2, "sales_amount": c_s,
+            "ret_qty1": c_rq1, "ret_qty2": c_rq2, "ret_amount": c_r,
+            "net_sales": c_net, "ret_pct": rpct,
         })
-    tot_net = round(tot_s - tot_r, 2)
-    tot_rpct = round((tot_r * 100.0 / tot_s), 2) if tot_s > 0 else 0.0
+    tot_cur_net = round(tot_cur_s - tot_cur_r, 2)
+    tot_last_net = round(tot_last_s - tot_last_r, 2)
+    tot_rpct = round((tot_cur_r * 100.0 / tot_cur_s), 2) if tot_cur_s > 0 else 0.0
     return {
-        "tab": "F11",
+        "tab": tab_code,
+        "current_year": f"20{yy:02d}",
+        "last_year": f"20{prev_yy:02d}",
         "year_ad": f"20{yy:02d}",
         "year_be": f"{2500 + yy + 43}",
         "total": 12,
-        "tot_sales_qty1": tot_sq1,
-        "tot_sales_qty2": tot_sq2,
-        "tot_sales_amount": round(tot_s, 2),
-        "tot_ret_qty1": tot_rq1,
-        "tot_ret_qty2": tot_rq2,
-        "tot_ret_amount": round(tot_r, 2),
-        "tot_net_sales": tot_net,
+        "tot_cur_sales_qty1": tot_cur_sq1, "tot_cur_sales_qty2": tot_cur_sq2,
+        "tot_cur_sales_amount": round(tot_cur_s, 2),
+        "tot_cur_ret_qty1": tot_cur_rq1, "tot_cur_ret_qty2": tot_cur_rq2,
+        "tot_cur_ret_amount": round(tot_cur_r, 2), "tot_cur_net_amount": tot_cur_net,
+        "tot_last_sales_qty1": tot_last_sq1, "tot_last_sales_qty2": tot_last_sq2,
+        "tot_last_sales_amount": round(tot_last_s, 2),
+        "tot_last_ret_qty1": tot_last_rq1, "tot_last_ret_qty2": tot_last_rq2,
+        "tot_last_ret_amount": round(tot_last_r, 2), "tot_last_net_amount": tot_last_net,
+        "tot_sales_qty1": tot_cur_sq1, "tot_sales_qty2": tot_cur_sq2,
+        "tot_sales_amount": round(tot_cur_s, 2),
+        "tot_ret_qty1": tot_cur_rq1, "tot_ret_qty2": tot_cur_rq2,
+        "tot_ret_amount": round(tot_cur_r, 2), "tot_net_sales": tot_cur_net,
         "tot_ret_pct": tot_rpct,
         "items": items,
     }
+
+
+def fetch_saq110_f11_product_12m(
+    db: Session, mm: int, yy: int, company_code: Optional[str] = None,
+    branch_code: Optional[str] = None, customer_code: Optional[str] = None,
+    product_code: Optional[str] = None, frame_no: Optional[str] = None,
+) -> Dict[str, Any]:
+    """F11 wrapper calling shared 12-month YoY summary."""
+    return fetch_saq110_12m_yoy_summary(
+        db, "F11", mm, yy, company_code, branch_code, customer_code, product_code, frame_no
+    )
 
 
 def fetch_saq110_f13_product_cost(

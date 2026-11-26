@@ -32,6 +32,7 @@ import {
 import { Saq110DetailTables } from "./Saq110DetailTables"
 import { Saq110SummaryTables } from "./Saq110SummaryTables"
 import { Saq110ProductCostTables } from "./Saq110ProductCostTables"
+import { Saq110YoySummaryTable } from "./Saq110YoySummaryTable"
 import { Saq110Modals } from "./Saq110Modals"
 import { Saq110ChartModal } from "./Saq110ChartModal"
 
@@ -456,12 +457,23 @@ export default function SAQ110CPage() {
         ? [i + 1, r.customer_code, r.customer_name, r.serial_no, r.product_code, r.product_name, r.sales_qty1, r.sales_qty2, r.sales_amount, r.ret_qty1, r.ret_qty2, r.ret_amount, r.net_amount, r.ret_pct]
         : [i + 1, r.serial_no, r.product_code, r.product_name, r.sales_qty1, r.sales_qty2, r.sales_amount, r.ret_qty1, r.ret_qty2, r.ret_amount, r.net_amount, r.ret_pct]
       )
-    } else if (activeTab === "F7") {
-      headers = ["งวด", "เดือน", "ยอดขาย", "ยอดรับคืน", "ยอดขายสุทธิ", "% รับคืน"]
-      rows = items.map((r) => [r.month_no, r.month_name, r.sales_amount, r.ret_amount, r.net_sales, r.ret_pct])
-    } else if (activeTab === "F11") {
-      headers = ["งวด", "เดือน", "ขาย #1", "ขาย #2", "ยอดขาย", "รับคืน #1", "รับคืน #2", "ยอดรับคืน", "ยอดขายสุทธิ", "% รับคืน"]
-      rows = items.map((r) => [r.month_no, r.month_name, r.sales_qty1, r.sales_qty2, r.sales_amount, r.ret_qty1, r.ret_qty2, r.ret_amount, r.net_sales, r.ret_pct])
+    } else if (activeTab === "F7" || activeTab === "F11") {
+      const curY = summaryMeta.current_year || "ปีนี้"
+      const lastY = summaryMeta.last_year || "ปีก่อน"
+      headers = [
+        "เดือน",
+        `${curY} ขาย #1`, `${curY} ขาย #2`, `${curY} มูลค่าขาย`,
+        `${curY} รับคืน #1`, `${curY} รับคืน #2`, `${curY} มูลค่ารับคืน`, `${curY} สุทธิ`,
+        `${lastY} ขาย #1`, `${lastY} ขาย #2`, `${lastY} มูลค่าขาย`,
+        `${lastY} รับคืน #1`, `${lastY} รับคืน #2`, `${lastY} มูลค่ารับคืน`, `${lastY} สุทธิ`,
+      ]
+      rows = items.map((r) => [
+        r.month_name,
+        r.cur_sales_qty1 || 0, r.cur_sales_qty2 || 0, r.cur_sales_amount || 0,
+        r.cur_ret_qty1 || 0, r.cur_ret_qty2 || 0, r.cur_ret_amount || 0, r.cur_net_amount || 0,
+        r.last_sales_qty1 || 0, r.last_sales_qty2 || 0, r.last_sales_amount || 0,
+        r.last_ret_qty1 || 0, r.last_ret_qty2 || 0, r.last_ret_amount || 0, r.last_net_amount || 0,
+      ])
     } else if (activeTab === "F8") {
       headers = ["#", "เลขที่งาน / คัสซี", "รหัสสินค้า", "ชื่อสินค้า", "ปริมาณ #1", "ปริมาณ #2", "ยอดขาย", "ต้นทุนขาย", "กำไร/ขาดทุน", "% กำไร"]
       rows = items.map((r, i) => [i + 1, r.serial_no, r.product_code, r.product_name, r.qty1, r.qty2, r.sales_amount, r.cost_amount, r.profit_loss, r.margin_pct])
@@ -959,7 +971,14 @@ export default function SAQ110CPage() {
                 <span>สาขา <strong className="text-slate-900 dark:text-white">{filterBranch} {selectedBranchName}</strong></span>
                 <span>ลูกค้า <strong className="text-slate-900 dark:text-white">{criteriaCustomerCode || "ทั้งหมด"} {criteriaCustomerName}</strong></span>
                 <span>สินค้า <strong className="text-slate-900 dark:text-white">{criteriaProductCode || "ทั้งหมด"} {criteriaProductName}</strong></span>
-                <span>งวด <strong className="font-mono text-blue-700 dark:text-blue-400">{criteriaMonthYear}</strong></span>
+                <span>
+                  {is12MonthTab ? "ปี " : "งวด "}
+                  <strong className="font-mono text-blue-700 dark:text-blue-400">
+                    {is12MonthTab
+                      ? summaryMeta.current_year || `20${criteriaMonthYear.split("/")[1] || "26"}`
+                      : criteriaMonthYear}
+                  </strong>
+                </span>
               </div>
               <div className="flex items-center gap-2">
                 {canShowChart && (
@@ -991,7 +1010,16 @@ export default function SAQ110CPage() {
                   onDrillSerial={(ser, target, rowKey) => handleDrillSerial(ser, target, rowKey)}
                 />
               )}
-              {(activeTab === "F7" || activeTab === "F8" || activeTab === "F9" || activeTab === "F10") && (
+              {(activeTab === "F7" || activeTab === "F11") && (
+                <Saq110YoySummaryTable
+                  activeTab={activeTab}
+                  items={items}
+                  summaryMeta={summaryMeta}
+                  highlightedRowKey={highlightedRowKey}
+                  onDrillDownMonth={handleDrillMonth}
+                />
+              )}
+              {(activeTab === "F8" || activeTab === "F9" || activeTab === "F10") && (
                 <Saq110SummaryTables
                   activeTab={activeTab}
                   items={items}
@@ -1003,7 +1031,7 @@ export default function SAQ110CPage() {
                   onDrillSerial={(ser, target) => handleDrillSerial(ser, target)}
                 />
               )}
-              {(activeTab === "F11" || activeTab === "F13") && (
+              {activeTab === "F13" && (
                 <Saq110ProductCostTables
                   activeTab={activeTab}
                   items={items}

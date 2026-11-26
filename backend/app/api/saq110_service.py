@@ -580,57 +580,12 @@ def fetch_saq110_inquiry(
             "items": items,
         }
 
-    # ── F7 (DSPMTH): สรุปยอดขาย 12 เดือนตามลูกค้า ──
-    if tab_upper == "F7":
-        conds = ["COALESCE(NULLIF(TRIM(m.\"STSSM1\"), ''), 'A') = 'A'", 'm."YARSM1" = :yy']
-        p = {"yy": yy}
-        _apply_common_filters(conds, p, 'm."CMPSM1"', 'm."BRNSM1"', company_code, branch_code)
-        if customer_code and customer_code.strip():
-            conds.append('TRIM(m."CNOSM1") ILIKE :cno')
-            p["cno"] = f"%{customer_code.strip()}%"
-        if product_code and product_code.strip():
-            conds.append('TRIM(m."ITNSM1") ILIKE :prd')
-            p["prd"] = f"%{product_code.strip()}%"
-        if frame_no and frame_no.strip():
-            conds.append('TRIM(m."SERSM1") ILIKE :ser')
-            p["ser"] = f"%{frame_no.strip()}%"
-        cols = [f'COALESCE(SUM(m."S{i:02d}SM1"), 0) AS s_{i:02d}, COALESCE(SUM(m."T{i:02d}SM1"), 0) AS t_{i:02d}' for i in range(1, 13)]
-        row = db.execute(text(f'SELECT {", ".join(cols)} FROM iszdta."BIKSM1" m WHERE {" AND ".join(conds)}'), p).mappings().first() or {}
-        items = []
-        tot_s = tot_r = 0.0
-        for i in range(1, 13):
-            s_amt = round(float(row.get(f"s_{i:02d}") or 0.0), 2)
-            r_amt = round(float(row.get(f"t_{i:02d}") or 0.0), 2)
-            net = round(s_amt - r_amt, 2)
-            rpct = round((r_amt * 100.0 / s_amt), 2) if s_amt > 0 else 0.0
-            tot_s += s_amt
-            tot_r += r_amt
-            items.append({
-                "month_no": f"{i:02d}",
-                "month_name": THAI_MONTHS[i],
-                "sales_amount": s_amt,
-                "ret_amount": r_amt,
-                "net_sales": net,
-                "ret_pct": rpct,
-            })
-        tot_net = round(tot_s - tot_r, 2)
-        tot_rpct = round((tot_r * 100.0 / tot_s), 2) if tot_s > 0 else 0.0
-        return {
-            "tab": "F7",
-            "year_ad": f"20{yy:02d}",
-            "year_be": f"{2500 + yy + 43}",
-            "total": 12,
-            "tot_sales_amount": round(tot_s, 2),
-            "tot_ret_amount": round(tot_r, 2),
-            "tot_net_sales": tot_net,
-            "tot_ret_pct": tot_rpct,
-            "items": items,
-        }
-
-    # ── F11: สรุปยอดขายตามสินค้า 12 เดือน ──
-    if tab_upper == "F11":
-        from app.api.saq110_extra_service import fetch_saq110_f11_product_12m
-        return fetch_saq110_f11_product_12m(db, mm, yy, company_code, branch_code, customer_code, product_code, frame_no)
+    # ── F7 / F11: สรุปยอดขาย 12 เดือน เปรียบเทียบปีปัจจุบัน vs ปีก่อนหน้า (โครงสร้างเดียวกับ PAQ110C F8/F9) ──
+    if tab_upper in ("F7", "F11"):
+        from app.api.saq110_extra_service import fetch_saq110_12m_yoy_summary
+        return fetch_saq110_12m_yoy_summary(
+            db, tab_upper, mm, yy, company_code, branch_code, customer_code, product_code, frame_no
+        )
 
     # ── F8 (PRLSFL): กำไร/ขาดทุนตามเลขที่งาน ──
     if tab_upper == "F8":
