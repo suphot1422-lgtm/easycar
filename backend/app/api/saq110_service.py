@@ -209,6 +209,7 @@ def fetch_saq110_inquiry(
     to_date: Optional[str] = None,
     month_year: Optional[str] = "01/26",
     customer_code: Optional[str] = None,
+    customer_group: Optional[str] = "ALL",
     product_code: Optional[str] = None,
     frame_no: Optional[str] = None,
     doc_no: Optional[str] = None,
@@ -219,11 +220,11 @@ def fetch_saq110_inquiry(
     tab_upper = (tab or "F3").strip().upper()
     mm, yy = parse_month_year(month_year)
 
-    # ── F1: CUSSFL — ค้นหาลูกค้า ──
+    # ── F1: CUSSFL — ค้นหาลูกค้า (1=BIKMAS, 2=BIKCM1) ──
     if tab_upper == "F1":
         q_str = (search or customer_code or "").strip()
         rows, total = fetch_master_customers(
-            db, search=q_str, customer_group="ALL", limit=limit, offset=offset, include_credit=False
+            db, search=q_str, customer_group=customer_group or "ALL", limit=limit, offset=offset, include_credit=True
         )
         cm1_extra = db.execute(text("""
             SELECT TRIM("CNOCM1") AS code, TRIM(COALESCE("ENMCM1", '')) AS eng_name,
@@ -256,6 +257,8 @@ def fetch_saq110_inquiry(
                 "customer_group_label": r.get("customer_group_label", ""),
                 "dtl": ext.get("dtl") or "",
                 "cps": ext.get("cps") or r.get("customer_group", ""),
+                "credit_days": r.get("credit_days", 30),
+                "source": r.get("source", ""),
                 "total_sales": round(sales_map.get(code, 0.0), 2),
             })
         return {"tab": "F1", "total": total, "items": items}

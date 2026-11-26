@@ -1030,6 +1030,7 @@ def saq110_inquiry(
     to_date: Optional[str] = Query(None),
     month_year: Optional[str] = Query("01/26"),
     customer_code: Optional[str] = Query(None),
+    customer_group: Optional[str] = Query("ALL"),
     product_code: Optional[str] = Query(None),
     frame_no: Optional[str] = Query(None),
     doc_no: Optional[str] = Query(None),
@@ -1042,6 +1043,7 @@ def saq110_inquiry(
     return fetch_saq110_inquiry(
         db=db, tab=tab, company_code=company_code, branch_code=branch_code,
         dept_code=dept_code, doc_code=doc_code, from_date=from_date, to_date=to_date,
-        month_year=month_year, customer_code=customer_code, product_code=product_code,
-        frame_no=frame_no, doc_no=doc_no, search=search, limit=limit, offset=offset,
+        month_year=month_year, customer_code=customer_code, customer_group=customer_group,
+        product_code=product_code, frame_no=frame_no, doc_no=doc_no, search=search,
+        limit=limit, offset=offset,
     )

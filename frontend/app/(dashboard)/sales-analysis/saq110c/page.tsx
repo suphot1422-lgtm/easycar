@@ -94,6 +94,7 @@ export default function SAQ110CPage() {
 
   const [isCustModalOpen, setIsCustModalOpen] = useState(false)
   const [custQuery, setCustQuery] = useState("")
+  const [custGroup, setCustGroup] = useState<"ALL" | "1" | "2">("ALL")
   const [custList, setCustList] = useState<CustomerLookupItem[]>([])
   const [loadingCust, setLoadingCust] = useState(false)
 
@@ -322,12 +323,15 @@ export default function SAQ110CPage() {
     [captureSnapshot, criteriaMonthYear, fetchInquiryData]
   )
 
-  const handleOpenCustModal = useCallback(async (qOverride?: string) => {
+  const handleOpenCustModal = useCallback(async (qOverride?: string, groupOverride?: "ALL" | "1" | "2") => {
     setIsCustModalOpen(true)
     setLoadingCust(true)
     try {
-      const q = (qOverride !== undefined ? qOverride : custQuery).trim()
-      const res = await fetch(`/api/v1/sal/saq110?tab=F1&search=${encodeURIComponent(q)}&limit=100`)
+      const q = (typeof qOverride === "string" ? qOverride : custQuery).trim()
+      const grp = groupOverride ?? custGroup
+      const res = await fetch(
+        `/api/v1/sal/saq110?tab=F1&search=${encodeURIComponent(q)}&customer_group=${encodeURIComponent(grp)}&limit=500`
+      )
       if (res.ok) {
         const data = await res.json()
         setCustList(data.items || [])
@@ -335,7 +339,15 @@ export default function SAQ110CPage() {
     } finally {
       setLoadingCust(false)
     }
-  }, [custQuery])
+  }, [custQuery, custGroup])
+
+  useEffect(() => {
+    if (!isCustModalOpen) return
+    const timer = setTimeout(() => {
+      handleOpenCustModal(custQuery, custGroup)
+    }, 150)
+    return () => clearTimeout(timer)
+  }, [isCustModalOpen, custQuery, custGroup, handleOpenCustModal])
 
   const handleOpenProdModal = useCallback(async (qOverride?: string) => {
     setIsProdModalOpen(true)
@@ -948,6 +960,8 @@ export default function SAQ110CPage() {
         setIsCustModalOpen={setIsCustModalOpen}
         custQuery={custQuery}
         setCustQuery={setCustQuery}
+        custGroup={custGroup}
+        setCustGroup={setCustGroup}
         custList={custList}
         loadingCust={loadingCust}
         onSearchCust={handleOpenCustModal}

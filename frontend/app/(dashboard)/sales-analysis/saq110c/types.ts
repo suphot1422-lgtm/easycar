@@ -16,6 +16,8 @@ export interface CustomerLookupItem {
   customer_group_label?: string
   dtl?: string
   cps?: string
+  credit_days?: number
+  source?: string
   total_sales?: number
 }
 
