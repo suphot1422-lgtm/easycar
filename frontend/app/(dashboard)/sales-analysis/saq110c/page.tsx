@@ -89,6 +89,12 @@ export default function SAQ110CPage() {
   const [loading, setLoading] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [errorField, setErrorField] = useState<"customer" | "product" | "serial" | null>(null)
+  const serialInputRef = useRef<HTMLInputElement | null>(null)
+  const triggerF13MissingFrameError = useCallback(() => {
+    setFormError("กรุณาระบุเลขที่งาน/ตัวถังก่อนดูต้นทุนสินค้า (F13)")
+    setErrorField("serial")
+    requestAnimationFrame(() => serialInputRef.current?.focus())
+  }, [])
   const [items, setItems] = useState<any[]>([])
   const [summaryMeta, setSummaryMeta] = useState<Record<string, any>>({})
   const [page, setPage] = useState(1)
@@ -152,6 +158,14 @@ export default function SAQ110CPage() {
     ) => {
       const targetTab = overrideTab !== undefined ? overrideTab : activeTab
       if (!targetTab) return
+      const serCheck = overrides?.frameNo ?? criteriaFrame
+      if (targetTab === "F13" && !serCheck.trim()) {
+        triggerF13MissingFrameError()
+        setItems([])
+        setSummaryMeta({})
+        setPage(1)
+        return
+      }
       const pageToUse =
         typeof targetPage === "number"
           ? targetPage
@@ -223,6 +237,7 @@ export default function SAQ110CPage() {
       criteriaProductCode,
       criteriaFrame,
       filterDocNo,
+      triggerF13MissingFrameError,
     ]
   )
 
@@ -255,11 +270,17 @@ export default function SAQ110CPage() {
 
   const handleSelectRibbonTab = useCallback(
     (nextTab: SaqFKeyType) => {
+      if (nextTab === "F13" && !criteriaFrame.trim()) {
+        triggerF13MissingFrameError()
+        return
+      }
+      setFormError(null)
+      setErrorField(null)
       setNavHistory([])
       setActiveTab(nextTab)
       fetchInquiryData(nextTab, undefined, 1)
     },
-    [fetchInquiryData]
+    [criteriaFrame, triggerF13MissingFrameError, fetchInquiryData]
   )
 
   const handleBackToPreviousTab = useCallback(() => {
@@ -852,10 +873,22 @@ export default function SAQ110CPage() {
           <div className="col-span-4 flex items-center gap-1.5 min-w-0">
             <span className="text-[11px] font-semibold text-slate-600 whitespace-nowrap">เลขที่งาน/ตัวถัง</span>
             <Input
+              ref={serialInputRef}
               value={criteriaFrame}
               onChange={(e) => {
-                setCriteriaFrame(e.target.value.toUpperCase())
-                if (errorField === "serial") { setErrorField(null); setFormError(null) }
+                const v = e.target.value.toUpperCase()
+                setCriteriaFrame(v)
+                if (v.trim()) {
+                  if (errorField === "serial") {
+                    setErrorField(null)
+                    setFormError(null)
+                  }
+                } else if (activeTab === "F13") {
+                  setItems([])
+                  setSummaryMeta({})
+                  setPage(1)
+                  triggerF13MissingFrameError()
+                }
               }}
               onKeyDown={(e) => e.key === "Enter" && activeTab && fetchInquiryData(activeTab)}
               maxLength={20}
@@ -876,6 +909,13 @@ export default function SAQ110CPage() {
               type="button"
               onClick={() => {
                 setCriteriaFrame("")
+                if (activeTab === "F13") {
+                  setItems([])
+                  setSummaryMeta({})
+                  setPage(1)
+                  triggerF13MissingFrameError()
+                  return
+                }
                 if (activeTab) fetchInquiryData(activeTab, { frameNo: "" }, 1)
               }}
               className="h-7 px-1.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-[11px] cursor-pointer"
@@ -1040,6 +1080,8 @@ export default function SAQ110CPage() {
         onSearchSerial={handleOpenSerialModal}
         onSelectSerial={(s) => {
           setCriteriaFrame(s.serial_no)
+          setFormError(null)
+          setErrorField(null)
           setIsSerialModalOpen(false)
           if (activeTab) fetchInquiryData(activeTab, { frameNo: s.serial_no }, 1)
         }}
