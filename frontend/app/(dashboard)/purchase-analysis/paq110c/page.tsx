@@ -20,6 +20,7 @@ import {
   X,
   Receipt,
   BookOpen,
+  AlertCircle,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -202,6 +203,15 @@ export default function PAQ110CPage() {
   const [criteriaProductCode, setCriteriaProductCode] = useState("")
   const [criteriaProductName, setCriteriaProductName] = useState("")
   const [criteriaFrame, setCriteriaFrame] = useState("")
+  const [formError, setFormError] = useState("")
+  const [frameError, setFrameError] = useState(false)
+  const frameInputRef = useRef<HTMLInputElement | null>(null)
+
+  const triggerF14MissingFrameError = useCallback(() => {
+    setFormError("กรุณาระบุเลขตัวถังก่อนดูสรุปยอดคัสซี (F14)")
+    setFrameError(true)
+    requestAnimationFrame(() => frameInputRef.current?.focus())
+  }, [])
 
   const lastSearchedVendorRef = useRef<string>("")
   const lastSearchedProductRef = useRef<string>("")
@@ -284,6 +294,16 @@ export default function PAQ110CPage() {
     ) => {
       const targetTab = overrideTab !== undefined ? overrideTab : activeTab
       if (!targetTab) return
+      const fNo = overrides?.frameNo !== undefined ? overrides.frameNo : criteriaFrame
+      if (targetTab === "F14" && !fNo.trim()) {
+        triggerF14MissingFrameError()
+        setItems([])
+        setSummaryMeta({})
+        setPage(1)
+        return
+      }
+      setFormError("")
+      setFrameError(false)
       const pageToUse =
         typeof targetPage === "number"
           ? targetPage
@@ -413,6 +433,8 @@ export default function PAQ110CPage() {
     setCriteriaProductCode("")
     setCriteriaProductName("")
     setCriteriaFrame("")
+    setFormError("")
+    setFrameError(false)
     lastSearchedVendorRef.current = ""
     lastSearchedProductRef.current = ""
     lastSearchedFrameRef.current = ""
@@ -459,6 +481,8 @@ export default function PAQ110CPage() {
     setCriteriaProductCode("")
     setCriteriaProductName("")
     setCriteriaFrame("")
+    setFormError("")
+    setFrameError(false)
     lastSearchedVendorRef.current = cleanCode
     lastSearchedProductRef.current = ""
     lastSearchedFrameRef.current = ""
@@ -709,6 +733,20 @@ export default function PAQ110CPage() {
     (targetKey: FKeyType) => {
       // If user clicks a tab that exists in the drill-down history stack, pop back and restore its state & page!
       const histIdx = navHistory.map((h) => h.tab).lastIndexOf(targetKey)
+      if (targetKey === "F14") {
+        const effectiveFrame =
+          histIdx !== -1
+            ? navHistory[histIdx].criteriaFrame
+            : navHistory.length > 0
+              ? navHistory[0].criteriaFrame
+              : criteriaFrame
+        if (!effectiveFrame.trim()) {
+          triggerF14MissingFrameError()
+          return
+        }
+      }
+      setFormError("")
+      setFrameError(false)
       if (histIdx !== -1) {
         handleBackToPreviousTab(histIdx)
         return
@@ -749,7 +787,7 @@ export default function PAQ110CPage() {
       setNavHistory([])
       setActiveTab(targetKey)
     },
-    [navHistory, handleBackToPreviousTab, fetchInquiryData]
+    [navHistory, criteriaFrame, triggerF14MissingFrameError, handleBackToPreviousTab, fetchInquiryData]
   )
 
   const handleOpenReceiptDetail = (row: any) => {
@@ -894,6 +932,8 @@ export default function PAQ110CPage() {
 
   const handleSelectChassisFromModal = (c: ChassisLookupItem) => {
     setCriteriaFrame(c.frame_no)
+    setFormError("")
+    setFrameError(false)
     lastSearchedFrameRef.current = c.frame_no.trim().toUpperCase()
     setIsChassisModalOpen(false)
     if (activeTab) {
@@ -2250,10 +2290,22 @@ export default function PAQ110CPage() {
                 เลขตัวถัง
               </span>
               <Input
+                ref={frameInputRef}
                 value={criteriaFrame}
                 onChange={(e) => {
                   const val = e.target.value.toUpperCase()
                   setCriteriaFrame(val)
+                  if (val.trim()) {
+                    setFormError("")
+                    setFrameError(false)
+                  } else if (activeTab === "F14") {
+                    lastSearchedFrameRef.current = ""
+                    setItems([])
+                    setSummaryMeta({})
+                    setPage(1)
+                    triggerF14MissingFrameError()
+                    return
+                  }
                   if (!val.trim() && lastSearchedFrameRef.current !== "") {
                     lastSearchedFrameRef.current = ""
                     fetchInquiryData(activeTab, { frameNo: "" })
@@ -2276,7 +2328,11 @@ export default function PAQ110CPage() {
                 }}
                 onFocus={(e) => e.target.select()}
                 maxLength={20}
-                className="h-7 text-xs font-mono font-bold uppercase bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 flex-1 min-w-0"
+                className={cn(
+                  "h-7 text-xs font-mono font-bold uppercase bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 flex-1 min-w-0",
+                  frameError &&
+                    "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
+                )}
               />
               <button
                 type="button"
@@ -2292,7 +2348,18 @@ export default function PAQ110CPage() {
                 onClick={() => {
                   setCriteriaFrame("")
                   lastSearchedFrameRef.current = ""
-                  fetchInquiryData(activeTab, { frameNo: "" })
+                  if (activeTab === "F14") {
+                    setItems([])
+                    setSummaryMeta({})
+                    setPage(1)
+                    triggerF14MissingFrameError()
+                    return
+                  }
+                  setFormError("")
+                  setFrameError(false)
+                  if (activeTab) {
+                    fetchInquiryData(activeTab, { frameNo: "" })
+                  }
                 }}
                 className="h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium shrink-0 cursor-pointer transition-colors"
               >
@@ -2300,6 +2367,13 @@ export default function PAQ110CPage() {
               </button>
             </div>
           </div>
+
+          {formError && (
+            <div className="mt-1.5 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>{formError}</span>
+            </div>
+          )}
         </div>
 
         {/* ── 4. Main Inquiry Display Area ── */}
