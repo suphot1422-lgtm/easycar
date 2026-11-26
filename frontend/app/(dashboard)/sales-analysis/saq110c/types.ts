@@ -59,6 +59,7 @@ export interface NavSnapshot {
   filterDateTo: string
   items: any[]
   summaryMeta: Record<string, any>
+  selectedRowKey?: string
 }
 
 export interface TabConfig {

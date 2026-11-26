@@ -17,11 +17,12 @@ interface ProductCostTableProps {
   items: any[]
   pagedItems: any[]
   summaryMeta: Record<string, any>
+  highlightedRowKey?: string | null
   page?: number
   pageSize?: number
   onDrillMonth: (monthNo: string, targetTab: "F5" | "F6") => void
-  onDrillProduct: (code: string, name?: string) => void
-  onDrillSerial?: (serial: string, target: "F4" | "F8") => void
+  onDrillProduct: (code: string, name?: string, rowKey?: string) => void
+  onDrillSerial?: (serial: string, target: "F4" | "F8", rowKey?: string) => void
 }
 
 const fmtQty = (v: any) => Number(v || 0).toLocaleString()
@@ -31,6 +32,7 @@ export function Saq110ProductCostTables({
   items,
   pagedItems,
   summaryMeta,
+  highlightedRowKey,
   page = 1,
   pageSize = 10,
   onDrillMonth,
@@ -65,13 +67,18 @@ export function Saq110ProductCostTables({
         <TableBody className="divide-y divide-slate-200 dark:divide-slate-700">
           {items.map((mRow, idx) => {
             const hasVal = (mRow.sales_amount || 0) !== 0 || (mRow.ret_amount || 0) !== 0
+            const isHighlighted = highlightedRowKey === `M:${String(mRow.month_no).padStart(2, "0")}`
             return (
               <TableRow
                 key={mRow.month_no || idx}
                 onClick={() => onDrillMonth(mRow.month_no, "F6")}
                 className={cn(
                   "h-7 divide-x divide-slate-200 dark:divide-slate-700 cursor-pointer hover:bg-blue-50/80 dark:hover:bg-slate-800/80 transition-colors",
-                  hasVal ? "bg-emerald-50/30 dark:bg-emerald-950/10 font-semibold" : "bg-white dark:bg-slate-900 text-slate-500"
+                  isHighlighted
+                    ? "!bg-amber-100 dark:!bg-amber-900/40 ring-2 ring-inset ring-amber-400/80 font-semibold"
+                    : hasVal
+                      ? "bg-emerald-50/30 dark:bg-emerald-950/10 font-semibold"
+                      : "bg-white dark:bg-slate-900 text-slate-500"
                 )}
                 title={`คลิกเพื่อดูสรุปยอดขายตามสินค้าเดือน ${mRow.month_name} (F6)`}
               >
@@ -139,17 +146,27 @@ export function Saq110ProductCostTables({
             const globalIdx = (page - 1) * pageSize + idx + 1
             const q1 = Number(row.qty1 || 0)
             const q2 = Number(row.qty2 || 0)
+            const rowF13Key = `F13:${String(row.frame_no || "").trim().toUpperCase()}|${String(row.item_code || "").trim().toUpperCase()}|${row.month_year || ""}`
+            const serKey = `S:${String(row.frame_no || "").trim().toUpperCase()}`
+            const prdKey = `P:${String(row.item_code || "").trim().toUpperCase()}`
+            const isHighlighted =
+              highlightedRowKey !== null &&
+              highlightedRowKey !== undefined &&
+              (highlightedRowKey === rowF13Key || highlightedRowKey === serKey || highlightedRowKey === prdKey)
             return (
               <TableRow
                 key={`${row.frame_no}-${row.month_year}-${row.item_code}-${idx}`}
-                className="h-7 divide-x divide-slate-200 dark:divide-slate-700 hover:bg-blue-50/70 dark:hover:bg-slate-800/70 text-[11px]"
+                className={cn(
+                  "h-7 divide-x divide-slate-200 dark:divide-slate-700 hover:bg-blue-50/70 dark:hover:bg-slate-800/70 text-[11px]",
+                  isHighlighted && "!bg-amber-100 dark:!bg-amber-900/40 ring-2 ring-inset ring-amber-400/80 font-semibold"
+                )}
               >
                 <TableCell className="px-2 py-1 text-center text-slate-500 font-mono">{globalIdx}</TableCell>
                 <TableCell className="px-2 py-1 font-mono font-semibold text-indigo-700 dark:text-indigo-400 whitespace-nowrap">
                   {row.frame_no && row.frame_no !== "-" ? (
                     <button
                       type="button"
-                      onClick={() => onDrillSerial?.(row.frame_no, "F8")}
+                      onClick={() => onDrillSerial?.(row.frame_no, "F8", rowF13Key)}
                       className="underline hover:text-indigo-900 cursor-pointer"
                     >
                       {row.frame_no}
@@ -164,7 +181,7 @@ export function Saq110ProductCostTables({
                 <TableCell className="px-2 py-1 font-mono font-bold text-blue-700 dark:text-blue-400 whitespace-nowrap">
                   <button
                     type="button"
-                    onClick={() => row.item_code && onDrillProduct(row.item_code, row.item_name)}
+                    onClick={() => row.item_code && onDrillProduct(row.item_code, row.item_name, rowF13Key)}
                     className="underline hover:text-blue-900 cursor-pointer"
                   >
                     {row.item_code || "-"}

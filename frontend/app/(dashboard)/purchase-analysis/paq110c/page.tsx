@@ -796,6 +796,7 @@ export default function PAQ110CPage() {
         setFilterDateFrom(root.filterDateFrom)
         setFilterDateTo(root.filterDateTo)
         setNavHistory([])
+        setHighlightedRowKey(null)
         isBackNavigatingRef.current = true
         setActiveTab(targetKey)
         fetchInquiryData(
@@ -2565,6 +2566,12 @@ export default function PAQ110CPage() {
                           const retQ2 = Number(it.ret_qty2 ?? (isRet ? Math.abs(Number(it.qty2 || 0)) : 0))
                           const retCost = Number(it.ret_cost ?? (isRet ? Math.abs(Number(it.cost_amount || 0)) : 0))
                           const groupNetCost = Number(it.group_net_cost ?? it.daily_cost_amount ?? 0)
+                          const rowVKey = `V:${(it.vendor_code || "").trim().toUpperCase()}`
+                          const rowFKey = `F:${(it.frame_no || "").trim().toUpperCase()}`
+                          const rowPKey = `P:${(it.vendor_code || "").trim().toUpperCase()}|${(it.item_code || "").trim().toUpperCase()}|${(it.frame_no || "").trim().toUpperCase()}`
+                          const isHighlighted =
+                            highlightedRowKey !== null &&
+                            (highlightedRowKey === rowFKey || highlightedRowKey === rowVKey || highlightedRowKey === rowPKey)
 
                           return (
                             <TableRow
@@ -2573,7 +2580,9 @@ export default function PAQ110CPage() {
                               title="ดับเบิลคลิกเพื่อดูรายละเอียดใบรับสินค้า"
                               className={cn(
                                 "h-8 divide-x divide-slate-200 dark:divide-slate-800 font-mono transition-colors hover:bg-rose-100/60 dark:hover:bg-rose-900/30 cursor-pointer select-none",
-                                groupBgClass,
+                                isHighlighted
+                                  ? "!bg-amber-100 dark:!bg-amber-900/40 ring-2 ring-inset ring-amber-400/80"
+                                  : groupBgClass,
                                 isFirstInGroup && idx > 0 && "border-t-2 border-slate-300 dark:border-slate-600"
                               )}
                             >
@@ -3036,6 +3045,8 @@ export default function PAQ110CPage() {
                       ) : (
                         paginatedItems.map((it, idx) => {
                           const globalIdx = (page - 1) * effectivePageSize + idx + 1
+                          const f14RowKey = `F14:${(it.frame_no && it.frame_no !== "-" ? it.frame_no : criteriaFrame || "").trim().toUpperCase()}|${(it.item_code || "").trim().toUpperCase()}|${it.month_year || ""}`
+                          const isHighlighted = highlightedRowKey !== null && highlightedRowKey === f14RowKey
                           return (
                             <TableRow
                               key={idx}
@@ -3043,7 +3054,11 @@ export default function PAQ110CPage() {
                               title="คลิกเพื่อดูรายละเอียดใบรับสินค้านี้ (F3) ทุกช่วงวันที่"
                               className={cn(
                                 "h-8 divide-x divide-slate-200 font-mono transition-colors hover:bg-rose-100/60 cursor-pointer",
-                                idx % 2 === 1 ? "bg-rose-50/50" : "bg-white"
+                                isHighlighted
+                                  ? "!bg-amber-100 dark:!bg-amber-900/40 ring-2 ring-inset ring-amber-400/80 font-semibold"
+                                  : idx % 2 === 1
+                                    ? "bg-rose-50/50"
+                                    : "bg-white"
                               )}
                             >
                               <TableCell className="text-center text-slate-500 font-sans">{globalIdx}</TableCell>

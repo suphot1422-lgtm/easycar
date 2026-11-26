@@ -17,6 +17,7 @@ interface SummaryTableProps {
   items: any[]
   pagedItems: any[]
   summaryMeta: Record<string, any>
+  highlightedRowKey?: string | null
   onDrillMonth: (monthNo: string) => void
   onDrillCustomer: (code: string, name?: string) => void
   onDrillSerial: (serial: string, target: "F4" | "F8") => void
@@ -29,6 +30,7 @@ export function Saq110SummaryTables({
   items,
   pagedItems,
   summaryMeta,
+  highlightedRowKey,
   onDrillMonth,
   onDrillCustomer,
   onDrillSerial,
@@ -57,13 +59,18 @@ export function Saq110SummaryTables({
         <TableBody className="divide-y divide-slate-200 dark:divide-slate-700">
           {items.map((mRow, idx) => {
             const hasVal = (mRow.sales_amount || 0) !== 0 || (mRow.ret_amount || 0) !== 0
+            const isHighlighted = highlightedRowKey === `M:${String(mRow.month_no).padStart(2, "0")}`
             return (
               <TableRow
                 key={mRow.month_no || idx}
                 onClick={() => onDrillMonth(mRow.month_no)}
                 className={cn(
                   "h-7 divide-x divide-slate-200 dark:divide-slate-700 cursor-pointer hover:bg-blue-50/80 dark:hover:bg-slate-800/80 transition-colors",
-                  hasVal ? "bg-emerald-50/30 dark:bg-emerald-950/10 font-semibold" : "bg-white dark:bg-slate-900 text-slate-500"
+                  isHighlighted
+                    ? "!bg-amber-100 dark:!bg-amber-900/40 ring-2 ring-inset ring-amber-400/80 font-semibold"
+                    : hasVal
+                      ? "bg-emerald-50/30 dark:bg-emerald-950/10 font-semibold"
+                      : "bg-white dark:bg-slate-900 text-slate-500"
                 )}
                 title={`คลิกเพื่อเจาะดูรายละเอียดขายเดือน ${mRow.month_name} (F5)`}
               >
@@ -150,11 +157,15 @@ export function Saq110SummaryTables({
           ) : (
             pagedItems.map((row, idx) => {
               const prl = Number(row.profit_loss || 0)
+              const isHighlighted = highlightedRowKey === `S:${String(row.serial_no || "").trim().toUpperCase()}`
               return (
                 <TableRow
                   key={`${row.serial_no}-${row.product_code}-${idx}`}
                   onClick={() => row.serial_no && row.serial_no !== "-" && onDrillSerial(row.serial_no, "F4")}
-                  className="h-7 divide-x divide-slate-200 dark:divide-slate-700 hover:bg-blue-50/70 cursor-pointer text-[11px]"
+                  className={cn(
+                    "h-7 divide-x divide-slate-200 dark:divide-slate-700 hover:bg-blue-50/70 cursor-pointer text-[11px]",
+                    isHighlighted && "!bg-amber-100 dark:!bg-amber-900/40 ring-2 ring-inset ring-amber-400/80 font-semibold"
+                  )}
                 >
                   <TableCell className="px-2 py-1 font-mono font-semibold text-indigo-700 dark:text-indigo-400 whitespace-nowrap">
                     {row.serial_no}
@@ -234,13 +245,18 @@ export function Saq110SummaryTables({
               </TableCell>
             </TableRow>
           ) : (
-            pagedItems.map((row, idx) => (
-              <TableRow
-                key={`${row.customer_code}-${idx}`}
-                onClick={() => onDrillCustomer(row.customer_code, row.customer_name)}
-                className="h-7 divide-x divide-slate-200 dark:divide-slate-700 hover:bg-blue-50/70 cursor-pointer text-[11px]"
-                title={`คลิกเพื่อดูสรุปยอดขาย 12 เดือนของ ${row.customer_name} (F7)`}
-              >
+            pagedItems.map((row, idx) => {
+              const isHighlighted = highlightedRowKey === `C:${String(row.customer_code || "").trim().toUpperCase()}`
+              return (
+                <TableRow
+                  key={`${row.customer_code}-${idx}`}
+                  onClick={() => onDrillCustomer(row.customer_code, row.customer_name)}
+                  className={cn(
+                    "h-7 divide-x divide-slate-200 dark:divide-slate-700 hover:bg-blue-50/70 cursor-pointer text-[11px]",
+                    isHighlighted && "!bg-amber-100 dark:!bg-amber-900/40 ring-2 ring-inset ring-amber-400/80 font-semibold"
+                  )}
+                  title={`คลิกเพื่อดูสรุปยอดขาย 12 เดือนของ ${row.customer_name} (F7)`}
+                >
                 <TableCell className="px-2 py-1 font-mono font-bold text-blue-700 whitespace-nowrap">
                   {row.customer_code}
                 </TableCell>
@@ -258,7 +274,8 @@ export function Saq110SummaryTables({
                 <TableCell className={cellCls}>{formatCurrency(row.last_month_amt || 0)}</TableCell>
                 <TableCell className={cellCls}>{formatCurrency(row.last_ytd_amt || 0)}</TableCell>
               </TableRow>
-            ))
+              )
+            })
           )}
         </TableBody>
         <TableFooter className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 font-bold">
@@ -298,13 +315,18 @@ export function Saq110SummaryTables({
             </TableCell>
           </TableRow>
         ) : (
-          pagedItems.map((row, idx) => (
-            <TableRow
-              key={`${row.serial_no}-${idx}`}
-              onClick={() => onDrillSerial(row.serial_no, "F8")}
-              className="h-7 divide-x divide-slate-200 dark:divide-slate-700 hover:bg-blue-50/70 cursor-pointer text-[11px]"
-              title={`คลิกเพื่อเจาะดูกำไร/ขาดทุนของเลขงาน ${row.serial_no} (F8)`}
-            >
+          pagedItems.map((row, idx) => {
+            const isHighlighted = highlightedRowKey === `S:${String(row.serial_no || "").trim().toUpperCase()}`
+            return (
+              <TableRow
+                key={`${row.serial_no}-${idx}`}
+                onClick={() => onDrillSerial(row.serial_no, "F8")}
+                className={cn(
+                  "h-7 divide-x divide-slate-200 dark:divide-slate-700 hover:bg-blue-50/70 cursor-pointer text-[11px]",
+                  isHighlighted && "!bg-amber-100 dark:!bg-amber-900/40 ring-2 ring-inset ring-amber-400/80 font-semibold"
+                )}
+                title={`คลิกเพื่อเจาะดูกำไร/ขาดทุนของเลขงาน ${row.serial_no} (F8)`}
+              >
               <TableCell className="px-2 py-1 text-center font-mono font-bold text-blue-700">{row.rank}</TableCell>
               <TableCell className="px-2 py-1 font-mono font-semibold text-indigo-700 whitespace-nowrap">
                 {row.serial_no}
@@ -315,7 +337,8 @@ export function Saq110SummaryTables({
               <TableCell className={cn(cellCls, "font-semibold")}>{formatCurrency(row.cur_month_amt || 0)}</TableCell>
               <TableCell className={cn(cellCls, "font-bold text-emerald-700")}>{formatCurrency(row.cur_ytd_amt || 0)}</TableCell>
             </TableRow>
-          ))
+            )
+          })
         )}
       </TableBody>
       <TableFooter className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 font-bold">

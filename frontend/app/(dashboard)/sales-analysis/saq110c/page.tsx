@@ -42,6 +42,7 @@ export default function SAQ110CPage() {
 
   const [activeTab, setActiveTab] = useState<SaqFKeyType | null>(null)
   const [navHistory, setNavHistory] = useState<NavSnapshot[]>([])
+  const [highlightedRowKey, setHighlightedRowKey] = useState<string | null>(null)
   const previousTab: SaqFKeyType | null =
     navHistory.length > 0 ? navHistory[navHistory.length - 1].tab : null
   const preservedPageRef = useRef<number | null>(null)
@@ -241,8 +242,9 @@ export default function SAQ110CPage() {
     ]
   )
 
-  const captureSnapshot = useCallback((): NavSnapshot | null => {
+  const captureSnapshot = useCallback((selectedRowKey?: string): NavSnapshot | null => {
     if (!activeTab) return null
+    setHighlightedRowKey(null)
     return {
       tab: activeTab,
       page,
@@ -261,6 +263,7 @@ export default function SAQ110CPage() {
       filterDateTo,
       items,
       summaryMeta,
+      selectedRowKey,
     }
   }, [
     activeTab, page, criteriaCustomerCode, criteriaCustomerName, criteriaProductCode,
@@ -276,6 +279,7 @@ export default function SAQ110CPage() {
       }
       setFormError(null)
       setErrorField(null)
+      setHighlightedRowKey(null)
       setNavHistory([])
       setActiveTab(nextTab)
       fetchInquiryData(nextTab, undefined, 1)
@@ -307,11 +311,12 @@ export default function SAQ110CPage() {
     setItems(snap.items)
     setSummaryMeta(snap.summaryMeta)
     setPage(snap.page)
+    setHighlightedRowKey(snap.selectedRowKey || null)
   }, [navHistory, router])
 
   const handleDrillCustomer = useCallback(
-    (code: string, name?: string, target: "F5" | "F7" = "F7") => {
-      const snap = captureSnapshot()
+    (code: string, name?: string, target: "F5" | "F7" = "F7", rowKey?: string) => {
+      const snap = captureSnapshot(rowKey || `C:${code.trim().toUpperCase()}`)
       if (snap) setNavHistory((prev) => [...prev, snap])
       setCriteriaCustomerCode(code)
       setCriteriaCustomerName(name || "")
@@ -322,8 +327,8 @@ export default function SAQ110CPage() {
   )
 
   const handleDrillSerial = useCallback(
-    (serial: string, target: "F4" | "F8" = "F8") => {
-      const snap = captureSnapshot()
+    (serial: string, target: "F4" | "F8" = "F8", rowKey?: string) => {
+      const snap = captureSnapshot(rowKey || `S:${serial.trim().toUpperCase()}`)
       if (snap) setNavHistory((prev) => [...prev, snap])
       setCriteriaFrame(serial)
       setActiveTab(target)
@@ -333,8 +338,8 @@ export default function SAQ110CPage() {
   )
 
   const handleDrillMonth = useCallback(
-    (monthNo: string, targetTab: "F5" | "F6" = "F5") => {
-      const snap = captureSnapshot()
+    (monthNo: string, targetTab: "F5" | "F6" = "F5", rowKey?: string) => {
+      const snap = captureSnapshot(rowKey || `M:${String(monthNo).padStart(2, "0")}`)
       if (snap) setNavHistory((prev) => [...prev, snap])
       const yy = criteriaMonthYear.split("/")[1] || String(new Date().getFullYear()).slice(-2)
       const nextMY = `${String(monthNo).padStart(2, "0")}/${yy}`
@@ -346,8 +351,8 @@ export default function SAQ110CPage() {
   )
 
   const handleDrillProduct = useCallback(
-    (code: string, name?: string, target: "F6" | "F11" = "F11") => {
-      const snap = captureSnapshot()
+    (code: string, name?: string, target: "F6" | "F11" = "F11", rowKey?: string) => {
+      const snap = captureSnapshot(rowKey || `P:${code.trim().toUpperCase()}`)
       if (snap) setNavHistory((prev) => [...prev, snap])
       setCriteriaProductCode(code)
       setCriteriaProductName(name || "")
@@ -422,6 +427,7 @@ export default function SAQ110CPage() {
     setCriteriaFrame("")
     setFormError(null)
     setErrorField(null)
+    setHighlightedRowKey(null)
     if (activeTab) {
       fetchInquiryData(activeTab, { customerCode: "", productCode: "", frameNo: "", docNo: "" }, 1)
     }
@@ -979,9 +985,10 @@ export default function SAQ110CPage() {
                   items={items}
                   pagedItems={pagedItems}
                   summaryMeta={summaryMeta}
+                  highlightedRowKey={highlightedRowKey}
                   onOpenDetail={(doc) => { setSelectedDetailDoc(doc); setIsDetailModalOpen(true) }}
-                  onDrillCustomer={(code, name, target) => handleDrillCustomer(code, name, target)}
-                  onDrillSerial={(ser, target) => handleDrillSerial(ser, target)}
+                  onDrillCustomer={(code, name, target, rowKey) => handleDrillCustomer(code, name, target, rowKey)}
+                  onDrillSerial={(ser, target, rowKey) => handleDrillSerial(ser, target, rowKey)}
                 />
               )}
               {(activeTab === "F7" || activeTab === "F8" || activeTab === "F9" || activeTab === "F10") && (
@@ -990,6 +997,7 @@ export default function SAQ110CPage() {
                   items={items}
                   pagedItems={pagedItems}
                   summaryMeta={summaryMeta}
+                  highlightedRowKey={highlightedRowKey}
                   onDrillMonth={handleDrillMonth}
                   onDrillCustomer={(code, name) => handleDrillCustomer(code, name, "F7")}
                   onDrillSerial={(ser, target) => handleDrillSerial(ser, target)}
@@ -1001,11 +1009,12 @@ export default function SAQ110CPage() {
                   items={items}
                   pagedItems={pagedItems}
                   summaryMeta={summaryMeta}
+                  highlightedRowKey={highlightedRowKey}
                   page={page}
                   pageSize={PAGE_SIZE}
                   onDrillMonth={handleDrillMonth}
-                  onDrillProduct={(code, name) => handleDrillProduct(code, name, "F11")}
-                  onDrillSerial={(ser, target) => handleDrillSerial(ser, target)}
+                  onDrillProduct={(code, name, rowKey) => handleDrillProduct(code, name, "F11", rowKey)}
+                  onDrillSerial={(ser, target, rowKey) => handleDrillSerial(ser, target, rowKey)}
                 />
               )}
             </div>

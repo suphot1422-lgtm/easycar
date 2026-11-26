@@ -17,9 +17,10 @@ interface DetailTableProps {
   items: any[]
   pagedItems: any[]
   summaryMeta: Record<string, any>
+  highlightedRowKey?: string | null
   onOpenDetail: (row: any) => void
-  onDrillCustomer: (code: string, name?: string, target?: "F5" | "F7") => void
-  onDrillSerial: (serial: string, target?: "F4" | "F8") => void
+  onDrillCustomer: (code: string, name?: string, target?: "F5" | "F7", rowKey?: string) => void
+  onDrillSerial: (serial: string, target?: "F4" | "F8", rowKey?: string) => void
 }
 
 const fmtQty = (v: any) => Number(v || 0).toLocaleString()
@@ -29,6 +30,7 @@ export function Saq110DetailTables({
   items,
   pagedItems,
   summaryMeta,
+  highlightedRowKey,
   onOpenDetail,
   onDrillCustomer,
   onDrillSerial,
@@ -51,12 +53,18 @@ export function Saq110DetailTables({
       const isLastJob =
         !next || next.serial_no !== row.serial_no || (isF3 && next.sale_date !== row.sale_date)
       const isLastDate = isF3 && (!next || next.sale_date !== row.sale_date)
+      const serKey = `S:${String(row.serial_no || "").trim().toUpperCase()}`
+      const custKey = `C:${String(row.customer_code || "").trim().toUpperCase()}`
+      const isHighlighted = highlightedRowKey !== null && highlightedRowKey !== undefined && (highlightedRowKey === serKey || highlightedRowKey === custKey)
 
       renderedRows.push(
         <TableRow
           key={`${row.doc_no}-${row.product_code}-${idx}`}
           onClick={() => onOpenDetail(row)}
-          className="h-7 divide-x divide-slate-200 dark:divide-slate-700 hover:bg-blue-50/70 dark:hover:bg-slate-800/70 cursor-pointer text-[11px]"
+          className={cn(
+            "h-7 divide-x divide-slate-200 dark:divide-slate-700 hover:bg-blue-50/70 dark:hover:bg-slate-800/70 cursor-pointer text-[11px]",
+            isHighlighted && "!bg-amber-100 dark:!bg-amber-900/40 ring-2 ring-inset ring-amber-400/80 font-semibold"
+          )}
         >
           {isF3 ? (
             <>
@@ -304,12 +312,19 @@ export function Saq110DetailTables({
             </TableCell>
           </TableRow>
         ) : (
-          pagedItems.map((row, idx) => (
-            <TableRow
-              key={`${row.customer_code}-${row.serial_no}-${row.product_code}-${idx}`}
-              onClick={() => row.serial_no && row.serial_no !== "-" && onDrillSerial(row.serial_no, "F4")}
-              className="h-7 divide-x divide-slate-200 dark:divide-slate-700 hover:bg-blue-50/70 cursor-pointer text-[11px]"
-            >
+          pagedItems.map((row, idx) => {
+            const serKey = `S:${String(row.serial_no || "").trim().toUpperCase()}`
+            const custKey = `C:${String(row.customer_code || "").trim().toUpperCase()}`
+            const isHighlighted = highlightedRowKey !== null && highlightedRowKey !== undefined && (highlightedRowKey === serKey || highlightedRowKey === custKey)
+            return (
+              <TableRow
+                key={`${row.customer_code}-${row.serial_no}-${row.product_code}-${idx}`}
+                onClick={() => row.serial_no && row.serial_no !== "-" && onDrillSerial(row.serial_no, "F4", serKey)}
+                className={cn(
+                  "h-7 divide-x divide-slate-200 dark:divide-slate-700 hover:bg-blue-50/70 cursor-pointer text-[11px]",
+                  isHighlighted && "!bg-amber-100 dark:!bg-amber-900/40 ring-2 ring-inset ring-amber-400/80 font-semibold"
+                )}
+              >
               {isF5 && (
                 <TableCell className="px-2 py-1 truncate max-w-[180px]" title={`${row.customer_code} ${row.customer_name}`}>
                   <button
@@ -347,7 +362,8 @@ export function Saq110DetailTables({
               </TableCell>
               <TableCell className={numCls}>{Number(row.ret_pct || 0).toFixed(2)}%</TableCell>
             </TableRow>
-          ))
+            )
+          })
         )}
       </TableBody>
       <TableFooter className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 font-bold">
