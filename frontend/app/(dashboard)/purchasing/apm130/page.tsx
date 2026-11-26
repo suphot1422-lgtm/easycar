@@ -2290,25 +2290,29 @@ export default function APM130Page() {
                   <div className="flex-1 min-h-0 overflow-auto bg-card shadow-inner">
                     <Table className="w-full">
                       <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-xs">
-                        <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700 bg-slate-100 dark:bg-slate-800">
-                          <TableHead className="w-8 text-center px-0.5 py-1.5 text-[11px]">ลำดับ</TableHead>
-                          <TableHead className="w-20 text-center px-1 py-1.5 text-[11px]">เลขที่ PO</TableHead>
-                          <TableHead className="w-20 text-center px-1 py-1.5 text-[11px]">รหัสสินค้า</TableHead>
-                          <TableHead className="w-28 text-left px-1.5 py-1.5 text-[11px]">ชื่อสินค้า</TableHead>
-                          <TableHead className="w-12 text-center px-0.5 py-1.5 text-[11px]">รหัสสี</TableHead>
-                          <TableHead className="w-36 text-center px-1 py-1.5 text-[11px]">คัสซี / เลขตัวถัง</TableHead>
-                          <TableHead className="w-24 text-center px-1 py-1.5 text-[11px]">เลขเครื่อง</TableHead>
-                          <TableHead className="w-16 text-right px-1 py-1.5 text-[11px]">ค้างรับ (#1)</TableHead>
-                          <TableHead className="w-16 text-right px-1 py-1.5 text-[11px]">ค้างรับ (#2)</TableHead>
-                          <TableHead className="w-14 text-right px-0.5 py-1.5 text-[11px]">จำนวนรับ (#1)</TableHead>
-                          <TableHead className="w-14 text-right px-0.5 py-1.5 text-[11px]">จำนวนรับ (#2)</TableHead>
-                          <TableHead className="w-24 text-right px-1 py-1.5 text-[11px]">ราคา/หน่วย (#1)</TableHead>
-                          <TableHead className="w-24 text-right px-1.5 py-1.5 text-[11px]">จำนวนเงิน (บาท)</TableHead>
-                          <TableHead className="w-28 text-left px-1.5 py-1.5 text-[11px]">คำอธิบายรายการ</TableHead>
-                          <TableHead className="w-16 text-center px-1 py-1.5 text-[11px]">สถานะ</TableHead>
+                        <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
+                          <TableHead rowSpan={2} className="w-8 h-auto text-center align-middle px-0.5 py-1 text-[11px]">ลำดับ</TableHead>
+                          <TableHead rowSpan={2} className="w-20 h-auto text-center align-middle px-1 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">เลขที่ PO</TableHead>
+                          <TableHead rowSpan={2} className="w-20 h-auto text-center align-middle px-1 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">รหัสสินค้า</TableHead>
+                          <TableHead rowSpan={2} className="w-28 h-auto text-left align-middle px-1.5 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">ชื่อสินค้า</TableHead>
+                          <TableHead rowSpan={2} className="w-12 h-auto text-center align-middle px-0.5 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">รหัสสี</TableHead>
+                          <TableHead rowSpan={2} className="w-36 h-auto text-center align-middle px-1 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">คัสซี / เลขตัวถัง</TableHead>
+                          <TableHead rowSpan={2} className="w-24 h-auto text-center align-middle px-1 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">เลขเครื่อง</TableHead>
+                          <TableHead colSpan={2} className="h-auto text-center px-1 py-0.5 text-[11px] border-l border-slate-200 dark:border-slate-700">ปริมาณค้างรับ</TableHead>
+                          <TableHead colSpan={2} className="h-auto text-center px-0.5 py-0.5 text-[11px] border-l border-slate-200 dark:border-slate-700">ปริมาณรับ</TableHead>
+                          <TableHead rowSpan={2} className="w-24 h-auto text-right align-middle px-1 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">ราคา/หน่วย (#1)</TableHead>
+                          <TableHead rowSpan={2} className="w-24 h-auto text-right align-middle px-1.5 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">จำนวนเงิน</TableHead>
+                          <TableHead rowSpan={2} className="w-28 h-auto text-left align-middle px-1.5 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">คำอธิบายรายการ</TableHead>
+                          <TableHead rowSpan={2} className="w-16 h-auto text-center align-middle px-1 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">สถานะ</TableHead>
                           {!isReadOnly && (
-                            <TableHead className="w-8 text-center px-0.5 py-1.5 text-[11px]">ลบ</TableHead>
+                            <TableHead rowSpan={2} className="w-8 h-auto text-center align-middle px-0.5 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">ลบ</TableHead>
                           )}
+                        </TableRow>
+                        <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold bg-slate-100 dark:bg-slate-800">
+                          <TableHead className="w-16 h-auto text-center px-1 py-0.5 text-[11px] border-l border-slate-200 dark:border-slate-700">#1</TableHead>
+                          <TableHead className="w-16 h-auto text-center px-1 py-0.5 text-[11px] border-l border-slate-200 dark:border-slate-700">#2</TableHead>
+                          <TableHead className="w-14 h-auto text-center px-0.5 py-0.5 text-[11px] border-l border-slate-200 dark:border-slate-700">#1</TableHead>
+                          <TableHead className="w-14 h-auto text-center px-0.5 py-0.5 text-[11px] border-l border-slate-200 dark:border-slate-700">#2</TableHead>
                         </TableRow>
                       </TableHeader>
 
