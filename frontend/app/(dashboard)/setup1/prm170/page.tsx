@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils"
 import { INITIAL_LOOKUPS, Prm170EmployeeRow, Prm170Lookups } from "./types"
 import { Prm170FormModal } from "./Prm170FormModal"
 
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
+const API = ""
 const PAGE_SIZE = 18
 
 export default function PRM170Page() {
@@ -118,7 +118,7 @@ export default function PRM170Page() {
               รหัสและข้อมูลพนักงานขาย
             </h1>
             <p className="text-[11px] text-slate-500">
-              จัดการทะเบียนประวัติพนักงานขาย สังกัดแผนก ตำแหน่ง บัญชีธนาคาร บัตรประจำตัว และเงื่อนไขการทำงาน
+              จัดการทะเบียนรายชื่อและข้อมูลส่วนตัวพนักงานขาย สังกัดแผนก
             </p>
           </div>
         </div>

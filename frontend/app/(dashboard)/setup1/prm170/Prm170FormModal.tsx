@@ -15,7 +15,9 @@ import {
   Prm170EducationTab, Prm170FamilyTab, Prm170IdCardsTab, Prm170ShiftSalaryTab,
 } from "./Prm170ModalTabsB"
 
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
+const API = ""
+// ซ่อนแท็บ 2-6 ไว้ก่อน เนื่องจากยังไม่ได้ใช้งานระบบ Payroll (ใช้เฉพาะชื่อและข้อมูลพื้นฐานพนักงาน)
+const SHOW_PAYROLL_TABS = false
 
 type ModalTabKey = "personal" | "employment" | "family" | "education" | "cards" | "shift"
 
@@ -178,6 +180,7 @@ export function Prm170FormModal({ open, onOpenChange, editEmpNo, lookups, onSave
     { key: "cards", label: `5. บัตรประจำตัว (${idCards.length})`, icon: <CreditCard className="w-3.5 h-3.5" /> },
     { key: "shift", label: "6. กะ สูตร และค่าธรรมเนียม", icon: <Clock className="w-3.5 h-3.5" /> },
   ]
+  const visibleTabs = SHOW_PAYROLL_TABS ? tabs : tabs.filter((t) => t.key === "personal")
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -191,7 +194,9 @@ export function Prm170FormModal({ open, onOpenChange, editEmpNo, lookups, onSave
                   {isEdit ? `ข้อมูลพนักงาน: ${form.emp_no} ${form.first_name} ${form.last_name}` : "เพิ่มข้อมูลพนักงานขายใหม่"}
                 </DialogTitle>
                 <p className="text-[11px] text-slate-500">
-                  บันทึกและปรับปรุงทะเบียนประวัติพนักงาน สังกัด ตำแหน่ง บัญชีธนาคาร บัตรประจำตัว และเงื่อนไขการทำงาน
+                  {SHOW_PAYROLL_TABS
+                    ? "บันทึกและปรับปรุงทะเบียนประวัติพนักงาน สังกัด ตำแหน่ง บัญชีธนาคาร บัตรประจำตัว และเงื่อนไขการทำงาน"
+                    : "บันทึกและปรับปรุงข้อมูลส่วนตัวและสังกัดพนักงาน"}
                 </p>
               </div>
             </div>
@@ -212,7 +217,7 @@ export function Prm170FormModal({ open, onOpenChange, editEmpNo, lookups, onSave
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-1 mt-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-            {tabs.map((t) => (
+            {visibleTabs.map((t) => (
               <button
                 key={t.key}
                 type="button"
@@ -243,11 +248,11 @@ export function Prm170FormModal({ open, onOpenChange, editEmpNo, lookups, onSave
           ) : (
             <>
               {activeTab === "personal" && <Prm170PersonalTab form={form} lookups={lookups} isEdit={isEdit} errorField={errorField} onPatch={patchForm} />}
-              {activeTab === "employment" && <Prm170EmploymentTab form={form} lookups={lookups} onPatch={patchForm} />}
-              {activeTab === "family" && <Prm170FamilyTab form={form} onPatch={patchForm} />}
-              {activeTab === "education" && <Prm170EducationTab form={form} lookups={lookups} onPatch={patchForm} />}
-              {activeTab === "cards" && <Prm170IdCardsTab idCards={idCards} lookups={lookups} onChangeCards={setIdCards} />}
-              {activeTab === "shift" && <Prm170ShiftSalaryTab form={form} lookups={lookups} onPatch={patchForm} />}
+              {SHOW_PAYROLL_TABS && activeTab === "employment" && <Prm170EmploymentTab form={form} lookups={lookups} onPatch={patchForm} />}
+              {SHOW_PAYROLL_TABS && activeTab === "family" && <Prm170FamilyTab form={form} onPatch={patchForm} />}
+              {SHOW_PAYROLL_TABS && activeTab === "education" && <Prm170EducationTab form={form} lookups={lookups} onPatch={patchForm} />}
+              {SHOW_PAYROLL_TABS && activeTab === "cards" && <Prm170IdCardsTab idCards={idCards} lookups={lookups} onChangeCards={setIdCards} />}
+              {SHOW_PAYROLL_TABS && activeTab === "shift" && <Prm170ShiftSalaryTab form={form} lookups={lookups} onPatch={patchForm} />}
             </>
           )}
         </div>
