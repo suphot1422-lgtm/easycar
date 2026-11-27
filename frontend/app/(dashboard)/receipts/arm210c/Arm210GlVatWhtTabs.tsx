@@ -88,7 +88,7 @@ export function Arm210GlTab({
               <TableHead className="w-10 text-center px-1 py-1.5">#</TableHead>
               <TableHead className="w-24 text-center px-1.5 py-1.5">สาขา/แผนก</TableHead>
               <TableHead className="w-36 text-center px-1.5 py-1.5">รหัสบัญชี</TableHead>
-              <TableHead className="min-w-[200px] text-left px-2 py-1.5">ชื่อบัญชี / คำอธิบาย</TableHead>
+              <TableHead className="min-w-[260px] text-left px-2 py-1.5">ชื่อบัญชี / คำอธิบาย</TableHead>
               <TableHead className="w-24 text-center px-1.5 py-1.5">เลขที่เช็ค</TableHead>
               <TableHead className="w-28 text-right px-2 py-1.5 font-bold">เดบิต (บาท)</TableHead>
               <TableHead className="w-28 text-right px-2 py-1.5 font-bold">เครดิต (บาท)</TableHead>
@@ -147,13 +147,22 @@ export function Arm210GlTab({
                     </div>
                   </TableCell>
                   <TableCell className="py-1 px-1.5">
-                    <Input
-                      disabled={isReadOnly}
-                      value={g.description || g.account_name || ""}
-                      maxLength={60}
-                      onChange={(e) => onUpdateGlField(g.id, "description", e.target.value)}
-                      className="h-7 text-xs px-2 bg-white dark:bg-slate-800"
-                    />
+                    <div className="space-y-0.5">
+                      <div
+                        className="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-tight truncate"
+                        title={g.account_name || ""}
+                      >
+                        {g.account_name || <span className="text-slate-400 font-normal">ไม่พบชื่อบัญชี</span>}
+                      </div>
+                      <Input
+                        disabled={isReadOnly}
+                        value={g.description || ""}
+                        maxLength={60}
+                        placeholder="คำอธิบายรายการ..."
+                        onChange={(e) => onUpdateGlField(g.id, "description", e.target.value)}
+                        className="h-6 text-[11px] text-slate-600 dark:text-slate-300 px-1.5 bg-white dark:bg-slate-800"
+                      />
+                    </div>
                   </TableCell>
                   <TableCell className="text-center px-1 py-1">
                     <Input

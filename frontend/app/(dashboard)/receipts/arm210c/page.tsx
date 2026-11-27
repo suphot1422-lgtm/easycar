@@ -834,11 +834,30 @@ export default function ARM210CPage() {
           isGlCustomized={isGlCustomized}
           onUpdateGlField={(id, field, val) => {
             setIsGlCustomized(true)
-            setGlLines((prev) => prev.map((g) => (g.id === id ? { ...g, [field]: val } : g)))
+            setGlLines((prev) =>
+              prev.map((g) => {
+                if (g.id !== id) return g
+                if (field === "account_code") {
+                  const clean = String(val || "").replace(/-/g, "").trim()
+                  const found = lookups.accounts.find(
+                    (a) => a.code === clean || a.formatted_code === String(val || "").trim()
+                  )
+                  return { ...g, account_code: val, account_name: found ? found.name : "" }
+                }
+                return { ...g, [field]: val }
+              })
+            )
           }}
           onAccountBlur={(id, code) => {
-            const found = lookups.accounts.find((a) => a.code === code.trim())
-            if (found) setGlLines((prev) => prev.map((g) => (g.id === id ? { ...g, account_name: found.name } : g)))
+            const clean = code.replace(/-/g, "").trim()
+            const found = lookups.accounts.find(
+              (a) => a.code === clean || a.code === clean.slice(0, 6) || a.formatted_code === code.trim()
+            )
+            setGlLines((prev) =>
+              prev.map((g) =>
+                g.id === id ? { ...g, account_code: found ? found.code : clean, account_name: found ? found.name : "" } : g
+              )
+            )
           }}
           onOpenAccountLookup={(lineId) => openLookup("account", lineId)}
           onDeleteGlLine={(id) => {

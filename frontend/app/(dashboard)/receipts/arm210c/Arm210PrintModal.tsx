@@ -317,7 +317,12 @@ export function Arm210PrintModal({ open, onOpenChange, data, onPrinted }: Arm210
                       <td className="border-r border-black px-2 py-1 text-center font-mono">{idx + 1}</td>
                       <td className="border-r border-black px-2 py-1 text-center font-mono">{g.prefix_code}</td>
                       <td className="border-r border-black px-2 py-1 text-center font-mono">{g.account_code}</td>
-                      <td className="border-r border-black px-2 py-1">{g.account_name || g.description}</td>
+                      <td className="border-r border-black px-2 py-1">
+                        <div className="font-medium">{g.account_name || g.description}</div>
+                        {g.account_name && g.description && g.description !== g.account_name && (
+                          <div className="text-[10px] text-slate-600">{g.description}</div>
+                        )}
+                      </td>
                       <td className="border-r border-black px-2 py-1 text-right font-mono">{g.debit > 0 ? formatCurrency(g.debit) : "-"}</td>
                       <td className="px-2 py-1 text-right font-mono">{g.credit > 0 ? formatCurrency(g.credit) : "-"}</td>
                     </tr>
