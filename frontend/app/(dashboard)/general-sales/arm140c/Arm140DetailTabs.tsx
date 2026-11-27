@@ -61,18 +61,42 @@ export function Arm140DetailTabs(p: Arm140DetailTabsProps) {
     (i) => i.carton_from > 0 || i.carton_to > 0 || i.net_weight > 0 || i.gross_weight > 0
   ).length
 
+  const savedDebitTotal = React.useMemo(
+    () =>
+      Math.round(
+        p.glEntries
+          .filter((g) => g.dcr === "D")
+          .reduce((s, g) => s + (Number(g.amount) || 0), 0) * 100
+      ) / 100,
+    [p.glEntries]
+  )
+
+  const isLiveEditPreview =
+    !p.isReadOnly &&
+    p.glEntries.length > 0 &&
+    Math.abs(savedDebitTotal - p.netTotal) >= 0.01
+
   const previewGlLines: GlJournalLine[] = React.useMemo(() => {
-    if (p.glEntries.length > 0) return p.glEntries
+    if (p.glEntries.length > 0 && (p.isReadOnly || !isLiveEditPreview)) {
+      return p.glEntries
+    }
     const activeLines = p.items.filter((i) => i.product_code.trim().length > 0)
     if (activeLines.length === 0) return []
+    const savedDr = p.glEntries.find((g) => g.dcr === "D")
+    const savedRev = p.glEntries.find(
+      (g) => g.dcr === "C" && !g.account_code.startsWith("54") && !g.account_code.startsWith("59")
+    )
+    const savedVat = p.glEntries.find(
+      (g) => g.dcr === "C" && (g.account_code.startsWith("54") || g.account_code.startsWith("59"))
+    )
     const out: GlJournalLine[] = [
       {
         seq_no: 1,
-        account_code: "050100",
-        account_name: "ลูกหนี้การค้า / เงินรับจากการขาย",
+        account_code: savedDr?.account_code || "050100",
+        account_name: savedDr?.account_name || "ลูกหนี้การค้า / เงินรับจากการขาย",
         dcr: "D",
         amount: p.netTotal,
-        narration: "ตั้งลูกหนี้ / รับเงินตามใบกำกับภาษี",
+        narration: savedDr?.narration || "ตั้งลูกหนี้ / รับเงินตามใบกำกับภาษี",
       },
     ]
     let seq = 2
@@ -139,25 +163,42 @@ export function Arm140DetailTabs(p: Arm140DetailTabsProps) {
     if (revCreditAmt > 0) {
       out.push({
         seq_no: seq++,
-        account_code: "810100",
-        account_name: "รายได้จากการขายสินค้า",
+        account_code: savedRev?.account_code || "810100",
+        account_name: savedRev?.account_name || "รายได้จากการขายสินค้า",
         dcr: "C",
         amount: revCreditAmt,
-        narration: "รับรู้รายได้จากการขาย",
+        narration: savedRev?.narration || "รับรู้รายได้จากการขาย",
       })
     }
     if (p.vatStatus !== "N" && p.vatAmount > 0) {
       out.push({
         seq_no: seq++,
-        account_code: p.vatType === "2" ? "592000" : "542000",
-        account_name: p.vatType === "2" ? "ภาษีขายที่ยังไม่ถึงกำหนด" : "ภาษีมูลค่าเพิ่ม — ภาษีขาย",
+        account_code: savedVat?.account_code || (p.vatType === "2" ? "592000" : "542000"),
+        account_name:
+          savedVat?.account_name ||
+          (p.vatType === "2" ? "ภาษีขายที่ยังไม่ถึงกำหนด" : "ภาษีมูลค่าเพิ่ม — ภาษีขาย"),
         dcr: "C",
         amount: p.vatAmount,
-        narration: "บันทึกภาษีขายประจำงวด",
+        narration: savedVat?.narration || "บันทึกภาษีขายประจำงวด",
       })
     }
     return out
-  }, [p.glEntries, p.items, p.subtotal, p.netTotal, p.vatStatus, p.vatType, p.vatAmount, p.exchangeRate])
+  }, [p.glEntries, p.isReadOnly, isLiveEditPreview, p.items, p.subtotal, p.netTotal, p.vatStatus, p.vatType, p.vatAmount, p.exchangeRate])
+
+  const glTotalDebit = React.useMemo(
+    () =>
+      Math.round(
+        previewGlLines.filter((g) => g.dcr === "D").reduce((s, g) => s + (Number(g.amount) || 0), 0) * 100
+      ) / 100,
+    [previewGlLines]
+  )
+  const glTotalCredit = React.useMemo(
+    () =>
+      Math.round(
+        previewGlLines.filter((g) => g.dcr === "C").reduce((s, g) => s + (Number(g.amount) || 0), 0) * 100
+      ) / 100,
+    [previewGlLines]
+  )
 
   return (
     <div className={cn("rounded-md border bg-card shadow-xs overflow-hidden text-xs", p.hasItemsError && "border-rose-400 ring-1 ring-rose-300")}>
@@ -613,15 +654,26 @@ export function Arm140DetailTabs(p: Arm140DetailTabsProps) {
               </div>
               <div>
                 <span className="text-muted-foreground mr-1.5">ฐานภาษี:</span>
-                <span className="font-mono font-bold">{formatCurrency(p.taxRecord.base_amount)}</span>
+                <span className="font-mono font-bold">
+                  {formatCurrency(isLiveEditPreview ? p.subtotal : p.taxRecord.base_amount)}
+                </span>
               </div>
               <div>
                 <span className="text-muted-foreground mr-1.5">ภาษีขาย:</span>
-                <span className="font-mono font-bold text-emerald-700">{formatCurrency(p.taxRecord.vat_amount)}</span>
+                <span className="font-mono font-bold text-emerald-700">
+                  {formatCurrency(isLiveEditPreview ? p.vatAmount : p.taxRecord.vat_amount)}
+                </span>
               </div>
-              <Badge variant={p.taxRecord.is_posted ? "default" : "outline"}>
-                {p.taxRecord.is_posted ? "ยื่นภาษีประจำงวดแล้ว" : "รอยื่นภาษีขาย"}
-              </Badge>
+              <div className="flex items-center gap-2">
+                {isLiveEditPreview && (
+                  <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100 text-[10px]">
+                    ตัวอย่างยอดหลังแก้ไข (รอบันทึก)
+                  </Badge>
+                )}
+                <Badge variant={p.taxRecord.is_posted ? "default" : "outline"}>
+                  {p.taxRecord.is_posted ? "ยื่นภาษีประจำงวดแล้ว" : "รอยื่นภาษีขาย"}
+                </Badge>
+              </div>
             </div>
           )}
 
@@ -637,8 +689,8 @@ export function Arm140DetailTabs(p: Arm140DetailTabsProps) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {previewGlLines.map((gl) => (
-                <TableRow key={`${gl.seq_no}-${gl.account_code}`}>
+              {previewGlLines.map((gl, idx) => (
+                <TableRow key={`${gl.seq_no}-${gl.account_code}-${idx}`}>
                   <TableCell className="text-center font-mono">{gl.seq_no}</TableCell>
                   <TableCell className="font-mono font-bold text-blue-700 dark:text-blue-400">{gl.account_code}</TableCell>
                   <TableCell className="font-semibold">{gl.account_name || "-"}</TableCell>
@@ -651,6 +703,19 @@ export function Arm140DetailTabs(p: Arm140DetailTabsProps) {
                   </TableCell>
                 </TableRow>
               ))}
+              {previewGlLines.length > 0 && (
+                <TableRow className="bg-slate-50 dark:bg-slate-900 font-bold border-t-2">
+                  <TableCell colSpan={4} className="text-right">
+                    รวมยอดลงบัญชี
+                  </TableCell>
+                  <TableCell className="text-right font-mono text-emerald-700 dark:text-emerald-400">
+                    {formatCurrency(glTotalDebit)}
+                  </TableCell>
+                  <TableCell className="text-right font-mono text-rose-700 dark:text-rose-400">
+                    {formatCurrency(glTotalCredit)}
+                  </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </div>

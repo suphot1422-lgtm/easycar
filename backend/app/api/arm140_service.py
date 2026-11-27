@@ -532,12 +532,15 @@ def preview_arm140_next_doc_no(
 def _check_arm140_editable(
     db: Session, doc_no_numeric: int, doc_type: str = "112", company_code: Optional[str] = None,
     branch_code: Optional[str] = None, year_yy: Optional[int] = None,
+    customer_code: Optional[str] = None, invoice_date: Optional[int] = None,
 ) -> Tuple[bool, str]:
     """AS/400 ARM140 CHKORD: Verify document has no AR receipt, VAT filing, or GL posting."""
     dno_pad = str(doc_no_numeric).zfill(6)
     dcd = (doc_type or "112").strip()
     cmp_v = (company_code or "").strip() or None
     brn_v = (branch_code or "").strip() or None
+    cno_v = (customer_code or "").strip() or None
+    idt_v = int(invoice_date) if invoice_date and int(invoice_date) > 0 else None
     am1 = db.execute(
         text("""
             SELECT "STSAM1", "AMTAM1", "BALAM1"
@@ -578,10 +581,12 @@ def _check_arm140_editable(
               AND (CAST(:cmp AS TEXT) IS NULL OR TRIM("CMPSV1") = CAST(:cmp AS TEXT))
               AND (CAST(:brn AS TEXT) IS NULL OR TRIM("BRNSV1") = CAST(:brn AS TEXT))
               AND (CAST(:yar AS INTEGER) IS NULL OR "YARSV1" = CAST(:yar AS INTEGER))
+              AND (CAST(:cno AS TEXT) IS NULL OR TRIM("CNOSV1") = CAST(:cno AS TEXT))
+              AND (TRIM("RCDSV1") = :dcd OR (TRIM("RCDSV1") = '112' AND TRIM(COALESCE("RDCSV1", '')) = '406'))
               AND COALESCE(TRIM("STSSV1"), 'A') != 'I'
               AND TRIM(COALESCE("VUPSV1", 'N')) = 'Y'
         """),
-        {"rno": f"406/{dno_pad}", "cmp": cmp_v, "brn": brn_v, "yar": year_yy},
+        {"rno": f"406/{dno_pad}", "cmp": cmp_v, "brn": brn_v, "yar": year_yy, "cno": cno_v, "dcd": dcd},
     ).scalar() or 0
     if sv1_locked > 0:
         return False, f"เอกสารเลขที่ {dno_pad} ยื่นภาษีขายประจำงวดไปแล้ว ไม่สามารถแก้ไขหรือยกเลิกได้"
@@ -593,10 +598,13 @@ def _check_arm140_editable(
               AND (CAST(:cmp AS TEXT) IS NULL OR TRIM("CMPGT1") = CAST(:cmp AS TEXT))
               AND (CAST(:brn AS TEXT) IS NULL OR TRIM("BRNGT1") = CAST(:brn AS TEXT))
               AND (CAST(:yar AS INTEGER) IS NULL OR "YARGT1" = CAST(:yar AS INTEGER))
+              AND (CAST(:cno AS TEXT) IS NULL OR TRIM("RVCGT1") = CAST(:cno AS TEXT))
+              AND (CAST(:idt AS INTEGER) IS NULL OR "DDTGT1" = CAST(:idt AS INTEGER))
+              AND (TRIM("RCDGT1") = :dcd OR TRIM("RCDGT1") = '112')
               AND COALESCE(TRIM("STSGT1"), 'A') != 'I'
               AND TRIM(COALESCE("LNKGT1", 'N')) = 'Y'
         """),
-        {"dno_num": doc_no_numeric, "cmp": cmp_v, "brn": brn_v, "yar": year_yy},
+        {"dno_num": doc_no_numeric, "cmp": cmp_v, "brn": brn_v, "yar": year_yy, "cno": cno_v, "idt": idt_v, "dcd": dcd},
     ).scalar() or 0
     if gl_locked > 0:
         return False, f"เอกสารเลขที่ {dno_pad} โอนเข้าบัญชีแยกประเภทแล้ว ไม่สามารถแก้ไขหรือยกเลิกได้"
@@ -1074,10 +1082,11 @@ def _reverse_arm140_effects(
 
     st3_rows = db.execute(
         text("""
-            SELECT "STSST3", "CMPST3", "BRNST3", "DEPST3", "CNOST3", "YARST3", "CRTST3",
+            SELECT "STSST3", "CMPST3", "BRNST3", "DEPST3", "CNOST3", "YARST3", "IDTST3", "CRTST3",
                    "SQ1ST3", "SQ2ST3", "UP1ST3", "UP2ST3", "PDCST3", "CYRST3", "SEQST3"
             FROM iszdta."BIKST3"
             WHERE TRIM("DCDST3") = :dcd AND "DNOST3" = :dno AND "SEQST3" > 0
+              AND COALESCE("RNOST3", 0) = 0
               AND (CAST(:cmp AS TEXT) IS NULL OR TRIM("CMPST3") = CAST(:cmp AS TEXT))
               AND (CAST(:brn AS TEXT) IS NULL OR TRIM("BRNST3") = CAST(:brn AS TEXT))
               AND (CAST(:yar AS INTEGER) IS NULL OR "YARST3" = CAST(:yar AS INTEGER))
@@ -1087,7 +1096,7 @@ def _reverse_arm140_effects(
 
     tot_thb_rev = 0.0
     cno_val, cmp_val, dep_val = "", cmp_v or "99", "62"
-    brn_val, yar_val = brn_v, year_yy
+    brn_val, yar_val, idt_val = brn_v, year_yy, None
     crt_rev = 30
     for r in st3_rows:
         if (r["STSST3"] or "A").strip() in ("I", "C"):
@@ -1097,6 +1106,7 @@ def _reverse_arm140_effects(
         brn_val = brn_val or (r["BRNST3"] or "00").strip()
         dep_val = (r["DEPST3"] or "62").strip()
         yar_val = yar_val or int(r["YARST3"] or 0)
+        idt_val = idt_val or (int(r["IDTST3"]) if r["IDTST3"] else None)
         crt_rev = int(r["CRTST3"] or 0)
         sq1 = float(r["SQ1ST3"] or 0.0)
         sq2 = float(r["SQ2ST3"] or 0.0)
@@ -1191,16 +1201,34 @@ def _reverse_arm140_effects(
     sv1_rno = f"406/{dno_pad}"
     sc_full = {
         "dcd": dcd, "dno": doc_no_numeric, "s": str(doc_no_numeric), "p": dno_pad, "rno": sv1_rno,
-        "cmp": cmp_val if cmp_v else None, "brn": brn_val if brn_v else None, "yar": year_yy,
+        "cmp": cmp_val if cmp_v else None, "brn": brn_val if brn_v else None, "yar": yar_val,
+        "cno": cno_val or None, "idt": idt_val,
     }
     cmp_st3 = 'AND (CAST(:cmp AS TEXT) IS NULL OR TRIM("CMPST3") = CAST(:cmp AS TEXT)) AND (CAST(:brn AS TEXT) IS NULL OR TRIM("BRNST3") = CAST(:brn AS TEXT)) AND (CAST(:yar AS INTEGER) IS NULL OR "YARST3" = CAST(:yar AS INTEGER))'
     cmp_st4 = cmp_st3.replace("ST3", "ST4")
     cmp_im2 = 'AND (CAST(:cmp AS TEXT) IS NULL OR TRIM("CMPIM2") = CAST(:cmp AS TEXT)) AND (CAST(:brn AS TEXT) IS NULL OR TRIM("BRNIM2") = CAST(:brn AS TEXT))'
     cmp_it1 = cmp_im2.replace("IM2", "IT1")
     cmp_am1 = cmp_st3.replace("ST3", "AM1")
-    cmp_sv1 = cmp_st3.replace("ST3", "SV1")
-    cmp_gt1 = cmp_st3.replace("ST3", "GT1")
-    cmp_gmm = cmp_st3.replace("ST3", "GMM")
+    cmp_sv1 = (
+        cmp_st3.replace("ST3", "SV1")
+        + ' AND (CAST(:cno AS TEXT) IS NULL OR TRIM("CNOSV1") = CAST(:cno AS TEXT))'
+        + ' AND (TRIM("RCDSV1") = :dcd OR (TRIM("RCDSV1") = \'112\' AND TRIM(COALESCE("RDCSV1", \'\')) = \'406\'))'
+        + ' AND COALESCE(TRIM("STSSV1"), \'A\') != \'I\''
+    )
+    cmp_gt1 = (
+        cmp_st3.replace("ST3", "GT1")
+        + ' AND (CAST(:cno AS TEXT) IS NULL OR TRIM("RVCGT1") = CAST(:cno AS TEXT))'
+        + ' AND (CAST(:idt AS INTEGER) IS NULL OR "DDTGT1" = CAST(:idt AS INTEGER))'
+        + ' AND (TRIM("RCDGT1") = :dcd OR TRIM("RCDGT1") = \'112\')'
+        + ' AND COALESCE(TRIM("STSGT1"), \'A\') != \'I\''
+    )
+    cmp_gmm = (
+        cmp_st3.replace("ST3", "GMM")
+        + ' AND (CAST(:cno AS TEXT) IS NULL OR TRIM("RVCGMM") = CAST(:cno AS TEXT))'
+        + ' AND (CAST(:idt AS INTEGER) IS NULL OR "DDTGMM" = CAST(:idt AS INTEGER))'
+        + ' AND (TRIM("RCDGMM") = :dcd OR TRIM("RCDGMM") = \'112\')'
+        + ' AND COALESCE(TRIM("STSGMM"), \'A\') != \'I\''
+    )
     if delete_rows:
         db.execute(text(f'DELETE FROM iszdta."BIKST3" WHERE TRIM("DCDST3") = :dcd AND "DNOST3" = :dno {cmp_st3}'), sc_full)
         db.execute(text(f'DELETE FROM iszdta."BIKST4" WHERE TRIM("DCDST4") = :dcd AND "DNOST4" = :dno {cmp_st4}'), sc_full)
@@ -1791,8 +1819,8 @@ def _write_arm140_records(
     )
     _sync_bikam3_minam3(db, cno, cmp, dep, geo, crt_days, base_thb, is_cash=(pty == "S" or crt_days == 0))
 
-    # Sales Tax Register BIKSV1 (CHKAM: RCDSV1 = '112', RDCSV1 = '406', RSESV1 = 3 if VAT else 1)
-    rcd_sv1 = "112"
+    # Sales Tax Register BIKSV1 (CHKAM: RCDSV1 = dcd ('111'/'112'), RDCSV1 = '406', RSESV1 = 3 if VAT else 1)
+    rcd_sv1 = dcd
     rse_sv1 = 3 if has_vat else 1
     rev0_agp, rev0_asg, rev0_atp, rev0_arn, rev0_nm = processed_lines[0]["rev_acc"]
     bt_geo = bill_to["geo"]
@@ -1897,7 +1925,7 @@ def _write_arm140_records(
         gp = {
             "yar": gl_yy, "cmp": cmp, "brn": brn, "prd": gl_mm,
             "dno": doc_no_numeric, "seq": g_seq, "ddt": idt_ymd,
-            "nar": nar_60, "rvc": cno, "chq": shp_cno, "rcd": "112", "rno": dno_pad,
+            "nar": nar_60, "rvc": cno, "chq": shp_cno, "rcd": dcd, "rno": dno_pad,
             "rsq": g_seq, "rdt": idt_ymd, "pfx": pfx_gl,
             "agp": gagp, "asg": gasg, "atp": gatp, "arn": garn,
             "dcr": gdcr, "amt": _round2(gamt), "vat": gvat, "lnk": glnk,
@@ -1977,22 +2005,30 @@ def update_arm140_invoice(db: Session, doc_no_str: str, req: Arm140SaveRequest, 
         dno_num = int(digits)
         cmp_v = (req.company_code or "99").strip()[:2]
         brn_v = (req.branch_code or "00").strip()[:2]
+        req_dcd = (req.doc_type or "").strip()[:3]
+        dcd_flt = req_dcd if req_dcd in ("111", "112") else None
         st3_cur = db.execute(
             text("""
-                SELECT "DCDST3", "IDTST3", "STSST3", "RNOST3", "YARST3", TRIM("CMPST3") AS cmp, TRIM("BRNST3") AS brn
+                SELECT "DCDST3", "IDTST3", "STSST3", "RNOST3", "YARST3",
+                       TRIM("CMPST3") AS cmp, TRIM("BRNST3") AS brn, TRIM(COALESCE("CNOST3", '')) AS cno
                 FROM iszdta."BIKST3"
                 WHERE TRIM("DCDST3") IN ('112', '111') AND "DNOST3" = :dno
+                  AND COALESCE("RNOST3", 0) = 0
+                  AND (CAST(:dcd AS TEXT) IS NULL OR TRIM("DCDST3") = CAST(:dcd AS TEXT))
                   AND (CAST(:cmp AS TEXT) IS NULL OR TRIM("CMPST3") = CAST(:cmp AS TEXT))
                   AND (CAST(:brn AS TEXT) IS NULL OR TRIM("BRNST3") = CAST(:brn AS TEXT))
-                ORDER BY "SEQST3" ASC LIMIT 1 FOR UPDATE
+                ORDER BY CASE WHEN COALESCE(TRIM("STSST3"), 'A') != 'I' THEN 0 ELSE 1 END,
+                         "YARST3" DESC, "SEQST3" ASC
+                LIMIT 1 FOR UPDATE
             """),
-            {"dno": dno_num, "cmp": cmp_v or None, "brn": brn_v or None},
+            {"dno": dno_num, "dcd": dcd_flt, "cmp": cmp_v or None, "brn": brn_v or None},
         ).mappings().first()
-        if not st3_cur or int(st3_cur["RNOST3"] or 0) > 0:
+        if not st3_cur:
             raise HTTPException(status_code=404, detail=f"ไม่พบเอกสารไม่อ้างอิงใบสั่งซื้อเลขที่ {str(dno_num).zfill(6)}")
         cur_dcd = (st3_cur["DCDST3"] or "112").strip()
         cur_cmp, cur_brn, cur_yar = st3_cur["cmp"], st3_cur["brn"], int(st3_cur["YARST3"] or 0)
-        ok, reason = _check_arm140_editable(db, dno_num, cur_dcd, cur_cmp, cur_brn, cur_yar)
+        cur_cno, cur_idt = st3_cur["cno"], int(st3_cur["IDTST3"] or 0)
+        ok, reason = _check_arm140_editable(db, dno_num, cur_dcd, cur_cmp, cur_brn, cur_yar, cur_cno, cur_idt)
         if not ok:
             raise HTTPException(status_code=400, detail=reason)
 
@@ -2027,25 +2063,30 @@ def cancel_arm140_invoice(
     dno_num = int(digits)
     st3_cur = db.execute(
         text("""
-            SELECT "DCDST3", "IDTST3", "STSST3", "RNOST3", "YARST3", TRIM("CMPST3") AS cmp, TRIM("BRNST3") AS brn
+            SELECT "DCDST3", "IDTST3", "STSST3", "RNOST3", "YARST3",
+                   TRIM("CMPST3") AS cmp, TRIM("BRNST3") AS brn, TRIM(COALESCE("CNOST3", '')) AS cno
             FROM iszdta."BIKST3"
             WHERE (CAST(:dcd AS TEXT) IS NULL OR TRIM("DCDST3") = CAST(:dcd AS TEXT))
               AND (CAST(:cmp AS TEXT) IS NULL OR TRIM("CMPST3") = CAST(:cmp AS TEXT))
               AND (CAST(:brn AS TEXT) IS NULL OR TRIM("BRNST3") = CAST(:brn AS TEXT))
               AND TRIM("DCDST3") IN ('112', '111') AND "DNOST3" = :dno
-            ORDER BY "SEQST3" ASC LIMIT 1 FOR UPDATE
+              AND COALESCE("RNOST3", 0) = 0
+            ORDER BY CASE WHEN COALESCE(TRIM("STSST3"), 'A') != 'I' THEN 0 ELSE 1 END,
+                     "YARST3" DESC, "SEQST3" ASC
+            LIMIT 1 FOR UPDATE
         """),
         {"dcd": (doc_type or "").strip() or None, "cmp": (company_code or "").strip() or None, "brn": (branch_code or "").strip() or None, "dno": dno_num},
     ).mappings().first()
-    if not st3_cur or int(st3_cur["RNOST3"] or 0) > 0:
+    if not st3_cur:
         raise HTTPException(status_code=404, detail=f"ไม่พบเอกสารเลขที่ {str(dno_num).zfill(6)}")
     cur_dcd = (st3_cur["DCDST3"] or "112").strip()
     cur_cmp, cur_brn, cur_yar = st3_cur["cmp"], st3_cur["brn"], int(st3_cur["YARST3"] or 0)
+    cur_cno, cur_idt = st3_cur["cno"], int(st3_cur["IDTST3"] or 0)
     if (st3_cur["STSST3"] or "A").strip() in ("I", "C"):
         raise HTTPException(status_code=400, detail=f"เอกสารเลขที่ {str(dno_num).zfill(6)} ถูกยกเลิกไปแล้ว")
 
     _validate_period_and_cutoff(db, None, int(st3_cur["IDTST3"]), cur_dcd)
-    ok, reason = _check_arm140_editable(db, dno_num, cur_dcd, cur_cmp, cur_brn, cur_yar)
+    ok, reason = _check_arm140_editable(db, dno_num, cur_dcd, cur_cmp, cur_brn, cur_yar, cur_cno, cur_idt)
     if not ok:
         raise HTTPException(status_code=400, detail=reason)
 
@@ -2067,12 +2108,14 @@ def reprint_arm140_invoice(
     dno_pad = str(dno_num).zfill(6)
     st3 = db.execute(
         text("""
-            SELECT TRIM("CMPST3") AS cmp, TRIM("BRNST3") AS brn, TRIM("DCDST3") AS dcd, "YARST3" AS yar
+            SELECT TRIM("CMPST3") AS cmp, TRIM("BRNST3") AS brn, TRIM("DCDST3") AS dcd,
+                   "YARST3" AS yar, TRIM(COALESCE("CNOST3", '')) AS cno
             FROM iszdta."BIKST3"
             WHERE (CAST(:dcd AS TEXT) IS NULL OR TRIM("DCDST3") = CAST(:dcd AS TEXT))
               AND (CAST(:cmp AS TEXT) IS NULL OR TRIM("CMPST3") = CAST(:cmp AS TEXT))
               AND (CAST(:brn AS TEXT) IS NULL OR TRIM("BRNST3") = CAST(:brn AS TEXT))
               AND TRIM("DCDST3") IN ('112', '111') AND "DNOST3" = :dno AND COALESCE("RNOST3", 0) = 0
+            ORDER BY CASE WHEN COALESCE(TRIM("STSST3"), 'A') != 'I' THEN 0 ELSE 1 END, "YARST3" DESC
             LIMIT 1
         """),
         {"dcd": (doc_type or "").strip() or None, "cmp": (company_code or "").strip() or None, "brn": (branch_code or "").strip() or None, "dno": dno_num},
@@ -2095,8 +2138,13 @@ def reprint_arm140_invoice(
         {"cmp": st3["cmp"], "brn": st3["brn"], "yar": st3["yar"], "dcd": st3["dcd"], "dno": dno_num},
     )
     db.execute(
-        text('UPDATE iszdta."BIKSV1" SET "PRTSV1" = \'Y\' WHERE TRIM("CMPSV1")=:cmp AND TRIM("BRNSV1")=:brn AND "YARSV1"=:yar AND TRIM("RNOSV1")=:rno'),
-        {"cmp": st3["cmp"], "brn": st3["brn"], "yar": st3["yar"], "rno": f"406/{dno_pad}"},
+        text("""
+            UPDATE iszdta."BIKSV1" SET "PRTSV1" = 'Y'
+            WHERE TRIM("CMPSV1")=:cmp AND TRIM("BRNSV1")=:brn AND "YARSV1"=:yar
+              AND TRIM("RNOSV1")=:rno AND TRIM("CNOSV1")=:cno
+              AND COALESCE(TRIM("STSSV1"), 'A') != 'I'
+        """),
+        {"cmp": st3["cmp"], "brn": st3["brn"], "yar": st3["yar"], "rno": f"406/{dno_pad}", "cno": st3["cno"]},
     )
     db.commit()
     return {"status": "success", "doc_no": dno_pad, "printed": True}
@@ -2213,8 +2261,22 @@ def list_arm140_invoices(
             {"cmp": r_cmp, "brn": r_brn, "yar": r_yar, "dcd": dcd, "s": str(dno_num), "p": dno_pad, "n": dno_num},
         ).mappings().first()
         sv1_vam = db.execute(
-            text('SELECT "VAMSV1" FROM iszdta."BIKSV1" WHERE TRIM("CMPSV1")=:cmp AND TRIM("BRNSV1")=:brn AND "YARSV1"=:yar AND TRIM("RNOSV1")=:rno LIMIT 1'),
-            {"cmp": r_cmp, "brn": r_brn, "yar": r_yar, "rno": f"406/{dno_pad}"},
+            text("""
+                SELECT "VAMSV1" FROM iszdta."BIKSV1"
+                WHERE TRIM("CMPSV1")=:cmp AND TRIM("BRNSV1")=:brn AND "YARSV1"=:yar
+                  AND TRIM("RNOSV1")=:rno AND TRIM("CNOSV1")=:cno
+                  AND ((:is_cancel = 1 AND COALESCE(TRIM("STSSV1"), 'A') = 'I')
+                       OR (:is_cancel = 0 AND COALESCE(TRIM("STSSV1"), 'A') != 'I'))
+                ORDER BY CASE WHEN TRIM("RCDSV1") = :dcd THEN 0 ELSE 1 END,
+                         CASE WHEN TRIM(COALESCE("RDCSV1", '')) = '406' THEN 0 ELSE 1 END,
+                         CASE WHEN "RDVSV1" = :idt THEN 0 ELSE 1 END
+                LIMIT 1
+            """),
+            {
+                "cmp": r_cmp, "brn": r_brn, "yar": r_yar, "rno": f"406/{dno_pad}",
+                "cno": r["cno"], "dcd": dcd, "idt": int(r["idt"] or 0),
+                "is_cancel": 1 if r["sts"] == "I" else 0,
+            },
         ).scalar()
 
         raw_sub = _round2(float(r["sub_thb"] or 0.0))
@@ -2242,7 +2304,7 @@ def list_arm140_invoices(
             if payment_status.strip() != pay_state:
                 continue
 
-        ok_edit, lock_reason = (False, "เอกสารถูกยกเลิกไปแล้ว") if r["sts"] == "I" else _check_arm140_editable(db, dno_num, dcd, r_cmp, r_brn, r_yar)
+        ok_edit, lock_reason = (False, "เอกสารถูกยกเลิกไปแล้ว") if r["sts"] == "I" else _check_arm140_editable(db, dno_num, dcd, r_cmp, r_brn, r_yar, r["cno"], int(r["idt"] or 0))
         rec = {
             "doc_no": dno_pad,
             "doc_no_numeric": dno_num,
@@ -2355,9 +2417,20 @@ def get_arm140_invoice_detail(
         """),
         {"cmp": cmp, "brn": brn, "yar": yar, "dcd": dcd, "s": str(dno_num), "p": dno_pad, "n": dno_num},
     ).mappings().first()
+    st3_is_cancel = 1 if (h0["STSST3"] or "A").strip() in ("I", "C") else 0
     sv1 = db.execute(
-        text('SELECT * FROM iszdta."BIKSV1" WHERE TRIM("CMPSV1") = :cmp AND TRIM("BRNSV1") = :brn AND "YARSV1" = :yar AND TRIM("RNOSV1") = :rno LIMIT 1'),
-        {"cmp": cmp, "brn": brn, "yar": yar, "rno": f"406/{dno_pad}"},
+        text("""
+            SELECT * FROM iszdta."BIKSV1"
+            WHERE TRIM("CMPSV1") = :cmp AND TRIM("BRNSV1") = :brn AND "YARSV1" = :yar
+              AND TRIM("RNOSV1") = :rno AND TRIM("CNOSV1") = :cno
+              AND ((:is_cancel = 1 AND COALESCE(TRIM("STSSV1"), 'A') = 'I')
+                   OR (:is_cancel = 0 AND COALESCE(TRIM("STSSV1"), 'A') != 'I'))
+            ORDER BY CASE WHEN TRIM("RCDSV1") = :dcd THEN 0 ELSE 1 END,
+                     CASE WHEN TRIM(COALESCE("RDCSV1", '')) = '406' THEN 0 ELSE 1 END,
+                     CASE WHEN "RDVSV1" = :idt THEN 0 ELSE 1 END
+            LIMIT 1
+        """),
+        {"cmp": cmp, "brn": brn, "yar": yar, "rno": f"406/{dno_pad}", "cno": cno, "dcd": dcd, "idt": idt, "is_cancel": st3_is_cancel},
     ).mappings().first()
 
     # Check disposed assets for this document in BIKAS2 ('604')
@@ -2450,12 +2523,11 @@ def get_arm140_invoice_detail(
         vat_amt = 0.0
         net_total = subtotal
 
-    ok_edit, lock_reason = _check_arm140_editable(db, dno_num, dcd, cmp, brn, yar)
+    ok_edit, lock_reason = _check_arm140_editable(db, dno_num, dcd, cmp, brn, yar, cno, idt)
     if (h0["STSST3"] or "A").strip() in ("I", "C"):
         ok_edit = False
 
-    gl_rows = db.execute(
-        text("""
+    gl_sql = """
             SELECT g."SEQGT1" AS seq_no,
                    g."AGPGT1" || g."ASGGT1" || g."ATPGT1" || TRIM(g."ARNGT1") AS account_code,
                    COALESCE(TRIM(ac."TNMAC1"), '') AS account_name,
@@ -2469,10 +2541,17 @@ def get_arm140_invoice_detail(
                AND ac."ATPAC1" = g."ATPGT1" AND TRIM(ac."ARNAC1") = TRIM(g."ARNGT1")
             WHERE TRIM(g."CMPGT1") = :cmp AND TRIM(g."BRNGT1") = :brn AND g."YARGT1" = :yar
               AND TRIM(g."DCDGT1") = '406' AND g."DNOGT1" = :dno
+              AND TRIM(COALESCE(g."RVCGT1", '')) = :cno
+              AND g."DDTGT1" = :idt
+              AND TRIM(COALESCE(g."RCDGT1", '')) = :rcd
+              AND ((:is_cancel = 1 AND COALESCE(TRIM(g."STSGT1"), 'A') = 'I')
+                   OR (:is_cancel = 0 AND COALESCE(TRIM(g."STSGT1"), 'A') != 'I'))
             ORDER BY g."SEQGT1" ASC
-        """),
-        {"cmp": cmp, "brn": brn, "yar": yar, "dno": dno_num},
-    ).mappings().fetchall()
+        """
+    gl_params = {"cmp": cmp, "brn": brn, "yar": yar, "dno": dno_num, "cno": cno, "idt": idt, "rcd": dcd, "is_cancel": st3_is_cancel}
+    gl_rows = db.execute(text(gl_sql), gl_params).mappings().fetchall()
+    if not gl_rows and dcd == "111":
+        gl_rows = db.execute(text(gl_sql), {**gl_params, "rcd": "112"}).mappings().fetchall()
 
     # ARR140 issuer branch label ('01' -> 'สาขา 00001', '02' -> 'สาขา 00002', '00' -> 'สำนักงานใหญ่')
     cmp_row = db.execute(

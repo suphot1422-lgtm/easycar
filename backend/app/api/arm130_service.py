@@ -489,6 +489,7 @@ def _check_arm130_editable(db: Session, doc_no_numeric: int, doc_no_str: str) ->
         text("""
             SELECT COUNT(*) FROM iszdta."BIKSV1"
             WHERE TRIM("RNOSV1") IN (:rno, :dno_pad)
+              AND TRIM(COALESCE("RCDSV1", '112')) IN ('112', '702')
               AND COALESCE(TRIM("STSSV1"), 'A') != 'I'
               AND TRIM(COALESCE("VUPSV1", 'N')) = 'Y'
         """),
@@ -501,6 +502,7 @@ def _check_arm130_editable(db: Session, doc_no_numeric: int, doc_no_str: str) ->
         text("""
             SELECT COUNT(*) FROM iszdta."GSKGT1"
             WHERE TRIM("DCDGT1") = '406' AND "DNOGT1" = :dno_num
+              AND TRIM(COALESCE("RCDGT1", '112')) IN ('112', '702')
               AND COALESCE(TRIM("STSGT1"), 'A') != 'I'
               AND TRIM(COALESCE("LNKGT1", 'N')) = 'Y'
         """),
@@ -1445,11 +1447,17 @@ def _reverse_arm130_effects(db: Session, doc_no_numeric: int, delete_rows: bool 
             {"dno_s": str(doc_no_numeric), "dno_pad": dno_pad},
         )
         db.execute(
-            text('DELETE FROM iszdta."BIKSV1" WHERE TRIM("RNOSV1") IN (:rno, :dno_pad)'),
-            {"rno": sv1_rno, "dno_pad": dno_pad},
+            text('DELETE FROM iszdta."BIKSV1" WHERE TRIM("RNOSV1") IN (:rno, :dno_pad) AND TRIM(COALESCE("RCDSV1", \'112\')) IN (\'112\', \'702\') AND (CAST(:cno AS TEXT) IS NULL OR TRIM("CNOSV1") = CAST(:cno AS TEXT))'),
+            {"rno": sv1_rno, "dno_pad": dno_pad, "cno": cno_val or None},
         )
-        db.execute(text('DELETE FROM iszdta."GSKGT1" WHERE TRIM("DCDGT1") = \'406\' AND "DNOGT1" = :dno'), {"dno": doc_no_numeric})
-        db.execute(text('DELETE FROM iszdta."GSKGMM" WHERE TRIM("DCDGMM") = \'406\' AND "DNOGMM" = :dno'), {"dno": doc_no_numeric})
+        db.execute(
+            text('DELETE FROM iszdta."GSKGT1" WHERE TRIM("DCDGT1") = \'406\' AND "DNOGT1" = :dno AND TRIM(COALESCE("RCDGT1", \'112\')) IN (\'112\', \'702\') AND (CAST(:cno AS TEXT) IS NULL OR TRIM("RVCGT1") = CAST(:cno AS TEXT))'),
+            {"dno": doc_no_numeric, "cno": cno_val or None},
+        )
+        db.execute(
+            text('DELETE FROM iszdta."GSKGMM" WHERE TRIM("DCDGMM") = \'406\' AND "DNOGMM" = :dno AND TRIM(COALESCE("RCDGMM", \'112\')) IN (\'112\', \'702\') AND (CAST(:cno AS TEXT) IS NULL OR TRIM("RVCGMM") = CAST(:cno AS TEXT))'),
+            {"dno": doc_no_numeric, "cno": cno_val or None},
+        )
     else:
         db.execute(text('UPDATE iszdta."BIKOM2" SET "STSOM2" = \'I\' WHERE TRIM("DCDOM2") = \'112\' AND "DNOOM2" = :dno'), {"dno": doc_no_numeric})
         db.execute(text('UPDATE iszdta."BIKST3" SET "STSST3" = \'I\' WHERE TRIM("DCDST3") = \'112\' AND "DNOST3" = :dno'), {"dno": doc_no_numeric})
@@ -1461,11 +1469,17 @@ def _reverse_arm130_effects(db: Session, doc_no_numeric: int, delete_rows: bool 
             {"dno_s": str(doc_no_numeric), "dno_pad": dno_pad},
         )
         db.execute(
-            text('UPDATE iszdta."BIKSV1" SET "STSSV1" = \'I\' WHERE TRIM("RNOSV1") IN (:rno, :dno_pad)'),
-            {"rno": sv1_rno, "dno_pad": dno_pad},
+            text('UPDATE iszdta."BIKSV1" SET "STSSV1" = \'I\' WHERE TRIM("RNOSV1") IN (:rno, :dno_pad) AND TRIM(COALESCE("RCDSV1", \'112\')) IN (\'112\', \'702\') AND (CAST(:cno AS TEXT) IS NULL OR TRIM("CNOSV1") = CAST(:cno AS TEXT))'),
+            {"rno": sv1_rno, "dno_pad": dno_pad, "cno": cno_val or None},
         )
-        db.execute(text('UPDATE iszdta."GSKGT1" SET "STSGT1" = \'I\' WHERE TRIM("DCDGT1") = \'406\' AND "DNOGT1" = :dno'), {"dno": doc_no_numeric})
-        db.execute(text('UPDATE iszdta."GSKGMM" SET "STSGMM" = \'I\' WHERE TRIM("DCDGMM") = \'406\' AND "DNOGMM" = :dno'), {"dno": doc_no_numeric})
+        db.execute(
+            text('UPDATE iszdta."GSKGT1" SET "STSGT1" = \'I\' WHERE TRIM("DCDGT1") = \'406\' AND "DNOGT1" = :dno AND TRIM(COALESCE("RCDGT1", \'112\')) IN (\'112\', \'702\') AND (CAST(:cno AS TEXT) IS NULL OR TRIM("RVCGT1") = CAST(:cno AS TEXT))'),
+            {"dno": doc_no_numeric, "cno": cno_val or None},
+        )
+        db.execute(
+            text('UPDATE iszdta."GSKGMM" SET "STSGMM" = \'I\' WHERE TRIM("DCDGMM") = \'406\' AND "DNOGMM" = :dno AND TRIM(COALESCE("RCDGMM", \'112\')) IN (\'112\', \'702\') AND (CAST(:cno AS TEXT) IS NULL OR TRIM("RVCGMM") = CAST(:cno AS TEXT))'),
+            {"dno": doc_no_numeric, "cno": cno_val or None},
+        )
 
     return restored_orders
 
@@ -1490,9 +1504,23 @@ def enrich_arm130_detail(db: Session, doc_no_str: str, base_resp: Dict[str, Any]
         text('SELECT * FROM iszdta."BIKST3" WHERE TRIM("DCDST3") = \'112\' AND "DNOST3" = :dno AND "SEQST3" > 0 ORDER BY "SEQST3" ASC LIMIT 1'),
         {"dno": dno_num},
     ).mappings().first() or st3_marks_row
+    hdr_cmp = (base_resp["header"].get("CMPAM1") or (om2_hdr["CMPOM2"] if om2_hdr else "99") or "99").strip()
+    hdr_brn = (base_resp["header"].get("BRNAM1") or (om2_hdr["BRNOM2"] if om2_hdr else "00") or "00").strip()
+    hdr_cno = (base_resp["header"].get("CNOAM1") or (om2_hdr["CNOOM2"] if om2_hdr else "") or "").strip()
+    hdr_is_cancel = 1 if (base_resp["header"].get("STSAM1") or (st3_hdr["STSST3"] if st3_hdr else "A") or "A").strip() in ("I", "C") else 0
     sv1_row = db.execute(
-        text('SELECT * FROM iszdta."BIKSV1" WHERE TRIM("RNOSV1") IN (:rno, :dno_pad) LIMIT 1'),
-        {"rno": f"406/{dno_pad}", "dno_pad": dno_pad},
+        text("""
+            SELECT * FROM iszdta."BIKSV1"
+            WHERE TRIM("RNOSV1") IN (:rno, :dno_pad)
+              AND TRIM("CMPSV1") = :cmp AND TRIM("BRNSV1") = :brn
+              AND TRIM(COALESCE("RCDSV1", '112')) IN ('112', '702')
+              AND (CAST(:cno AS TEXT) IS NULL OR TRIM("CNOSV1") = CAST(:cno AS TEXT))
+              AND ((:is_cancel = 1 AND COALESCE(TRIM("STSSV1"), 'A') = 'I')
+                   OR (:is_cancel = 0 AND COALESCE(TRIM("STSSV1"), 'A') != 'I'))
+            ORDER BY CASE WHEN TRIM(COALESCE("RDCSV1", '')) = '101' THEN 0 ELSE 1 END
+            LIMIT 1
+        """),
+        {"rno": f"406/{dno_pad}", "dno_pad": dno_pad, "cmp": hdr_cmp, "brn": hdr_brn, "cno": hdr_cno or None, "is_cancel": hdr_is_cancel},
     ).mappings().first()
 
     if not om2_hdr and not st3_hdr:
@@ -1739,7 +1767,8 @@ def enrich_arm130_detail(db: Session, doc_no_str: str, base_resp: Dict[str, Any]
     hdr["can_cancel"] = ok_edit
     hdr["lock_reason"] = lock_reason
 
-    # Fetch GL Journal entries from GSKGT1 ('406')
+    # Fetch GL Journal entries from GSKGT1 ('406') scoped strictly to this 112 document
+    doc_is_cancel = 1 if (hdr.get("STSAM1") or (st3_hdr["STSST3"] if st3_hdr else "A") or "A").strip() in ("I", "C") else 0
     gl_rows = db.execute(
         text("""
             SELECT
@@ -1758,10 +1787,16 @@ def enrich_arm130_detail(db: Session, doc_no_str: str, base_resp: Dict[str, Any]
                 ON TRIM(ac."CMPAC1") = TRIM(g."CMPGT1")
                AND ac."AGPAC1" = g."AGPGT1" AND ac."ASGAC1" = g."ASGGT1"
                AND ac."ATPAC1" = g."ATPGT1" AND TRIM(ac."ARNAC1") = TRIM(g."ARNGT1")
-            WHERE TRIM(g."DCDGT1") = '406' AND g."DNOGT1" = :dno
+            WHERE TRIM(g."CMPGT1") = :cmp AND TRIM(g."BRNGT1") = :brn
+              AND TRIM(g."DCDGT1") = '406' AND g."DNOGT1" = :dno
+              AND TRIM(COALESCE(g."RCDGT1", '112')) IN ('112', '702')
+              AND (CAST(:cno AS TEXT) IS NULL OR TRIM(COALESCE(g."RVCGT1", '')) = CAST(:cno AS TEXT))
+              AND (CAST(:idt AS INTEGER) IS NULL OR g."DDTGT1" = CAST(:idt AS INTEGER))
+              AND ((:is_cancel = 1 AND COALESCE(TRIM(g."STSGT1"), 'A') = 'I')
+                   OR (:is_cancel = 0 AND COALESCE(TRIM(g."STSGT1"), 'A') != 'I'))
             ORDER BY g."SEQGT1" ASC
         """),
-        {"dno": dno_num},
+        {"cmp": cmp, "brn": brn, "dno": dno_num, "cno": cno or None, "idt": idt if idt > 0 else None, "is_cancel": doc_is_cancel},
     ).mappings().fetchall()
     base_resp["gl_entries"] = [
         {
