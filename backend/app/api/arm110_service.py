@@ -105,7 +105,7 @@ def get_arm110_customer_geo(db: Session, raw_cno: str) -> Dict[str, Any]:
             "amp": amp2,
             "sap": amp2[:1],
             "ctp": str(cm1["ctp"] or "")[:2],
-            "dtl": str(cm1["dtl"] or "")[:4],
+            "dtl": str(cm1["dtl"] or "").strip()[:7],
             "sto": valid_sto,
             "spr": str(cm1["spr"] or "")[:1],
             "cur": str(cm1["cur"] or "")[:3],
@@ -148,7 +148,7 @@ def get_arm110_customer_geo(db: Session, raw_cno: str) -> Dict[str, Any]:
         "amp": amp_fb,
         "sap": amp_fb[:1],
         "ctp": str((am3["ctp"] if am3 else "") or "")[:2],
-        "dtl": str((am3["dtl"] if am3 else "") or "")[:4],
+        "dtl": str((am3["dtl"] if am3 else "") or "").strip()[:7],
         "sto": "",
         "spr": "",
         "cur": "",
@@ -187,7 +187,7 @@ def ensure_and_sync_bikam3(
     ).mappings().first()
 
     resolved_ctp = str(geo.get("ctp") or "").strip()[:2]
-    resolved_dtl = (dtl_code or str(geo.get("dtl") or "")).strip()[:4]
+    resolved_dtl = (dtl_code or str(geo.get("dtl") or "")).strip()[:7]
     resolved_crt = max(0, min(999, int(crt_days or 0)))
 
     if not existing:
@@ -218,7 +218,7 @@ def ensure_and_sync_bikam3(
             if b_amp:
                 amp_val = b_amp
             bfi_val = round(float(base_0000["bfi"] or 0.0), 2)
-            b_dtl = str(base_0000["dtl"] or "").strip()[:4]
+            b_dtl = str(base_0000["dtl"] or "").strip()[:7]
             if b_dtl and not dtl_val:
                 dtl_val = b_dtl
             b_ctp = str(base_0000["ctp"] or "").strip()[:2]
@@ -262,7 +262,7 @@ def ensure_and_sync_bikam3(
                 "sub": str(geo.get("sub") or "")[:1],
                 "amp": amp_val[:2],
                 "ctp": (resolved_ctp or "")[:2],
-                "dtl": (resolved_dtl or "")[:4],
+                "dtl": (resolved_dtl or "")[:7],
                 "crt": max(0, min(999, crt_init)),
                 "bfi": bfi_val,
                 "ysl": 0.0,
@@ -270,7 +270,7 @@ def ensure_and_sync_bikam3(
         )
     else:
         ex_ctp = str(existing["CTPAM3"] or "").strip()[:2]
-        ex_dtl = str(existing["DTLAM3"] or "").strip()[:4]
+        ex_dtl = str(existing["DTLAM3"] or "").strip()[:7]
         if ex_ctp:
             resolved_ctp = ex_ctp
         if ex_dtl and not resolved_dtl:
@@ -284,7 +284,7 @@ def ensure_and_sync_bikam3(
             """),
             {
                 "ctp": (resolved_ctp or "")[:2],
-                "dtl": (resolved_dtl or "")[:4],
+                "dtl": (resolved_dtl or "")[:7],
                 "cno": clean_cno,
                 "acc": acc_code,
             },
@@ -652,11 +652,10 @@ def _validate_arm110_header_codes(
             if ok == 0:
                 raise HTTPException(status_code=400, detail=f"ไม่พบรหัสแผนก '{dep}' ในระบบ")
     if dtl:
-        cnt = db.execute(text('SELECT COUNT(*) FROM iszdta."BIKCDE" WHERE TRIM("CIDCDE") = \'DT\' AND TRIM(COALESCE("STSCDE", \'A\')) != \'I\'')).scalar() or 0
-        if cnt > 0:
-            ok = db.execute(text('SELECT COUNT(*) FROM iszdta."BIKCDE" WHERE TRIM("CIDCDE") = \'DT\' AND TRIM("CNOCDE") = :v AND TRIM(COALESCE("STSCDE", \'A\')) != \'I\''), {"v": dtl}).scalar() or 0
-            if ok == 0:
-                raise HTTPException(status_code=400, detail=f"ไม่พบรหัสพนักงานขาย '{dtl}' ในระบบ")
+        from app.api.salesman_master import resolve_master_salesman
+        _, _, dtl_name = resolve_master_salesman(db, dtl, cmp, strict=False)
+        if not dtl_name:
+            raise HTTPException(status_code=400, detail=f"ไม่พบรหัสพนักงานขาย '{dtl}' ในระบบ")
     if whs:
         cnt = db.execute(text('SELECT COUNT(*) FROM iszdta."BIKCDE" WHERE TRIM("CIDCDE") = \'WH\' AND TRIM(COALESCE("STSCDE", \'A\')) != \'I\'')).scalar() or 0
         if cnt > 0:
@@ -721,7 +720,7 @@ def create_arm110_order(
     rsp_val = max(0, min(999999, int(getattr(req, "design_sample_no", 0) or 0)))
     rdc_val = "107" if rsp_val > 0 else ""
 
-    dtl_in = (req.salesman_code or "").strip().upper()[:4] or str(geo.get("dtl") or "").strip()[:4]
+    dtl_in = (req.salesman_code or "").strip().upper()[:7] or str(geo.get("dtl") or "").strip()[:7]
     sto_in = (req.route_code or "").strip().upper()[:4] or str(geo.get("sto") or "").strip()[:4]
     whs_hdr = (req.warehouse or "MKS").strip().upper()[:3]
     _validate_arm110_header_codes(db, cmp, brn, dep, dtl_in, sto_in, whs_hdr, cyt)
@@ -968,7 +967,7 @@ def update_arm110_order(
     rsp_val = max(0, min(999999, int(req_rsp if req_rsp is not None else (target_rows[0]["rsp"] or 0))))
     rdc_val = "107" if rsp_val > 0 else ""
 
-    dtl_in = (req.salesman_code or "").strip().upper()[:4] or str(geo.get("dtl") or "").strip()[:4]
+    dtl_in = (req.salesman_code or "").strip().upper()[:7] or str(geo.get("dtl") or "").strip()[:7]
     sto_in = (req.route_code or "").strip().upper()[:4] or str(geo.get("sto") or "").strip()[:4]
     whs_hdr = (req.warehouse or "MKS").strip().upper()[:3]
     _validate_arm110_header_codes(db, cmp, brn, dep, dtl_in, sto_in, whs_hdr, cyt)

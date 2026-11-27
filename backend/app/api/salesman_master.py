@@ -238,4 +238,4 @@ def resolve_master_salesman(
             return (int(digits) if digits else 0), raw[:7], cde_nm
         return (int(digits) if digits else 0), raw[:7], ""
 
-    raise HTTPException(status_code=400, detail=f"ไม่พบรหัสพนักงานขาย {raw} ในทะเบียนพนักงาน (PAYMAS)")
+    raise HTTPException(status_code=400, detail=f"ไม่พบรหัสพนักงานขาย {raw} ในทะเบียนพนักงาน")
