@@ -106,6 +106,9 @@ interface CustomerRow {
   tax_id: string
   ps_code: string
   tel: string
+  income_type: string
+  income_type_name: string
+  wht_rate: number
   ar_accounts_count: number
 }
 
@@ -1057,6 +1060,8 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
     tax_id: "",
     ps_code: "",
     tel: "",
+    income_type: "",
+    wht_rate: 0.0,
   })
 
   // Customer Department accounts (BIKAM3)
@@ -1113,6 +1118,10 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
         setCustNumCode(cno.length > 1 ? cno.slice(1) : "")
         setStartDateStr(formatDmy(editTarget.start_date))
 
+        const initIncome = editTarget.income_type || ""
+        const foundIncome = lookups.income_types.find((p) => p.code === initIncome)
+        const initWht = editTarget.wht_rate > 0 ? editTarget.wht_rate : (foundIncome ? foundIncome.tax_rate : 0.0)
+
         setForm({
           cust_no: cno,
           status: editTarget.status || "A",
@@ -1138,6 +1147,8 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
           tax_id: editTarget.tax_id || "",
           ps_code: editTarget.ps_code || "",
           tel: editTarget.tel || "",
+          income_type: initIncome,
+          wht_rate: initWht,
         })
         loadDeptAccounts(cno)
       } else {
@@ -1169,11 +1180,13 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
           tax_id: "",
           ps_code: "",
           tel: "",
+          income_type: "",
+          wht_rate: 0.0,
         })
         setDeptAccounts([])
       }
     }
-  }, [open, editTarget, loadDeptAccounts])
+  }, [open, editTarget, lookups.income_types, loadDeptAccounts])
 
   const handlePrefixChange = (pfx: "1" | "2") => {
     setCustTypePrefix(pfx)
@@ -1805,6 +1818,48 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
                     maxLength={15}
                     onChange={(e) => setForm({ ...form, tel: e.target.value })}
                     className="h-8 text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              {/* Row 4: ประเภทเงินได้ ภ.ง.ด. & อัตราภาษีหัก ณ ที่จ่าย (%) */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    ประเภทเงินได้ ภ.ง.ด.
+                  </label>
+                  <select
+                    value={form.income_type}
+                    onChange={(e) => {
+                      const selectedCode = e.target.value
+                      const found = lookups.income_types.find((p) => p.code === selectedCode)
+                      setForm((prev) => ({
+                        ...prev,
+                        income_type: selectedCode,
+                        wht_rate: found ? found.tax_rate : 0.0,
+                      }))
+                    }}
+                    className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                  >
+                    <option value="">— เลือกประเภทเงินได้ —</option>
+                    {lookups.income_types.map((p) => (
+                      <option key={p.code} value={p.code}>
+                        {p.code} — {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    อัตราภาษีหัก ณ ที่จ่าย (%)
+                  </label>
+                  <Input
+                    type="text"
+                    readOnly
+                    tabIndex={-1}
+                    value={Number(form.wht_rate || 0).toFixed(2)}
+                    className="h-8 text-xs font-mono text-right font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 cursor-not-allowed select-none focus-visible:ring-0 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
               </div>

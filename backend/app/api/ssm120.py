@@ -175,6 +175,9 @@ class CustomerRow(BaseModel):
     tax_id: str = ""                # TAXCMX (20 chars)
     ps_code: str = ""               # PSCCMX (15 chars)
     tel: str = ""                   # TELCMX (15 chars)
+    income_type: str = ""           # TPICMX (2 chars)
+    income_type_name: str = ""      # from BIKCDE CID='PT'
+    wht_rate: float = 0.0           # VPCCMX (numeric, e.g. 1.00, 3.00)
     
     # A/R Accounts count (from BIKAM3)
     ar_accounts_count: int = 0
@@ -209,6 +212,8 @@ class CustomerSave(BaseModel):
     tax_id: str = Field("", max_length=20)
     ps_code: str = Field("", max_length=15)
     tel: str = Field("", max_length=15)
+    income_type: str = Field("", max_length=2)
+    wht_rate: float = Field(0.0, ge=0)
 
 
 class CustomerListResponse(BaseModel):
@@ -749,7 +754,23 @@ def delete_vendor_ap_account(vendor_code: str, account_type: str, db: Session = 
 # ─────────────────────────────────────────────────
 # CUSTOMER (ลูกหนี้ — SSM120)
 # ─────────────────────────────────────────────────
+_bikcmx_wht_ensured = False
+
+
+def _ensure_bikcmx_wht_columns(db: Session) -> None:
+    global _bikcmx_wht_ensured
+    if _bikcmx_wht_ensured:
+        return
+    db.execute(text('ALTER TABLE iszdta."BIKCMX" ADD COLUMN IF NOT EXISTS "TPICMX" character(2) DEFAULT \'\''))
+    db.execute(text('ALTER TABLE iszdta."BIKCMX" ADD COLUMN IF NOT EXISTS "VPCCMX" numeric(5, 2) DEFAULT 0'))
+    db.commit()
+    _bikcmx_wht_ensured = True
+
+
 def _c_to_row(r) -> CustomerRow:
+    raw_vpc = float(r.VPCCMX) if hasattr(r, "VPCCMX") and r.VPCCMX is not None else 0.0
+    pt_rate = float(r.PT_RATE) if hasattr(r, "PT_RATE") and r.PT_RATE is not None else 0.0
+    rate = raw_vpc if raw_vpc > 0 else pt_rate
     return CustomerRow(
         cust_no=(r.CNOCM1 or "").strip(),
         status=(r.STSCM1 or "A").strip(),
@@ -776,6 +797,9 @@ def _c_to_row(r) -> CustomerRow:
         tax_id=(r.TAXCMX or "").strip() if hasattr(r, "TAXCMX") and r.TAXCMX else "",
         ps_code=(r.PSCCMX or "").strip() if hasattr(r, "PSCCMX") and r.PSCCMX else "",
         tel=(r.TELCMX or "").strip() if hasattr(r, "TELCMX") and r.TELCMX else "",
+        income_type=(r.TPICMX or "").strip() if hasattr(r, "TPICMX") and r.TPICMX else "",
+        income_type_name=(r.PT_NAME or "").strip() if hasattr(r, "PT_NAME") and r.PT_NAME else "",
+        wht_rate=rate,
         ar_accounts_count=int(r.AR_CNT or 0) if hasattr(r, "AR_CNT") and r.AR_CNT else 0,
     )
 
@@ -788,6 +812,7 @@ def list_customers(
     page_size: int = Query(20, ge=1, le=500),
     db: Session = Depends(get_db),
 ):
+    _ensure_bikcmx_wht_columns(db)
     where_parts = ["1=1"]
     params: dict[str, Any] = {}
 
@@ -823,11 +848,14 @@ def list_customers(
             c."REGCM1", c."ARECM1", c."SUBCM1", c."AMPCM1", c."CTPCM1", c."DTLCM1",
             c."CPSCM1", c."CURCM1", c."SHPCM1", c."SPRCM1", c."SDTCM1",
             x."TA2CMX", x."CUSCMX", x."BRNCMX", x."TAXCMX", x."PSCCMX", x."TELCMX",
+            x."TPICMX", x."VPCCMX",
             ct."TNMCDE" as "CT_NAME",
+            pt."TNMCDE" as "PT_NAME", COALESCE(pt."VA2CDE", 0.0) as "PT_RATE",
             (SELECT COUNT(*) FROM iszdta."BIKAM3" a WHERE TRIM(a."CNOAM3") = TRIM(c."CNOCM1")) as "AR_CNT"
         FROM iszdta."BIKCM1" c
         LEFT JOIN iszdta."BIKCMX" x ON TRIM(x."CNOCMX") = TRIM(c."CNOCM1")
         LEFT JOIN iszdta."BIKCDE" ct ON ct."CIDCDE" = 'CT' AND TRIM(ct."CNOCDE") = TRIM(c."CTPCM1")
+        LEFT JOIN iszdta."BIKCDE" pt ON pt."CIDCDE" = 'PT' AND TRIM(pt."CNOCDE") = TRIM(x."TPICMX")
         WHERE {where_sql}
         ORDER BY 
           (CASE WHEN TRIM(c."CNOCM1") ~ '^[0-9]' THEN 2 ELSE 1 END),
@@ -846,6 +874,7 @@ def list_customers(
 
 @router.get("/customers/{cust_no}", response_model=CustomerRow)
 def get_customer(cust_no: str, db: Session = Depends(get_db)):
+    _ensure_bikcmx_wht_columns(db)
     code = cust_no.strip()
     sql = text('''
         SELECT 
@@ -853,11 +882,14 @@ def get_customer(cust_no: str, db: Session = Depends(get_db)):
             c."REGCM1", c."ARECM1", c."SUBCM1", c."AMPCM1", c."CTPCM1", c."DTLCM1",
             c."CPSCM1", c."CURCM1", c."SHPCM1", c."SPRCM1", c."SDTCM1",
             x."TA2CMX", x."CUSCMX", x."BRNCMX", x."TAXCMX", x."PSCCMX", x."TELCMX",
+            x."TPICMX", x."VPCCMX",
             ct."TNMCDE" as "CT_NAME",
+            pt."TNMCDE" as "PT_NAME", COALESCE(pt."VA2CDE", 0.0) as "PT_RATE",
             (SELECT COUNT(*) FROM iszdta."BIKAM3" a WHERE TRIM(a."CNOAM3") = TRIM(c."CNOCM1")) as "AR_CNT"
         FROM iszdta."BIKCM1" c
         LEFT JOIN iszdta."BIKCMX" x ON TRIM(x."CNOCMX") = TRIM(c."CNOCM1")
         LEFT JOIN iszdta."BIKCDE" ct ON ct."CIDCDE" = 'CT' AND TRIM(ct."CNOCDE") = TRIM(c."CTPCM1")
+        LEFT JOIN iszdta."BIKCDE" pt ON pt."CIDCDE" = 'PT' AND TRIM(pt."CNOCDE") = TRIM(x."TPICMX")
         WHERE TRIM(c."CNOCM1") = :code
         LIMIT 1
     ''')
@@ -869,6 +901,7 @@ def get_customer(cust_no: str, db: Session = Depends(get_db)):
 
 @router.post("/customers", response_model=CustomerRow, status_code=status.HTTP_201_CREATED)
 def create_customer(body: CustomerSave, db: Session = Depends(get_db)):
+    _ensure_bikcmx_wht_columns(db)
     code = body.cust_no.strip()
     chk = db.execute(text('SELECT 1 FROM iszdta."BIKCM1" WHERE TRIM("CNOCM1") = :code'), {"code": code}).fetchone()
     if chk:
@@ -901,16 +934,17 @@ def create_customer(body: CustomerSave, db: Session = Depends(get_db)):
     # 2. Insert into BIKCMX
     db.execute(text('''
         INSERT INTO iszdta."BIKCMX"
-          ("STSCMX", "CNOCMX", "TNMCMX", "TA1CMX", "TA2CMX", "CUSCMX", "BRNCMX", "TAXCMX", "PSCCMX", "TELCMX")
+          ("STSCMX", "CNOCMX", "TNMCMX", "TA1CMX", "TA2CMX", "CUSCMX", "BRNCMX", "TAXCMX", "PSCCMX", "TELCMX", "TPICMX", "VPCCMX")
         VALUES
-          (:sts, :cno, :tnm, :ta1, :ta2, :cus, :brn, :tax, :psc, :tel)
+          (:sts, :cno, :tnm, :ta1, :ta2, :cus, :brn, :tax, :psc, :tel, :tpi, :vpc)
     '''), {
         "sts": body.status, "cno": code.ljust(7),
         "tnm": body.cust_name_th.ljust(50),
         "ta1": body.addr1.ljust(50), "ta2": body.addr3.ljust(50),
         "cus": body.workplace.ljust(10), "brn": body.branch_no.ljust(5),
         "tax": body.tax_id.ljust(20), "psc": body.ps_code.ljust(15),
-        "tel": body.tel.ljust(15),
+        "tel": body.tel.ljust(15), "tpi": (body.income_type or "").ljust(2),
+        "vpc": body.wht_rate,
     })
 
     db.commit()
@@ -919,6 +953,7 @@ def create_customer(body: CustomerSave, db: Session = Depends(get_db)):
 
 @router.put("/customers/{cust_no}", response_model=CustomerRow)
 def update_customer(cust_no: str, body: CustomerSave, db: Session = Depends(get_db)):
+    _ensure_bikcmx_wht_columns(db)
     code = cust_no.strip()
     chk = db.execute(text('SELECT 1 FROM iszdta."BIKCM1" WHERE TRIM("CNOCM1") = :code'), {"code": code}).fetchone()
     if not chk:
@@ -977,7 +1012,9 @@ def update_customer(cust_no: str, body: CustomerSave, db: Session = Depends(get_
                 "BRNCMX" = :brn,
                 "TAXCMX" = :tax,
                 "PSCCMX" = :psc,
-                "TELCMX" = :tel
+                "TELCMX" = :tel,
+                "TPICMX" = :tpi,
+                "VPCCMX" = :vpc
             WHERE TRIM("CNOCMX") = :code
         '''), {
             "code": code,
@@ -990,20 +1027,23 @@ def update_customer(cust_no: str, body: CustomerSave, db: Session = Depends(get_
             "tax": body.tax_id.ljust(20),
             "psc": body.ps_code.ljust(15),
             "tel": body.tel.ljust(15),
+            "tpi": (body.income_type or "").ljust(2),
+            "vpc": body.wht_rate,
         })
     else:
         db.execute(text('''
             INSERT INTO iszdta."BIKCMX"
-              ("STSCMX", "CNOCMX", "TNMCMX", "TA1CMX", "TA2CMX", "CUSCMX", "BRNCMX", "TAXCMX", "PSCCMX", "TELCMX")
+              ("STSCMX", "CNOCMX", "TNMCMX", "TA1CMX", "TA2CMX", "CUSCMX", "BRNCMX", "TAXCMX", "PSCCMX", "TELCMX", "TPICMX", "VPCCMX")
             VALUES
-              (:sts, :cno, :tnm, :ta1, :ta2, :cus, :brn, :tax, :psc, :tel)
+              (:sts, :cno, :tnm, :ta1, :ta2, :cus, :brn, :tax, :psc, :tel, :tpi, :vpc)
         '''), {
             "sts": body.status, "cno": code.ljust(7),
             "tnm": body.cust_name_th.ljust(50),
             "ta1": body.addr1.ljust(50), "ta2": body.addr3.ljust(50),
             "cus": body.workplace.ljust(10), "brn": body.branch_no.ljust(5),
             "tax": body.tax_id.ljust(20), "psc": body.ps_code.ljust(15),
-            "tel": body.tel.ljust(15),
+            "tel": body.tel.ljust(15), "tpi": (body.income_type or "").ljust(2),
+            "vpc": body.wht_rate,
         })
 
     db.commit()
