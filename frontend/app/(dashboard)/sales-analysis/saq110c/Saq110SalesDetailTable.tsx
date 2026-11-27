@@ -6,6 +6,7 @@ import { formatCurrency, cn } from "@/lib/utils"
 import { Saq110SalesDetailColGroup, Saq110SalesDetailHeader } from "./Saq110SalesDetailHeader"
 
 interface SalesDetailTableProps {
+  activeTab?: "F3" | "F4"
   items: any[]
   pagedItems: any[]
   summaryMeta: Record<string, any>
@@ -46,6 +47,7 @@ function renderSalesDocTypeBadge(docCode: string, label?: string) {
 }
 
 export function Saq110SalesDetailTable({
+  activeTab = "F3",
   items,
   pagedItems,
   summaryMeta,
@@ -59,8 +61,8 @@ export function Saq110SalesDetailTable({
 }: SalesDetailTableProps) {
   return (
     <Table containerClassName="overflow-auto" className="w-full table-fixed">
-      <Saq110SalesDetailColGroup />
-      <Saq110SalesDetailHeader />
+      <Saq110SalesDetailColGroup activeTab={activeTab} />
+      <Saq110SalesDetailHeader activeTab={activeTab} />
       <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
         {pagedItems.length === 0 ? (
           <TableRow>
@@ -74,6 +76,7 @@ export function Saq110SalesDetailTable({
             const isFirstInGroup = Boolean(it.is_first_of_group)
             const isLastInGroup = Boolean(it.is_last_of_group)
             const isFirstOfCustomer = idx === 0 || (it.customer_code || "") !== (pagedItems[idx - 1]?.customer_code || "")
+            const showGroupHeaderText = activeTab === "F4" ? (isFirstInGroup || idx === 0) : isFirstOfCustomer
             const isOddGroup = (it.group_index || 0) % 2 === 1
             const groupBgClass = isOddGroup ? "bg-rose-50/70 dark:bg-rose-950/30" : "bg-white dark:bg-slate-900"
             const isRet = Boolean(it.is_return ?? ["151", "152", "153", "154", "902"].includes(String(it.doc_code || "").trim()))
@@ -108,87 +111,175 @@ export function Saq110SalesDetailTable({
                 <TableCell className="px-1 text-center text-slate-500 font-sans text-[11px]">
                   {globalIdx}
                 </TableCell>
-                <TableCell className="px-1 text-center font-bold font-mono text-[11px] truncate">
-                  {isFirstOfCustomer && it.customer_code ? (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        onDrillCustomer(it.customer_code, it.customer_name, "F5", custKey)
-                      }}
-                      className="text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
-                      title={`ลูกหนี้: ${it.customer_code} — ${it.customer_name || ""} (คลิกดูยอดขายตามลูกค้า F5)`}
+                {activeTab === "F4" ? (
+                  <>
+                    <TableCell
+                      className="px-1.5 text-slate-800 dark:text-slate-200 font-medium font-mono text-[10.5px] truncate"
+                      title={it.serial_no || "-"}
                     >
-                      {it.customer_code}
-                    </button>
-                  ) : isFirstOfCustomer ? (
-                    "-"
-                  ) : (
-                    ""
-                  )}
-                </TableCell>
-                <TableCell
-                  className="px-1.5 text-slate-800 dark:text-slate-200 font-medium font-sans text-[11px] truncate"
-                  title={`${it.product_code} — ${it.product_name || ""}`}
-                >
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      if (onDrillProduct) onDrillProduct(it.product_code, it.product_name)
-                    }}
-                    className="hover:underline text-left cursor-pointer truncate max-w-full block"
-                    title={`รหัสสินค้า: ${it.product_code} — ${it.product_name || ""}`}
-                  >
-                    <span className="font-mono font-bold text-slate-900 dark:text-slate-100 mr-0.5">
-                      {it.product_code}
-                    </span>
-                    {it.product_name && it.product_name !== it.product_code ? (
-                      <span className="text-slate-600 dark:text-slate-300">— {it.product_name}</span>
-                    ) : (
-                      ""
-                    )}
-                  </button>
-                </TableCell>
-                <TableCell className="px-1 text-center font-medium text-slate-800 dark:text-slate-200 text-[11px]">
-                  {it.sale_date_formatted || "-"}
-                </TableCell>
-                <TableCell className="px-1 text-center font-sans">
-                  {renderSalesDocTypeBadge(it.doc_code, it.doc_type_label)}
-                </TableCell>
-                <TableCell className="px-1 text-center font-bold text-blue-700 dark:text-blue-400 font-mono text-[11px]">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      onOpenDetail(it)
-                    }}
-                    className="underline hover:text-blue-900 dark:hover:text-blue-300 cursor-pointer"
-                    title="คลิกเพื่อดูรายละเอียดเอกสาร"
-                  >
-                    {it.doc_no_formatted || String(it.doc_no || "").padStart(6, "0")}
-                  </button>
-                </TableCell>
-                <TableCell
-                  className="px-1.5 text-slate-800 dark:text-slate-200 font-medium font-mono text-[10.5px] truncate"
-                  title={it.serial_no || "-"}
-                >
-                  {it.serial_no && it.serial_no !== "-" ? (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        onDrillSerial(it.serial_no, "F4", serKey)
-                      }}
-                      className="text-indigo-700 dark:text-indigo-400 hover:underline font-semibold cursor-pointer"
-                      title="คลิกดูประวัติขายตามเลขงาน/คัสซีนี้ (F4)"
+                      {showGroupHeaderText && it.serial_no && it.serial_no !== "-" ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            onDrillSerial(it.serial_no, "F8", serKey)
+                          }}
+                          className="text-indigo-700 dark:text-indigo-400 hover:underline font-semibold cursor-pointer"
+                          title="คลิกดูกำไร/ขาดทุนตามเลขงาน/คัสซีนี้ (F8)"
+                        >
+                          {it.serial_no}
+                        </button>
+                      ) : showGroupHeaderText ? (
+                        "-"
+                      ) : (
+                        ""
+                      )}
+                    </TableCell>
+                    <TableCell className="px-1 text-center font-bold text-slate-900 dark:text-slate-100 text-[11px]">
+                      {it.sale_date_formatted || "-"}
+                    </TableCell>
+                    <TableCell className="px-1 text-center font-sans">
+                      {renderSalesDocTypeBadge(it.doc_code, it.doc_type_label)}
+                    </TableCell>
+                    <TableCell className="px-1 text-center font-bold text-blue-700 dark:text-blue-400 font-mono text-[11px]">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          onOpenDetail(it)
+                        }}
+                        className="underline hover:text-blue-900 dark:hover:text-blue-300 cursor-pointer"
+                        title="คลิกเพื่อดูรายละเอียดเอกสาร"
+                      >
+                        {it.doc_no_formatted || String(it.doc_no || "").padStart(6, "0")}
+                      </button>
+                    </TableCell>
+                    <TableCell className="px-1 text-center font-bold font-mono text-[11px] truncate">
+                      {it.customer_code ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            onDrillCustomer(it.customer_code, it.customer_name, "F5", custKey)
+                          }}
+                          className="text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
+                          title={`ลูกหนี้: ${it.customer_code} — ${it.customer_name || ""} (คลิกดูยอดขายตามลูกค้า F5)`}
+                        >
+                          {it.customer_code}
+                        </button>
+                      ) : (
+                        "-"
+                      )}
+                    </TableCell>
+                    <TableCell
+                      className="px-1.5 text-slate-800 dark:text-slate-200 font-medium font-sans text-[11px] truncate"
+                      title={`${it.product_code} — ${it.product_name || ""}`}
                     >
-                      {it.serial_no}
-                    </button>
-                  ) : (
-                    "-"
-                  )}
-                </TableCell>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          if (onDrillProduct) onDrillProduct(it.product_code, it.product_name)
+                        }}
+                        className="hover:underline text-left cursor-pointer truncate max-w-full block"
+                        title={`รหัสสินค้า: ${it.product_code} — ${it.product_name || ""}`}
+                      >
+                        <span className="font-mono font-bold text-slate-900 dark:text-slate-100 mr-0.5">
+                          {it.product_code}
+                        </span>
+                        {it.product_name && it.product_name !== it.product_code ? (
+                          <span className="text-slate-600 dark:text-slate-300">— {it.product_name}</span>
+                        ) : (
+                          ""
+                        )}
+                      </button>
+                    </TableCell>
+                  </>
+                ) : (
+                  <>
+                    <TableCell className="px-1 text-center font-bold font-mono text-[11px] truncate">
+                      {showGroupHeaderText && it.customer_code ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            onDrillCustomer(it.customer_code, it.customer_name, "F5", custKey)
+                          }}
+                          className="text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
+                          title={`ลูกหนี้: ${it.customer_code} — ${it.customer_name || ""} (คลิกดูยอดขายตามลูกค้า F5)`}
+                        >
+                          {it.customer_code}
+                        </button>
+                      ) : showGroupHeaderText ? (
+                        "-"
+                      ) : (
+                        ""
+                      )}
+                    </TableCell>
+                    <TableCell
+                      className="px-1.5 text-slate-800 dark:text-slate-200 font-medium font-sans text-[11px] truncate"
+                      title={`${it.product_code} — ${it.product_name || ""}`}
+                    >
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          if (onDrillProduct) onDrillProduct(it.product_code, it.product_name)
+                        }}
+                        className="hover:underline text-left cursor-pointer truncate max-w-full block"
+                        title={`รหัสสินค้า: ${it.product_code} — ${it.product_name || ""}`}
+                      >
+                        <span className="font-mono font-bold text-slate-900 dark:text-slate-100 mr-0.5">
+                          {it.product_code}
+                        </span>
+                        {it.product_name && it.product_name !== it.product_code ? (
+                          <span className="text-slate-600 dark:text-slate-300">— {it.product_name}</span>
+                        ) : (
+                          ""
+                        )}
+                      </button>
+                    </TableCell>
+                    <TableCell className="px-1 text-center font-medium text-slate-800 dark:text-slate-200 text-[11px]">
+                      {it.sale_date_formatted || "-"}
+                    </TableCell>
+                    <TableCell className="px-1 text-center font-sans">
+                      {renderSalesDocTypeBadge(it.doc_code, it.doc_type_label)}
+                    </TableCell>
+                    <TableCell className="px-1 text-center font-bold text-blue-700 dark:text-blue-400 font-mono text-[11px]">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          onOpenDetail(it)
+                        }}
+                        className="underline hover:text-blue-900 dark:hover:text-blue-300 cursor-pointer"
+                        title="คลิกเพื่อดูรายละเอียดเอกสาร"
+                      >
+                        {it.doc_no_formatted || String(it.doc_no || "").padStart(6, "0")}
+                      </button>
+                    </TableCell>
+                    <TableCell
+                      className="px-1.5 text-slate-800 dark:text-slate-200 font-medium font-mono text-[10.5px] truncate"
+                      title={it.serial_no || "-"}
+                    >
+                      {it.serial_no && it.serial_no !== "-" ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            onDrillSerial(it.serial_no, "F4", serKey)
+                          }}
+                          className="text-indigo-700 dark:text-indigo-400 hover:underline font-semibold cursor-pointer"
+                          title="คลิกดูประวัติขายตามเลขงาน/คัสซีนี้ (F4)"
+                        >
+                          {it.serial_no}
+                        </button>
+                      ) : (
+                        "-"
+                      )}
+                    </TableCell>
+                  </>
+                )}
                 <TableCell className="px-1 text-center text-slate-600 text-[11px]">
                   {it.color_code || "-"}
                 </TableCell>

@@ -4,16 +4,33 @@ import React from "react"
 import { TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
 
-export function Saq110SalesDetailColGroup() {
+interface Saq110SalesDetailHeaderProps {
+  activeTab?: "F3" | "F4"
+}
+
+export function Saq110SalesDetailColGroup({ activeTab = "F3" }: Saq110SalesDetailHeaderProps) {
   return (
     <colgroup>
       <col className="w-[26px]" />
-      <col className="w-[68px]" />
-      <col className="w-auto" />
-      <col className="w-[62px]" />
-      <col className="w-[78px]" />
-      <col className="w-[58px]" />
-      <col className="w-[124px]" />
+      {activeTab === "F4" ? (
+        <>
+          <col className="w-[124px]" />
+          <col className="w-[62px]" />
+          <col className="w-[78px]" />
+          <col className="w-[58px]" />
+          <col className="w-[68px]" />
+          <col className="w-auto" />
+        </>
+      ) : (
+        <>
+          <col className="w-[68px]" />
+          <col className="w-auto" />
+          <col className="w-[62px]" />
+          <col className="w-[78px]" />
+          <col className="w-[58px]" />
+          <col className="w-[124px]" />
+        </>
+      )}
       <col className="w-[36px]" />
       <col className="w-[42px]" />
       <col className="w-[38px]" />
@@ -26,7 +43,7 @@ export function Saq110SalesDetailColGroup() {
   )
 }
 
-export function Saq110SalesDetailHeader() {
+export function Saq110SalesDetailHeader({ activeTab = "F3" }: Saq110SalesDetailHeaderProps) {
   const headCls =
     "h-auto px-1 py-0.5 text-[10px] xl:text-[11px] leading-tight text-center font-semibold whitespace-nowrap"
   const metaCls = cn(
@@ -50,24 +67,49 @@ export function Saq110SalesDetailHeader() {
         >
           #
         </TableHead>
-        <TableHead rowSpan={3} className={metaCls}>
-          รหัสลูกหนี้
-        </TableHead>
-        <TableHead rowSpan={3} className={cn(metaCls, "px-1.5")}>
-          รหัสสินค้า - ชื่อสินค้า
-        </TableHead>
-        <TableHead rowSpan={3} className={metaCls}>
-          วันที่ขาย
-        </TableHead>
-        <TableHead rowSpan={3} className={metaCls}>
-          ประเภทการขาย
-        </TableHead>
-        <TableHead rowSpan={3} className={metaCls}>
-          เลขที่เอกสาร
-        </TableHead>
-        <TableHead rowSpan={3} className={cn(metaCls, "px-1.5")}>
-          เลขคัสซี / ตัวถัง
-        </TableHead>
+        {activeTab === "F4" ? (
+          <>
+            <TableHead rowSpan={3} className={cn(metaCls, "px-1.5")}>
+              เลขคัสซี / ตัวถัง
+            </TableHead>
+            <TableHead rowSpan={3} className={metaCls}>
+              วันที่ขาย
+            </TableHead>
+            <TableHead rowSpan={3} className={metaCls}>
+              ประเภทการขาย
+            </TableHead>
+            <TableHead rowSpan={3} className={metaCls}>
+              เลขที่เอกสาร
+            </TableHead>
+            <TableHead rowSpan={3} className={metaCls}>
+              รหัสลูกหนี้
+            </TableHead>
+            <TableHead rowSpan={3} className={cn(metaCls, "px-1.5")}>
+              รหัสสินค้า - ชื่อสินค้า
+            </TableHead>
+          </>
+        ) : (
+          <>
+            <TableHead rowSpan={3} className={metaCls}>
+              รหัสลูกหนี้
+            </TableHead>
+            <TableHead rowSpan={3} className={cn(metaCls, "px-1.5")}>
+              รหัสสินค้า - ชื่อสินค้า
+            </TableHead>
+            <TableHead rowSpan={3} className={metaCls}>
+              วันที่ขาย
+            </TableHead>
+            <TableHead rowSpan={3} className={metaCls}>
+              ประเภทการขาย
+            </TableHead>
+            <TableHead rowSpan={3} className={metaCls}>
+              เลขที่เอกสาร
+            </TableHead>
+            <TableHead rowSpan={3} className={cn(metaCls, "px-1.5")}>
+              เลขคัสซี / ตัวถัง
+            </TableHead>
+          </>
+        )}
         <TableHead rowSpan={3} className={metaCls}>
           สี
         </TableHead>

@@ -478,10 +478,17 @@ export default function SAQ110CPage() {
         r.ret_qty1 || 0, r.ret_qty2 || 0, r.ret_amt || 0, r.net_amount ?? r.sales_amount ?? 0,
       ])
     } else if (activeTab === "F4") {
-      headers = ["#", "วันที่ขาย", "เลขที่งาน / คัสซี", "รหัสสินค้า", "สี", "ชื่อสินค้า", "รหัสลูกค้า", "ชื่อลูกค้า", "ปริมาณ #1", "ปริมาณ #2", "ยอดขาย"]
+      headers = [
+        "#", "เลขคัสซี / ตัวถัง", "วันที่ขาย", "ประเภทการขาย", "เลขที่เอกสาร",
+        "รหัสลูกหนี้", "ชื่อลูกหนี้", "รหัสสินค้า", "ชื่อสินค้า", "สี",
+        "ขาย #1", "ขาย #2", "มูลค่าขาย", "รับคืน #1", "รับคืน #2", "มูลค่ารับคืน", "สุทธิ",
+      ]
       rows = items.map((r, i) => [
-        i + 1, r.sale_date_formatted || "-", r.serial_no || "-", r.product_code, r.color_code || "-",
-        r.product_name, r.customer_code || "-", r.customer_name || "-", r.qty1 || 0, r.qty2 || 0, r.sales_amount || 0,
+        i + 1, r.serial_no || "-", r.sale_date_formatted || "-", r.doc_type_label || r.doc_code || "-",
+        r.doc_no_formatted || r.doc_no || "-", r.customer_code || "-", r.customer_name || "-",
+        r.product_code, r.product_name, r.color_code || "-",
+        r.sales_qty1 || 0, r.sales_qty2 || 0, r.sales_amt || 0,
+        r.ret_qty1 || 0, r.ret_qty2 || 0, r.ret_amt || 0, r.net_amount ?? r.sales_amount ?? 0,
       ])
     } else if (activeTab === "F5" || activeTab === "F14" || activeTab === "F6") {
       headers = activeTab === "F5"
@@ -568,8 +575,11 @@ export default function SAQ110CPage() {
   }, [handleOpenCustModal, handleOpenProdModal, handleSelectRibbonTab, handleBackToPreviousTab])
 
   const enrichedItems = useMemo(() => {
-    if (activeTab !== "F3") return items
-    const getGroupKey = (row: any) => String(row.customer_code || "").trim()
+    if (activeTab !== "F3" && activeTab !== "F4") return items
+    const getGroupKey = (row: any) =>
+      activeTab === "F4"
+        ? String(row.serial_no || "").trim()
+        : String(row.customer_code || "").trim()
     let groupIdx = 0
     const groupNetByIdx: Record<number, number> = {}
     const tempRows = items.map((it, idx) => {
