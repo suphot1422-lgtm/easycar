@@ -139,25 +139,25 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
           <Table className="text-xs border-collapse">
             <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
               <TableRow className="hover:bg-transparent border-b border-slate-200 dark:border-slate-700 text-[11px]">
-                <TableHead rowSpan={2} className="w-10 h-auto py-1 text-center align-middle font-semibold">ลำดับ</TableHead>
-                <TableHead rowSpan={2} className="w-28 h-auto py-1 align-middle font-semibold border-l border-slate-200 dark:border-slate-700">รหัสสินค้า</TableHead>
-                <TableHead rowSpan={2} className="min-w-[160px] h-auto py-1 align-middle font-semibold border-l border-slate-200 dark:border-slate-700">ชื่อสินค้า</TableHead>
-                <TableHead rowSpan={2} className="w-20 h-auto py-1 text-center align-middle font-semibold border-l border-slate-200 dark:border-slate-700">รหัสสี</TableHead>
-                <TableHead rowSpan={2} className="w-40 h-auto py-1 align-middle font-semibold border-l border-slate-200 dark:border-slate-700">คัสซี / เลขตัวถัง</TableHead>
-                <TableHead rowSpan={2} className="w-24 h-auto py-1 align-middle font-semibold border-l border-slate-200 dark:border-slate-700">เลขเครื่อง</TableHead>
-                <TableHead colSpan={2} className="h-auto py-0.5 text-center font-semibold border-l border-slate-200 dark:border-slate-700">ปริมาณ</TableHead>
-                <TableHead colSpan={2} className="h-auto py-0.5 text-center font-semibold border-l border-slate-200 dark:border-slate-700">ราคา/หน่วย</TableHead>
-                <TableHead rowSpan={2} className="w-16 h-auto py-1 text-right align-middle font-semibold border-l border-slate-200 dark:border-slate-700">ส่วนลด (%)</TableHead>
-                <TableHead rowSpan={2} className="w-28 h-auto py-1 text-right align-middle font-semibold border-l border-slate-200 dark:border-slate-700">จำนวนเงิน</TableHead>
-                <TableHead rowSpan={2} className="w-32 h-auto py-1 align-middle font-semibold border-l border-slate-200 dark:border-slate-700">คำอธิบายรายการ</TableHead>
-                <TableHead rowSpan={2} className="w-20 h-auto py-1 text-center align-middle font-semibold border-l border-slate-200 dark:border-slate-700">สถานะ</TableHead>
-                {!isReadOnly && <TableHead rowSpan={2} className="w-10 h-auto py-1 text-center align-middle font-semibold border-l border-slate-200 dark:border-slate-700">ลบ</TableHead>}
+                <TableHead rowSpan={2} className="w-8 h-auto px-1 py-1 text-center align-middle font-semibold">ลำดับ</TableHead>
+                <TableHead rowSpan={2} className="w-24 h-auto px-1.5 py-1 align-middle font-semibold border-l border-slate-200 dark:border-slate-700">รหัสสินค้า</TableHead>
+                <TableHead rowSpan={2} className="min-w-[155px] h-auto px-1.5 py-1 align-middle font-semibold border-l border-slate-200 dark:border-slate-700">ชื่อสินค้า</TableHead>
+                <TableHead rowSpan={2} className="w-16 h-auto px-1 py-1 text-center align-middle font-semibold border-l border-slate-200 dark:border-slate-700">รหัสสี</TableHead>
+                <TableHead rowSpan={2} className="w-36 h-auto px-1.5 py-1 align-middle font-semibold border-l border-slate-200 dark:border-slate-700">คัสซี / เลขตัวถัง</TableHead>
+                <TableHead rowSpan={2} className="w-24 h-auto px-1.5 py-1 align-middle font-semibold border-l border-slate-200 dark:border-slate-700">เลขเครื่อง</TableHead>
+                <TableHead colSpan={2} className="h-auto px-1 py-0.5 text-center font-semibold border-l border-slate-200 dark:border-slate-700">ปริมาณ</TableHead>
+                <TableHead colSpan={2} className="h-auto px-1 py-0.5 text-center font-semibold border-l border-slate-200 dark:border-slate-700">ราคา/หน่วย</TableHead>
+                <TableHead rowSpan={2} className="w-14 h-auto px-1 py-1 text-right align-middle font-semibold border-l border-slate-200 dark:border-slate-700">ส่วนลด (%)</TableHead>
+                <TableHead rowSpan={2} className="w-24 h-auto px-1.5 py-1 text-right align-middle font-semibold border-l border-slate-200 dark:border-slate-700">จำนวนเงิน</TableHead>
+                <TableHead rowSpan={2} className="w-28 h-auto px-1.5 py-1 align-middle font-semibold border-l border-slate-200 dark:border-slate-700">คำอธิบายรายการ</TableHead>
+                <TableHead rowSpan={2} className="w-[72px] h-auto px-1 py-1 text-center align-middle font-semibold border-l border-slate-200 dark:border-slate-700">สถานะ</TableHead>
+                {!isReadOnly && <TableHead rowSpan={2} className="w-8 h-auto px-1 py-1 text-center align-middle font-semibold border-l border-slate-200 dark:border-slate-700">ลบ</TableHead>}
               </TableRow>
               <TableRow className="hover:bg-transparent text-[11px]">
-                <TableHead className="w-16 h-auto py-0.5 text-center font-semibold border-l border-slate-200 dark:border-slate-700">#1</TableHead>
-                <TableHead className="w-16 h-auto py-0.5 text-center font-semibold border-l border-slate-200 dark:border-slate-700">#2</TableHead>
-                <TableHead className="w-24 h-auto py-0.5 text-center font-semibold border-l border-slate-200 dark:border-slate-700">#1</TableHead>
-                <TableHead className="w-24 h-auto py-0.5 text-center font-semibold border-l border-slate-200 dark:border-slate-700">#2</TableHead>
+                <TableHead className="w-13 h-auto px-1 py-0.5 text-center font-semibold border-l border-slate-200 dark:border-slate-700">#1</TableHead>
+                <TableHead className="w-13 h-auto px-1 py-0.5 text-center font-semibold border-l border-slate-200 dark:border-slate-700">#2</TableHead>
+                <TableHead className="w-26 h-auto px-1 py-0.5 text-center font-semibold border-l border-slate-200 dark:border-slate-700">#1</TableHead>
+                <TableHead className="w-22 h-auto px-1 py-0.5 text-center font-semibold border-l border-slate-200 dark:border-slate-700">#2</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -186,15 +186,15 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                   <TableRow
                     key={item.id}
                     className={cn(
-                      "h-9 border-b border-border/50",
+                      "h-8 border-b border-border/50 divide-x divide-slate-200/70 dark:divide-slate-700/70",
                       isRowLocked && "bg-red-50/20 dark:bg-red-950/10"
                     )}
                   >
-                    <TableCell className="text-center font-mono text-muted-foreground">
+                    <TableCell className="p-0.5 text-center font-mono text-muted-foreground">
                       {item.seq_no}
                     </TableCell>
 
-                    <TableCell className="px-1 py-1">
+                    <TableCell className="p-0.5">
                       <div className="relative flex items-center">
                         <Input
                           maxLength={20}
@@ -211,7 +211,7 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                             }
                           }}
                           className={cn(
-                            "h-7 text-xs font-mono font-bold uppercase pr-6 bg-white dark:bg-slate-800 disabled:opacity-100",
+                            "h-7 text-xs font-mono font-bold uppercase px-1.5 pr-5 bg-white dark:bg-slate-800 disabled:opacity-100",
                             isRowLocked &&
                               "text-red-700 dark:text-red-400 font-bold bg-red-50/40 [&:disabled]:[-webkit-text-fill-color:currentColor]",
                             prdErr && ERR_CLS
@@ -222,7 +222,7 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                             type="button"
                             onMouseDown={(e) => e.preventDefault()}
                             onClick={() => onOpenProductLookup(item.id)}
-                            className="absolute right-1.5 text-slate-400 hover:text-blue-600"
+                            className="absolute right-1 text-slate-400 hover:text-blue-600"
                             title="ค้นหาสินค้า (F2)"
                           >
                             <Search className="w-3.5 h-3.5" />
@@ -231,15 +231,15 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                       </div>
                     </TableCell>
 
-                    <TableCell className="px-1 py-1">
-                      <div className="flex items-center gap-1">
+                    <TableCell className="p-0.5">
+                      <div className="flex items-center gap-0.5">
                         <Input
                           disabled
                           value={item.product_name}
-                          className="h-7 flex-1 text-xs font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                          className="h-7 flex-1 min-w-0 px-1.5 text-xs font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                         />
                         {(item.unit1 || item.unit2) && (
-                          <span className="shrink-0 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                          <span className="shrink-0 px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
                             {item.unit1 || "-"}
                             {hasUnit2 ? ` / ${item.unit2} (1:${item.cvt_qty})` : ""}
                           </span>
@@ -247,7 +247,7 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                       </div>
                     </TableCell>
 
-                    <TableCell className="px-1 py-1">
+                    <TableCell className="p-0.5">
                       <div className="relative flex items-center" title={item.color_name || undefined}>
                         <Input
                           maxLength={4}
@@ -264,7 +264,7 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                             }
                           }}
                           className={cn(
-                            "h-7 text-xs font-mono text-center uppercase pr-5 bg-white dark:bg-slate-800 disabled:opacity-100",
+                            "h-7 text-xs font-mono text-center uppercase px-1 pr-4 bg-white dark:bg-slate-800 disabled:opacity-100",
                             isRowLocked &&
                               "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]",
                             colErr && ERR_CLS
@@ -284,7 +284,7 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                       </div>
                     </TableCell>
 
-                    <TableCell className="px-1 py-1">
+                    <TableCell className="p-0.5">
                       <div className="relative flex items-center">
                         <Input
                           maxLength={20}
@@ -304,7 +304,7 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                             }
                           }}
                           className={cn(
-                            "h-7 text-xs font-mono uppercase pr-6 bg-white dark:bg-slate-800 disabled:opacity-100",
+                            "h-7 text-xs font-mono uppercase px-1.5 pr-5 bg-white dark:bg-slate-800 disabled:opacity-100",
                             isRowLocked &&
                               "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]",
                             errorFields.has("frame_no") && ERR_CLS
@@ -315,7 +315,7 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                             type="button"
                             onMouseDown={(e) => e.preventDefault()}
                             onClick={() => onOpenFrameLookup?.(item.id)}
-                            className="absolute right-1.5 text-slate-400 hover:text-blue-600"
+                            className="absolute right-1 text-slate-400 hover:text-blue-600"
                             title="ค้นหาคัสซี / เลขตัวถัง (F2)"
                           >
                             <Search className="w-3.5 h-3.5" />
@@ -324,7 +324,7 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                       </div>
                     </TableCell>
 
-                    <TableCell className="px-1 py-1">
+                    <TableCell className="p-0.5">
                       <Input
                         maxLength={20}
                         disabled={isRowLocked}
@@ -335,13 +335,13 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                           if (item.seq_no === 1) setFormModelCode?.(val)
                         }}
                         className={cn(
-                          "h-7 text-xs font-mono uppercase bg-white dark:bg-slate-800 disabled:opacity-100",
+                          "h-7 text-xs font-mono uppercase px-1.5 bg-white dark:bg-slate-800 disabled:opacity-100",
                           isRowLocked &&
                             "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                         )}
                       />
                     </TableCell>
-                    <TableCell className="px-1 py-1">
+                    <TableCell className="p-0.5">
                       <Input
                         type="number"
                         min="0"
@@ -354,14 +354,14 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                         }
                         onBlur={() => onNormalizeLine(item.id)}
                         className={cn(
-                          "h-7 text-xs font-mono font-bold text-right bg-white dark:bg-slate-800 disabled:opacity-100",
+                          "h-7 text-xs font-mono font-bold text-right px-1.5 bg-white dark:bg-slate-800 disabled:opacity-100 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none",
                           isRowLocked && "text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]",
                           qtyErr && ERR_CLS
                         )}
                       />
                     </TableCell>
 
-                    <TableCell className="px-1 py-1">
+                    <TableCell className="p-0.5">
                       <Input
                         type="number"
                         min="0"
@@ -374,14 +374,14 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                         }
                         onBlur={() => onNormalizeLine(item.id)}
                         className={cn(
-                          "h-7 text-xs font-mono text-right bg-white dark:bg-slate-800 disabled:opacity-100",
+                          "h-7 text-xs font-mono text-right px-1.5 bg-white dark:bg-slate-800 disabled:opacity-100 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none",
                           (isRowLocked || !hasUnit2) &&
                             "text-red-700 dark:text-red-400 font-bold bg-slate-50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                         )}
                       />
                     </TableCell>
 
-                    <TableCell className="px-1 py-1">
+                    <TableCell className="p-0.5">
                       <Input
                         type="text"
                         disabled={isRowLocked}
@@ -394,14 +394,14 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                         }}
                         onBlur={() => onNormalizeLine(item.id)}
                         className={cn(
-                          "h-7 text-xs font-mono font-bold text-right bg-white dark:bg-slate-800 disabled:opacity-100",
+                          "h-7 text-xs font-mono font-bold text-right px-1.5 bg-white dark:bg-slate-800 disabled:opacity-100",
                           isRowLocked && "text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]",
                           priceErr && ERR_CLS
                         )}
                       />
                     </TableCell>
 
-                    <TableCell className="px-1 py-1">
+                    <TableCell className="p-0.5">
                       <Input
                         type="text"
                         disabled={isRowLocked || !hasUnit2}
@@ -414,7 +414,7 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                         }}
                         onBlur={() => onNormalizeLine(item.id)}
                         className={cn(
-                          "h-7 text-xs font-mono text-right bg-white dark:bg-slate-800 disabled:opacity-100",
+                          "h-7 text-xs font-mono text-right px-1.5 bg-white dark:bg-slate-800 disabled:opacity-100",
                           (isRowLocked || !hasUnit2) &&
                             "text-red-700 dark:text-red-400 font-bold bg-slate-50 [&:disabled]:[-webkit-text-fill-color:currentColor]",
                           priceErr && hasUnit2 && ERR_CLS
@@ -422,7 +422,7 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                       />
                     </TableCell>
 
-                    <TableCell className="px-1 py-1">
+                    <TableCell className="p-0.5">
                       <Input
                         type="number"
                         min="0"
@@ -435,7 +435,7 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                           onUpdateItemLine(item.id, "discount_pct", parseFloat(e.target.value) || 0)
                         }
                         className={cn(
-                          "h-7 text-xs font-mono text-right bg-white dark:bg-slate-800 disabled:opacity-100",
+                          "h-7 text-xs font-mono text-right px-1.5 bg-white dark:bg-slate-800 disabled:opacity-100 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none",
                           isRowLocked &&
                             "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                         )}
@@ -444,28 +444,28 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
 
                     <TableCell
                       className={cn(
-                        "text-right font-mono font-bold px-2 whitespace-nowrap",
+                        "text-right font-mono font-bold px-1.5 py-0.5 whitespace-nowrap",
                         isRowLocked ? "text-red-700 dark:text-red-400" : "text-slate-900 dark:text-slate-100"
                       )}
                     >
                       {formatCurrency(lineTotal)}
                     </TableCell>
 
-                    <TableCell className="px-1 py-1">
+                    <TableCell className="p-0.5">
                       <Input
                         maxLength={25}
                         disabled={isRowLocked}
                         value={item.note}
                         onChange={(e) => onUpdateItemLine(item.id, "note", e.target.value)}
                         className={cn(
-                          "h-7 text-xs bg-white dark:bg-slate-800 disabled:opacity-100",
+                          "h-7 text-xs px-1.5 bg-white dark:bg-slate-800 disabled:opacity-100",
                           isRowLocked &&
                             "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                         )}
                       />
                     </TableCell>
 
-                    <TableCell className="px-1 py-1 text-center">
+                    <TableCell className="p-0.5 text-center">
                       {isRowLocked ? (
                         item.status === "I" || item.status === "C" ? (
                           <span className="bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
@@ -494,7 +494,7 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                     </TableCell>
 
                     {!isReadOnly && (
-                      <TableCell className="text-center px-1 py-1">
+                      <TableCell className="text-center p-0.5">
                         <Button
                           type="button"
                           variant="ghost"
