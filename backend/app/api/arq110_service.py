@@ -872,10 +872,16 @@ def query_arq110_outstanding(
     date_to: Optional[str] = None,
     status_filter: Optional[str] = "OUTSTANDING",
 ) -> Dict[str, Any]:
-    """F6 — หนี้คงค้างรายเอกสาร (SCRDA04 — BIKAM1 + BIKCDE 'DC')"""
+    """F6 — หนี้คงค้างรายเอกสาร (SCRDA04 — BIKAM1 + BIKCDE 'DC') ไม่รวมเอกสารเช็ค (PDC/CHQ ซึ่งดูใน F11)"""
     name_map = _build_customer_name_map(db)
     dc_map = _get_doc_code_map(db)
-    conds = ["1=1"]
+    cheque_dcds = sorted(
+        {"175", "135", "155"}
+        | {k for k, v in dc_map.items() if (v.get("abb") or "").strip().upper() in ("PDC", "CHQ")}
+    )
+    conds = [
+        'TRIM(COALESCE("DCDAM1", \'\')) NOT IN (' + ", ".join(f"'{c}'" for c in cheque_dcds) + ')'
+    ]
     params: Dict[str, Any] = {}
 
     if company_code and company_code.upper() != "ALL":
@@ -1395,12 +1401,12 @@ def query_arq110_cheques(
     date_to: Optional[str] = None,
     cheque_status: str = "ALL",
 ) -> Dict[str, Any]:
-    """F11 (SCRDA06): สอบถามเช็ครับตามวันครบกำหนด (BIKAM1 DCDAM1='175' หรือ NTEAM1!='')"""
+    """F11 (SCRDA06): สอบถามเช็ครับตามวันครบกำหนด (BIKAM1 DCDAM1 IN ('175','135','155') หรือ NTEAM1!='')"""
     name_map = _build_customer_name_map(db)
     dc_map = _get_doc_code_map(db)
     bnk_map = _get_cde_map(db, "BK")
 
-    conds = ['(TRIM("DCDAM1") = \'175\' OR TRIM(COALESCE("NTEAM1", \'\')) != \'\')']
+    conds = ['(TRIM("DCDAM1") IN (\'175\', \'135\', \'155\') OR TRIM(COALESCE("NTEAM1", \'\')) != \'\')']
     params: Dict[str, Any] = {}
     if company_code and company_code.upper() != "ALL":
         conds.append('TRIM("CMPAM1") = :cmp')

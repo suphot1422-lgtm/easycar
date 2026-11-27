@@ -123,11 +123,17 @@ export function Arq110CriteriaBar({
             className={selectCls}
           >
             <option value="ALL">ทุกประเภทเอกสาร</option>
-            {metadata.doc_codes.map((dc) => (
-              <option key={dc.code} value={dc.code}>
-                {dc.code} — {dc.name}
-              </option>
-            ))}
+            {metadata.doc_codes
+              .filter((dc) => {
+                if (activeTab !== "F6") return true
+                const abb = (dc.abb || "").trim().toUpperCase()
+                return abb !== "PDC" && abb !== "CHQ" && !["175", "135", "155"].includes(dc.code.trim())
+              })
+              .map((dc) => (
+                <option key={dc.code} value={dc.code}>
+                  {dc.code} — {dc.name}
+                </option>
+              ))}
           </select>
         </div>
       </div>
