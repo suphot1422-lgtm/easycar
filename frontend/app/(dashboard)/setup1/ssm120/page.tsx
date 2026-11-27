@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback, Suspense } from "react"
+import { useState, useEffect, useCallback, useRef, Suspense } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import {
   Search, RefreshCw, ChevronLeft, ChevronRight, Plus, Pencil, Trash2,
@@ -2120,7 +2120,14 @@ function SSM120Content() {
   const router = useRouter()
   const searchParams = useSearchParams()
 
-  const currentTab = searchParams.get("tab") === "customer" ? "customer" : "vendor"
+  const urlTab = searchParams.get("tab") === "customer" ? "customer" : "vendor"
+  const [currentTab, setCurrentTab] = useState<"customer" | "vendor">(urlTab)
+  const fetchAbortRef = useRef<AbortController | null>(null)
+  const fetchSeqRef = useRef(0)
+
+  useEffect(() => {
+    setCurrentTab(urlTab)
+  }, [urlTab])
 
   const [lookups, setLookups] = useState<LookupsData>({
     departments: [],
@@ -2163,13 +2170,17 @@ function SSM120Content() {
       .catch(() => {})
   }, [])
 
-  // Switch tab helper
+  // Switch tab helper (instant local state + lightweight URL sync, no blocking RSC reload)
   const handleTabChange = (newTab: "customer" | "vendor") => {
+    if (newTab === currentTab) return
+    setCurrentTab(newTab)
     setPage(1)
     setSearch("")
     setStatusFilter("ALL")
     setSelectedCode(null)
-    router.replace(`/setup1/ssm120?tab=${newTab}`)
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", `/setup1/ssm120?tab=${newTab}`)
+    }
   }
 
   // F3 keyboard shortcut to exit program (AS/400 Standard)
@@ -2189,8 +2200,13 @@ function SSM120Content() {
     return () => window.removeEventListener("keydown", handleKeyDown)
   }, [customerModalOpen, vendorModalOpen, router])
 
-  // Fetch data
+  // Fetch data (with AbortController & request sequence guard to prevent race conditions on rapid tab switching)
   const fetchData = useCallback(async () => {
+    fetchAbortRef.current?.abort()
+    const controller = new AbortController()
+    fetchAbortRef.current = controller
+    const seq = ++fetchSeqRef.current
+
     setLoading(true)
     try {
       const qParams = new URLSearchParams({
@@ -2201,27 +2217,39 @@ function SSM120Content() {
       if (statusFilter !== "ALL") qParams.set("status", statusFilter)
 
       if (currentTab === "customer") {
-        const res = await fetch(`${API}/api/v1/ssm120/customers?${qParams.toString()}`)
+        const res = await fetch(`${API}/api/v1/ssm120/customers?${qParams.toString()}`, {
+          signal: controller.signal,
+        })
         if (!res.ok) throw new Error("โหลดข้อมูลลูกค้าไม่สำเร็จ")
         const data: ListResponse<CustomerRow> = await res.json()
+        if (seq !== fetchSeqRef.current) return
         setCustomers(data.items)
         setTotal(data.total)
       } else {
-        const res = await fetch(`${API}/api/v1/ssm120/vendors?${qParams.toString()}`)
+        const res = await fetch(`${API}/api/v1/ssm120/vendors?${qParams.toString()}`, {
+          signal: controller.signal,
+        })
         if (!res.ok) throw new Error("โหลดข้อมูลเจ้าหนี้ไม่สำเร็จ")
         const data: ListResponse<VendorRow> = await res.json()
+        if (seq !== fetchSeqRef.current) return
         setVendors(data.items)
         setTotal(data.total)
       }
-    } catch (err) {
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === "AbortError") return
       console.error(err)
     } finally {
-      setLoading(false)
+      if (seq === fetchSeqRef.current) {
+        setLoading(false)
+      }
     }
   }, [currentTab, page, search, statusFilter])
 
   useEffect(() => {
     fetchData()
+    return () => {
+      fetchAbortRef.current?.abort()
+    }
   }, [fetchData])
 
   const totalPages = Math.ceil(total / PAGE_SIZE) || 1
@@ -2281,7 +2309,7 @@ function SSM120Content() {
                 type="button"
                 onClick={() => handleTabChange("vendor")}
                 className={cn(
-                  "flex items-center justify-center gap-1.5 w-28 py-1.5 text-xs font-semibold rounded-md transition-all",
+                  "flex items-center justify-center gap-1.5 w-28 py-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer focus:outline-none",
                   currentTab === "vendor"
                     ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm"
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
@@ -2295,7 +2323,7 @@ function SSM120Content() {
                 type="button"
                 onClick={() => handleTabChange("customer")}
                 className={cn(
-                  "flex items-center justify-center gap-1.5 w-28 py-1.5 text-xs font-semibold rounded-md transition-all",
+                  "flex items-center justify-center gap-1.5 w-28 py-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer focus:outline-none",
                   currentTab === "customer"
                     ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm"
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
