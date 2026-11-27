@@ -23,6 +23,22 @@ DOC_TYPES: List[Dict[str, str]] = [
     {"code": "902", "name": "ปรับปรุงลดหนี้"},
 ]
 
+_DOC_TYPE_LABEL_MAP: Dict[str, str] = {
+    "112": "ขายทั่วไป",
+    "115": "ขายรถยนต์",
+    "131": "เพิ่มหนี้",
+    "151": "ลดหนี้/รับคืน",
+    "171": "รายได้อื่น",
+    "902": "ปรับปรุงลดหนี้",
+}
+
+
+def _get_sales_doc_type_label(doc_code: Optional[str]) -> str:
+    code = (doc_code or "").strip()
+    if code in _DOC_TYPE_LABEL_MAP:
+        return _DOC_TYPE_LABEL_MAP[code]
+    return code or "ขายสินค้า"
+
 
 def format_as400_date(num_date: Optional[Any]) -> str:
     """Format YYMMDD integer/numeric to DD/MM/YY string."""
@@ -392,7 +408,7 @@ def fetch_saq110_inquiry(
             p["s"] = f"%{search.strip()}%"
 
         order_by = (
-            f'{eff_date_expr} ASC, TRIM(COALESCE(m."SERSM3", \'\')) ASC, TRIM(COALESCE(m."PRDSM3", \'\')) ASC, m."DNOSM3" ASC, m."SEQSM3" ASC'
+            f'TRIM(COALESCE(m."CNOSM3", \'\')) ASC, TRIM(COALESCE(m."PRDSM3", \'\')) ASC, {eff_date_expr} ASC, m."DNOSM3" ASC, TRIM(COALESCE(m."DCDSM3", \'\')) ASC, m."SEQSM3" ASC'
             if tab_upper == "F3"
             else f'TRIM(COALESCE(m."SERSM3", \'\')) ASC, {eff_date_expr} ASC, TRIM(COALESCE(m."PRDSM3", \'\')) ASC, m."DNOSM3" ASC, m."SEQSM3" ASC'
         )
@@ -426,28 +442,43 @@ def fetch_saq110_inquiry(
         """)
         rows = db.execute(sql, p).mappings().fetchall()
         items: List[Dict[str, Any]] = []
-        tot_q1 = 0
-        tot_q2 = 0
-        tot_sales = 0.0
+        tot_q1 = tot_q2 = 0
+        tot_sales_q1 = tot_sales_q2 = tot_ret_q1 = tot_ret_q2 = 0
+        tot_sales = tot_sales_amt = tot_ret_amt = 0.0
         for r in rows:
             q1 = int(r["qty1"] or 0)
             q2 = int(r["qty2"] or 0)
             up1 = float(r["unit_price1"] or 0.0)
             up2 = float(r["unit_price2"] or 0.0)
             rate = float(r["exch_rate"] or 1.0)
-            amt = round((q1 * up1 + q2 * up2) * rate, 2)
-            tot_q1 += q1
-            tot_q2 += q2
-            tot_sales += amt
+            raw_amt = round((q1 * up1 + q2 * up2) * rate, 2)
+            dcd = (r["doc_code"] or "").strip()
+            is_ret = dcd in ("151", "152", "153", "154", "902") or raw_amt < 0 or q1 < 0
+            abs_q1, abs_q2, abs_amt = abs(q1), abs(q2), abs(raw_amt)
+            s_q1, s_q2, s_amt = (0, 0, 0.0) if is_ret else (abs_q1, abs_q2, abs_amt)
+            r_q1, r_q2, r_amt = (abs_q1, abs_q2, abs_amt) if is_ret else (0, 0, 0.0)
+            net_amt = round(-abs_amt if is_ret else abs_amt, 2)
+            tot_q1 += (-abs_q1 if is_ret else abs_q1)
+            tot_q2 += (-abs_q2 if is_ret else abs_q2)
+            tot_sales += net_amt
+            tot_sales_q1 += s_q1
+            tot_sales_q2 += s_q2
+            tot_sales_amt += s_amt
+            tot_ret_q1 += r_q1
+            tot_ret_q2 += r_q2
+            tot_ret_amt += r_amt
             cno = r["customer_code"]
+            dno_str = str(r["doc_no"] or "").strip()
             items.append({
                 "sale_date": int(r["eff_date"] or 0),
                 "sale_date_formatted": format_as400_date(r["eff_date"]),
                 "company_code": r["company_code"],
                 "branch_code": r["branch_code"],
                 "dept_code": r["dept_code"],
-                "doc_code": r["doc_code"],
-                "doc_no": r["doc_no"],
+                "doc_code": dcd,
+                "doc_type_label": _get_sales_doc_type_label(dcd),
+                "doc_no": dno_str,
+                "doc_no_formatted": dno_str.zfill(6) if dno_str.isdigit() else dno_str,
                 "ref_no": r["ref_no"],
                 "serial_no": r["serial_no"] or "-",
                 "product_code": r["product_code"],
@@ -455,12 +486,20 @@ def fetch_saq110_inquiry(
                 "product_name": r["product_name"] or r["product_code"],
                 "customer_code": cno,
                 "customer_name": cmap.get(cno, {}).get("name", cno) if cno else "-",
-                "qty1": q1,
-                "qty2": q2,
+                "qty1": -abs_q1 if is_ret else abs_q1,
+                "qty2": -abs_q2 if is_ret else abs_q2,
+                "is_return": is_ret,
+                "sales_qty1": s_q1,
+                "sales_qty2": s_q2,
+                "sales_amt": s_amt,
+                "ret_qty1": r_q1,
+                "ret_qty2": r_q2,
+                "ret_amt": r_amt,
+                "net_amount": net_amt,
                 "unit_price1": round(up1, 2),
                 "unit_price2": round(up2, 2),
                 "unit_cost1": round(float(r["unit_cost1"] or 0.0), 2),
-                "sales_amount": amt,
+                "sales_amount": net_amt,
                 "vat_amount": round(float(r["vat_amount"] or 0.0), 2),
                 "salesman_code": r["salesman_code"],
             })
@@ -470,6 +509,13 @@ def fetch_saq110_inquiry(
             "total_qty1": tot_q1,
             "total_qty2": tot_q2,
             "total_sales": round(tot_sales, 2),
+            "total_sales_qty1": tot_sales_q1,
+            "total_sales_qty2": tot_sales_q2,
+            "total_sales_amount": round(tot_sales_amt, 2),
+            "total_ret_qty1": tot_ret_q1,
+            "total_ret_qty2": tot_ret_q2,
+            "total_ret_amount": round(tot_ret_amt, 2),
+            "total_net_amount": round(tot_sales_amt - tot_ret_amt, 2),
             "items": items,
         }
 

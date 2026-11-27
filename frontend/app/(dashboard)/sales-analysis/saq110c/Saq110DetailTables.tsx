@@ -11,16 +11,20 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { formatCurrency, cn } from "@/lib/utils"
+import { Saq110SalesDetailTable } from "./Saq110SalesDetailTable"
 
 interface DetailTableProps {
   activeTab: "F3" | "F4" | "F5" | "F6"
   items: any[]
   pagedItems: any[]
   summaryMeta: Record<string, any>
+  page?: number
+  pageSize?: number
   highlightedRowKey?: string | null
   onOpenDetail: (row: any) => void
   onDrillCustomer: (code: string, name?: string, target?: "F5" | "F7", rowKey?: string) => void
   onDrillSerial: (serial: string, target?: "F4" | "F8", rowKey?: string) => void
+  onDrillProduct?: (code: string, name?: string) => void
 }
 
 const fmtQty = (v: any) => Number(v || 0).toLocaleString()
@@ -30,13 +34,33 @@ export function Saq110DetailTables({
   items,
   pagedItems,
   summaryMeta,
+  page = 1,
+  pageSize = 10,
   highlightedRowKey,
   onOpenDetail,
   onDrillCustomer,
   onDrillSerial,
+  onDrillProduct,
 }: DetailTableProps) {
-  if (activeTab === "F3" || activeTab === "F4") {
-    const isF3 = activeTab === "F3"
+  if (activeTab === "F3") {
+    return (
+      <Saq110SalesDetailTable
+        items={items}
+        pagedItems={pagedItems}
+        summaryMeta={summaryMeta}
+        page={page}
+        pageSize={pageSize}
+        highlightedRowKey={highlightedRowKey}
+        onOpenDetail={onOpenDetail}
+        onDrillCustomer={onDrillCustomer}
+        onDrillSerial={onDrillSerial}
+        onDrillProduct={onDrillProduct}
+      />
+    )
+  }
+
+  if (activeTab === "F4") {
+    const isF3 = false
     const renderedRows: React.ReactNode[] = []
     let curJobSum = 0
     let curDateSum = 0

@@ -352,7 +352,7 @@ export default function SAQ110CPage() {
   )
 
   const handleDrillProduct = useCallback(
-    (code: string, name?: string, target: "F6" | "F11" = "F11", rowKey?: string) => {
+    (code: string, name?: string, target: "F3" | "F6" | "F11" = "F11", rowKey?: string) => {
       const snap = captureSnapshot(rowKey || `P:${code.trim().toUpperCase()}`)
       if (snap) setNavHistory((prev) => [...prev, snap])
       setCriteriaProductCode(code)
@@ -443,7 +443,20 @@ export default function SAQ110CPage() {
     let rows: (string | number | null | undefined)[][] = []
     const tabTitle = ALL_FKEY_TABS.find((t) => t.key === activeTab)?.label || activeTab
 
-    if (activeTab === "F3" || activeTab === "F4") {
+    if (activeTab === "F3") {
+      headers = [
+        "#", "รหัสลูกหนี้", "ชื่อลูกหนี้", "รหัสสินค้า", "ชื่อสินค้า", "วันที่ขาย",
+        "ประเภทการขาย", "เลขที่เอกสาร", "เลขคัสซี / ตัวถัง", "สี",
+        "ขาย #1", "ขาย #2", "มูลค่าขาย", "รับคืน #1", "รับคืน #2", "มูลค่ารับคืน", "สุทธิ",
+      ]
+      rows = items.map((r, i) => [
+        i + 1, r.customer_code || "-", r.customer_name || "-", r.product_code, r.product_name,
+        r.sale_date_formatted || "-", r.doc_type_label || r.doc_code || "-",
+        r.doc_no_formatted || r.doc_no || "-", r.serial_no || "-", r.color_code || "-",
+        r.sales_qty1 || 0, r.sales_qty2 || 0, r.sales_amt || 0,
+        r.ret_qty1 || 0, r.ret_qty2 || 0, r.ret_amt || 0, r.net_amount ?? r.sales_amount ?? 0,
+      ])
+    } else if (activeTab === "F4") {
       headers = ["#", "วันที่ขาย", "เลขที่งาน / คัสซี", "รหัสสินค้า", "สี", "ชื่อสินค้า", "รหัสลูกค้า", "ชื่อลูกค้า", "ปริมาณ #1", "ปริมาณ #2", "ยอดขาย"]
       rows = items.map((r, i) => [
         i + 1, r.sale_date_formatted || "-", r.serial_no || "-", r.product_code, r.color_code || "-",
@@ -528,13 +541,46 @@ export default function SAQ110CPage() {
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [handleOpenCustModal, handleOpenProdModal, handleSelectRibbonTab, handleBackToPreviousTab])
 
+  const enrichedItems = useMemo(() => {
+    if (activeTab !== "F3") return items
+    const getGroupKey = (row: any) =>
+      `${String(row.customer_code || "").trim()}__${String(row.product_code || "").trim()}`
+    let groupIdx = 0
+    const groupNetByIdx: Record<number, number> = {}
+    const tempRows = items.map((it, idx) => {
+      const gKey = getGroupKey(it)
+      const prevKey = idx > 0 ? getGroupKey(items[idx - 1]) : null
+      const nextKey = idx < items.length - 1 ? getGroupKey(items[idx + 1]) : null
+      const isFirstOfGroup = idx === 0 || gKey !== prevKey
+      const isLastOfGroup = idx === items.length - 1 || gKey !== nextKey
+      if (idx > 0 && isFirstOfGroup) groupIdx += 1
+      const isRet = Boolean(
+        it.is_return ?? ["151", "152", "153", "154", "902"].includes(String(it.doc_code || "").trim())
+      )
+      const sAmt = Number(it.sales_amt ?? (!isRet ? Math.abs(Number(it.sales_amount || 0)) : 0))
+      const rAmt = Number(it.ret_amt ?? (isRet ? Math.abs(Number(it.sales_amount || 0)) : 0))
+      const rowNet = Number(it.net_amount ?? (sAmt - rAmt))
+      groupNetByIdx[groupIdx] = (groupNetByIdx[groupIdx] || 0) + rowNet
+      return {
+        ...it,
+        is_first_of_group: isFirstOfGroup,
+        is_last_of_group: isLastOfGroup,
+        group_index: groupIdx,
+      }
+    })
+    return tempRows.map((row) => ({
+      ...row,
+      group_net_amount: Number((groupNetByIdx[row.group_index] || 0).toFixed(2)),
+    }))
+  }, [items, activeTab])
+
   const is12MonthTab = activeTab === "F7" || activeTab === "F11"
-  const totalPages = is12MonthTab ? 1 : Math.max(1, Math.ceil(items.length / PAGE_SIZE))
+  const totalPages = is12MonthTab ? 1 : Math.max(1, Math.ceil(enrichedItems.length / PAGE_SIZE))
   const pagedItems = useMemo(() => {
-    if (is12MonthTab) return items
+    if (is12MonthTab) return enrichedItems
     const start = (page - 1) * PAGE_SIZE
-    return items.slice(start, start + PAGE_SIZE)
-  }, [is12MonthTab, items, page])
+    return enrichedItems.slice(start, start + PAGE_SIZE)
+  }, [is12MonthTab, enrichedItems, page])
 
   const selectedCompanyName = companies.find((c) => c.code === filterCompany)?.name || ""
   const selectedBranchName = filteredBranches.find((b) => b.code === filterBranch)?.name || ""
@@ -1004,10 +1050,13 @@ export default function SAQ110CPage() {
                   items={items}
                   pagedItems={pagedItems}
                   summaryMeta={summaryMeta}
+                  page={page}
+                  pageSize={PAGE_SIZE}
                   highlightedRowKey={highlightedRowKey}
                   onOpenDetail={(doc) => { setSelectedDetailDoc(doc); setIsDetailModalOpen(true) }}
                   onDrillCustomer={(code, name, target, rowKey) => handleDrillCustomer(code, name, target, rowKey)}
                   onDrillSerial={(ser, target, rowKey) => handleDrillSerial(ser, target, rowKey)}
+                  onDrillProduct={(code, name) => handleDrillProduct(code, name, "F3")}
                 />
               )}
               {(activeTab === "F7" || activeTab === "F11") && (
