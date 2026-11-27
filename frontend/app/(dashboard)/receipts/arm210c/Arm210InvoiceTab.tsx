@@ -175,21 +175,20 @@ export function Arm210InvoiceTab(props: Arm210InvoiceTabProps) {
                 <TableHead className="w-24 text-right px-1.5 py-1.5">ยอดใบกำกับ</TableHead>
                 <TableHead className="w-24 text-right px-1.5 py-1.5">ยอดคงเหลือ</TableHead>
                 <TableHead className="w-28 text-right px-1.5 py-1.5 font-bold text-blue-700">ยอดรับตัดหนี้</TableHead>
-                <TableHead className="w-24 text-right px-1.5 py-1.5">ยอดก่อนภาษี</TableHead>
                 <TableHead className="w-24 text-right px-1.5 py-1.5 font-bold text-emerald-700">คงเหลือหลังตัด</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
               {loadingInvoices ? (
                 <TableRow>
-                  <TableCell colSpan={12} className="text-center py-12 text-slate-400">
+                  <TableCell colSpan={11} className="text-center py-12 text-slate-400">
                     <RefreshCw className="h-5 w-5 animate-spin mx-auto text-blue-500 mb-2" />
                     <span>กำลังโหลดรายการใบกำกับภาษีค้างชำระ...</span>
                   </TableCell>
                 </TableRow>
               ) : allocations.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={12} className="text-center py-12 text-slate-400">
+                  <TableCell colSpan={11} className="text-center py-12 text-slate-400">
                     <div className="flex flex-col items-center justify-center gap-1.5">
                       <ShoppingCart className="w-7 h-7 text-slate-300" />
                       <span>
@@ -240,14 +239,6 @@ export function Arm210InvoiceTab(props: Arm210InvoiceTabProps) {
                           className={`h-6 font-mono font-bold text-right text-xs w-full ${
                             isOver ? "!bg-rose-50 !border-rose-400 text-rose-700" : "text-blue-700 dark:text-blue-400"
                           }`}
-                        />
-                      </TableCell>
-                      <TableCell className="text-right py-1 px-1">
-                        <EditCodeAmountInput
-                          disabled={isReadOnly || !inv.selected}
-                          value={inv.before_vat}
-                          onChange={(val) => onUpdateRowAmount(inv.invoice_no, inv.amount_paid, val)}
-                          className="h-6 font-mono text-right text-xs w-full"
                         />
                       </TableCell>
                       <TableCell className={`text-right font-mono font-bold py-1 px-1.5 ${isOver ? "text-rose-600" : "text-emerald-700 dark:text-emerald-400"}`}>

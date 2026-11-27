@@ -72,6 +72,7 @@ export function Arm210FormView(props: Arm210FormViewProps) {
     onBackToList, onSave, onPrint, onRequestCancel, onRequestReset,
   } = props
 
+  const [paymentAmtStr, setPaymentAmtStr] = React.useState<string | undefined>(undefined)
   const isCancelled = isEditMode && header.status === "I"
   const isChequeLocked = isEditMode && header.status === "D"
   const isReadOnly = isEditMode && !header.is_editable
@@ -308,8 +309,8 @@ export function Arm210FormView(props: Arm210FormViewProps) {
           </div>
 
           {/* แถวที่ 3: วิธีชำระ | ยอดรับจริง | ธนาคาร | ประเภทเช็ค/โอน | เลขเช็ค | วันที่เช็ค */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-x-2.5 gap-y-1.5 items-center">
-            <div className="md:col-span-2 flex items-center gap-1.5">
+          <div className="flex flex-wrap xl:flex-nowrap items-center gap-x-2.5 gap-y-1.5">
+            <div className="flex items-center gap-1.5 shrink-0">
               <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0">วิธีชำระ</label>
               <select
                 disabled={isReadOnly}
@@ -336,7 +337,7 @@ export function Arm210FormView(props: Arm210FormViewProps) {
                     })
                   }
                 }}
-                className="flex-1 min-w-0 h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold"
+                className="w-[104px] h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold"
               >
                 <option value="1">เงินสด</option>
                 <option value="2">เงินโอน</option>
@@ -345,24 +346,41 @@ export function Arm210FormView(props: Arm210FormViewProps) {
               </select>
             </div>
 
-            <div className="md:col-span-2 flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 shrink-0">
               <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0">
                 ยอดรับจริง <span className="text-rose-500">*</span>
               </label>
               <Input
-                type="number"
-                step="0.01"
+                type="text"
+                inputMode="decimal"
                 disabled={isReadOnly}
-                value={header.payment_amount || ""}
-                onChange={(e) => {
-                  onClearError("payment_amount")
-                  onHeaderChange({ payment_amount: parseFloat(e.target.value) || 0 })
+                value={
+                  paymentAmtStr !== undefined
+                    ? paymentAmtStr
+                    : header.payment_amount
+                      ? formatCurrency(header.payment_amount)
+                      : ""
+                }
+                onFocus={(e) => {
+                  setPaymentAmtStr(header.payment_amount ? header.payment_amount.toFixed(2) : "")
+                  setTimeout(() => e.target.select(), 0)
                 }}
-                className={cn("h-7 flex-1 min-w-0 text-right font-mono font-bold text-xs text-blue-700 bg-white dark:bg-slate-800", errClass("payment_amount"))}
+                onChange={(e) => {
+                  const raw = e.target.value.replace(/[^0-9.,-]/g, "")
+                  setPaymentAmtStr(raw)
+                  onClearError("payment_amount")
+                  const num = parseFloat(raw.replace(/,/g, ""))
+                  onHeaderChange({ payment_amount: Number.isFinite(num) ? num : 0 })
+                }}
+                onBlur={() => setPaymentAmtStr(undefined)}
+                className={cn(
+                  "h-7 w-32 text-right font-mono font-bold text-xs text-blue-700 bg-white dark:bg-slate-800 px-2",
+                  errClass("payment_amount")
+                )}
               />
             </div>
 
-            <div className="md:col-span-3 flex items-center gap-1.5">
+            <div className="flex-1 min-w-[220px] flex items-center gap-1.5">
               <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0">
                 ธนาคาร <span className="text-rose-500">*</span>
               </label>
@@ -388,7 +406,7 @@ export function Arm210FormView(props: Arm210FormViewProps) {
               )}
             </div>
 
-            <div className="md:col-span-2 flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 shrink-0">
               <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0">เขตเช็ค/โอน</label>
               <select
                 disabled={isReadOnly || isBankDisabled}
@@ -397,7 +415,7 @@ export function Arm210FormView(props: Arm210FormViewProps) {
                   onClearError("payin_type")
                   onHeaderChange({ payin_type: e.target.value as "" | "L" | "U" })
                 }}
-                className={cn("flex-1 min-w-0 h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs disabled:opacity-50", errClass("payin_type"))}
+                className={cn("w-[96px] h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs disabled:opacity-50", errClass("payin_type"))}
               >
                 <option value="">—</option>
                 <option value="L">ในเขต</option>
@@ -405,7 +423,7 @@ export function Arm210FormView(props: Arm210FormViewProps) {
               </select>
             </div>
 
-            <div className="md:col-span-3 flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 shrink-0">
               <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0">เลขเช็ค/วันที่</label>
               <Input
                 disabled={isReadOnly || isBankDisabled}
@@ -416,9 +434,9 @@ export function Arm210FormView(props: Arm210FormViewProps) {
                   onHeaderChange({ cheque_no: e.target.value })
                 }}
                 placeholder="เลขเช็ค"
-                className={cn("h-7 w-24 font-mono text-xs bg-white dark:bg-slate-800 disabled:opacity-50", errClass("cheque_no"))}
+                className={cn("h-7 w-32 font-mono text-xs px-2 bg-white dark:bg-slate-800 disabled:opacity-50", errClass("cheque_no"))}
               />
-              <div className="flex-1 min-w-0">
+              <div className="w-[136px] shrink-0">
                 <AS400DatePicker
                   disabled={isReadOnly || isBankDisabled}
                   value={header.cheque_date}
