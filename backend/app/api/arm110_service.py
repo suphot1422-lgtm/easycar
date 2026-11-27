@@ -751,7 +751,7 @@ def create_arm110_order(
     # Sync BIKAM3 first so resolved CTP/DTL from '0000' or CMP+DEP are written cleanly into BIKOM1/BIKOT1
     am3_info = ensure_and_sync_bikam3(db, cno, cmp, dep, geo, dtl_in, crt_val, ysl_total)
     final_ctp = (str(geo.get("ctp") or "").strip() or str(am3_info.get("ctp") or "").strip())[:2]
-    final_dtl = (dtl_in or str(am3_info.get("dtl") or "").strip())[:4]
+    final_dtl = (dtl_in or str(am3_info.get("dtl") or "").strip())[:7]
 
     for seq_idx, ni in enumerate(norm_items, start=1):
         row_params = {
@@ -1017,7 +1017,7 @@ def update_arm110_order(
         am3_info = ensure_and_sync_bikam3(db, cno, cmp, dep, geo, dtl_in, crt_val, new_ysl_total - old_ysl_total)
 
     final_ctp = (str(geo.get("ctp") or "").strip() or str(am3_info.get("ctp") or "").strip())[:2]
-    final_dtl = (dtl_in or str(am3_info.get("dtl") or "").strip())[:4]
+    final_dtl = (dtl_in or str(am3_info.get("dtl") or "").strip())[:7]
 
     common_hdr = {
         "yar": yar_val, "cmp": cmp, "brn": brn, "ord": order_no,

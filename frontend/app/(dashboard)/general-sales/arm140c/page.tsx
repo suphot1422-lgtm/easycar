@@ -816,7 +816,12 @@ export default function Arm140DirectDeliveryPage() {
                   stock_control: pr.stock_control || "N",
                   stock_qty1: pr.stock_qty1 || 0,
                   unit_price: it.unit_price > 0 ? it.unit_price : pr.unit_price,
-                  warehouse: it.warehouse || pr.default_warehouse || warehouse,
+                  warehouse:
+                    it.warehouse ||
+                    (pr.default_warehouse && (warehouses.length === 0 || warehouses.some((w) => w.code === pr.default_warehouse))
+                      ? pr.default_warehouse
+                      : "") ||
+                    warehouse,
                 }
               : it
           )
@@ -846,7 +851,7 @@ export default function Arm140DirectDeliveryPage() {
         )
       }
     },
-    [items, products, fixedAssets, warehouse]
+    [items, products, fixedAssets, warehouse, warehouses]
   )
 
   const handleSaveDocument = useCallback(async () => {
@@ -1817,13 +1822,20 @@ export default function Arm140DirectDeliveryPage() {
                       stock_control: pr.stock_control || "N",
                       stock_qty1: pr.stock_qty1 || 0,
                       unit_price: pr.unit_price,
-                      warehouse: pr.default_warehouse || warehouse,
+                      warehouse:
+                        (pr.default_warehouse && (warehouses.length === 0 || warehouses.some((w) => w.code === pr.default_warehouse))
+                          ? pr.default_warehouse
+                          : "") || warehouse,
                     }
                   : it
               )
             )
           } else if (items.length < 9) {
-            const nextLn = createEmptyArm140Line(items.length + 1, pr.default_warehouse || warehouse)
+            const safeWhs =
+              (pr.default_warehouse && (warehouses.length === 0 || warehouses.some((w) => w.code === pr.default_warehouse))
+                ? pr.default_warehouse
+                : "") || warehouse
+            const nextLn = createEmptyArm140Line(items.length + 1, safeWhs)
             nextLn.product_code = pr.product_code
             nextLn.product_name = pr.product_name
             nextLn.line_desc1 = pr.product_name.slice(0, 30)

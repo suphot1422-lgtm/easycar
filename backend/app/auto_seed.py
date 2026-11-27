@@ -182,4 +182,21 @@ def seed_missing_tables(engine: Engine) -> None:
         sync_paymas_and_widen_columns(engine)
     except Exception as e:
         print(f"[auto_seed] Error syncing PAYMAS / widening salesman columns: {e}")
+    try:
+        with engine.begin() as conn:
+            r1 = conn.execute(text("""
+                UPDATE iszdta."BIKPM1"
+                SET "WHSPM1" = 'W00'
+                WHERE TRIM(COALESCE("WHSPM1", '')) IN ('WOO', 'WO0', 'WO')
+            """))
+            r2 = conn.execute(text("""
+                UPDATE iszdta."BIKPM1"
+                SET "WHSPM1" = 'S00'
+                WHERE TRIM(COALESCE("WHSPM1", '')) = 'SOO'
+            """))
+            fixed = (r1.rowcount or 0) + (r2.rowcount or 0)
+            if fixed > 0:
+                print(f"[auto_seed] Normalized {fixed} legacy BIKPM1.WHSPM1 typos (WOO/WO0/WO->W00, SOO->S00)")
+    except Exception as e:
+        print(f"[auto_seed] Error normalizing BIKPM1.WHSPM1: {e}")
     print(f"[auto_seed] Completed check for {len(all_table_names)} tables.")

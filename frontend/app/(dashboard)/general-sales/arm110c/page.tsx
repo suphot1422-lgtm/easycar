@@ -681,7 +681,12 @@ export default function Arm110CustomerSalesOrderPage() {
             unit1: p.unit || "ชิ้น",
             unit2: p.unit2 || "",
             cvt_qty: Number(p.cvt_qty || 0),
-            warehouse: p.warehouse || formWarehouse || "MKS",
+            warehouse:
+              (p.warehouse && (warehouses.length === 0 || warehouses.some((w) => w.code === p.warehouse))
+                ? p.warehouse
+                : "") ||
+              formWarehouse ||
+              "MKS",
             unit_price: Number(p.unit_price || 0),
             unit_price_str: formatPriceInput(Number(p.unit_price || 0)),
             price2: Number(p.price2 || 0),
@@ -692,7 +697,7 @@ export default function Arm110CustomerSalesOrderPage() {
         })
       )
     },
-    [clearFieldError, formWarehouse, formProductLostPct]
+    [clearFieldError, formWarehouse, formProductLostPct, warehouses]
   )
 
   const handleProductCodeBlur = useCallback(

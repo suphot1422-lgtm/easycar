@@ -328,7 +328,7 @@ def _get_arm110_customer_geo(db: Session, raw_cno: str) -> Dict[str, str]:
             "sap": amp_val[:1],
             "ctp": (row["ctp"] or "")[:2],
             "cps": (row["cps"] or "")[:4],
-            "dtl": (row["dtl"] or "")[:4],
+            "dtl": (row["dtl"] or "").strip()[:7],
         }
     from app.api.customer_master import resolve_master_customer
     master = resolve_master_customer(db, raw_cno)
@@ -441,7 +441,7 @@ def _ensure_and_sync_bikam3(
                 "sub": (geo.get("sub") or "")[:1],
                 "amp": (geo.get("amp") or "")[:2],
                 "ctp": (geo.get("ctp") or "")[:2],
-                "dtl": (dtl or geo.get("dtl") or "")[:4],
+                "dtl": (dtl or geo.get("dtl") or "").strip()[:7],
                 "crt": base_crt,
                 "crl": base_crl,
                 "ysl": max(0.0, delta_val),
@@ -2501,7 +2501,17 @@ def lookup_products(
                 ROUND(COALESCE("UP1PM1", 0.0) / 1.07, 2) AS unit_price,
                 ROUND(COALESCE("UP2PM1", 0.0) / 1.07, 3) AS price2,
                 COALESCE("PDCPM1", 0.0) AS discount_pct,
-                TRIM(COALESCE(NULLIF(TRIM("WHSPM1"), ''), 'W00')) AS warehouse
+                COALESCE(
+                    (
+                        SELECT TRIM(w."CNOCDE")
+                        FROM iszdta."BIKCDE" w
+                        WHERE TRIM(w."CIDCDE") = 'WH'
+                          AND TRIM(COALESCE(w."STSCDE", 'A')) != 'I'
+                          AND TRIM(w."CNOCDE") = TRIM(COALESCE("WHSPM1", ''))
+                        LIMIT 1
+                    ),
+                    'W00'
+                ) AS warehouse
             FROM iszdta."BIKPM1"
             WHERE "ITNPM1" IS NOT NULL AND TRIM("ITNPM1") != ''
               AND TRIM(COALESCE("STSPM1", 'A')) != 'I'

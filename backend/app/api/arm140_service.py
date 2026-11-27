@@ -813,7 +813,17 @@ def lookup_arm140_product_stock(
                    COALESCE(TRIM(p."STKPM1"), 'N') AS stk,
                    ROUND(COALESCE(p."UP1PM1", 0) / 1.07, 2) AS sp1,
                    ROUND(COALESCE(p."UP2PM1", 0) / 1.07, 3) AS sp2,
-                   COALESCE(TRIM(p."WHSPM1"), '') AS def_whs,
+                   COALESCE(
+                       (
+                           SELECT TRIM(w."CNOCDE")
+                           FROM iszdta."BIKCDE" w
+                           WHERE TRIM(w."CIDCDE") = 'WH'
+                             AND TRIM(COALESCE(w."STSCDE", 'A')) != 'I'
+                             AND TRIM(w."CNOCDE") = TRIM(COALESCE(p."WHSPM1", ''))
+                           LIMIT 1
+                       ),
+                       ''
+                   ) AS def_whs,
                    COALESCE(im.qt1, 0) AS qt1,
                    COALESCE(im.qt2, 0) AS qt2
             FROM iszdta."BIKPM1" p

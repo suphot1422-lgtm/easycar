@@ -482,7 +482,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
           <div className="md:col-span-3 flex items-center gap-2 min-w-0">
             <span className={LBL}>พนักงานขาย</span>
             <Input
-              maxLength={isEditingSalesman ? 4 : 60}
+              maxLength={isEditingSalesman ? 7 : 60}
               disabled={isReadOnly}
               value={isEditingSalesman ? formSalesmanCode : salesmanSingleDisplay}
               title={salesmanSingleDisplay}
