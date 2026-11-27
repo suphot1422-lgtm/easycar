@@ -161,8 +161,21 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
         )}
       </div>
 
-      {/* แถวที่ 1 (Inline): บริษัท · สาขา · แผนก * · งวด · เลขที่ · วันที่ * */}
+      {/* แถวที่ 1 (Inline): ประเภทเอกสาร · บริษัท · สาขา · เลขที่ · วันที่ * */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+        <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+          <span className={LBL}>ประเภทเอกสาร</span>
+          <select
+            disabled={p.mode !== "CREATE"}
+            value={p.docType}
+            onChange={(e) => p.onDocTypeChange(e.target.value as "112" | "111")}
+            className={cn(SEL, "font-semibold", p.mode !== "CREATE" && HEADER_LOCKED_CLS)}
+          >
+            <option value="112">ใบส่งสินค้า / ใบกำกับภาษี</option>
+            <option value="111">ใบส่งสินค้าขายเงินสด</option>
+          </select>
+        </div>
+
         <div className="md:col-span-3 flex items-center gap-2 min-w-0">
           <span className={LBL}>บริษัท</span>
           <select
@@ -196,46 +209,6 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
         </div>
 
         <div className="md:col-span-2 flex items-center gap-2 min-w-0">
-          <span className={LBL}>
-            แผนก <span className="text-rose-500">*</span>
-          </span>
-          <select
-            disabled={p.isReadOnly}
-            value={p.departmentCode}
-            onChange={(e) => {
-              p.onDepartmentChange(e.target.value)
-              p.onDepartmentBlur?.()
-            }}
-            className={cn(
-              SEL,
-              p.isReadOnly && HEADER_LOCKED_CLS,
-              p.errorFields.departmentCode && ERROR_INPUT_CLS
-            )}
-          >
-            {p.departments.map((d) => (
-              <option key={d.code} value={d.code}>
-                {d.code} — {d.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="md:col-span-1 flex items-center gap-1 min-w-0">
-          <span className={LBL}>งวด</span>
-          <Input
-            maxLength={5}
-            disabled={p.isReadOnly}
-            value={p.glPeriod}
-            onChange={(e) => p.onGlPeriodChange(e.target.value)}
-            className={cn(
-              "h-7 flex-1 min-w-0 px-1 text-center text-xs font-mono font-bold",
-              p.isReadOnly && HEADER_LOCKED_CLS,
-              p.errorFields.glPeriod && ERROR_INPUT_CLS
-            )}
-          />
-        </div>
-
-        <div className="md:col-span-2 flex items-center gap-2 min-w-0">
           <span className={LBL}>เลขที่</span>
           <Input
             disabled
@@ -263,9 +236,9 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
         </div>
       </div>
 
-      {/* แถวที่ 2 (Inline): ลูกค้า * [ค้นหา][ล้าง] · ประเภทเอกสาร · วันที่จัดส่ง · เงื่อนไขขาย */}
+      {/* แถวที่ 2 (Inline): ลูกค้า * [ค้นหา][ล้าง] · แผนก * · งวด · วันที่จัดส่ง · เงื่อนไขขาย */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
-        <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+        <div className="md:col-span-5 flex items-center gap-2 min-w-0">
           <span className={LBL}>
             ลูกค้า <span className="text-rose-500">*</span>
           </span>
@@ -325,16 +298,43 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
         </div>
 
         <div className="md:col-span-2 flex items-center gap-2 min-w-0">
-          <span className={LBL}>ประเภท</span>
+          <span className={LBL}>
+            แผนก <span className="text-rose-500">*</span>
+          </span>
           <select
-            disabled={p.mode !== "CREATE"}
-            value={p.docType}
-            onChange={(e) => p.onDocTypeChange(e.target.value as "112" | "111")}
-            className={cn(SEL, p.mode !== "CREATE" && HEADER_LOCKED_CLS)}
+            disabled={p.isReadOnly}
+            value={p.departmentCode}
+            onChange={(e) => {
+              p.onDepartmentChange(e.target.value)
+              p.onDepartmentBlur?.()
+            }}
+            className={cn(
+              SEL,
+              p.isReadOnly && HEADER_LOCKED_CLS,
+              p.errorFields.departmentCode && ERROR_INPUT_CLS
+            )}
           >
-            <option value="112">ใบส่งสินค้า / ใบกำกับภาษี</option>
-            <option value="111">ใบส่งสินค้าขายเงินสด</option>
+            {p.departments.map((d) => (
+              <option key={d.code} value={d.code}>
+                {d.code} — {d.name}
+              </option>
+            ))}
           </select>
+        </div>
+
+        <div className="md:col-span-1 flex items-center gap-1 min-w-0">
+          <span className={LBL}>งวด</span>
+          <Input
+            maxLength={5}
+            disabled={p.isReadOnly}
+            value={p.glPeriod}
+            onChange={(e) => p.onGlPeriodChange(e.target.value)}
+            className={cn(
+              "h-7 flex-1 min-w-0 px-1 text-center text-xs font-mono font-bold",
+              p.isReadOnly && HEADER_LOCKED_CLS,
+              p.errorFields.glPeriod && ERROR_INPUT_CLS
+            )}
+          />
         </div>
 
         <div className="md:col-span-2 flex items-center gap-2 min-w-0">
@@ -454,12 +454,12 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
               (p.isReadOnly || p.paymentType === "S") && HEADER_LOCKED_CLS
             )}
           />
-          <span className={cn(LBL, "ml-2")}>วันถึงกำหนด</span>
+          <span className={cn(LBL, "ml-1.5")}>วันถึงกำหนด</span>
           <Input
             disabled
             value={computeDueDateDmy(p.invoiceDate, p.paymentType === "S" ? 0 : p.creditDays)}
             title="คำนวณอัตโนมัติจากวันที่เอกสาร + จำนวนวันเครดิต"
-            className={cn("h-7 flex-1 min-w-0 text-center text-xs font-mono", HEADER_LOCKED_CLS)}
+            className={cn("h-7 flex-1 min-w-[72px] px-1 text-center text-xs font-mono", HEADER_LOCKED_CLS)}
           />
         </div>
 

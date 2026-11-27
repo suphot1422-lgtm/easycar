@@ -49,6 +49,19 @@ export function Arm140FilterBar(p: Arm140FilterBarProps) {
     <div className="rounded-md border bg-card p-3 shadow-xs space-y-2 text-xs">
       <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
         <div className="md:col-span-3 flex items-center gap-1.5">
+          <span className="font-medium text-muted-foreground shrink-0 whitespace-nowrap">ประเภทเอกสาร</span>
+          <select
+            value={p.filterDocType}
+            onChange={(e) => p.onFilterDocTypeChange(e.target.value)}
+            className="flex-1 h-7 rounded border border-input bg-background px-2 text-xs font-semibold min-w-0"
+          >
+            <option value="ALL">ทั้งหมด</option>
+            <option value="112">ใบส่งสินค้า / ใบกำกับภาษี</option>
+            <option value="111">ใบส่งสินค้าขายเงินสด</option>
+          </select>
+        </div>
+
+        <div className="md:col-span-3 flex items-center gap-1.5">
           <span className="w-10 text-right font-medium text-muted-foreground shrink-0">บริษัท</span>
           <select
             value={p.filterCompany}
@@ -74,8 +87,8 @@ export function Arm140FilterBar(p: Arm140FilterBarProps) {
           </button>
         </div>
 
-        <div className="md:col-span-3 flex items-center gap-1.5">
-          <span className="w-10 text-right font-medium text-muted-foreground shrink-0">สาขา</span>
+        <div className="md:col-span-2 flex items-center gap-1.5">
+          <span className="font-medium text-muted-foreground shrink-0">สาขา</span>
           <select
             value={p.filterBranch}
             onChange={(e) => p.onFilterBranchChange(e.target.value)}
@@ -136,19 +149,6 @@ export function Arm140FilterBar(p: Arm140FilterBarProps) {
           >
             F2
           </button>
-        </div>
-
-        <div className="md:col-span-2 flex items-center gap-1.5">
-          <span className="font-medium text-muted-foreground shrink-0">ประเภท</span>
-          <select
-            value={p.filterDocType}
-            onChange={(e) => p.onFilterDocTypeChange(e.target.value)}
-            className="flex-1 h-7 rounded border border-input bg-background px-2 text-xs font-semibold min-w-0"
-          >
-            <option value="ALL">ทั้งหมด</option>
-            <option value="112">ใบส่งสินค้า / ใบกำกับภาษี</option>
-            <option value="111">ใบส่งสินค้าขายเงินสด</option>
-          </select>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-2 border-t border-border">
