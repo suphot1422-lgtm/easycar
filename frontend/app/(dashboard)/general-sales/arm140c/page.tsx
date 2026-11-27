@@ -148,8 +148,8 @@ export default function Arm140DirectDeliveryPage() {
   const [refCustomerBranchLabel, setRefCustomerBranchLabel] = useState("สำนักงานใหญ่")
 
   const [departmentCode, setDepartmentCode] = useState("00")
-  const [paymentType, setPaymentType] = useState<"S" | "C">("S")
-  const [creditDays, setCreditDays] = useState(0)
+  const paymentType: "S" | "C" = docType === "111" ? "S" : "C"
+  const [creditDays, setCreditDays] = useState(30)
   const [salesmanCode, setSalesmanCode] = useState("")
   const [warehouse, setWarehouse] = useState("SLS")
   const [deliveryMethod, setDeliveryMethod] = useState("L")
@@ -460,8 +460,7 @@ export default function Arm140DirectDeliveryPage() {
     setRefCustomerTaxId("")
     setRefCustomerBranchLabel("สำนักงานใหญ่")
     setDepartmentCode(filterDepartment === "ALL" ? "00" : filterDepartment)
-    setPaymentType("S")
-    setCreditDays(0)
+    setCreditDays(30)
     setSalesmanCode("")
     setWarehouse(defWhs)
     setDeliveryMethod("L")
@@ -536,8 +535,7 @@ export default function Arm140DirectDeliveryPage() {
         setRefCustomerTaxId(h.ref_customer_tax_id || h.customer_tax_id || "")
         setRefCustomerBranchLabel(h.ref_customer_branch_label || h.customer_branch_label || "สำนักงานใหญ่")
         setDepartmentCode(h.department_code || "00")
-        setPaymentType((h.payment_type as "S" | "C") || "S")
-        setCreditDays(Number(h.credit_days) || 0)
+        setCreditDays(h.doc_type === "111" ? 0 : Number(h.credit_days) || 0)
         setSalesmanCode(h.salesman_code || "")
         setWarehouse(h.warehouse || "SLS")
         setDeliveryMethod(h.delivery_method || "L")
@@ -1430,8 +1428,10 @@ export default function Arm140DirectDeliveryPage() {
               onDocTypeChange={(v) => {
                 setDocType(v)
                 if (v === "111") {
-                  setPaymentType("S")
                   setCreditDays(0)
+                } else if (creditDays === 0) {
+                  const matchedCust = customers.find((x) => x.customer_code === customerCode.trim().toUpperCase())
+                  setCreditDays(Number(matchedCust?.credit_days) || 30)
                 }
               }}
               glPeriod={glPeriod}
@@ -1475,12 +1475,6 @@ export default function Arm140DirectDeliveryPage() {
                 setDepartmentCode(v)
               }}
               onDepartmentBlur={handleDepartmentBlur}
-              paymentType={paymentType}
-              onPaymentTypeChange={(v) => {
-                setPaymentType(v)
-                if (v === "S") setCreditDays(0)
-                else if (creditDays === 0) setCreditDays(30)
-              }}
               creditDays={creditDays}
               onCreditDaysChange={setCreditDays}
               salesmanCode={salesmanCode}

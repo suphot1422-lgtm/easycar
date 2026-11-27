@@ -50,8 +50,6 @@ interface Arm140HeaderCardProps {
   departmentCode: string
   onDepartmentChange: (v: string) => void
   onDepartmentBlur?: () => void
-  paymentType: "S" | "C"
-  onPaymentTypeChange: (v: "S" | "C") => void
   creditDays: number
   onCreditDaysChange: (v: number) => void
   salesmanCode: string
@@ -161,7 +159,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
         )}
       </div>
 
-      {/* แถวที่ 1 (Inline): ประเภทเอกสาร · บริษัท · สาขา · เลขที่ · วันที่ * */}
+      {/* แถวที่ 1 (Inline): ประเภทเอกสาร · บริษัท · สาขา · แผนก * · เลขที่ */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
         <div className="md:col-span-3 flex items-center gap-2 min-w-0">
           <span className={LBL}>ประเภทเอกสาร</span>
@@ -171,7 +169,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
             onChange={(e) => p.onDocTypeChange(e.target.value as "112" | "111")}
             className={cn(SEL, "font-semibold", p.mode !== "CREATE" && HEADER_LOCKED_CLS)}
           >
-            <option value="112">ใบส่งสินค้า / ใบกำกับภาษี</option>
+            <option value="112">ใบส่งสินค้า / ใบกำกับภาษี (เงินเชื่อ)</option>
             <option value="111">ใบส่งสินค้าขายเงินสด</option>
           </select>
         </div>
@@ -209,6 +207,31 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
         </div>
 
         <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+          <span className={LBL}>
+            แผนก <span className="text-rose-500">*</span>
+          </span>
+          <select
+            disabled={p.isReadOnly}
+            value={p.departmentCode}
+            onChange={(e) => {
+              p.onDepartmentChange(e.target.value)
+              p.onDepartmentBlur?.()
+            }}
+            className={cn(
+              SEL,
+              p.isReadOnly && HEADER_LOCKED_CLS,
+              p.errorFields.departmentCode && ERROR_INPUT_CLS
+            )}
+          >
+            {p.departments.map((d) => (
+              <option key={d.code} value={d.code}>
+                {d.code} — {d.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="md:col-span-2 flex items-center gap-2 min-w-0">
           <span className={LBL}>เลขที่</span>
           <Input
             disabled
@@ -216,29 +239,11 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
             className={cn("h-7 flex-1 min-w-0 text-center text-xs font-mono", HEADER_LOCKED_CLS)}
           />
         </div>
-
-        <div className="md:col-span-2 flex items-center gap-2 min-w-0">
-          <span className={LBL}>
-            วันที่ <span className="text-rose-500">*</span>
-          </span>
-          <div className="flex-1 min-w-0">
-            <AS400DatePicker
-              disabled={p.isReadOnly}
-              value={p.invoiceDate}
-              onChange={p.onInvoiceDateChange}
-              className="h-7 text-xs"
-              inputClassName={cn(
-                p.isReadOnly && HEADER_LOCKED_CLS,
-                p.errorFields.invoiceDate && ERROR_INPUT_CLS
-              )}
-            />
-          </div>
-        </div>
       </div>
 
-      {/* แถวที่ 2 (Inline): ลูกค้า * [ค้นหา][ล้าง] · แผนก * · งวด · วันที่จัดส่ง · เงื่อนไขขาย */}
+      {/* แถวที่ 2 (Inline): ลูกค้า * [ค้นหา][ล้าง] · ประเภทเอกสาร · วันที่จัดส่ง · เงื่อนไขขาย */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
-        <div className="md:col-span-5 flex items-center gap-2 min-w-0">
+        <div className="md:col-span-6 flex items-center gap-2 min-w-0">
           <span className={LBL}>
             ลูกค้า <span className="text-rose-500">*</span>
           </span>
@@ -259,7 +264,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault()
-                ;(e.target as HTMLInputElement).blur()
+                  ; (e.target as HTMLInputElement).blur()
               } else if ((e.key === "F2" || e.key === "F4") && !p.isReadOnly) {
                 e.preventDefault()
                 p.onOpenLookup("CUSTOMER")
@@ -297,70 +302,52 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
           )}
         </div>
 
-        <div className="md:col-span-2 flex items-center gap-2 min-w-0">
-          <span className={LBL}>
-            แผนก <span className="text-rose-500">*</span>
-          </span>
-          <select
-            disabled={p.isReadOnly}
-            value={p.departmentCode}
-            onChange={(e) => {
-              p.onDepartmentChange(e.target.value)
-              p.onDepartmentBlur?.()
-            }}
-            className={cn(
-              SEL,
-              p.isReadOnly && HEADER_LOCKED_CLS,
-              p.errorFields.departmentCode && ERROR_INPUT_CLS
-            )}
-          >
-            {p.departments.map((d) => (
-              <option key={d.code} value={d.code}>
-                {d.code} — {d.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="md:col-span-1 flex items-center gap-1 min-w-0">
-          <span className={LBL}>งวด</span>
-          <Input
-            maxLength={5}
-            disabled={p.isReadOnly}
-            value={p.glPeriod}
-            onChange={(e) => p.onGlPeriodChange(e.target.value)}
-            className={cn(
-              "h-7 flex-1 min-w-0 px-1 text-center text-xs font-mono font-bold",
-              p.isReadOnly && HEADER_LOCKED_CLS,
-              p.errorFields.glPeriod && ERROR_INPUT_CLS
-            )}
-          />
-        </div>
-
-        <div className="md:col-span-2 flex items-center gap-2 min-w-0">
-          <span className={LBL}>วันที่จัดส่ง</span>
-          <div className="flex-1 min-w-0">
-            <AS400DatePicker
+        <div className="md:col-span-6 flex items-center gap-x-4 min-w-0">
+          <div className="flex items-center gap-2 shrink-0">
+            <span className={LBL}>งวด</span>
+            <Input
+              maxLength={5}
               disabled={p.isReadOnly}
-              value={p.shipDate}
-              onChange={p.onShipDateChange}
-              className="h-7 text-xs"
-              inputClassName={cn(p.isReadOnly && HEADER_LOCKED_CLS, p.errorFields.shipDate && ERROR_INPUT_CLS)}
+              value={p.glPeriod}
+              onChange={(e) => p.onGlPeriodChange(e.target.value)}
+              className={cn(
+                "h-7 w-14 px-1 text-center text-xs font-mono font-bold",
+                p.isReadOnly && HEADER_LOCKED_CLS,
+                p.errorFields.glPeriod && ERROR_INPUT_CLS
+              )}
             />
           </div>
-        </div>
 
-        <div className="md:col-span-2 flex items-center gap-2 min-w-0">
-          <span className={LBL}>เงื่อนไขขาย</span>
-          <select
-            disabled={p.isReadOnly}
-            value={p.paymentType}
-            onChange={(e) => p.onPaymentTypeChange(e.target.value as "S" | "C")}
-            className={cn(SEL, p.isReadOnly && HEADER_LOCKED_CLS)}
-          >
-            <option value="S">ขายเงินสด</option>
-            <option value="C">ขายเงินเชื่อ</option>
-          </select>
+          <div className="flex items-center gap-2 flex-1 min-w-0">
+            <span className={LBL}>
+              วันที่ <span className="text-rose-500">*</span>
+            </span>
+            <div className="flex-1 min-w-0">
+              <AS400DatePicker
+                disabled={p.isReadOnly}
+                value={p.invoiceDate}
+                onChange={p.onInvoiceDateChange}
+                className="h-7 text-xs"
+                inputClassName={cn(
+                  p.isReadOnly && HEADER_LOCKED_CLS,
+                  p.errorFields.invoiceDate && ERROR_INPUT_CLS
+                )}
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 flex-1 min-w-0">
+            <span className={LBL}>วันที่จัดส่ง</span>
+            <div className="flex-1 min-w-0">
+              <AS400DatePicker
+                disabled={p.isReadOnly}
+                value={p.shipDate}
+                onChange={p.onShipDateChange}
+                className="h-7 text-xs"
+                inputClassName={cn(p.isReadOnly && HEADER_LOCKED_CLS, p.errorFields.shipDate && ERROR_INPUT_CLS)}
+              />
+            </div>
+          </div>
         </div>
       </div>
 
@@ -385,7 +372,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault()
-                ;(e.target as HTMLInputElement).blur()
+                  ; (e.target as HTMLInputElement).blur()
               } else if ((e.key === "F2" || e.key === "F4") && !p.isReadOnly) {
                 e.preventDefault()
                 p.onOpenLookup("SALESMAN")
@@ -445,21 +432,21 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
             type="number"
             min={0}
             max={999}
-            disabled={p.isReadOnly || p.paymentType === "S"}
-            value={p.paymentType === "S" ? 0 : p.creditDays}
+            disabled={p.isReadOnly || p.docType === "111"}
+            value={p.docType === "111" ? 0 : p.creditDays}
             onFocus={(e) => e.target.select()}
             onChange={(e) => p.onCreditDaysChange(Math.max(0, Number(e.target.value) || 0))}
             className={cn(
-              "h-7 w-14 shrink-0 text-right text-xs font-mono",
-              (p.isReadOnly || p.paymentType === "S") && HEADER_LOCKED_CLS
+              "h-7 w-12 px-1.5 shrink-0 text-right text-xs font-mono",
+              (p.isReadOnly || p.docType === "111") && HEADER_LOCKED_CLS
             )}
           />
-          <span className={cn(LBL, "ml-1.5")}>วันถึงกำหนด</span>
+          <span className={cn(LBL, "ml-1")}>วันถึงกำหนด</span>
           <Input
             disabled
-            value={computeDueDateDmy(p.invoiceDate, p.paymentType === "S" ? 0 : p.creditDays)}
+            value={computeDueDateDmy(p.invoiceDate, p.docType === "111" ? 0 : p.creditDays)}
             title="คำนวณอัตโนมัติจากวันที่เอกสาร + จำนวนวันเครดิต"
-            className={cn("h-7 flex-1 min-w-[72px] px-1 text-center text-xs font-mono", HEADER_LOCKED_CLS)}
+            className={cn("h-7 flex-1 min-w-[76px] px-1 text-center text-xs font-mono", HEADER_LOCKED_CLS)}
           />
         </div>
 
