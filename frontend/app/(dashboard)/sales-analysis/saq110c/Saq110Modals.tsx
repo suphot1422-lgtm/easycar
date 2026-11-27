@@ -232,27 +232,39 @@ export function Saq110Modals({
 
       {/* ── Modal: F2 ค้นหาสินค้า ── */}
       <Dialog open={isProdModalOpen} onOpenChange={setIsProdModalOpen}>
-        <DialogContent className="max-w-4xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100">
-          <DialogHeader>
-            <DialogTitle className="text-sm font-bold flex items-center gap-2">
-              <Search className="w-4 h-4 text-emerald-600" />
-              ค้นหาข้อมูลสินค้า (F2)
-            </DialogTitle>
-          </DialogHeader>
-          <div className="flex items-center gap-2">
-            <Input
-              value={prodQuery}
-              onChange={(e) => setProdQuery(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && onSearchProd(prodQuery)}
-              placeholder="พิมพ์รหัสสินค้า หรือชื่อสินค้า..."
-              className="h-8 text-xs flex-1"
-              autoFocus
-            />
-            <Button size="sm" onClick={() => onSearchProd(prodQuery)} className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white">
-              ค้นหา
-            </Button>
+        <DialogContent
+          showClose={false}
+          className="max-w-4xl max-h-[82vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl rounded-xl text-slate-900 dark:text-slate-100"
+        >
+          <div className="px-4 py-2.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
+            <DialogTitle className="text-sm font-bold text-white">ค้นหาและเลือกรหัสสินค้า</DialogTitle>
+            <button
+              type="button"
+              onClick={() => setIsProdModalOpen(false)}
+              className="text-slate-300 hover:text-white p-1 rounded cursor-pointer"
+              aria-label="ปิดหน้าต่าง"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
-          <div className="max-h-[380px] overflow-auto border rounded-md">
+          <div className="p-3 space-y-2 text-xs flex-1 overflow-hidden flex flex-col">
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <Input
+                  value={prodQuery}
+                  onChange={(e) => setProdQuery(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && onSearchProd(prodQuery)}
+                  placeholder="พิมพ์รหัสสินค้า หรือชื่อสินค้า..."
+                  className="h-8 pl-8 text-xs bg-white dark:bg-slate-900 border-emerald-500 focus-visible:ring-emerald-500"
+                  autoFocus
+                />
+              </div>
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400 shrink-0 tabular-nums">
+                {prodList.length} รายการ
+              </span>
+            </div>
+            <div className="border border-slate-200 dark:border-slate-700 rounded overflow-hidden flex-1 overflow-y-auto">
             <Table>
               <TableHeader className="bg-slate-100 dark:bg-slate-800 sticky top-0 text-[11px]">
                 <TableRow>
@@ -273,56 +285,71 @@ export function Saq110Modals({
                   prodList.map((p) => (
                     <TableRow
                       key={p.product_code}
-                      onDoubleClick={() => onSelectProd(p)}
-                      className="hover:bg-emerald-50/70 cursor-pointer"
+                      onClick={() => onSelectProd(p)}
+                      className="h-8 border-b hover:bg-emerald-50/70 dark:hover:bg-slate-800/60 cursor-pointer"
                     >
-                      <TableCell className="py-1.5 px-2 font-mono font-bold text-blue-700">{p.product_code}</TableCell>
+                      <TableCell className="py-1.5 px-2 font-mono font-bold text-blue-700 dark:text-blue-400">{p.product_code}</TableCell>
                       <TableCell className="py-1.5 px-2 font-medium">{p.product_name}</TableCell>
                       <TableCell className="py-1.5 px-2 text-center font-mono">{p.item_class || "-"}</TableCell>
                       <TableCell className="py-1.5 px-2 text-right font-mono">{p.conv_qty ?? 1}</TableCell>
-                      <TableCell className="py-1.5 px-2 text-slate-600">{[p.unit1, p.unit2].filter(Boolean).join(" / ") || "-"}</TableCell>
+                      <TableCell className="py-1.5 px-2 text-slate-600 dark:text-slate-300">{[p.unit1, p.unit2].filter(Boolean).join(" / ") || "-"}</TableCell>
                       <TableCell className="py-1.5 px-2 text-center">
-                        <Button size="sm" onClick={() => onSelectProd(p)} className="h-6 px-2 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            onSelectProd(p)
+                          }}
+                          className="h-6 px-2.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer"
+                        >
                           เลือก
-                        </Button>
+                        </button>
                       </TableCell>
                     </TableRow>
                   ))
                 )}
               </TableBody>
             </Table>
+            </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => setIsProdModalOpen(false)} className="h-7 text-xs">
-              ปิด
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* ── Modal: ค้นหาเลขที่งาน / เลขคัสซี ── */}
       <Dialog open={isSerialModalOpen} onOpenChange={setIsSerialModalOpen}>
-        <DialogContent className="max-w-4xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100">
-          <DialogHeader>
-            <DialogTitle className="text-sm font-bold flex items-center gap-2">
-              <Search className="w-4 h-4 text-emerald-600" />
-              ค้นหาเลขที่งาน / เลขตัวถัง
-            </DialogTitle>
-          </DialogHeader>
-          <div className="flex items-center gap-2">
-            <Input
-              value={serialQuery}
-              onChange={(e) => setSerialQuery(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && onSearchSerial(serialQuery)}
-              placeholder="พิมพ์เลขที่งาน, เลขคัสซี, รหัสสินค้า หรือชื่อลูกค้า..."
-              className="h-8 text-xs flex-1"
-              autoFocus
-            />
-            <Button size="sm" onClick={() => onSearchSerial(serialQuery)} className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white">
-              ค้นหา
-            </Button>
+        <DialogContent
+          showClose={false}
+          className="max-w-4xl max-h-[82vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl rounded-xl text-slate-900 dark:text-slate-100"
+        >
+          <div className="px-4 py-2.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
+            <DialogTitle className="text-sm font-bold text-white">ค้นหาเลขที่งาน / เลขตัวถัง</DialogTitle>
+            <button
+              type="button"
+              onClick={() => setIsSerialModalOpen(false)}
+              className="text-slate-300 hover:text-white p-1 rounded cursor-pointer"
+              aria-label="ปิดหน้าต่าง"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
-          <div className="max-h-[380px] overflow-auto border rounded-md">
+          <div className="p-3 space-y-2 text-xs flex-1 overflow-hidden flex flex-col">
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <Input
+                  value={serialQuery}
+                  onChange={(e) => setSerialQuery(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && onSearchSerial(serialQuery)}
+                  placeholder="พิมพ์เลขที่งาน, เลขคัสซี, รหัสสินค้า หรือชื่อลูกค้า..."
+                  className="h-8 pl-8 text-xs bg-white dark:bg-slate-900 border-emerald-500 focus-visible:ring-emerald-500"
+                  autoFocus
+                />
+              </div>
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400 shrink-0 tabular-nums">
+                {serialList.length} รายการ
+              </span>
+            </div>
+            <div className="border border-slate-200 dark:border-slate-700 rounded overflow-hidden flex-1 overflow-y-auto">
             <Table>
               <TableHeader className="bg-slate-100 dark:bg-slate-800 sticky top-0 text-[11px]">
                 <TableRow>
@@ -341,28 +368,35 @@ export function Saq110Modals({
                   <TableRow><TableCell colSpan={6} className="text-center py-6 text-slate-400">ไม่พบเลขที่งาน / คัสซี</TableCell></TableRow>
                 ) : (
                   serialList.map((s) => (
-                    <TableRow key={s.serial_no} onDoubleClick={() => onSelectSerial(s)} className="hover:bg-emerald-50/70 cursor-pointer">
-                      <TableCell className="py-1.5 px-2 font-mono font-bold text-indigo-700">{s.serial_no}</TableCell>
+                    <TableRow
+                      key={s.serial_no}
+                      onClick={() => onSelectSerial(s)}
+                      className="h-8 border-b hover:bg-emerald-50/70 dark:hover:bg-slate-800/60 cursor-pointer"
+                    >
+                      <TableCell className="py-1.5 px-2 font-mono font-bold text-indigo-700 dark:text-indigo-400">{s.serial_no}</TableCell>
                       <TableCell className="py-1.5 px-2 font-mono">{s.product_code || "-"}</TableCell>
                       <TableCell className="py-1.5 px-2">{s.product_name || "-"}</TableCell>
                       <TableCell className="py-1.5 px-2">{s.customer_name || s.customer_code || "-"}</TableCell>
                       <TableCell className="py-1.5 px-2 font-mono">{s.sale_date_formatted || "-"}</TableCell>
                       <TableCell className="py-1.5 px-2 text-center">
-                        <Button size="sm" onClick={() => onSelectSerial(s)} className="h-6 px-2 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            onSelectSerial(s)
+                          }}
+                          className="h-6 px-2.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer"
+                        >
                           เลือก
-                        </Button>
+                        </button>
                       </TableCell>
                     </TableRow>
                   ))
                 )}
               </TableBody>
             </Table>
+            </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => setIsSerialModalOpen(false)} className="h-7 text-xs">
-              ปิด
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
 

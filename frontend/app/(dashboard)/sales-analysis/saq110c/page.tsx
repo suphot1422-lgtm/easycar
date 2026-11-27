@@ -121,6 +121,14 @@ export default function SAQ110CPage() {
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false)
   const [isChartModalOpen, setIsChartModalOpen] = useState(false)
 
+  const custReqIdRef = useRef(0)
+  const prodReqIdRef = useRef(0)
+  const serialReqIdRef = useRef(0)
+  const lastSearchedCustRef = useRef("")
+  const lastSearchedProdRef = useRef("")
+  const lastSearchedFrameRef = useRef("")
+  const lastSearchedDocNoRef = useRef("")
+
   const filteredBranches = useMemo(() => {
     if (!filterCompany || filterCompany === "ALL") return branches
     const matched = branches.filter((b) => !b.company_code || b.company_code === filterCompany)
@@ -287,12 +295,16 @@ export default function SAQ110CPage() {
         setCriteriaProductCode("")
         setCriteriaProductName("")
         setCriteriaFrame("")
+        lastSearchedProdRef.current = ""
+        lastSearchedFrameRef.current = ""
         overrides.productCode = ""
         overrides.frameNo = ""
       } else if (nextTab === "F11") {
         setCriteriaCustomerCode("")
         setCriteriaCustomerName("")
         setCriteriaFrame("")
+        lastSearchedCustRef.current = ""
+        lastSearchedFrameRef.current = ""
         overrides.customerCode = ""
         overrides.frameNo = ""
       } else if (nextTab === "F10" || nextTab === "F13") {
@@ -300,6 +312,8 @@ export default function SAQ110CPage() {
         setCriteriaCustomerName("")
         setCriteriaProductCode("")
         setCriteriaProductName("")
+        lastSearchedCustRef.current = ""
+        lastSearchedProdRef.current = ""
         overrides.customerCode = ""
         overrides.productCode = ""
       }
@@ -323,6 +337,10 @@ export default function SAQ110CPage() {
     setCriteriaFrame(snap.criteriaFrame)
     setCriteriaMonthYear(snap.criteriaMonthYear)
     setFilterDocNo(snap.filterDocNo)
+    lastSearchedCustRef.current = snap.criteriaCustomerCode.trim().toUpperCase()
+    lastSearchedProdRef.current = snap.criteriaProductCode.trim().toUpperCase()
+    lastSearchedFrameRef.current = snap.criteriaFrame.trim().toUpperCase()
+    lastSearchedDocNoRef.current = snap.filterDocNo.trim()
     setFilterCompany(snap.filterCompany)
     setFilterBranch(snap.filterBranch)
     setFilterDept(snap.filterDept)
@@ -340,6 +358,7 @@ export default function SAQ110CPage() {
     (code: string, name?: string, target: "F5" | "F7" = "F7", rowKey?: string) => {
       const snap = captureSnapshot(rowKey || `C:${code.trim().toUpperCase()}`)
       if (snap) setNavHistory((prev) => [...prev, snap])
+      lastSearchedCustRef.current = code.trim().toUpperCase()
       setCriteriaCustomerCode(code)
       setCriteriaCustomerName(name || "")
       setActiveTab(target)
@@ -352,6 +371,7 @@ export default function SAQ110CPage() {
     (serial: string, target: "F4" | "F8" = "F8", rowKey?: string) => {
       const snap = captureSnapshot(rowKey || `S:${serial.trim().toUpperCase()}`)
       if (snap) setNavHistory((prev) => [...prev, snap])
+      lastSearchedFrameRef.current = serial.trim().toUpperCase()
       setCriteriaFrame(serial)
       setActiveTab(target)
       fetchInquiryData(target, { frameNo: serial }, 1)
@@ -391,9 +411,11 @@ export default function SAQ110CPage() {
         : (activeTab === "F5" || activeTab === "F14") && rowCustomerName
           ? rowCustomerName.trim()
           : ""
+      lastSearchedProdRef.current = code.trim().toUpperCase()
       setCriteriaProductCode(code)
       setCriteriaProductName(name || "")
       if (target === "F3" && keepCustCode) {
+        lastSearchedCustRef.current = keepCustCode.trim().toUpperCase()
         setCriteriaCustomerCode(keepCustCode)
         setCriteriaCustomerName(keepCustName)
       }
@@ -409,63 +431,119 @@ export default function SAQ110CPage() {
     [activeTab, captureSnapshot, criteriaCustomerCode, criteriaCustomerName, fetchInquiryData]
   )
 
-  const handleOpenCustModal = useCallback(async (qOverride?: string, groupOverride?: "ALL" | "1" | "2") => {
-    setIsCustModalOpen(true)
+  const fetchCustLookup = useCallback(async (qStr: string, grp: "ALL" | "1" | "2") => {
+    const reqId = ++custReqIdRef.current
     setLoadingCust(true)
     try {
-      const q = (typeof qOverride === "string" ? qOverride : custQuery).trim()
-      const grp = groupOverride ?? custGroup
       const res = await fetch(
-        `/api/v1/sal/saq110?tab=F1&search=${encodeURIComponent(q)}&customer_group=${encodeURIComponent(grp)}&limit=500`
+        `/api/v1/sal/saq110?tab=F1&search=${encodeURIComponent(qStr.trim())}&customer_group=${encodeURIComponent(grp)}&limit=500`
       )
-      if (res.ok) {
+      if (res.ok && reqId === custReqIdRef.current) {
         const data = await res.json()
         setCustList(data.items || [])
       }
     } finally {
-      setLoadingCust(false)
+      if (reqId === custReqIdRef.current) setLoadingCust(false)
     }
-  }, [custQuery, custGroup])
+  }, [])
+
+  const handleOpenCustModal = useCallback((qOverride?: string, groupOverride?: "ALL" | "1" | "2") => {
+    if (typeof qOverride === "string") {
+      setCustQuery(qOverride)
+      if (isCustModalOpen) {
+        fetchCustLookup(qOverride, groupOverride ?? custGroup)
+        return
+      }
+    } else {
+      setCustQuery("")
+    }
+    if (groupOverride) setCustGroup(groupOverride)
+    setIsCustModalOpen(true)
+  }, [isCustModalOpen, custGroup, fetchCustLookup])
 
   useEffect(() => {
     if (!isCustModalOpen) return
     const timer = setTimeout(() => {
-      handleOpenCustModal(custQuery, custGroup)
+      fetchCustLookup(custQuery, custGroup)
     }, 150)
     return () => clearTimeout(timer)
-  }, [isCustModalOpen, custQuery, custGroup, handleOpenCustModal])
+  }, [isCustModalOpen, custQuery, custGroup, fetchCustLookup])
 
-  const handleOpenProdModal = useCallback(async (qOverride?: string) => {
-    setIsProdModalOpen(true)
+  const fetchProdLookup = useCallback(async (qStr: string) => {
+    const reqId = ++prodReqIdRef.current
     setLoadingProd(true)
     try {
-      const q = (qOverride !== undefined ? qOverride : prodQuery).trim()
-      const res = await fetch(`/api/v1/sal/saq110?tab=F2&search=${encodeURIComponent(q)}&limit=100`)
-      if (res.ok) {
+      const res = await fetch(`/api/v1/sal/saq110?tab=F2&search=${encodeURIComponent(qStr.trim())}&limit=200`)
+      if (res.ok && reqId === prodReqIdRef.current) {
         const data = await res.json()
         setProdList(data.items || [])
       }
     } finally {
-      setLoadingProd(false)
+      if (reqId === prodReqIdRef.current) setLoadingProd(false)
     }
-  }, [prodQuery])
+  }, [])
 
-  const handleOpenSerialModal = useCallback(async (qOverride?: string) => {
-    setIsSerialModalOpen(true)
+  const handleOpenProdModal = useCallback((qOverride?: string) => {
+    if (typeof qOverride === "string") {
+      setProdQuery(qOverride)
+      if (isProdModalOpen) {
+        fetchProdLookup(qOverride)
+        return
+      }
+    } else {
+      setProdQuery("")
+    }
+    setIsProdModalOpen(true)
+  }, [isProdModalOpen, fetchProdLookup])
+
+  useEffect(() => {
+    if (!isProdModalOpen) return
+    const timer = setTimeout(() => {
+      fetchProdLookup(prodQuery)
+    }, 150)
+    return () => clearTimeout(timer)
+  }, [isProdModalOpen, prodQuery, fetchProdLookup])
+
+  const fetchSerialLookup = useCallback(async (qStr: string) => {
+    const reqId = ++serialReqIdRef.current
     setLoadingSerial(true)
     try {
-      const q = (qOverride !== undefined ? qOverride : serialQuery).trim()
-      const res = await fetch(`/api/v1/sal/saq110?tab=SERIAL_LOOKUP&search=${encodeURIComponent(q)}&limit=100`)
-      if (res.ok) {
+      const res = await fetch(`/api/v1/sal/saq110?tab=SERIAL_LOOKUP&search=${encodeURIComponent(qStr.trim())}&limit=200`)
+      if (res.ok && reqId === serialReqIdRef.current) {
         const data = await res.json()
         setSerialList(data.items || [])
       }
     } finally {
-      setLoadingSerial(false)
+      if (reqId === serialReqIdRef.current) setLoadingSerial(false)
     }
-  }, [serialQuery])
+  }, [])
+
+  const handleOpenSerialModal = useCallback((qOverride?: string) => {
+    if (typeof qOverride === "string") {
+      setSerialQuery(qOverride)
+      if (isSerialModalOpen) {
+        fetchSerialLookup(qOverride)
+        return
+      }
+    } else {
+      setSerialQuery("")
+    }
+    setIsSerialModalOpen(true)
+  }, [isSerialModalOpen, fetchSerialLookup])
+
+  useEffect(() => {
+    if (!isSerialModalOpen) return
+    const timer = setTimeout(() => {
+      fetchSerialLookup(serialQuery)
+    }, 150)
+    return () => clearTimeout(timer)
+  }, [isSerialModalOpen, serialQuery, fetchSerialLookup])
 
   const handleClearCriteria = () => {
+    lastSearchedCustRef.current = ""
+    lastSearchedProdRef.current = ""
+    lastSearchedFrameRef.current = ""
+    lastSearchedDocNoRef.current = ""
     setFilterDocNo("")
     setCriteriaCustomerCode("")
     setCriteriaCustomerName("")
@@ -479,6 +557,77 @@ export default function SAQ110CPage() {
       fetchInquiryData(activeTab, { customerCode: "", productCode: "", frameNo: "", docNo: "" }, 1)
     }
   }
+
+  // ── Live Search (1st character, 180ms debounce) for Criteria Bar inputs ──
+  useEffect(() => {
+    const clean = criteriaCustomerCode.trim().toUpperCase()
+    if (clean === lastSearchedCustRef.current) return
+    let active = true
+    const timer = setTimeout(async () => {
+      lastSearchedCustRef.current = clean
+      if (!clean) {
+        setCriteriaCustomerName("")
+      } else {
+        try {
+          const res = await fetch(`/api/v1/sal/saq110?tab=F1&search=${encodeURIComponent(clean)}&limit=10`)
+          if (res.ok && active) {
+            const data = await res.json()
+            const exact = (data.items || []).find(
+              (c: CustomerLookupItem) =>
+                c.customer_code.toUpperCase() === clean ||
+                (c.customer_code_formatted || "").toUpperCase() === clean
+            )
+            setCriteriaCustomerName(exact ? exact.customer_name || "" : "")
+          }
+        } catch { /* ignore */ }
+      }
+      if (active && activeTab) fetchInquiryData(activeTab, { customerCode: clean }, 1)
+    }, 180)
+    return () => { active = false; clearTimeout(timer) }
+  }, [criteriaCustomerCode, activeTab, fetchInquiryData])
+
+  useEffect(() => {
+    const clean = criteriaProductCode.trim().toUpperCase()
+    if (clean === lastSearchedProdRef.current) return
+    let active = true
+    const timer = setTimeout(async () => {
+      lastSearchedProdRef.current = clean
+      if (!clean) {
+        setCriteriaProductName("")
+      } else {
+        try {
+          const res = await fetch(`/api/v1/sal/saq110?tab=F2&search=${encodeURIComponent(clean)}&limit=10`)
+          if (res.ok && active) {
+            const data = await res.json()
+            const exact = (data.items || []).find((p: ProductLookupItem) => p.product_code.toUpperCase() === clean)
+            setCriteriaProductName(exact ? exact.product_name || "" : "")
+          }
+        } catch { /* ignore */ }
+      }
+      if (active && activeTab) fetchInquiryData(activeTab, { productCode: clean }, 1)
+    }, 180)
+    return () => { active = false; clearTimeout(timer) }
+  }, [criteriaProductCode, activeTab, fetchInquiryData])
+
+  useEffect(() => {
+    const clean = criteriaFrame.trim().toUpperCase()
+    if (clean === lastSearchedFrameRef.current) return
+    const timer = setTimeout(() => {
+      lastSearchedFrameRef.current = clean
+      if (activeTab && !(activeTab === "F13" && !clean)) fetchInquiryData(activeTab, { frameNo: clean }, 1)
+    }, 180)
+    return () => clearTimeout(timer)
+  }, [criteriaFrame, activeTab, fetchInquiryData])
+
+  useEffect(() => {
+    const clean = filterDocNo.trim()
+    if (clean === lastSearchedDocNoRef.current) return
+    const timer = setTimeout(() => {
+      lastSearchedDocNoRef.current = clean
+      if (activeTab) fetchInquiryData(activeTab, { docNo: clean }, 1)
+    }, 200)
+    return () => clearTimeout(timer)
+  }, [filterDocNo, activeTab, fetchInquiryData])
 
   const handleExportExcel = () => {
     if (!activeTab) {
@@ -580,6 +729,7 @@ export default function SAQ110CPage() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (isCustModalOpen || isProdModalOpen || isSerialModalOpen || isDetailModalOpen || isChartModalOpen) return
       if (e.shiftKey && e.key === "F1") { e.preventDefault(); handleSelectRibbonTab("F13") }
       else if (e.shiftKey && e.key === "F2") { e.preventDefault(); handleSelectRibbonTab("F14") }
       else if (e.key === "F1") { e.preventDefault(); handleOpenCustModal() }
@@ -597,7 +747,10 @@ export default function SAQ110CPage() {
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [handleOpenCustModal, handleOpenProdModal, handleSelectRibbonTab, handleBackToPreviousTab])
+  }, [
+    isCustModalOpen, isProdModalOpen, isSerialModalOpen, isDetailModalOpen, isChartModalOpen,
+    handleOpenCustModal, handleOpenProdModal, handleSelectRibbonTab, handleBackToPreviousTab,
+  ])
 
   const enrichedItems = useMemo(() => {
     if (activeTab !== "F3" && activeTab !== "F4") return items
@@ -936,6 +1089,7 @@ export default function SAQ110CPage() {
             <button
               type="button"
               onClick={() => {
+                lastSearchedCustRef.current = ""
                 setCriteriaCustomerCode("")
                 setCriteriaCustomerName("")
                 if (activeTab) fetchInquiryData(activeTab, { customerCode: "" }, 1)
@@ -980,6 +1134,7 @@ export default function SAQ110CPage() {
             <button
               type="button"
               onClick={() => {
+                lastSearchedProdRef.current = ""
                 setCriteriaProductCode("")
                 setCriteriaProductName("")
                 if (activeTab) fetchInquiryData(activeTab, { productCode: "" }, 1)
@@ -1028,6 +1183,7 @@ export default function SAQ110CPage() {
             <button
               type="button"
               onClick={() => {
+                lastSearchedFrameRef.current = ""
                 setCriteriaFrame("")
                 if (activeTab === "F13") {
                   setItems([])
@@ -1223,6 +1379,7 @@ export default function SAQ110CPage() {
         loadingCust={loadingCust}
         onSearchCust={handleOpenCustModal}
         onSelectCust={(c) => {
+          lastSearchedCustRef.current = c.customer_code.trim().toUpperCase()
           setCriteriaCustomerCode(c.customer_code)
           setCriteriaCustomerName(c.customer_name)
           setIsCustModalOpen(false)
@@ -1236,6 +1393,7 @@ export default function SAQ110CPage() {
         loadingProd={loadingProd}
         onSearchProd={handleOpenProdModal}
         onSelectProd={(p) => {
+          lastSearchedProdRef.current = p.product_code.trim().toUpperCase()
           setCriteriaProductCode(p.product_code)
           setCriteriaProductName(p.product_name)
           setIsProdModalOpen(false)
@@ -1249,6 +1407,7 @@ export default function SAQ110CPage() {
         loadingSerial={loadingSerial}
         onSearchSerial={handleOpenSerialModal}
         onSelectSerial={(s) => {
+          lastSearchedFrameRef.current = s.serial_no.trim().toUpperCase()
           setCriteriaFrame(s.serial_no)
           setFormError(null)
           setErrorField(null)
