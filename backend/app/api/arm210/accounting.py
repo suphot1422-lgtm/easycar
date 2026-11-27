@@ -253,6 +253,9 @@ def build_auto_gl_and_tax(db: Session, req: Arm210PreviewGlRequest) -> Dict[str,
     cust_name = (cust["tnm"] if cust else "") or cno
     cust_addr1 = cust["ta1"] if cust else ""
     cust_addr2 = cust["ta2"] if cust else ""
+    cust_wht_type = (cust.get("income_type") or "").strip() if cust else ""
+    cust_wht_name = (cust.get("income_type_name") or "").strip() if cust else ""
+    cust_wht_rate = float(cust.get("wht_rate") or 0.0) if cust else 0.0
     tax_id = _get_customer_tax_id(db, cmp_val, brn_val, cno) if cno else ""
 
     acc_names = _load_account_names(db, cmp_val)
@@ -262,6 +265,15 @@ def build_auto_gl_and_tax(db: Session, req: Arm210PreviewGlRequest) -> Dict[str,
 
     selected = [a for a in (req.allocations or []) if round2(a.amount_paid) != Decimal("0.00")]
     pbal = sum((round2(a.amount_paid) for a in selected), Decimal("0.00"))
+    wht_base_pre_vat = Decimal("0.00")
+    for a in selected:
+        amt_a = round2(a.amount_paid)
+        v_rate_a = Decimal(str(a.vat_rate if getattr(a, "has_vat", True) else 0))
+        if getattr(a, "has_vat", True) and v_rate_a > 0:
+            wht_base_pre_vat += round2(amt_a / (Decimal("1") + v_rate_a / Decimal("100")))
+        else:
+            wht_base_pre_vat += amt_a
+    wht_base_pre_vat = round2(wht_base_pre_vat)
     pamt = round2(req.payment_amount)
     if pamt == Decimal("0.00") and pbal > Decimal("0.00"):
         pamt = pbal
@@ -321,8 +333,12 @@ def build_auto_gl_and_tax(db: Session, req: Arm210PreviewGlRequest) -> Dict[str,
                     "seq_no": 1, "status": "A", "wht_mode": "R", "branch_code": brn_val, "dept_code": dept_val,
                     "pay_date": req.receipt_date, "account_code": wht_recv_acc, "account_name": acc_names.get(wht_recv_acc, ""),
                     "payee_name": cust_name, "address1": cust_addr1, "address2": cust_addr2, "tax_id": tax_id,
-                    "cert_date": req.receipt_date, "income_type": "06", "income_type_name": "ค่านายหน้า",
-                    "wht_rate": 3.0, "base_amount": float(pbal), "wht_amount": float(diff),
+                    "cert_date": req.receipt_date,
+                    "income_type": cust_wht_type or "06",
+                    "income_type_name": cust_wht_name or "ค่านายหน้า",
+                    "wht_rate": cust_wht_rate if cust_wht_rate > 0 else 3.0,
+                    "base_amount": float(wht_base_pre_vat if wht_base_pre_vat > 0 else pbal),
+                    "wht_amount": float(diff),
                 })
             else:
                 gl_lines.append(_make_gl_row(seq, pfx_diff, wht_recv_acc, acc_names, nar, cheque_ref, Decimal("0"), abs(diff), "N"))
@@ -351,8 +367,12 @@ def build_auto_gl_and_tax(db: Session, req: Arm210PreviewGlRequest) -> Dict[str,
                     "seq_no": 1, "status": "A", "wht_mode": "R", "branch_code": brn_val, "dept_code": dept_val,
                     "pay_date": req.receipt_date, "account_code": wht_recv_acc, "account_name": acc_names.get(wht_recv_acc, ""),
                     "payee_name": cust_name, "address1": cust_addr1, "address2": cust_addr2, "tax_id": tax_id,
-                    "cert_date": req.receipt_date, "income_type": "06", "income_type_name": "ค่านายหน้า",
-                    "wht_rate": 3.0, "base_amount": float(before_vat), "wht_amount": float(diff),
+                    "cert_date": req.receipt_date,
+                    "income_type": cust_wht_type or "06",
+                    "income_type_name": cust_wht_name or "ค่านายหน้า",
+                    "wht_rate": cust_wht_rate if cust_wht_rate > 0 else 3.0,
+                    "base_amount": float(before_vat),
+                    "wht_amount": float(diff),
                 })
         vat_records.append({
             "seq_no": 1, "status": "A", "link_mode": "2", "doc_type_opt": "1", "doc_code": "115",
@@ -399,12 +419,18 @@ def build_auto_gl_and_tax(db: Session, req: Arm210PreviewGlRequest) -> Dict[str,
             wht_pay_acc = _get_cde_acc(db, "AV", "B", default="580300")
             if diff > 0:
                 gl_lines.append(_make_gl_row(seq, f"{brn_val}{dept_val}", wht_pay_acc, acc_names, nar, cheque_ref, diff, Decimal("0"), "5"))
+                eff_rate = cust_wht_rate if cust_wht_rate > 0 else 3.0
+                eff_base = wht_base_pre_vat if cust_wht_rate > 0 and wht_base_pre_vat > 0 else round2(diff / (Decimal(str(eff_rate)) / Decimal("100")))
                 wht_records.append({
-                    "seq_no": 1, "status": "A", "wht_mode": "B", "branch_code": brn_val, "dept_code": dept_val,
+                    "seq_no": 1, "status": "A", "wht_mode": "R" if cust_wht_rate > 0 else "B", "branch_code": brn_val, "dept_code": dept_val,
                     "pay_date": req.receipt_date, "account_code": wht_pay_acc, "account_name": acc_names.get(wht_pay_acc, ""),
                     "payee_name": cust_name, "address1": cust_addr1, "address2": cust_addr2, "tax_id": tax_id,
-                    "cert_date": req.receipt_date, "income_type": "15", "income_type_name": "ค่าส่งเสริมการขาย",
-                    "wht_rate": 3.0, "base_amount": float(round2(diff / Decimal("0.03"))), "wht_amount": float(diff),
+                    "cert_date": req.receipt_date,
+                    "income_type": cust_wht_type or "15",
+                    "income_type_name": cust_wht_name or "ค่าส่งเสริมการขาย",
+                    "wht_rate": eff_rate,
+                    "base_amount": float(eff_base),
+                    "wht_amount": float(diff),
                 })
             else:
                 gl_lines.append(_make_gl_row(seq, f"{brn_val}{dept_val}", wht_pay_acc, acc_names, nar, cheque_ref, Decimal("0"), abs(diff), "N"))

@@ -22,6 +22,8 @@ class Arm210InvoiceAllocation(BaseModel):
     discount_amount: float = 0.0
     itp_flag: str = ""
     serial_no: str = ""
+    has_vat: bool = True
+    vat_rate: float = 7.0
 
 
 class Arm210GlLine(BaseModel):

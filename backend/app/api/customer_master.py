@@ -43,6 +43,83 @@ def _load_credit_days_map(
     return credit_map
 
 
+def _bikcmx_has_wht_cols(db: Session) -> bool:
+    cols = {
+        r[0]
+        for r in db.execute(
+            text("""
+                SELECT column_name FROM information_schema.columns
+                WHERE table_schema = 'iszdta' AND table_name = 'BIKCMX'
+                  AND column_name IN ('TPICMX', 'VPCCMX')
+            """)
+        ).fetchall()
+    }
+    return "TPICMX" in cols and "VPCCMX" in cols
+
+
+def _load_customer_wht_map(db: Session) -> Dict[str, Dict[str, Any]]:
+    if not _bikcmx_has_wht_cols(db):
+        return {}
+    out: Dict[str, Dict[str, Any]] = {}
+    for r in db.execute(
+        text("""
+            SELECT
+                TRIM(x."CNOCMX") AS cno,
+                TRIM(COALESCE(x."TPICMX", '')) AS income_type,
+                TRIM(COALESCE(pt."TNMCDE", pt."ENMCDE", '')) AS income_type_name,
+                COALESCE(x."VPCCMX", 0) AS vpccmx,
+                COALESCE(pt."VA2CDE", 0) AS pt_rate
+            FROM iszdta."BIKCMX" x
+            LEFT JOIN iszdta."BIKCDE" pt
+              ON TRIM(pt."CIDCDE") = 'PT' AND TRIM(pt."CNOCDE") = TRIM(COALESCE(x."TPICMX", ''))
+            WHERE x."CNOCMX" IS NOT NULL AND TRIM(x."CNOCMX") != ''
+        """)
+    ).mappings().all():
+        cno = (r["cno"] or "").strip()
+        if not cno:
+            continue
+        tpi = (r["income_type"] or "").strip()
+        vpc = float(r["vpccmx"] or 0.0)
+        rate = vpc if vpc > 0 else (float(r["pt_rate"] or 0.0) if tpi else 0.0)
+        out[cno] = {
+            "income_type": tpi,
+            "income_type_name": (r["income_type_name"] or "").strip(),
+            "wht_rate": round(rate, 2),
+        }
+    return out
+
+
+def _resolve_customer_wht(db: Session, cno: str) -> Dict[str, Any]:
+    clean = (cno or "").replace("-", "").strip()[:7]
+    if not clean or not _bikcmx_has_wht_cols(db):
+        return {"income_type": "", "income_type_name": "", "wht_rate": 0.0}
+    r = db.execute(
+        text("""
+            SELECT
+                TRIM(COALESCE(x."TPICMX", '')) AS income_type,
+                TRIM(COALESCE(pt."TNMCDE", pt."ENMCDE", '')) AS income_type_name,
+                COALESCE(x."VPCCMX", 0) AS vpccmx,
+                COALESCE(pt."VA2CDE", 0) AS pt_rate
+            FROM iszdta."BIKCMX" x
+            LEFT JOIN iszdta."BIKCDE" pt
+              ON TRIM(pt."CIDCDE") = 'PT' AND TRIM(pt."CNOCDE") = TRIM(COALESCE(x."TPICMX", ''))
+            WHERE TRIM(x."CNOCMX") = :cno
+            LIMIT 1
+        """),
+        {"cno": clean},
+    ).mappings().first()
+    if not r:
+        return {"income_type": "", "income_type_name": "", "wht_rate": 0.0}
+    tpi = (r["income_type"] or "").strip()
+    vpc = float(r["vpccmx"] or 0.0)
+    rate = vpc if vpc > 0 else (float(r["pt_rate"] or 0.0) if tpi else 0.0)
+    return {
+        "income_type": tpi,
+        "income_type_name": (r["income_type_name"] or "").strip(),
+        "wht_rate": round(rate, 2),
+    }
+
+
 def fetch_master_customers(
     db: Session,
     search: Optional[str] = None,
@@ -63,6 +140,7 @@ def fetch_master_customers(
     q = (search or "").strip().lower()
     q_nodash = q.replace("-", "")
     credit_map = _load_credit_days_map(db, company_code or "99", department_code) if include_credit else {}
+    wht_map = _load_customer_wht_map(db)
 
     all_rows: List[Dict[str, Any]] = []
     seen: set = set()
@@ -119,6 +197,7 @@ def fetch_master_customers(
                 if q not in hay and q_nodash not in hay:
                     continue
             crt = credit_map.get(code, 30)
+            wht_info = wht_map.get(code, {})
             all_rows.append({
                 "customer_code": code,
                 "customer_code_formatted": code_fmt,
@@ -138,6 +217,9 @@ def fetch_master_customers(
                 "department_code": r["dept_code"] or "",
                 "credit_days": crt,
                 "payment_type": "S" if crt == 0 else "C",
+                "income_type": wht_info.get("income_type", ""),
+                "income_type_name": wht_info.get("income_type_name", ""),
+                "wht_rate": float(wht_info.get("wht_rate", 0.0)),
                 "status": "A",
                 "source": "BIKMAS",
             })
@@ -179,6 +261,7 @@ def fetch_master_customers(
                 if q not in hay and q_nodash not in hay:
                     continue
             crt = credit_map.get(code, 30)
+            wht_info = wht_map.get(code, {})
             all_rows.append({
                 "customer_code": code,
                 "customer_code_formatted": code_fmt,
@@ -198,6 +281,9 @@ def fetch_master_customers(
                 "department_code": "",
                 "credit_days": crt,
                 "payment_type": "S" if crt == 0 else "C",
+                "income_type": wht_info.get("income_type", ""),
+                "income_type_name": wht_info.get("income_type_name", ""),
+                "wht_rate": float(wht_info.get("wht_rate", 0.0)),
                 "status": "A",
                 "source": "BIKCM1",
             })
@@ -208,7 +294,7 @@ def fetch_master_customers(
     return all_rows[start:end], total
 
 
-def resolve_master_customer(db: Session, raw_cno: str) -> Optional[Dict[str, str]]:
+def resolve_master_customer(db: Session, raw_cno: str) -> Optional[Dict[str, Any]]:
     """
     Resolve a customer code against BIKCM1 (นิติบุคคล) or BIKMAS (บุคคลธรรมดา 1-xxxxxx / 1xxxxxx / EPNMAS).
     Returns normalized customer dict or None if not found.
@@ -241,6 +327,7 @@ def resolve_master_customer(db: Session, raw_cno: str) -> Optional[Dict[str, str
     ).mappings().first()
     if row:
         amp_val = (row["amp"] or "")[:2]
+        wht_info = _resolve_customer_wht(db, (row["cno"] or cno)[:7])
         return {
             "cno": (row["cno"] or cno)[:7],
             "tnm": row["tnm"] or cno,
@@ -255,6 +342,9 @@ def resolve_master_customer(db: Session, raw_cno: str) -> Optional[Dict[str, str
             "ctp": (row["ctp"] or "")[:2],
             "cps": (row["cps"] or "")[:4],
             "dtl": (row["dtl"] or "")[:4],
+            "income_type": wht_info["income_type"],
+            "income_type_name": wht_info["income_type_name"],
+            "wht_rate": wht_info["wht_rate"],
             "source": "BIKCM1",
         }
 
@@ -288,6 +378,7 @@ def resolve_master_customer(db: Session, raw_cno: str) -> Optional[Dict[str, str
         ).mappings().first()
         if m:
             full_name = " ".join(p for p in (m["prefix_th"], m["fnm"], m["lnm"]) if p).strip() or m["cno"]
+            wht_info = _resolve_customer_wht(db, (m["cno"] or cno)[:7])
             return {
                 "cno": (m["cno"] or cno)[:7],
                 "tnm": full_name,
@@ -302,6 +393,9 @@ def resolve_master_customer(db: Session, raw_cno: str) -> Optional[Dict[str, str
                 "ctp": "",
                 "cps": "",
                 "dtl": "",
+                "income_type": wht_info["income_type"],
+                "income_type_name": wht_info["income_type_name"],
+                "wht_rate": wht_info["wht_rate"],
                 "source": "BIKMAS",
             }
     return None

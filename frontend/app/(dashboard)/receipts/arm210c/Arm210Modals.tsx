@@ -21,6 +21,9 @@ export interface Arm210LookupRow {
   address1?: string
   address2?: string
   rate?: number
+  income_type?: string
+  income_type_name?: string
+  wht_rate?: number
 }
 
 interface Arm210SearchDialogProps {

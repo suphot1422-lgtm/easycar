@@ -45,6 +45,9 @@ export interface Arm210HeaderState {
   customer_name: string
   customer_address1: string
   customer_address2: string
+  wht_income_type?: string
+  wht_income_type_name?: string
+  wht_rate?: number
   display_from_year: number
   payment_type: "1" | "2" | "3" | "4"
   payment_amount: number
@@ -85,6 +88,8 @@ export interface Arm210AllocationRow {
   itp_flag: string
   serial_no: string
   is_overpay_allowed?: boolean
+  has_vat?: boolean
+  vat_rate?: number
   selected: boolean
 }
 

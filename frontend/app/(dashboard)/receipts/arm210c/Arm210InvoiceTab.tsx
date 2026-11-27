@@ -77,6 +77,8 @@ interface Arm210InvoiceTabProps {
   referSalesInv: "ALL" | "Y" | "N"
   onReferSalesInvChange: (val: "ALL" | "Y" | "N") => void
   paymentAmount: number
+  whtRate?: number
+  whtIncomeTypeName?: string
   onRefreshInvoices: () => void
   onToggleRow: (invNo: string) => void
   onUpdateRowAmount: (invNo: string, amountPaid: number, beforeVat?: number) => void
@@ -87,13 +89,12 @@ export function Arm210InvoiceTab(props: Arm210InvoiceTabProps) {
     lookups, allocations, loadingInvoices, isReadOnly, isCancelled,
     customerCode, customerName, isAdvance, onToggleAdvance,
     deptCode, onDeptChange, referSalesInv, onReferSalesInvChange,
-    paymentAmount, onRefreshInvoices, onToggleRow, onUpdateRowAmount,
+    paymentAmount, whtRate = 0, whtIncomeTypeName = "",
+    onRefreshInvoices, onToggleRow, onUpdateRowAmount,
   } = props
 
   const selectedRows = allocations.filter((a) => a.selected)
   const totalApplied = selectedRows.reduce((s, r) => s + (r.amount_paid || 0), 0)
-  const totalBeforeVat = selectedRows.reduce((s, r) => s + (r.before_vat || 0), 0)
-  const totalVat = selectedRows.reduce((s, r) => s + (r.vat_amount || 0), 0)
   const effectiveGross = isAdvance ? paymentAmount : totalApplied
   const whtOrDiff = Math.max(0, Number((effectiveGross - paymentAmount).toFixed(2)))
 
@@ -266,16 +267,10 @@ export function Arm210InvoiceTab(props: Arm210InvoiceTabProps) {
             <span className="text-[11px] text-slate-500 font-sans block">ยอดรวมรับตัดหนี้</span>
             <span className="font-bold text-slate-800 dark:text-slate-200">{formatCurrency(effectiveGross)}</span>
           </div>
-          <div className="border-r border-slate-200 dark:border-slate-700 pr-3">
-            <span className="text-[11px] text-slate-500 font-sans block">ยอดก่อนภาษี</span>
-            <span className="font-bold text-slate-800 dark:text-slate-200">{formatCurrency(totalBeforeVat)}</span>
-          </div>
-          <div className="border-r border-slate-200 dark:border-slate-700 pr-3">
-            <span className="text-[11px] text-slate-500 font-sans block">ภาษีมูลค่าเพิ่ม</span>
-            <span className="font-bold text-slate-800 dark:text-slate-200">{formatCurrency(totalVat)}</span>
-          </div>
-          <div className="border-r border-slate-200 dark:border-slate-700 pr-3">
-            <span className="text-[11px] text-slate-500 font-sans block">หัก ณ ที่จ่าย / ผลต่าง</span>
+          <div className="border-r border-slate-200 dark:border-slate-700 pr-3" title={whtIncomeTypeName || undefined}>
+            <span className="text-[11px] text-slate-500 font-sans block">
+              หัก ณ ที่จ่าย / ผลต่าง{whtRate > 0 ? ` (${Number(whtRate).toFixed(whtRate % 1 === 0 ? 0 : 2)}%)` : ""}
+            </span>
             <span className="font-bold text-amber-700 dark:text-amber-400">{formatCurrency(whtOrDiff)}</span>
           </div>
           <div>

@@ -13,7 +13,7 @@ import {
   Arm210AllocationRow, Arm210GlLine, Arm210HeaderState, Arm210Lookups,
   Arm210VatRow, Arm210WhtRow, formatDocNo6,
 } from "./types"
-import { Arm210InvoiceTab } from "./Arm210InvoiceTab"
+import { Arm210InvoiceTab, EditCodeAmountInput } from "./Arm210InvoiceTab"
 import { Arm210GlTab, Arm210VatWhtTab } from "./Arm210GlVatWhtTabs"
 
 interface Arm210FormViewProps {
@@ -72,7 +72,6 @@ export function Arm210FormView(props: Arm210FormViewProps) {
     onBackToList, onSave, onPrint, onRequestCancel, onRequestReset,
   } = props
 
-  const [paymentAmtStr, setPaymentAmtStr] = React.useState<string | undefined>(undefined)
   const isCancelled = isEditMode && header.status === "I"
   const isChequeLocked = isEditMode && header.status === "D"
   const isReadOnly = isEditMode && !header.is_editable
@@ -350,31 +349,18 @@ export function Arm210FormView(props: Arm210FormViewProps) {
               <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0">
                 ยอดรับจริง <span className="text-rose-500">*</span>
               </label>
-              <Input
-                type="text"
-                inputMode="decimal"
-                disabled={isReadOnly}
-                value={
-                  paymentAmtStr !== undefined
-                    ? paymentAmtStr
-                    : header.payment_amount
-                      ? formatCurrency(header.payment_amount)
-                      : ""
-                }
-                onFocus={(e) => {
-                  setPaymentAmtStr(header.payment_amount ? header.payment_amount.toFixed(2) : "")
-                  setTimeout(() => e.target.select(), 0)
-                }}
-                onChange={(e) => {
-                  const raw = e.target.value.replace(/[^0-9.,-]/g, "")
-                  setPaymentAmtStr(raw)
+              <EditCodeAmountInput
+                disabled={isReadOnly || !header.is_advance}
+                value={header.payment_amount || 0}
+                onChange={(val) => {
                   onClearError("payment_amount")
-                  const num = parseFloat(raw.replace(/,/g, ""))
-                  onHeaderChange({ payment_amount: Number.isFinite(num) ? num : 0 })
+                  onHeaderChange({ payment_amount: val })
                 }}
-                onBlur={() => setPaymentAmtStr(undefined)}
                 className={cn(
-                  "h-7 w-32 text-right font-mono font-bold text-xs text-blue-700 bg-white dark:bg-slate-800 px-2",
+                  "h-7 w-32 text-right font-mono font-bold text-xs text-blue-700 dark:text-blue-400 px-2",
+                  isReadOnly || !header.is_advance
+                    ? "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    : "bg-white dark:bg-slate-800",
                   errClass("payment_amount")
                 )}
               />
@@ -584,6 +570,8 @@ export function Arm210FormView(props: Arm210FormViewProps) {
               referSalesInv={header.refer_sales_inv}
               onReferSalesInvChange={(val) => onHeaderChange({ refer_sales_inv: val })}
               paymentAmount={header.payment_amount}
+              whtRate={header.wht_rate || 0}
+              whtIncomeTypeName={header.wht_income_type_name || ""}
               onRefreshInvoices={onRefreshInvoices}
               onToggleRow={onToggleInvoiceRow}
               onUpdateRowAmount={onUpdateInvoiceAmount}

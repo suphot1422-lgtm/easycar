@@ -434,10 +434,33 @@ def fetch_unpaid_invoices(
         ORDER BY "IDTAM1" DESC, "DNOAM1" ASC
     """)
 
+    st3_vat_map: Dict[Tuple[str, str], Tuple[bool, float]] = {}
+    for sr in db.execute(
+        text("""
+            SELECT TRIM(COALESCE("DCDST3", '')) AS dcd,
+                   LPAD(CAST(CAST(COALESCE("DNOST3", 0) AS BIGINT) AS TEXT), 6, '0') AS ord6,
+                   MAX(TRIM(COALESCE("VATST3", 'Y'))) AS vat_flg,
+                   MAX(COALESCE("VPCST3", 0)) AS vpc,
+                   MAX(COALESCE("VAMST3", 0)) AS vam
+            FROM iszdta."BIKST3"
+            WHERE TRIM("CMPST3") = :cmp AND TRIM("CNOST3") = :cno
+            GROUP BY TRIM(COALESCE("DCDST3", '')), LPAD(CAST(CAST(COALESCE("DNOST3", 0) AS BIGINT) AS TEXT), 6, '0')
+        """),
+        {"cmp": cmp_val, "cno": cno},
+    ).mappings().all():
+        vflg = (sr["vat_flg"] or "Y").strip().upper()
+        vpc = float(sr["vpc"] or 0.0)
+        vam = float(sr["vam"] or 0.0)
+        has_v = (vflg != "N") and (vam > 0 or vpc > 0 or vflg in ("Y", "I"))
+        st3_vat_map[(sr["dcd"], sr["ord6"])] = (has_v, vpc if vpc > 0 else (7.0 if has_v else 0.0))
+
     items: List[Dict[str, Any]] = []
     for r in db.execute(sql, params).mappings().all():
         dno = r["invoice_no"] or ""
         suffix = dno[6:8] if len(dno) >= 8 else ""
+        base_dno = dno.split("/")[0].strip()
+        ord6 = base_dno.zfill(6) if base_dno.isdigit() else base_dno
+        has_v, v_rate = st3_vat_map.get((r["doc_code"], ord6), (True, 7.0))
         items.append({
             "company_code": r["company_code"],
             "branch_code": r["branch_code"],
@@ -456,6 +479,8 @@ def fetch_unpaid_invoices(
             "serial_no": r["serial_no"],
             "is_overpay_allowed": suffix in ("/1", "/5"),
             "suffix": suffix,
+            "has_vat": has_v,
+            "vat_rate": v_rate,
         })
     return items
 

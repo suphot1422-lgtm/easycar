@@ -57,6 +57,9 @@ function makeDefaultHeader(lookups: Arm210Lookups): Arm210HeaderState {
     customer_name: "",
     customer_address1: "",
     customer_address2: "",
+    wht_income_type: "",
+    wht_income_type_name: "",
+    wht_rate: 0,
     display_from_year: 25,
     payment_type: "1",
     payment_amount: 0,
@@ -308,6 +311,9 @@ export default function ARM210CPage() {
           customer_name: match.customer_name,
           customer_address1: match.address1 || "",
           customer_address2: match.address2 || "",
+          wht_income_type: match.income_type || "",
+          wht_income_type_name: match.income_type_name || "",
+          wht_rate: Number(match.wht_rate || 0),
         }
         setHeader(nextHdr)
         clearError("customer_code")
@@ -366,7 +372,7 @@ export default function ARM210CPage() {
       setVatRecords((data.vat_records || []).map((v: any, idx: number) => ({ ...v, id: `vat-${idx}-${Date.now()}` })))
       setWhtRecords((data.wht_records || []).map((w: any, idx: number) => ({ ...w, id: `wht-${idx}-${Date.now()}` })))
       setIsEditMode(true)
-      setIsGlCustomized(true)
+      setIsGlCustomized(false)
       setFormTab("invoices")
       setViewMode("form")
     } catch {
@@ -411,6 +417,9 @@ export default function ARM210CPage() {
             group: c.customer_group,
             address1: c.address1,
             address2: c.address2,
+            income_type: c.income_type || "",
+            income_type_name: c.income_type_name || "",
+            wht_rate: Number(c.wht_rate || 0),
           }))
         )
       } catch {
@@ -452,6 +461,9 @@ export default function ARM210CPage() {
         customer_name: item.name,
         customer_address1: item.address1 || "",
         customer_address2: item.address2 || "",
+        wht_income_type: item.income_type || "",
+        wht_income_type_name: item.income_type_name || "",
+        wht_rate: Number(item.wht_rate || 0),
       }
       setHeader(nextHdr)
       loadUnpaidInvoices(item.code, nextHdr.branch_code, nextHdr.company_code, nextHdr.display_from_year, nextHdr.refer_sales_inv)
@@ -501,10 +513,23 @@ export default function ARM210CPage() {
     }
   }
 
+  const computeAutoWht = (allocs: Arm210AllocationRow[], whtRate: number): number => {
+    if (!whtRate || whtRate <= 0) return 0
+    let totalBase = 0
+    for (const a of allocs) {
+      if (!a.selected || !a.amount_paid) continue
+      const vRate = a.has_vat === false ? 0 : (a.vat_rate ?? 7)
+      totalBase += vRate > 0 ? a.amount_paid / (1 + vRate / 100) : a.amount_paid
+    }
+    return Number(((totalBase * whtRate) / 100).toFixed(2))
+  }
+
   const syncPaymentAndGl = (nextAllocs: Arm210AllocationRow[], nextHdr?: Arm210HeaderState) => {
     const sumPaid = Number(nextAllocs.filter((a) => a.selected).reduce((s, a) => s + (a.amount_paid || 0), 0).toFixed(2))
     const baseHdr = nextHdr || header
-    const updatedHdr = { ...baseHdr, payment_amount: sumPaid > 0 ? sumPaid : baseHdr.payment_amount }
+    const autoWht = computeAutoWht(nextAllocs, Number(baseHdr.wht_rate || 0))
+    const netPayment = sumPaid > 0 ? Number(Math.max(0, sumPaid - autoWht).toFixed(2)) : (baseHdr.is_advance ? baseHdr.payment_amount : 0)
+    const updatedHdr = { ...baseHdr, payment_amount: netPayment }
     setHeader(updatedHdr)
     if (!isGlCustomized) {
       triggerAutoGl(updatedHdr, nextAllocs)
