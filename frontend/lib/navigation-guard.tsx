@@ -53,6 +53,7 @@ export function NavigationGuardProvider({ children }: { children: React.ReactNod
   const [customProgram, setCustomProgram] = useState<ActiveProgramInfo | null>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isBypassing, setIsBypassing] = useState(false)
+  const [backBlockedToast, setBackBlockedToast] = useState(false)
 
   // ตรวจสอบว่าเป็นหน้าโปรแกรมหรือไม่:
   // ถ้าไม่ใช่ Hub Route แสดงว่าผู้ใช้เริ่มเรียกโปรแกรมแล้ว 100%!
@@ -140,65 +141,211 @@ export function NavigationGuardProvider({ children }: { children: React.ReactNod
     return () => window.removeEventListener("beforeunload", handleBeforeUnload)
   }, [isProgramRoute, isBypassing])
 
-  // คง History ไว้เพียง 2 ชั้นคงที่: Slot 0 = /dashboard (ฐานปลอดภัย) และ Slot 1 = หน้าปัจจุบัน (อัปเดตด้วย replaceState ตลอด)
-  // ผลลัพธ์: ไม่มีหน้าโปรแกรมเก่าค้างใน History, กด Back ขณะเปิดโปรแกรมจะเด้งเตือน, และกด Back จะไม่หลุดไปหน้าว่างของเบราว์เซอร์
+  // ล็อกปุ่มย้อนกลับ (<-) / ไปข้างหน้า (->) ของเบราว์เซอร์, ปุ่มข้างเมาส์, และคีย์ลัดย้อนกลับ ทั้งระบบ
+  // ใช้ User-Activated History Trap (ติดกับ pointerdown/keydown) เพื่อให้ผ่านข้อจำกัด History Manipulation Intervention ของ Chrome
   const origPushStateRef = useRef<typeof window.history.pushState | null>(null)
+  const origReplaceStateRef = useRef<typeof window.history.replaceState | null>(null)
   const lockedUrlRef = useRef<string>("")
+  const lastStateRef = useRef<Record<string, unknown>>({})
+  const trapArmedRef = useRef<boolean>(false)
+  const lastBlockedAtRef = useRef<number>(0)
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const isProgramRouteRef = useRef<boolean>(isProgramRoute)
+  const isBypassingRef = useRef<boolean>(isBypassing)
+
+  useEffect(() => {
+    isProgramRouteRef.current = isProgramRoute
+    isBypassingRef.current = isBypassing
+  }, [isProgramRoute, isBypassing])
+
+  const notifyBackBlocked = useCallback(() => {
+    const now = Date.now()
+    if (now - lastBlockedAtRef.current < 250) return
+    lastBlockedAtRef.current = now
+
+    if (isProgramRouteRef.current && !isBypassingRef.current) {
+      setIsModalOpen(true)
+    } else {
+      setBackBlockedToast(true)
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
+      toastTimerRef.current = setTimeout(() => setBackBlockedToast(false), 3500)
+    }
+  }, [])
 
   useEffect(() => {
     if (typeof window === "undefined") return
     const origPush = window.history.pushState.bind(window.history)
     const origReplace = window.history.replaceState.bind(window.history)
     origPushStateRef.current = origPush
+    origReplaceStateRef.current = origReplace
+
+    const normalizeUrl = (url?: string | URL | null): string => {
+      if (typeof url === "string" && url.length > 0) return url
+      if (url instanceof URL) return url.pathname + url.search + url.hash
+      return window.location.pathname + window.location.search + window.location.hash
+    }
+
+    const extractObj = (data: unknown): Record<string, unknown> =>
+      data && typeof data === "object" ? { ...(data as Record<string, unknown>) } : {}
 
     const initialUrl = window.location.pathname + window.location.search + window.location.hash
-    const initialState = window.history.state as Record<string, unknown> | null
+    const initialObj = extractObj(window.history.state)
     lockedUrlRef.current = initialUrl
+    lastStateRef.current = initialObj
 
-    if (!initialState || !initialState.__opensoftSlot1) {
-      origReplace({ __opensoftBase: true }, "", "/dashboard")
-      origPush(
-        { ...(initialState && typeof initialState === "object" ? initialState : {}), __opensoftSlot1: true },
-        "",
-        initialUrl
-      )
-    }
+    // ตั้งฐาน History เป็น URL ปัจจุบัน (ไม่ทับเป็น /dashboard เพื่อให้ URL ไม่กระพริบหลุดหน้า)
+    origReplace({ ...initialObj, __opensoftBase: true, __opensoftUrl: initialUrl }, "", initialUrl)
+    origPush({ ...initialObj, __opensoftGuard: true, __opensoftUrl: initialUrl }, "", initialUrl)
+    trapArmedRef.current = false
 
+    // แปลง pushState ทุกครั้งให้แทนที่ History เดิม (ไม่สะสมหน้าเก่าในรายการ hold to see history)
     window.history.pushState = function (data: unknown, unused: string, url?: string | URL | null) {
-      const nextState =
-        data && typeof data === "object"
-          ? { ...(data as Record<string, unknown>), __opensoftSlot1: true }
-          : { __opensoftSlot1: true }
-      return origReplace(nextState, unused, url)
+      const nextUrl = normalizeUrl(url)
+      const nextObj = extractObj(data)
+      lockedUrlRef.current = nextUrl
+      lastStateRef.current = nextObj
+
+      const res = origReplace({ ...nextObj, __opensoftBase: true, __opensoftUrl: nextUrl }, unused, nextUrl)
+      const hasUserActivation = Boolean(
+        (navigator as Navigator & { userActivation?: { isActive?: boolean } }).userActivation?.isActive
+      )
+      if (hasUserActivation) {
+        origPush({ ...nextObj, __opensoftGuard: true, __opensoftUrl: nextUrl }, "", nextUrl)
+        trapArmedRef.current = true
+      } else {
+        trapArmedRef.current = false
+      }
+      return res
     }
+
+    window.history.replaceState = function (data: unknown, unused: string, url?: string | URL | null) {
+      const nextUrl = normalizeUrl(url)
+      const nextObj = extractObj(data)
+      lockedUrlRef.current = nextUrl
+      lastStateRef.current = nextObj
+      return origReplace({ ...nextObj, __opensoftGuard: true, __opensoftUrl: nextUrl }, unused, nextUrl)
+    }
+
+    // ติดตั้ง User-Activated Guard ทันทีเมื่อผู้ใช้คลิกหรือกดปุ่มใดๆ (กัน Chrome ข้ามประวัติที่สร้างโดยไม่มี User Gesture)
+    const armGuardOnUserGesture = () => {
+      if (trapArmedRef.current) return
+      const curUrl = lockedUrlRef.current || (window.location.pathname + window.location.search + window.location.hash)
+      origPush({ ...lastStateRef.current, __opensoftGuard: true, __opensoftUrl: curUrl }, "", curUrl)
+      trapArmedRef.current = true
+    }
+
+    // ดักจับปุ่มย้อนกลับ / ไปข้างหน้า (popstate)
+    const handlePopState = (e: PopStateEvent) => {
+      e.stopImmediatePropagation()
+      const targetUrl = lockedUrlRef.current || "/dashboard"
+      trapArmedRef.current = false
+      origPush({ ...lastStateRef.current, __opensoftGuard: true, __opensoftUrl: targetUrl }, "", targetUrl)
+      notifyBackBlocked()
+    }
+
+    // ดักจับ Chrome Navigation API (traverse = ปุ่ม <- / -> บนแถบเบราว์เซอร์)
+    const navApi = (window as Window & {
+      navigation?: {
+        addEventListener: (type: string, listener: (e: any) => void) => void
+        removeEventListener: (type: string, listener: (e: any) => void) => void
+      }
+    }).navigation
+
+    const handleNavigate = (event: any) => {
+      if (event?.navigationType !== "traverse") return
+      const targetUrl = lockedUrlRef.current || "/dashboard"
+      trapArmedRef.current = false
+      const restoreUrl = () => {
+        try {
+          origPush({ ...lastStateRef.current, __opensoftGuard: true, __opensoftUrl: targetUrl }, "", targetUrl)
+        } catch {
+          // ignore
+        }
+      }
+      if (event.canIntercept) {
+        try {
+          event.intercept({
+            handler: async () => {
+              setTimeout(restoreUrl, 0)
+            },
+          })
+        } catch {
+          restoreUrl()
+        }
+      } else {
+        restoreUrl()
+      }
+      notifyBackBlocked()
+    }
+
+    // บล็อกคีย์ลัดย้อนกลับ/ไปข้างหน้า (Cmd+[/], Alt+Left/Right, BrowserBack/Forward, Backspace นอกช่องกรอก)
+    const handleKeyBlock = (e: KeyboardEvent) => {
+      const isBackForwardKey =
+        e.key === "BrowserBack" ||
+        e.key === "BrowserForward" ||
+        (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) ||
+        (e.metaKey && (e.key === "[" || e.key === "]" || e.key === "ArrowLeft" || e.key === "ArrowRight"))
+
+      if (isBackForwardKey) {
+        e.preventDefault()
+        e.stopPropagation()
+        notifyBackBlocked()
+        return
+      }
+
+      if (e.key === "Backspace") {
+        const target = e.target as HTMLElement | null
+        const tag = target?.tagName?.toUpperCase() || ""
+        const isEditable =
+          tag === "INPUT" ||
+          tag === "TEXTAREA" ||
+          tag === "SELECT" ||
+          Boolean(target?.isContentEditable)
+        if (!isEditable) {
+          e.preventDefault()
+        }
+      }
+    }
+
+    // บล็อกปุ่มข้างเมาส์ (Mouse Back/Forward button 3 & 4)
+    const handleMouseSideButtons = (e: MouseEvent) => {
+      if (e.button === 3 || e.button === 4) {
+        e.preventDefault()
+        e.stopPropagation()
+        notifyBackBlocked()
+      }
+    }
+
+    window.addEventListener("pointerdown", armGuardOnUserGesture, { capture: true, passive: true })
+    window.addEventListener("keydown", armGuardOnUserGesture, { capture: true, passive: true })
+    window.addEventListener("popstate", handlePopState, true)
+    window.addEventListener("keydown", handleKeyBlock, true)
+    window.addEventListener("mousedown", handleMouseSideButtons, true)
+    window.addEventListener("mouseup", handleMouseSideButtons, true)
+    window.addEventListener("auxclick", handleMouseSideButtons, true)
+    navApi?.addEventListener("navigate", handleNavigate)
 
     return () => {
       window.history.pushState = origPush
+      window.history.replaceState = origReplace
       origPushStateRef.current = null
+      origReplaceStateRef.current = null
+      window.removeEventListener("pointerdown", armGuardOnUserGesture, true)
+      window.removeEventListener("keydown", armGuardOnUserGesture, true)
+      window.removeEventListener("popstate", handlePopState, true)
+      window.removeEventListener("keydown", handleKeyBlock, true)
+      window.removeEventListener("mousedown", handleMouseSideButtons, true)
+      window.removeEventListener("mouseup", handleMouseSideButtons, true)
+      window.removeEventListener("auxclick", handleMouseSideButtons, true)
+      navApi?.removeEventListener("navigate", handleNavigate)
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
     }
-  }, [])
+  }, [notifyBackBlocked])
 
   useEffect(() => {
     if (typeof window === "undefined") return
     lockedUrlRef.current = window.location.pathname + window.location.search + window.location.hash
   }, [pathname])
-
-  useEffect(() => {
-    if (typeof window === "undefined") return
-    const handlePopState = (e: PopStateEvent) => {
-      e.stopImmediatePropagation()
-      const targetUrl = lockedUrlRef.current || "/dashboard"
-      if (origPushStateRef.current) {
-        origPushStateRef.current({ __opensoftSlot1: true }, "", targetUrl)
-      }
-      if (isProgramRoute && !isBypassing) {
-        setIsModalOpen(true)
-      }
-    }
-
-    window.addEventListener("popstate", handlePopState, true)
-    return () => window.removeEventListener("popstate", handlePopState, true)
-  }, [isProgramRoute, isBypassing])
 
   // ดักจับปุ่ม F3 บนคีย์บอร์ดระดับ Global: เมื่อกด F3 ให้ออกจากโปรแกรมกลับสู่ Hub ทันที
   useEffect(() => {
@@ -231,6 +378,14 @@ export function NavigationGuardProvider({ children }: { children: React.ReactNod
       }}
     >
       {children}
+
+      {/* ════════ Toast แจ้งเตือนเมื่อกดปุ่มย้อนกลับของเบราว์เซอร์ (หน้า Hub) ════════ */}
+      {backBlockedToast && !isModalOpen && (
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-[9998] rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/95 px-4 py-2 text-xs text-rose-700 dark:text-rose-200 font-semibold shadow-lg flex items-center gap-2 no-print">
+          <ShieldAlert className="h-4 w-4 text-rose-600 shrink-0" />
+          <span>ไม่อนุญาตให้ใช้ปุ่มย้อนกลับของเบราว์เซอร์ กรุณาใช้เมนูด้านซ้ายหรือปุ่มภายในระบบ</span>
+        </div>
+      )}
 
       {/* ════════ Strict Navigation Guard Modal (ปุ่มดำปุ่มเดียวเด็ดขาด) ════════ */}
       {isModalOpen && activeProgram && (
