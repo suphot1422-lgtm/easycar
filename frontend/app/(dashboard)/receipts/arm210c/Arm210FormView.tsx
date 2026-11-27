@@ -359,7 +359,7 @@ export function Arm210FormView(props: Arm210FormViewProps) {
                 className={cn(
                   "h-7 w-32 text-right font-mono font-bold text-xs text-blue-700 dark:text-blue-400 px-2",
                   isReadOnly || !header.is_advance
-                    ? "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    ? "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                     : "bg-white dark:bg-slate-800",
                   errClass("payment_amount")
                 )}

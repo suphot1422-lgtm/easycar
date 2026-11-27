@@ -503,11 +503,21 @@ export function Arm210VatWhtTab({
                   </div>
                   <div className="md:col-span-3 flex items-center gap-1.5">
                     <span className="text-[11px] text-slate-600 shrink-0">ฐานเงินได้ (ก่อนภาษี)</span>
-                    <Input type="number" step="0.01" disabled={isReadOnly} value={w.base_amount} onChange={(e) => onUpdateWht(w.id, "base_amount", parseFloat(e.target.value) || 0)} className="h-7 flex-1 text-right font-mono font-bold text-xs bg-white dark:bg-slate-800" />
+                    <Input
+                      type="text"
+                      disabled
+                      value={formatCurrency(w.base_amount || 0)}
+                      className="h-7 flex-1 text-right font-mono font-bold text-xs text-slate-800 dark:text-slate-100 bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    />
                   </div>
                   <div className="md:col-span-3 flex items-center gap-1.5">
                     <span className="text-[11px] text-slate-600 shrink-0">ยอดภาษีหัก ณ ที่จ่าย</span>
-                    <Input type="number" step="0.01" disabled={isReadOnly} value={w.wht_amount} onChange={(e) => onUpdateWht(w.id, "wht_amount", parseFloat(e.target.value) || 0)} className="h-7 flex-1 text-right font-mono font-bold text-xs text-amber-700 bg-white dark:bg-slate-800" />
+                    <Input
+                      type="text"
+                      disabled
+                      value={formatCurrency(w.wht_amount || 0)}
+                      className="h-7 flex-1 text-right font-mono font-bold text-xs text-amber-700 dark:text-amber-400 bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    />
                   </div>
                 </div>
               </div>
