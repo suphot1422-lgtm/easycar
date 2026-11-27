@@ -56,6 +56,31 @@ export function Paq110MonthlyTable({
     "h-auto px-1.5 py-0.5 text-[10px] xl:text-[11px] leading-tight text-center font-semibold whitespace-nowrap"
   const numCls = "px-1.5 py-1 text-[11px] font-mono tabular-nums text-right whitespace-nowrap"
 
+  const groupMetaByIdx = React.useMemo(() => {
+    const isGrouped = activeTab === "F5" || activeTab === "F6"
+    if (!isGrouped) return null
+    const getKey = (r: any) =>
+      activeTab === "F5"
+        ? String(r.vendor_code || "").trim().toUpperCase()
+        : String(r.item_code || "").trim().toUpperCase()
+    let groupIdx = 0
+    const groupNet: Record<number, number> = {}
+    const temp = items.map((r, i) => {
+      const k = getKey(r)
+      const prevK = i > 0 ? getKey(items[i - 1]) : null
+      const nextK = i < items.length - 1 ? getKey(items[i + 1]) : null
+      const isFirstOfGroup = i === 0 || k !== prevK
+      const isLastOfGroup = i === items.length - 1 || k !== nextK
+      if (i > 0 && isFirstOfGroup) groupIdx += 1
+      groupNet[groupIdx] = (groupNet[groupIdx] || 0) + Number(r.net_cost || 0)
+      return { groupIdx, isFirstOfGroup, isLastOfGroup }
+    })
+    return temp.map((t) => ({
+      ...t,
+      groupNet: Number((groupNet[t.groupIdx] || 0).toFixed(2)),
+    }))
+  }, [activeTab, items])
+
   return (
     <Table containerClassName="overflow-visible">
       <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-sm">
@@ -129,8 +154,14 @@ export function Paq110MonthlyTable({
           </TableRow>
         ) : (
           paginatedItems.map((it, idx) => {
-            const globalIdx = (page - 1) * effectivePageSize + idx + 1
-            const isOdd = idx % 2 === 1
+            const globalOffset = (page - 1) * effectivePageSize + idx
+            const globalIdx = globalOffset + 1
+            const gMeta = groupMetaByIdx ? groupMetaByIdx[globalOffset] : null
+            const isFirstInGroup = gMeta ? gMeta.isFirstOfGroup : true
+            const isLastInGroup = gMeta ? gMeta.isLastOfGroup : true
+            const showGroupHeader = gMeta ? (gMeta.isFirstOfGroup || idx === 0) : true
+            const isOddGroup = gMeta ? gMeta.groupIdx % 2 === 1 : idx % 2 === 1
+            const displayNetCost = gMeta ? gMeta.groupNet : Number(it.net_cost || 0)
             const rowPKey = `P:${(it.vendor_code || "").trim().toUpperCase()}|${(it.item_code || "").trim().toUpperCase()}|${(it.frame_no || "").trim().toUpperCase()}`
             const rowFKey = `F:${(it.frame_no || "").trim().toUpperCase()}`
             const isHighlighted =
@@ -150,19 +181,26 @@ export function Paq110MonthlyTable({
                 }}
                 title={(activeTab === "F5" || activeTab === "F6") ? "ดับเบิลคลิกเพื่อดูรายละเอียดใบรับสินค้านี้ (F3)" : "ดับเบิลคลิกเพื่อดูรายละเอียดใบรับตามคัสซี/วันที่ (F4)"}
                 className={cn(
-                  "h-8 divide-x divide-slate-200 dark:divide-slate-800 font-mono transition-colors hover:bg-rose-100/60 cursor-pointer",
+                  "h-8 divide-x divide-slate-200 dark:divide-slate-800 font-mono transition-colors hover:bg-blue-50/70 dark:hover:bg-slate-800/70 cursor-pointer",
                   isHighlighted
                     ? "!bg-amber-100 dark:!bg-amber-900/40 ring-2 ring-inset ring-amber-400/80"
-                    : isOdd
-                      ? "bg-rose-50/50 dark:bg-rose-950/20"
-                      : "bg-white dark:bg-slate-900"
+                    : isOddGroup
+                      ? "bg-rose-50/70 dark:bg-rose-950/30"
+                      : "bg-white dark:bg-slate-900",
+                  gMeta && isFirstInGroup && idx > 0 && "border-t-2 border-slate-300 dark:border-slate-600"
                 )}
               >
                 <TableCell className="px-1.5 py-1 text-center text-slate-500 font-sans text-[11px]">{globalIdx}</TableCell>
                 {activeTab === "F5" && (
-                  <TableCell className="px-2 py-1 font-sans text-[11px] truncate max-w-[200px]" title={`${it.vendor_code} ${it.vendor_name}`}>
-                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200 mr-1.5">{it.vendor_code}</span>
-                    <span className="text-slate-700 dark:text-slate-300">{it.vendor_name}</span>
+                  <TableCell className="px-2 py-1 font-sans text-[11px] truncate max-w-[200px]" title={showGroupHeader ? `${it.vendor_code} ${it.vendor_name}` : ""}>
+                    {showGroupHeader ? (
+                      <>
+                        <span className="font-mono font-bold text-slate-800 dark:text-slate-200 mr-1.5">{it.vendor_code}</span>
+                        <span className="text-slate-700 dark:text-slate-300">{it.vendor_name}</span>
+                      </>
+                    ) : (
+                      ""
+                    )}
                   </TableCell>
                 )}
                 {activeTab === "F7" && (
@@ -177,27 +215,42 @@ export function Paq110MonthlyTable({
                   </TableCell>
                 )}
                 <TableCell className="px-2 py-1 font-bold text-blue-700 text-[11px]">
-                  <button
-                    type="button"
-                    onClick={() => onDrillDownProduct(it.item_code, it.item_name, undefined, it.vendor_code, it.vendor_name, it.frame_no)}
-                    className="underline hover:text-blue-900 cursor-pointer"
-                  >
-                    {it.item_code}
-                  </button>
+                  {activeTab === "F6" && !showGroupHeader ? (
+                    ""
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onDrillDownProduct(it.item_code, it.item_name, undefined, it.vendor_code, it.vendor_name, it.frame_no)}
+                      className="underline hover:text-blue-900 cursor-pointer"
+                    >
+                      {it.item_code}
+                    </button>
+                  )}
                 </TableCell>
                 <TableCell className="px-2 py-1 font-sans text-[11px] font-medium text-slate-800 dark:text-slate-200 truncate max-w-[220px]">
-                  <button
-                    type="button"
-                    onClick={() => onDrillDownProduct(it.item_code, it.item_name, undefined, it.vendor_code, it.vendor_name, it.frame_no)}
-                    className="hover:underline text-left cursor-pointer truncate max-w-full block"
-                  >
-                    {it.item_name}
-                  </button>
+                  {activeTab === "F6" && !showGroupHeader ? (
+                    ""
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onDrillDownProduct(it.item_code, it.item_name, undefined, it.vendor_code, it.vendor_name, it.frame_no)}
+                      className="hover:underline text-left cursor-pointer truncate max-w-full block"
+                    >
+                      {it.item_name}
+                    </button>
+                  )}
                 </TableCell>
                 {activeTab === "F6" && (
                   <TableCell className="px-2 py-1 font-sans text-[11px] truncate max-w-[200px]" title={`${it.vendor_code || ""} ${it.vendor_name || ""}`}>
-                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200 mr-1.5">{it.vendor_code}</span>
-                    <span className="text-slate-700 dark:text-slate-300">{it.vendor_name}</span>
+                    <button
+                      type="button"
+                      onClick={() => onDrillDownProduct(it.item_code, it.item_name, undefined, it.vendor_code, it.vendor_name, it.frame_no)}
+                      className="hover:underline text-left cursor-pointer truncate max-w-full block"
+                      title={`คลิกดูรายละเอียดใบรับสินค้า ${it.item_code} จากเจ้าหนี้ ${it.vendor_code} (F3)`}
+                    >
+                      <span className="font-mono font-bold text-slate-800 dark:text-slate-200 mr-1.5">{it.vendor_code}</span>
+                      <span className="text-slate-700 dark:text-slate-300">{it.vendor_name}</span>
+                    </button>
                   </TableCell>
                 )}
                 <TableCell className={cn(numCls, "border-l-2 border-slate-300 dark:border-slate-600 font-bold text-blue-700 dark:text-blue-400")}>{fmtQty(it.rec_qty1)}</TableCell>
@@ -206,8 +259,16 @@ export function Paq110MonthlyTable({
                 <TableCell className={cn(numCls, "border-l-2 border-slate-300 dark:border-slate-600", (it.ret_qty1 || 0) !== 0 && "text-rose-600 font-semibold")}>{fmtQty(it.ret_qty1)}</TableCell>
                 <TableCell className={cn(numCls, (it.ret_qty2 || 0) !== 0 && "text-rose-600 font-semibold")}>{fmtQty(it.ret_qty2)}</TableCell>
                 <TableCell className={cn(numCls, (it.ret_cost || 0) !== 0 && "text-rose-600 font-semibold")}>{formatCurrency(it.ret_cost || 0)}</TableCell>
-                <TableCell className={cn(numCls, "border-l-2 border-slate-300 dark:border-slate-600 font-bold", (it.net_cost || 0) < 0 ? "text-rose-700" : "text-emerald-700 dark:text-emerald-400")}>
-                  {formatCurrency(it.net_cost || 0)}
+                <TableCell className={cn(
+                  numCls,
+                  "border-l-2 border-slate-300 dark:border-slate-600 font-bold",
+                  isLastInGroup
+                    ? displayNetCost < 0
+                      ? "text-rose-700"
+                      : "text-emerald-700 dark:text-emerald-400"
+                    : ""
+                )}>
+                  {isLastInGroup ? formatCurrency(displayNetCost) : ""}
                 </TableCell>
               </TableRow>
             )

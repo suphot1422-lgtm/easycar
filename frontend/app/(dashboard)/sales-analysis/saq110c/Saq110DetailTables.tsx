@@ -42,6 +42,30 @@ export function Saq110DetailTables({
   onDrillSerial,
   onDrillProduct,
 }: DetailTableProps) {
+  const groupMetaByIdx = React.useMemo(() => {
+    if (activeTab !== "F5" && activeTab !== "F14") return null
+    const getKey = (r: any) =>
+      activeTab === "F5"
+        ? String(r.customer_code || "").trim().toUpperCase()
+        : String(r.product_code || "").trim().toUpperCase()
+    let groupIdx = 0
+    const groupNet: Record<number, number> = {}
+    const temp = items.map((r, i) => {
+      const k = getKey(r)
+      const prevK = i > 0 ? getKey(items[i - 1]) : null
+      const nextK = i < items.length - 1 ? getKey(items[i + 1]) : null
+      const isFirstOfGroup = i === 0 || k !== prevK
+      const isLastOfGroup = i === items.length - 1 || k !== nextK
+      if (i > 0 && isFirstOfGroup) groupIdx += 1
+      groupNet[groupIdx] = (groupNet[groupIdx] || 0) + Number(r.net_amount || 0)
+      return { groupIdx, isFirstOfGroup, isLastOfGroup }
+    })
+    return temp.map((t) => ({
+      ...t,
+      groupNet: Number((groupNet[t.groupIdx] || 0).toFixed(2)),
+    }))
+  }, [activeTab, items])
+
   if (activeTab === "F3" || activeTab === "F4") {
     return (
       <Saq110SalesDetailTable
@@ -138,7 +162,14 @@ export function Saq110DetailTables({
           </TableRow>
         ) : (
           pagedItems.map((row, idx) => {
-            const globalIdx = (page - 1) * pageSize + idx + 1
+            const globalOffset = (page - 1) * pageSize + idx
+            const globalIdx = globalOffset + 1
+            const gMeta = groupMetaByIdx ? groupMetaByIdx[globalOffset] : null
+            const isFirstInGroup = gMeta ? gMeta.isFirstOfGroup : true
+            const isLastInGroup = gMeta ? gMeta.isLastOfGroup : true
+            const showGroupHeader = gMeta ? (gMeta.isFirstOfGroup || idx === 0) : true
+            const isOddGroup = gMeta ? gMeta.groupIdx % 2 === 1 : false
+            const displayNetAmt = gMeta ? gMeta.groupNet : Number(row.net_amount || 0)
             const serKey = `S:${String(row.serial_no || "").trim().toUpperCase()}`
             const custKey = `C:${String(row.customer_code || "").trim().toUpperCase()}`
             const prodKey = `P:${String(row.product_code || "").trim().toUpperCase()}`
@@ -160,8 +191,15 @@ export function Saq110DetailTables({
                   }
                 }}
                 className={cn(
-                  "h-7 divide-x divide-slate-200 dark:divide-slate-700 hover:bg-blue-50/70 cursor-pointer text-[11px]",
-                  isHighlighted && "!bg-amber-100 dark:!bg-amber-900/40 ring-2 ring-inset ring-amber-400/80 font-semibold"
+                  "h-7 divide-x divide-slate-200 dark:divide-slate-700 hover:bg-blue-50/70 dark:hover:bg-slate-800/70 cursor-pointer text-[11px]",
+                  isHighlighted
+                    ? "!bg-amber-100 dark:!bg-amber-900/40 ring-2 ring-inset ring-amber-400/80 font-semibold"
+                    : gMeta
+                      ? isOddGroup
+                        ? "bg-rose-50/70 dark:bg-rose-950/30"
+                        : "bg-white dark:bg-slate-900"
+                      : "",
+                  gMeta && isFirstInGroup && idx > 0 && "border-t-2 border-slate-300 dark:border-slate-600"
                 )}
               >
                 {isF14 && (
@@ -170,18 +208,22 @@ export function Saq110DetailTables({
                   </TableCell>
                 )}
                 {isF5 ? (
-                  <TableCell className="px-2 py-1 truncate max-w-[180px]" title={`${row.customer_code} ${row.customer_name}`}>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        if (row.customer_code) onDrillCustomer(row.customer_code, row.customer_name, "F7", custKey)
-                      }}
-                      className="text-left hover:text-emerald-700 hover:underline cursor-pointer truncate max-w-full"
-                    >
-                      <span className="font-mono font-semibold text-slate-600 mr-1">{row.customer_code}</span>
-                      <span>{row.customer_name}</span>
-                    </button>
+                  <TableCell className="px-2 py-1 truncate max-w-[180px]" title={showGroupHeader ? `${row.customer_code} ${row.customer_name}` : ""}>
+                    {showGroupHeader ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          if (row.customer_code) onDrillCustomer(row.customer_code, row.customer_name, "F7", custKey)
+                        }}
+                        className="text-left hover:text-emerald-700 hover:underline cursor-pointer truncate max-w-full"
+                      >
+                        <span className="font-mono font-semibold text-slate-600 mr-1">{row.customer_code}</span>
+                        <span>{row.customer_name}</span>
+                      </button>
+                    ) : (
+                      ""
+                    )}
                   </TableCell>
                 ) : isF14 ? null : (
                   <TableCell className="px-2 py-1 font-mono font-semibold text-indigo-700 whitespace-nowrap">
@@ -189,10 +231,10 @@ export function Saq110DetailTables({
                   </TableCell>
                 )}
                 <TableCell className="px-2 py-1 font-mono font-semibold text-blue-700 whitespace-nowrap">
-                  {row.product_code}
+                  {isF14 && !showGroupHeader ? "" : row.product_code}
                 </TableCell>
-                <TableCell className="px-2 py-1 truncate max-w-[180px]" title={row.product_name}>
-                  {row.product_name}
+                <TableCell className="px-2 py-1 truncate max-w-[180px]" title={isF14 && !showGroupHeader ? "" : row.product_name}>
+                  {isF14 && !showGroupHeader ? "" : row.product_name}
                 </TableCell>
                 {isF14 && (
                   <TableCell className="px-2 py-1 truncate max-w-[200px]" title={`${row.customer_code} ${row.customer_name}`}>
@@ -217,8 +259,16 @@ export function Saq110DetailTables({
                 </TableCell>
                 <TableCell className={cn(numCls, (row.ret_qty2 || 0) !== 0 && "text-rose-600")}>{fmtQty(row.ret_qty2)}</TableCell>
                 <TableCell className={cn(numCls, (row.ret_amount || 0) !== 0 && "text-rose-600")}>{formatCurrency(row.ret_amount || 0)}</TableCell>
-                <TableCell className={cn(numCls, "border-l-2 border-slate-300 font-bold text-emerald-700")}>
-                  {formatCurrency(row.net_amount || 0)}
+                <TableCell className={cn(
+                  numCls,
+                  "border-l-2 border-slate-300 font-bold",
+                  isLastInGroup
+                    ? displayNetAmt < 0
+                      ? "text-rose-700"
+                      : "text-emerald-700"
+                    : ""
+                )}>
+                  {isLastInGroup ? formatCurrency(displayNetAmt) : ""}
                 </TableCell>
                 <TableCell className={numCls}>{Number(row.ret_pct || 0).toFixed(2)}%</TableCell>
               </TableRow>
