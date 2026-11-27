@@ -24,7 +24,7 @@ interface DetailTableProps {
   onOpenDetail: (row: any) => void
   onDrillCustomer: (code: string, name?: string, target?: "F5" | "F7", rowKey?: string) => void
   onDrillSerial: (serial: string, target?: "F4" | "F8", rowKey?: string) => void
-  onDrillProduct?: (code: string, name?: string) => void
+  onDrillProduct?: (code: string, name?: string, customerCode?: string, customerName?: string, rowKey?: string) => void
 }
 
 const fmtQty = (v: any) => Number(v || 0).toLocaleString()
@@ -142,16 +142,19 @@ export function Saq110DetailTables({
             const serKey = `S:${String(row.serial_no || "").trim().toUpperCase()}`
             const custKey = `C:${String(row.customer_code || "").trim().toUpperCase()}`
             const prodKey = `P:${String(row.product_code || "").trim().toUpperCase()}`
+            const rowPairKey = `CP:${String(row.customer_code || "").trim().toUpperCase()}|${String(row.product_code || "").trim().toUpperCase()}`
             const isHighlighted =
               highlightedRowKey !== null &&
               highlightedRowKey !== undefined &&
-              (highlightedRowKey === serKey || highlightedRowKey === custKey || highlightedRowKey === prodKey)
+              (highlightedRowKey === rowPairKey || highlightedRowKey === serKey || highlightedRowKey === custKey || highlightedRowKey === prodKey)
             return (
               <TableRow
                 key={`${row.customer_code}-${row.serial_no}-${row.product_code}-${idx}`}
                 onClick={() => {
                   if (isF5 || isF14) {
-                    if (onDrillProduct && row.product_code) onDrillProduct(row.product_code, row.product_name)
+                    if (onDrillProduct && row.product_code) {
+                      onDrillProduct(row.product_code, row.product_name, row.customer_code, row.customer_name, rowPairKey)
+                    }
                   } else if (row.serial_no && row.serial_no !== "-") {
                     onDrillSerial(row.serial_no, "F4", serKey)
                   }

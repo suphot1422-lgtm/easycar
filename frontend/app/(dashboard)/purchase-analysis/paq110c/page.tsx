@@ -508,13 +508,13 @@ export default function PAQ110CPage() {
     const cleanCode = itemCode.trim().toUpperCase()
     pushCurrentSnapshot(`P:${(rowVendorCode || "").trim().toUpperCase()}|${cleanCode}|${(rowFrameNo || "").trim().toUpperCase()}`)
 
-    // Preserve existing Vendor filter (or use row vendor when drilling down from F5 Receipt By Vendor)
+    // Preserve existing Vendor filter (or use row vendor when drilling down from F5/F6)
     const keepVendorCode =
       criteriaVendorCode.trim().toUpperCase() ||
-      (activeTab === "F5" && rowVendorCode ? rowVendorCode.trim().toUpperCase() : "")
+      ((activeTab === "F5" || activeTab === "F6") && rowVendorCode ? rowVendorCode.trim().toUpperCase() : "")
     const keepVendorName = criteriaVendorCode.trim()
       ? criteriaVendorName
-      : activeTab === "F5" && rowVendorName
+      : (activeTab === "F5" || activeTab === "F6") && rowVendorName
         ? rowVendorName.trim()
         : ""
     // Preserve existing Frame filter when drilling down from F7 (Receipt By Engine)

@@ -373,15 +373,40 @@ export default function SAQ110CPage() {
   )
 
   const handleDrillProduct = useCallback(
-    (code: string, name?: string, target: "F3" | "F6" | "F11" = "F11", rowKey?: string) => {
+    (
+      code: string,
+      name?: string,
+      target: "F3" | "F6" | "F11" = "F11",
+      rowKey?: string,
+      rowCustomerCode?: string,
+      rowCustomerName?: string
+    ) => {
       const snap = captureSnapshot(rowKey || `P:${code.trim().toUpperCase()}`)
       if (snap) setNavHistory((prev) => [...prev, snap])
+      const keepCustCode =
+        criteriaCustomerCode.trim() ||
+        ((activeTab === "F5" || activeTab === "F14") && rowCustomerCode ? rowCustomerCode.trim() : "")
+      const keepCustName = criteriaCustomerCode.trim()
+        ? criteriaCustomerName
+        : (activeTab === "F5" || activeTab === "F14") && rowCustomerName
+          ? rowCustomerName.trim()
+          : ""
       setCriteriaProductCode(code)
       setCriteriaProductName(name || "")
+      if (target === "F3" && keepCustCode) {
+        setCriteriaCustomerCode(keepCustCode)
+        setCriteriaCustomerName(keepCustName)
+      }
       setActiveTab(target)
-      fetchInquiryData(target, { productCode: code }, 1)
+      fetchInquiryData(
+        target,
+        target === "F3" && keepCustCode
+          ? { productCode: code, customerCode: keepCustCode }
+          : { productCode: code },
+        1
+      )
     },
-    [captureSnapshot, fetchInquiryData]
+    [activeTab, captureSnapshot, criteriaCustomerCode, criteriaCustomerName, fetchInquiryData]
   )
 
   const handleOpenCustModal = useCallback(async (qOverride?: string, groupOverride?: "ALL" | "1" | "2") => {
@@ -1101,7 +1126,9 @@ export default function SAQ110CPage() {
                   onOpenDetail={(doc) => { setSelectedDetailDoc(doc); setIsDetailModalOpen(true) }}
                   onDrillCustomer={(code, name, target, rowKey) => handleDrillCustomer(code, name, target, rowKey)}
                   onDrillSerial={(ser, target, rowKey) => handleDrillSerial(ser, target, rowKey)}
-                  onDrillProduct={(code, name) => handleDrillProduct(code, name, "F3")}
+                  onDrillProduct={(code, name, custCode, custName, rowKey) =>
+                    handleDrillProduct(code, name, "F3", rowKey, custCode, custName)
+                  }
                 />
               )}
               {(activeTab === "F7" || activeTab === "F11") && (
