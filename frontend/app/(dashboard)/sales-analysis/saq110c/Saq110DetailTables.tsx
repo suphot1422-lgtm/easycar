@@ -14,7 +14,7 @@ import { formatCurrency, cn } from "@/lib/utils"
 import { Saq110SalesDetailTable } from "./Saq110SalesDetailTable"
 
 interface DetailTableProps {
-  activeTab: "F3" | "F4" | "F5" | "F6"
+  activeTab: "F3" | "F4" | "F5" | "F14" | "F6"
   items: any[]
   pagedItems: any[]
   summaryMeta: Record<string, any>
@@ -271,8 +271,9 @@ export function Saq110DetailTables({
     )
   }
 
-  // ── F5 (SERSFL) & F6 (SE1SFL): Multi-level 3-Row Grouped Header ──
+  // ── F5 (SERSFL), F14 (By Product), & F6 (SE1SFL): Multi-level 3-Row Grouped Header ──
   const isF5 = activeTab === "F5"
+  const isF14 = activeTab === "F14"
   const headCls = "h-auto px-1.5 py-0.5 text-[10px] xl:text-[11px] leading-tight text-center font-semibold whitespace-nowrap"
   const numCls = "px-1.5 py-1 text-[11px] font-mono tabular-nums text-right whitespace-nowrap"
 
@@ -280,11 +281,16 @@ export function Saq110DetailTables({
     <Table containerClassName="overflow-auto" className="w-full">
       <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 shadow-sm">
         <TableRow className="bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-b border-slate-300/80">
+          {isF14 && (
+            <TableHead rowSpan={3} className={cn(headCls, "w-10 align-middle")}>
+              #
+            </TableHead>
+          )}
           {isF5 ? (
             <TableHead rowSpan={3} className={cn(headCls, "text-left align-middle")}>
               ลูกค้า
             </TableHead>
-          ) : (
+          ) : isF14 ? null : (
             <TableHead rowSpan={3} className={cn(headCls, "text-left align-middle")}>
               เลขที่งาน / คัสซี
             </TableHead>
@@ -293,8 +299,13 @@ export function Saq110DetailTables({
             รหัสสินค้า
           </TableHead>
           <TableHead rowSpan={3} className={cn(headCls, "text-left align-middle border-l border-slate-300")}>
-            ชื่อสินค้า
+            {isF14 ? "รายละเอียดสินค้า" : "ชื่อสินค้า"}
           </TableHead>
+          {isF14 && (
+            <TableHead rowSpan={3} className={cn(headCls, "text-left align-middle border-l border-slate-300")}>
+              ลูกหนี้การค้า
+            </TableHead>
+          )}
           <TableHead colSpan={3} className={cn(headCls, "bg-blue-50/80 dark:bg-blue-950/30 border-l-2 border-slate-300")}>
             ยอดขาย
           </TableHead>
@@ -332,12 +343,13 @@ export function Saq110DetailTables({
       <TableBody className="divide-y divide-slate-200 dark:divide-slate-700">
         {pagedItems.length === 0 ? (
           <TableRow>
-            <TableCell colSpan={11} className="text-center py-8 text-xs text-slate-400">
+            <TableCell colSpan={isF14 ? 12 : 11} className="text-center py-8 text-xs text-slate-400">
               ไม่พบข้อมูลยอดขายรายเดือนตามเงื่อนไขที่เลือก
             </TableCell>
           </TableRow>
         ) : (
           pagedItems.map((row, idx) => {
+            const globalIdx = (page - 1) * pageSize + idx + 1
             const serKey = `S:${String(row.serial_no || "").trim().toUpperCase()}`
             const custKey = `C:${String(row.customer_code || "").trim().toUpperCase()}`
             const prodKey = `P:${String(row.product_code || "").trim().toUpperCase()}`
@@ -349,7 +361,7 @@ export function Saq110DetailTables({
               <TableRow
                 key={`${row.customer_code}-${row.serial_no}-${row.product_code}-${idx}`}
                 onClick={() => {
-                  if (isF5) {
+                  if (isF5 || isF14) {
                     if (onDrillProduct && row.product_code) onDrillProduct(row.product_code, row.product_name)
                   } else if (row.serial_no && row.serial_no !== "-") {
                     onDrillSerial(row.serial_no, "F4", serKey)
@@ -360,6 +372,11 @@ export function Saq110DetailTables({
                   isHighlighted && "!bg-amber-100 dark:!bg-amber-900/40 ring-2 ring-inset ring-amber-400/80 font-semibold"
                 )}
               >
+              {isF14 && (
+                <TableCell className="px-1.5 py-1 text-center text-slate-500 font-sans text-[11px]">
+                  {globalIdx}
+                </TableCell>
+              )}
               {isF5 ? (
                 <TableCell className="px-2 py-1 truncate max-w-[180px]" title={`${row.customer_code} ${row.customer_name}`}>
                   <button
@@ -374,7 +391,7 @@ export function Saq110DetailTables({
                     <span>{row.customer_name}</span>
                   </button>
                 </TableCell>
-              ) : (
+              ) : isF14 ? null : (
                 <TableCell className="px-2 py-1 font-mono font-semibold text-indigo-700 whitespace-nowrap">
                   {row.serial_no}
                 </TableCell>
@@ -385,6 +402,21 @@ export function Saq110DetailTables({
               <TableCell className="px-2 py-1 truncate max-w-[180px]" title={row.product_name}>
                 {row.product_name}
               </TableCell>
+              {isF14 && (
+                <TableCell className="px-2 py-1 truncate max-w-[200px]" title={`${row.customer_code} ${row.customer_name}`}>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      if (row.customer_code) onDrillCustomer(row.customer_code, row.customer_name, "F7", custKey)
+                    }}
+                    className="text-left hover:text-emerald-700 hover:underline cursor-pointer truncate max-w-full"
+                  >
+                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200 mr-1.5">{row.customer_code}</span>
+                    <span className="text-slate-700 dark:text-slate-300">{row.customer_name}</span>
+                  </button>
+                </TableCell>
+              )}
               <TableCell className={cn(numCls, "border-l-2 border-slate-300 text-blue-700")}>{fmtQty(row.sales_qty1)}</TableCell>
               <TableCell className={numCls}>{fmtQty(row.sales_qty2)}</TableCell>
               <TableCell className={cn(numCls, "font-semibold")}>{formatCurrency(row.sales_amount || 0)}</TableCell>
@@ -404,8 +436,8 @@ export function Saq110DetailTables({
       </TableBody>
       <TableFooter className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 font-bold">
         <TableRow className="divide-x divide-slate-200 dark:divide-slate-700">
-          <TableCell colSpan={3} className="px-2 py-1.5 text-right text-[11px]">
-            รวมทั้งสิ้น
+          <TableCell colSpan={isF14 ? 4 : 3} className="px-2 py-1.5 text-right text-[11px]">
+            {isF14 ? "รวมสินค้า:" : "รวมทั้งสิ้น"}
           </TableCell>
           <TableCell className={cn(numCls, "border-l-2 border-slate-300 text-blue-700")}>{fmtQty(summaryMeta.tot_sales_qty1)}</TableCell>
           <TableCell className={numCls}>{fmtQty(summaryMeta.tot_sales_qty2)}</TableCell>

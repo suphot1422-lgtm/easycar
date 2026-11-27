@@ -462,12 +462,16 @@ export default function SAQ110CPage() {
         i + 1, r.sale_date_formatted || "-", r.serial_no || "-", r.product_code, r.color_code || "-",
         r.product_name, r.customer_code || "-", r.customer_name || "-", r.qty1 || 0, r.qty2 || 0, r.sales_amount || 0,
       ])
-    } else if (activeTab === "F5" || activeTab === "F6") {
+    } else if (activeTab === "F5" || activeTab === "F14" || activeTab === "F6") {
       headers = activeTab === "F5"
         ? ["#", "รหัสลูกค้า", "ชื่อลูกค้า", "รหัสสินค้า", "ชื่อสินค้า", "ยอดขาย #1", "ยอดขาย #2", "มูลค่าขาย", "รับคืน #1", "รับคืน #2", "มูลค่ารับคืน", "ยอดสุทธิ", "% รับคืน"]
+        : activeTab === "F14"
+        ? ["#", "รหัสสินค้า", "รายละเอียดสินค้า", "รหัสลูกหนี้", "ชื่อลูกหนี้", "ยอดขาย #1", "ยอดขาย #2", "มูลค่าขาย", "รับคืน #1", "รับคืน #2", "มูลค่ารับคืน", "ยอดสุทธิ", "% รับคืน"]
         : ["#", "เลขที่งาน / คัสซี", "รหัสสินค้า", "ชื่อสินค้า", "ยอดขาย #1", "ยอดขาย #2", "มูลค่าขาย", "รับคืน #1", "รับคืน #2", "มูลค่ารับคืน", "ยอดสุทธิ", "% รับคืน"]
       rows = items.map((r, i) => activeTab === "F5"
         ? [i + 1, r.customer_code, r.customer_name, r.product_code, r.product_name, r.sales_qty1, r.sales_qty2, r.sales_amount, r.ret_qty1, r.ret_qty2, r.ret_amount, r.net_amount, r.ret_pct]
+        : activeTab === "F14"
+        ? [i + 1, r.product_code, r.product_name, r.customer_code, r.customer_name, r.sales_qty1, r.sales_qty2, r.sales_amount, r.ret_qty1, r.ret_qty2, r.ret_amount, r.net_amount, r.ret_pct]
         : [i + 1, r.serial_no, r.product_code, r.product_name, r.sales_qty1, r.sales_qty2, r.sales_amount, r.ret_qty1, r.ret_qty2, r.ret_amount, r.net_amount, r.ret_pct]
       )
     } else if (activeTab === "F7" || activeTab === "F11") {
@@ -524,6 +528,7 @@ export default function SAQ110CPage() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.shiftKey && e.key === "F1") { e.preventDefault(); handleSelectRibbonTab("F13") }
+      else if (e.shiftKey && e.key === "F2") { e.preventDefault(); handleSelectRibbonTab("F14") }
       else if (e.key === "F1") { e.preventDefault(); handleOpenCustModal() }
       else if (e.key === "F2") { e.preventDefault(); handleOpenProdModal() }
       else if (e.key === "F3") { e.preventDefault(); handleSelectRibbonTab("F3") }
@@ -640,7 +645,7 @@ export default function SAQ110CPage() {
               key={rIdx}
               className={cn(
                 "grid gap-1.5",
-                rIdx === 0 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6"
+                rIdx === 0 ? "grid-cols-2 sm:grid-cols-5" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6"
               )}
             >
               {rowTabs.map((t) => {
@@ -1044,7 +1049,7 @@ export default function SAQ110CPage() {
             </div>
 
             <div className="flex-1 min-h-0 overflow-auto flex flex-col">
-              {(activeTab === "F3" || activeTab === "F4" || activeTab === "F5" || activeTab === "F6") && (
+              {(activeTab === "F3" || activeTab === "F4" || activeTab === "F5" || activeTab === "F14" || activeTab === "F6") && (
                 <Saq110DetailTables
                   activeTab={activeTab}
                   items={items}

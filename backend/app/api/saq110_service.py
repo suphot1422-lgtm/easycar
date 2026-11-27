@@ -519,8 +519,8 @@ def fetch_saq110_inquiry(
             "items": items,
         }
 
-    # ── F5 (SERSFL) & F6 (SE1SFL): ยอดขายและรับคืนตามลูกค้า / รายเดือนตามเลขงาน ──
-    if tab_upper in ("F5", "F6"):
+    # ── F5 (SERSFL), F14 (By Product), & F6 (SE1SFL): ยอดขายและรับคืนตามลูกค้า / ตามรหัสสินค้า / รายเดือนตามเลขงาน ──
+    if tab_upper in ("F5", "F14", "F6"):
         cmap = _load_customer_map(db)
         q1_col = f'Q{mm:02d}SM1'
         q2_col = f'Q{mm + 12:02d}SM1'
@@ -546,12 +546,18 @@ def fetch_saq110_inquiry(
 
         group_cols = (
             'TRIM(COALESCE(m."CNOSM1", \'\')), TRIM(COALESCE(m."ITNSM1", \'\')), TRIM(COALESCE(NULLIF(TRIM(p."TN1PM1"), \'\'), p."EN1PM1", m."ITNSM1", \'\'))'
-            if tab_upper == "F5"
+            if tab_upper in ("F5", "F14")
             else 'TRIM(COALESCE(m."SERSM1", \'\')), TRIM(COALESCE(m."ITNSM1", \'\')), TRIM(COALESCE(NULLIF(TRIM(p."TN1PM1"), \'\'), p."EN1PM1", m."ITNSM1", \'\'))'
         )
-        cust_sel = 'TRIM(COALESCE(m."CNOSM1", \'\')) AS customer_code,' if tab_upper == "F5" else "'' AS customer_code,"
-        serial_sel = "'' AS serial_no," if tab_upper == "F5" else 'TRIM(COALESCE(m."SERSM1", \'\')) AS serial_no,'
-        order_col = "customer_code ASC, product_code ASC" if tab_upper == "F5" else "serial_no ASC, product_code ASC"
+        cust_sel = 'TRIM(COALESCE(m."CNOSM1", \'\')) AS customer_code,' if tab_upper in ("F5", "F14") else "'' AS customer_code,"
+        serial_sel = "'' AS serial_no," if tab_upper in ("F5", "F14") else 'TRIM(COALESCE(m."SERSM1", \'\')) AS serial_no,'
+        order_col = (
+            "customer_code ASC, product_code ASC"
+            if tab_upper == "F5"
+            else "product_code ASC, customer_code ASC"
+            if tab_upper == "F14"
+            else "serial_no ASC, product_code ASC"
+        )
 
         sql = text(f"""
             SELECT

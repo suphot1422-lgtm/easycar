@@ -1,4 +1,4 @@
-export type SaqFKeyType = "F3" | "F4" | "F5" | "F6" | "F7" | "F11" | "F8" | "F13" | "F9" | "F10"
+export type SaqFKeyType = "F3" | "F4" | "F5" | "F14" | "F6" | "F7" | "F11" | "F8" | "F13" | "F9" | "F10"
 
 export interface LookupOption {
   code: string
@@ -72,6 +72,7 @@ export const PRIMARY_FKEY_TABS: TabConfig[] = [
   { key: "F3", label: "รายละเอียดขายตามวันที่", title: "F3 — รายละเอียดการขายตามวันที่" },
   { key: "F4", label: "ขายตามเลขงาน/วันที่", title: "F4 — รายละเอียดการขายตามเลขงานและวันที่" },
   { key: "F5", label: "ยอดขายตามลูกค้า", title: "F5 — ยอดขายและรับคืนตามลูกค้า" },
+  { key: "F14", label: "ขายตามรหัสสินค้า", title: "F14 — ยอดขายและรับคืนตามรหัสสินค้า" },
   { key: "F6", label: "สรุปยอดขายรายเดือน", title: "F6 — สรุปยอดขายและรับคืนรายเดือนตามเลขงาน" },
 ]
 
