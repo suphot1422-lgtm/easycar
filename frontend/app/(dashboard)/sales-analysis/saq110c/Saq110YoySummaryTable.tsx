@@ -82,7 +82,7 @@ export function Saq110YoySummaryTable({
   }
 
   return (
-    <Table containerClassName="overflow-hidden" className="w-full table-fixed">
+    <Table containerClassName="flex-1 min-h-0 overflow-auto" className="w-full table-fixed">
       <colgroup>
         <col className="w-[7%]" />
         <col className="w-[4.2%]" />

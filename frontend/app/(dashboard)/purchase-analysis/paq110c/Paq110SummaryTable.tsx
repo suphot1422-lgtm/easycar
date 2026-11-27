@@ -82,7 +82,7 @@ export function Paq110SummaryTable({
   }
 
   return (
-    <Table containerClassName="overflow-hidden" className="w-full table-fixed">
+    <Table containerClassName="overflow-visible" className="w-full table-fixed">
       <colgroup>
         <col className="w-[7%]" />
         <col className="w-[4.2%]" />
