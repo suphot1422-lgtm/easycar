@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import {
+  AlertCircle,
   ArrowLeft,
   Check,
   ChevronLeft,
@@ -122,6 +123,7 @@ export default function Arm140DirectDeliveryPage() {
   const [editingDocNo, setEditingDocNo] = useState("")
   const [canEditCurrent, setCanEditCurrent] = useState(false)
   const [canCancelCurrent, setCanCancelCurrent] = useState(false)
+  const [lockReasonCurrent, setLockReasonCurrent] = useState("")
   const [currentRecordForCancel, setCurrentRecordForCancel] = useState<Arm140InvoiceRecord | null>(null)
   const [isPrinted, setIsPrinted] = useState(false)
 
@@ -437,6 +439,7 @@ export default function Arm140DirectDeliveryPage() {
     setEditingDocNo("")
     setCanEditCurrent(false)
     setCanCancelCurrent(false)
+    setLockReasonCurrent("")
     setCurrentRecordForCancel(null)
     setIsPrinted(false)
     setInvoiceDate(today)
@@ -512,6 +515,7 @@ export default function Arm140DirectDeliveryPage() {
         setEditingDocNo(h.doc_no)
         setCanEditCurrent(Boolean(h.can_edit))
         setCanCancelCurrent(Boolean(h.can_cancel))
+        setLockReasonCurrent(String(h.lock_reason || ""))
         setCurrentRecordForCancel(rec)
         setIsPrinted(Boolean(h.printed))
         setInvoiceDate(h.invoice_date_formatted)
@@ -1240,6 +1244,11 @@ export default function Arm140DirectDeliveryPage() {
                                   type="button"
                                   variant="outline"
                                   size="sm"
+                                  title={
+                                    !isCancelled && rec.can_edit !== false
+                                      ? "แก้ไขเอกสาร"
+                                      : rec.lock_reason || "ดูรายละเอียดเอกสาร"
+                                  }
                                   onClick={() =>
                                     handleOpenDetail(rec, !isCancelled && rec.can_edit !== false ? "EDIT" : "VIEW")
                                   }
@@ -1384,7 +1393,9 @@ export default function Arm140DirectDeliveryPage() {
                   </div>
                   <div className="text-[11px] text-muted-foreground">
                     {formMode === "VIEW"
-                      ? "โหมดดูรายละเอียดอย่างเดียว — หากต้องการแก้ไขกรุณากดปุ่มแก้ไขเอกสารด้านล่าง"
+                      ? canEditCurrent
+                        ? "โหมดดูรายละเอียดอย่างเดียว — หากต้องการแก้ไขกรุณากดปุ่มแก้ไขเอกสารด้านล่าง"
+                        : lockReasonCurrent || "โหมดดูรายละเอียดอย่างเดียว — เอกสารนี้ไม่สามารถแก้ไขหรือยกเลิกได้"
                       : "กรอกข้อมูลผู้ซื้อและรายการสินค้าหรือทรัพย์สินที่จำหน่าย (สูงสุด 9 รายการต่อฉบับ)"}
                   </div>
                 </div>
@@ -1393,6 +1404,13 @@ export default function Arm140DirectDeliveryPage() {
                 {formMode === "CREATE" ? "สร้างเอกสารใหม่" : formMode === "EDIT" ? "กำลังแก้ไขข้อมูล" : "ดูข้อมูลอย่างเดียว"}
               </Badge>
             </div>
+
+            {formMode === "VIEW" && !canEditCurrent && lockReasonCurrent && (
+              <div className="rounded border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-200 font-semibold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                <span>{lockReasonCurrent}</span>
+              </div>
+            )}
 
             <Arm140HeaderCard
               mode={formMode}

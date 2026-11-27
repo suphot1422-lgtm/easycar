@@ -514,7 +514,7 @@ def _check_arm130_editable(db: Session, doc_no_numeric: int, doc_no_str: str) ->
             SELECT COUNT(*) FROM iszdta."BIKST3"
             WHERE TRIM("DCDST3") = '112' AND "DNOST3" = :dno_num
               AND COALESCE(TRIM("STSST3"), 'A') != 'I'
-              AND COALESCE(TRIM("CNVST3"), '') != ''
+              AND UPPER(COALESCE(TRIM("CNVST3"), '')) IN ('P', 'Y')
         """),
         {"dno_num": doc_no_numeric},
     ).scalar() or 0

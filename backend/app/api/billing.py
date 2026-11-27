@@ -2928,7 +2928,7 @@ def list_deliveries_and_invoices(
                     WHERE TRIM(stc."DCDST3") = '112'
                       AND CAST(stc."DNOST3" AS TEXT) = REGEXP_REPLACE(r.doc_no, '^0+', '')
                       AND COALESCE(TRIM(stc."STSST3"), 'A') != 'I'
-                      AND COALESCE(TRIM(stc."CNVST3"), '') != ''
+                      AND UPPER(COALESCE(TRIM(stc."CNVST3"), '')) IN ('P', 'Y')
                 )
             ) AS can_edit
         FROM raw_unified r

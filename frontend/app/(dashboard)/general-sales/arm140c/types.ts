@@ -153,6 +153,7 @@ export interface Arm140InvoiceRecord {
   printed: boolean
   can_edit?: boolean
   can_cancel?: boolean
+  lock_reason?: string
   line_count: number
   remark: string
 }

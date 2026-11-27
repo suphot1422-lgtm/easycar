@@ -561,11 +561,12 @@ def _check_arm140_editable(
         text("""
             SELECT COUNT(*) FROM iszdta."BIKAM2"
             WHERE (TRIM("RDNAM2") = :dno_s OR LPAD(TRIM("RDNAM2"), 6, '0') = :dno_pad)
+              AND (COALESCE(TRIM("RDCAM2"), '') = '' OR TRIM("RDCAM2") = :dcd)
               AND (CAST(:cmp AS TEXT) IS NULL OR TRIM("CMPAM2") = CAST(:cmp AS TEXT))
               AND (CAST(:brn AS TEXT) IS NULL OR TRIM("BRNAM2") = CAST(:brn AS TEXT))
               AND COALESCE(TRIM("STSAM2"), 'A') != 'I'
         """),
-        {"dno_s": str(doc_no_numeric), "dno_pad": dno_pad, "cmp": cmp_v, "brn": brn_v},
+        {"dno_s": str(doc_no_numeric), "dno_pad": dno_pad, "dcd": dcd, "cmp": cmp_v, "brn": brn_v},
     ).scalar() or 0
     if settled_cnt > 0:
         return False, f"เอกสารเลขที่ {dno_pad} มีรายการตัดรับชำระในระบบลูกหนี้แล้ว ไม่สามารถแก้ไขหรือยกเลิกได้"
@@ -608,7 +609,7 @@ def _check_arm140_editable(
               AND (CAST(:brn AS TEXT) IS NULL OR TRIM("BRNST3") = CAST(:brn AS TEXT))
               AND (CAST(:yar AS INTEGER) IS NULL OR "YARST3" = CAST(:yar AS INTEGER))
               AND COALESCE(TRIM("STSST3"), 'A') != 'I'
-              AND COALESCE(TRIM("CNVST3"), '') != ''
+              AND UPPER(COALESCE(TRIM("CNVST3"), '')) IN ('P', 'Y')
         """),
         {"dcd": dcd, "dno_num": doc_no_numeric, "cmp": cmp_v, "brn": brn_v, "yar": year_yy},
     ).scalar() or 0
@@ -2241,7 +2242,7 @@ def list_arm140_invoices(
             if payment_status.strip() != pay_state:
                 continue
 
-        ok_edit, _ = (False, "") if r["sts"] == "I" else _check_arm140_editable(db, dno_num, dcd, r_cmp, r_brn, r_yar)
+        ok_edit, lock_reason = (False, "เอกสารถูกยกเลิกไปแล้ว") if r["sts"] == "I" else _check_arm140_editable(db, dno_num, dcd, r_cmp, r_brn, r_yar)
         rec = {
             "doc_no": dno_pad,
             "doc_no_numeric": dno_num,
@@ -2260,6 +2261,7 @@ def list_arm140_invoices(
             "payment_status": pay_state,
             "can_edit": ok_edit,
             "can_cancel": ok_edit,
+            "lock_reason": lock_reason,
             "subtotal": sub,
             "vat_amount": vat_amt,
             "total_amount": net,

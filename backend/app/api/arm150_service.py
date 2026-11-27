@@ -1138,7 +1138,7 @@ def _check_arm150_lock_state(
             WHERE TRIM("CMPST3") = :cmp AND TRIM("BRNST3") = :brn
               AND "YARST3" = :yar AND TRIM("DCDST3") = :dcd AND "DNOST3" = :dno
               AND COALESCE(TRIM("STSST3"), 'A') != 'I'
-              AND COALESCE(TRIM("CNVST3"), '') != ''
+              AND UPPER(COALESCE(TRIM("CNVST3"), '')) IN ('P', 'Y')
             LIMIT 1
         """),
         {"cmp": cmp, "brn": brn, "yar": yar, "dcd": dcd, "dno": dno},
