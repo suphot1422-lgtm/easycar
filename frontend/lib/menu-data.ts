@@ -64,6 +64,13 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "href": "/setup1/ssm120"
           },
           {
+            "id": "setup-cat-1-item-4",
+            "label": "รหัสและข้อมูลพนักงานขาย",
+            "fullLabel": "รหัสและข้อมูลพนักงานขาย (PRM170C)",
+            "code": "PRM170C",
+            "href": "/setup1/prm170"
+          },
+          {
             "id": "setup-cat-1-item-5",
             "label": "รหัสและชื่อของสินค้า",
             "fullLabel": "รหัสและชื่อของสินค้า (SSM130C)",

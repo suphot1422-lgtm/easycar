@@ -24,6 +24,7 @@ from app.api.iszdta_vendors import router as iszdta_vendors_router # ✅ ISZDTA 
 from app.api.ssr_reports import router as ssr_reports_router   # ✅ SSR Reports — Lstset
 from app.api.ssm111 import router as ssm111_router             # ✅ SSM111 — Document Numbers
 from app.api.ssm120 import router as ssm120_router             # ✅ SSM120 — Vendor & Customer
+from app.api.prm170_service import router as prm170_router     # ✅ PRM170 — Employee & Salesman Master (PAYMAS)
 from app.api.ssm130 import router as ssm130_router             # ✅ SSM130 — Product Master
 from app.api.ap import router as ap_router                     # ✅ APSRC — Accounts Payable (APQ110)
 from app.api.ar import router as ar_router                     # ✅ ARSRC — Accounts Receivable (ARQ110)
@@ -220,6 +221,7 @@ app.include_router(iszdta_vendors_router, prefix="/api/v1")
 app.include_router(ssr_reports_router)                         # ✅ prefix built-in: /api/v1/reports
 app.include_router(ssm111_router)                              # ✅ prefix built-in: /api/v1/ssm111
 app.include_router(ssm120_router)                              # ✅ prefix built-in: /api/v1/ssm120
+app.include_router(prm170_router)                              # ✅ prefix built-in: /api/v1/prm170
 app.include_router(ssm130_router)                              # ✅ prefix built-in: /api/v1/ssm130
 app.include_router(ap_router, prefix="/api/v1/ap", tags=["Accounts Payable (APSRC)"]) # ✅ APQ110
 app.include_router(ar_router, prefix="/api/v1/ar", tags=["Accounts Receivable (ARSRC)"]) # ✅ ARQ110
