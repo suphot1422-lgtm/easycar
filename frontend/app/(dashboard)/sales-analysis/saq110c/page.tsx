@@ -624,16 +624,12 @@ export default function SAQ110CPage() {
             </button>
             <button
               type="button"
-              onClick={handleBackToPreviousTab}
-              className={cn(
-                "h-7 px-2.5 rounded text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer",
-                previousTab
-                  ? "bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300"
-                  : "border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200"
-              )}
+              onClick={() => router.push("/sales-analysis")}
+              title="ออกสู่เมนูหลัก (F12)"
+              className="h-7 px-2.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>{previousTab ? `ย้อนกลับ ${previousTab} (F12)` : "ออก (F12)"}</span>
+              <span>ออก (F12)</span>
             </button>
           </div>
         </div>
@@ -1044,6 +1040,16 @@ export default function SAQ110CPage() {
                 <span className="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 text-[11px] font-semibold">
                   {activeTabCfg?.key} — {activeTabCfg?.label}
                 </span>
+                {previousTab && (
+                  <button
+                    type="button"
+                    onClick={handleBackToPreviousTab}
+                    className="text-[11px] font-semibold text-blue-700 hover:text-blue-900 dark:text-blue-400 dark:hover:text-blue-300 inline-flex items-center gap-1 cursor-pointer shrink-0"
+                  >
+                    <ArrowLeft className="w-3 h-3" />
+                    <span>ย้อนกลับ {previousTab}</span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -1101,11 +1107,23 @@ export default function SAQ110CPage() {
             </div>
 
             <div className="px-3 py-1.5 border-t border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 flex items-center justify-between text-xs shrink-0">
-              <span className="text-[11px] text-slate-500">
-                แสดง {items.length === 0 ? 0 : is12MonthTab ? 1 : (page - 1) * PAGE_SIZE + 1} ถึง{" "}
-                {is12MonthTab ? items.length : Math.min(page * PAGE_SIZE, items.length)} จากทั้งหมด{" "}
-                {items.length.toLocaleString()} รายการ (แสดงหน้าละ {is12MonthTab ? 12 : PAGE_SIZE} แถว)
-              </span>
+              <div className="flex items-center gap-3">
+                <span className="text-[11px] text-slate-500">
+                  แสดง {items.length === 0 ? 0 : is12MonthTab ? 1 : (page - 1) * PAGE_SIZE + 1} ถึง{" "}
+                  {is12MonthTab ? items.length : Math.min(page * PAGE_SIZE, items.length)} จากทั้งหมด{" "}
+                  {items.length.toLocaleString()} รายการ (แสดงหน้าละ {is12MonthTab ? 12 : PAGE_SIZE} แถว)
+                </span>
+                {previousTab && (
+                  <button
+                    type="button"
+                    onClick={handleBackToPreviousTab}
+                    className="h-7 px-2.5 rounded border border-blue-300 dark:border-blue-700 bg-blue-50/70 dark:bg-blue-950/40 hover:bg-blue-100/80 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>กลับหน้า {previousTab}</span>
+                  </button>
+                )}
+              </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
