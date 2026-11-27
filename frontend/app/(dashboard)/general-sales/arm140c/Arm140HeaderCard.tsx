@@ -262,9 +262,9 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
         </div>
       </div>
 
-      {/* แถวที่ 2 (Inline): ลูกค้า * [ค้นหา][ล้าง] · งวด · วันที่จัดส่ง */}
+      {/* แถวที่ 2 (Inline): ลูกค้า * [ค้นหา][ล้าง] · พนักงานขาย [ค้นหา][ล้าง] · งวด */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
-        <div className="md:col-span-8 flex items-center gap-2 min-w-0">
+        <div className="md:col-span-6 flex items-center gap-2 min-w-0">
           <span className={LBL}>
             ลูกค้า <span className="text-rose-500">*</span>
           </span>
@@ -323,40 +323,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
           )}
         </div>
 
-        <div className="md:col-span-4 flex items-center gap-x-4 min-w-0">
-          <div className="flex items-center gap-2 shrink-0">
-            <span className={LBL}>งวด</span>
-            <Input
-              maxLength={5}
-              disabled={p.isReadOnly}
-              value={p.glPeriod}
-              onChange={(e) => p.onGlPeriodChange(e.target.value)}
-              className={cn(
-                "h-7 w-14 px-1 text-center text-xs font-mono font-bold",
-                p.isReadOnly && HEADER_LOCKED_CLS,
-                p.errorFields.glPeriod && ERROR_INPUT_CLS
-              )}
-            />
-          </div>
-
-          <div className="flex items-center gap-2 flex-1 min-w-0">
-            <span className={LBL}>วันที่จัดส่ง</span>
-            <div className="flex-1 min-w-0">
-              <AS400DatePicker
-                disabled={p.isReadOnly}
-                value={p.shipDate}
-                onChange={p.onShipDateChange}
-                className="h-7 text-xs"
-                inputClassName={cn(p.isReadOnly && HEADER_LOCKED_CLS, p.errorFields.shipDate && ERROR_INPUT_CLS)}
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* แถวที่ 3 (Inline): พนักงานขาย [ค้นหา][ล้าง] · คลังสินค้า · เครดิต (วัน) · การคิดภาษี · ประเภทภาษี */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
-        <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+        <div className="md:col-span-4 flex items-center gap-2 min-w-0">
           <span className={LBL}>พนักงานขาย</span>
           <Input
             maxLength={isEditingSalesman ? 10 : 80}
@@ -411,6 +378,24 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
         </div>
 
         <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+          <span className={LBL}>งวด</span>
+          <Input
+            maxLength={5}
+            disabled={p.isReadOnly}
+            value={p.glPeriod}
+            onChange={(e) => p.onGlPeriodChange(e.target.value)}
+            className={cn(
+              "h-7 flex-1 min-w-0 px-1 text-center text-xs font-mono font-bold",
+              p.isReadOnly && HEADER_LOCKED_CLS,
+              p.errorFields.glPeriod && ERROR_INPUT_CLS
+            )}
+          />
+        </div>
+      </div>
+
+      {/* แถวที่ 3 (Inline): คลังสินค้า · เครดิต (วัน) + วันถึงกำหนด · ภาษี · ประเภทภาษี */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+        <div className="md:col-span-3 flex items-center gap-2 min-w-0">
           <span className={LBL}>คลังสินค้า</span>
           <select
             disabled={p.isReadOnly}
@@ -453,7 +438,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
           />
         </div>
 
-        <div className={cn("flex items-center gap-2 min-w-0", p.vatStatus !== "N" ? "md:col-span-2" : "md:col-span-4")}>
+        <div className={cn("flex items-center gap-2 min-w-0", p.vatStatus !== "N" ? "md:col-span-3" : "md:col-span-6")}>
           <span className={LBL}>ภาษี</span>
           <select
             disabled={p.isReadOnly}
@@ -468,7 +453,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
         </div>
 
         {p.vatStatus !== "N" && (
-          <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
             <span className={LBL}>ประเภทภาษี</span>
             <select
               disabled={p.isReadOnly}

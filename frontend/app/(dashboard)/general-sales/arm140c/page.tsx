@@ -885,7 +885,7 @@ export default function Arm140DirectDeliveryPage() {
         gl_period: glPeriod,
         doc_type: docType,
         invoice_date: invoiceDate,
-        ship_date: shipDate || invoiceDate,
+        ship_date: invoiceDate,
         customer_type: customerType,
         customer_code: customerCode.trim(),
         ref_customer_type: refCustomerType,
