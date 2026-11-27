@@ -2463,7 +2463,7 @@ def lookup_frames(
 @router.get("/lookups/products")
 def lookup_products(
     search: Optional[str] = Query(None, description="Search product by code or name"),
-    limit: int = Query(50, ge=1, le=200),
+    limit: int = Query(200, ge=1, le=2000),
     db: Session = Depends(get_db),
 ):
     """

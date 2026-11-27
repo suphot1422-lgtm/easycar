@@ -659,13 +659,55 @@ export default function Arm110CustomerSalesOrderPage() {
     setProductSearch("")
     setLoadingProducts(true)
     try {
-      const res = await fetch("/api/v1/general-sales/lookups/products?limit=200")
+      const res = await fetch("/api/v1/general-sales/lookups/products?limit=2000")
       if (res.ok) setProductList(await res.json())
     } catch {
     } finally {
       setLoadingProducts(false)
     }
   }, [])
+
+  // Server-side debounced search for products when typing or clearing in lookup modal
+  useEffect(() => {
+    if (!productLookupOpen) return
+    const q = productSearch.trim()
+    const controller = new AbortController()
+    const timer = setTimeout(async () => {
+      try {
+        const url = q
+          ? `/api/v1/general-sales/lookups/products?search=${encodeURIComponent(q)}&limit=200`
+          : `/api/v1/general-sales/lookups/products?limit=2000`
+        const res = await fetch(url, { signal: controller.signal })
+        if (res.ok) setProductList(await res.json())
+      } catch {
+      }
+    }, q ? 180 : 0)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [productLookupOpen, productSearch])
+
+  // Server-side debounced search for customers when typing or clearing in lookup modal
+  useEffect(() => {
+    if (!customerLookupOpen) return
+    const q = customerSearch.trim()
+    const controller = new AbortController()
+    const timer = setTimeout(async () => {
+      try {
+        const url = q
+          ? `/api/v1/general-sales/lookups/customers?search=${encodeURIComponent(q)}&company_code=${encodeURIComponent(formCompanyCode)}&department_code=${encodeURIComponent(formDepartmentCode)}&limit=500`
+          : `/api/v1/general-sales/lookups/customers?company_code=${encodeURIComponent(formCompanyCode)}&department_code=${encodeURIComponent(formDepartmentCode)}&limit=500`
+        const res = await fetch(url, { signal: controller.signal })
+        if (res.ok) setCustomerList(await res.json())
+      } catch {
+      }
+    }, q ? 180 : 0)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [customerLookupOpen, customerSearch, formCompanyCode, formDepartmentCode])
 
   const applyProductToLine = useCallback(
     (lineId: string, p: ProductLookupItem) => {

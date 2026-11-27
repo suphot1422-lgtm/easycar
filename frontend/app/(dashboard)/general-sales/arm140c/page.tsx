@@ -251,7 +251,7 @@ export default function Arm140DirectDeliveryPage() {
     try {
       const [empR, prdR, astR, reqR] = await Promise.all([
         fetch(`/api/v1/general-sales/arm140/lookups/employees?company_code=${cmp}&limit=200`),
-        fetch(`/api/v1/general-sales/arm140/lookups/product-stock?company_code=${cmp}&warehouse=${whs || "SLS"}&limit=250`),
+        fetch(`/api/v1/general-sales/arm140/lookups/product-stock?company_code=${cmp}&warehouse=${whs || "SLS"}&limit=2000`),
         fetch(`/api/v1/general-sales/arm140/lookups/fixed-assets?company_code=${cmp}&branch_code=${brn}&limit=200`),
         fetch(`/api/v1/general-sales/arm140/lookups/vehicle-requests?company_code=${cmp}&branch_code=${brn}&limit=120`),
       ])

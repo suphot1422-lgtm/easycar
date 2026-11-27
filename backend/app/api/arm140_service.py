@@ -797,7 +797,7 @@ def lookup_arm140_product_stock(
     params: Dict[str, Any] = {
         "cmp": (company_code or "99").strip(),
         "whs": (warehouse or "SLS").strip(),
-        "lim": max(1, min(300, limit)),
+        "lim": max(1, min(2000, limit)),
     }
     where = ['COALESCE(TRIM(p."STSPM1"), \'A\') != \'I\'']
     if q and q.strip():
