@@ -545,17 +545,18 @@ def fetch_saq110_inquiry(
             p["ser"] = f"%{frame_no.strip()}%"
 
         group_cols = (
-            'TRIM(COALESCE(m."CNOSM1", \'\')), TRIM(COALESCE(m."SERSM1", \'\')), TRIM(COALESCE(m."ITNSM1", \'\')), TRIM(COALESCE(NULLIF(TRIM(p."TN1PM1"), \'\'), p."EN1PM1", m."ITNSM1", \'\'))'
+            'TRIM(COALESCE(m."CNOSM1", \'\')), TRIM(COALESCE(m."ITNSM1", \'\')), TRIM(COALESCE(NULLIF(TRIM(p."TN1PM1"), \'\'), p."EN1PM1", m."ITNSM1", \'\'))'
             if tab_upper == "F5"
             else 'TRIM(COALESCE(m."SERSM1", \'\')), TRIM(COALESCE(m."ITNSM1", \'\')), TRIM(COALESCE(NULLIF(TRIM(p."TN1PM1"), \'\'), p."EN1PM1", m."ITNSM1", \'\'))'
         )
         cust_sel = 'TRIM(COALESCE(m."CNOSM1", \'\')) AS customer_code,' if tab_upper == "F5" else "'' AS customer_code,"
-        order_col = "customer_code ASC, serial_no ASC, product_code ASC" if tab_upper == "F5" else "serial_no ASC, product_code ASC"
+        serial_sel = "'' AS serial_no," if tab_upper == "F5" else 'TRIM(COALESCE(m."SERSM1", \'\')) AS serial_no,'
+        order_col = "customer_code ASC, product_code ASC" if tab_upper == "F5" else "serial_no ASC, product_code ASC"
 
         sql = text(f"""
             SELECT
                 {cust_sel}
-                TRIM(COALESCE(m."SERSM1", '')) AS serial_no,
+                {serial_sel}
                 TRIM(COALESCE(m."ITNSM1", '')) AS product_code,
                 TRIM(COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), p."EN1PM1", m."ITNSM1", '')) AS product_name,
                 COALESCE(SUM(m."{q1_col}"), 0) AS sales_qty1,

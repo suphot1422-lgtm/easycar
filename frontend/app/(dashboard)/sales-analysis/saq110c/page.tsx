@@ -464,10 +464,10 @@ export default function SAQ110CPage() {
       ])
     } else if (activeTab === "F5" || activeTab === "F6") {
       headers = activeTab === "F5"
-        ? ["#", "รหัสลูกค้า", "ชื่อลูกค้า", "เลขที่งาน / คัสซี", "รหัสสินค้า", "ชื่อสินค้า", "ยอดขาย #1", "ยอดขาย #2", "มูลค่าขาย", "รับคืน #1", "รับคืน #2", "มูลค่ารับคืน", "ยอดสุทธิ", "% รับคืน"]
+        ? ["#", "รหัสลูกค้า", "ชื่อลูกค้า", "รหัสสินค้า", "ชื่อสินค้า", "ยอดขาย #1", "ยอดขาย #2", "มูลค่าขาย", "รับคืน #1", "รับคืน #2", "มูลค่ารับคืน", "ยอดสุทธิ", "% รับคืน"]
         : ["#", "เลขที่งาน / คัสซี", "รหัสสินค้า", "ชื่อสินค้า", "ยอดขาย #1", "ยอดขาย #2", "มูลค่าขาย", "รับคืน #1", "รับคืน #2", "มูลค่ารับคืน", "ยอดสุทธิ", "% รับคืน"]
       rows = items.map((r, i) => activeTab === "F5"
-        ? [i + 1, r.customer_code, r.customer_name, r.serial_no, r.product_code, r.product_name, r.sales_qty1, r.sales_qty2, r.sales_amount, r.ret_qty1, r.ret_qty2, r.ret_amount, r.net_amount, r.ret_pct]
+        ? [i + 1, r.customer_code, r.customer_name, r.product_code, r.product_name, r.sales_qty1, r.sales_qty2, r.sales_amount, r.ret_qty1, r.ret_qty2, r.ret_amount, r.net_amount, r.ret_pct]
         : [i + 1, r.serial_no, r.product_code, r.product_name, r.sales_qty1, r.sales_qty2, r.sales_amount, r.ret_qty1, r.ret_qty2, r.ret_amount, r.net_amount, r.ret_pct]
       )
     } else if (activeTab === "F7" || activeTab === "F11") {
