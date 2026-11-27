@@ -57,12 +57,14 @@ export function Paq110MonthlyTable({
   const numCls = "px-1.5 py-1 text-[11px] font-mono tabular-nums text-right whitespace-nowrap"
 
   const groupMetaByIdx = React.useMemo(() => {
-    const isGrouped = activeTab === "F5" || activeTab === "F6"
+    const isGrouped = activeTab === "F5" || activeTab === "F6" || activeTab === "F7"
     if (!isGrouped) return null
     const getKey = (r: any) =>
       activeTab === "F5"
         ? String(r.vendor_code || "").trim().toUpperCase()
-        : String(r.item_code || "").trim().toUpperCase()
+        : activeTab === "F6"
+          ? String(r.item_code || "").trim().toUpperCase()
+          : String(r.frame_no || "").trim().toUpperCase()
     let groupIdx = 0
     const groupNet: Record<number, number> = {}
     const temp = items.map((r, i) => {
@@ -205,13 +207,17 @@ export function Paq110MonthlyTable({
                 )}
                 {activeTab === "F7" && (
                   <TableCell className="px-2 py-1 font-bold text-indigo-700 text-[11px]">
-                    <button
-                      type="button"
-                      onClick={() => onDrillDownChassis(it.frame_no, "F4")}
-                      className="underline hover:text-indigo-900 cursor-pointer"
-                    >
-                      {it.frame_no}
-                    </button>
+                    {showGroupHeader ? (
+                      <button
+                        type="button"
+                        onClick={() => onDrillDownChassis(it.frame_no, "F4")}
+                        className="underline hover:text-indigo-900 cursor-pointer"
+                      >
+                        {it.frame_no}
+                      </button>
+                    ) : (
+                      ""
+                    )}
                   </TableCell>
                 )}
                 <TableCell className="px-2 py-1 font-bold text-blue-700 text-[11px]">

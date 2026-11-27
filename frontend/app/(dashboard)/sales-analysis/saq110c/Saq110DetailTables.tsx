@@ -43,11 +43,13 @@ export function Saq110DetailTables({
   onDrillProduct,
 }: DetailTableProps) {
   const groupMetaByIdx = React.useMemo(() => {
-    if (activeTab !== "F5" && activeTab !== "F14") return null
+    if (activeTab !== "F5" && activeTab !== "F14" && activeTab !== "F6") return null
     const getKey = (r: any) =>
       activeTab === "F5"
         ? String(r.customer_code || "").trim().toUpperCase()
-        : String(r.product_code || "").trim().toUpperCase()
+        : activeTab === "F14"
+          ? String(r.product_code || "").trim().toUpperCase()
+          : String(r.serial_no || "").trim().toUpperCase()
     let groupIdx = 0
     const groupNet: Record<number, number> = {}
     const temp = items.map((r, i) => {
@@ -227,7 +229,7 @@ export function Saq110DetailTables({
                   </TableCell>
                 ) : isF14 ? null : (
                   <TableCell className="px-2 py-1 font-mono font-semibold text-indigo-700 whitespace-nowrap">
-                    {row.serial_no}
+                    {showGroupHeader ? row.serial_no : ""}
                   </TableCell>
                 )}
                 <TableCell className="px-2 py-1 font-mono font-semibold text-blue-700 whitespace-nowrap">
