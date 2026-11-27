@@ -159,22 +159,25 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
         )}
       </div>
 
-      {/* แถวที่ 1 (Inline): ประเภทเอกสาร · บริษัท · สาขา · แผนก * · เลขที่ */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
-        <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+      {/* แถวที่ 1 (Inline): ประเภทเอกสาร · บริษัท · สาขา · แผนก * · เลขที่ · วันที่ * */}
+      <div className="flex flex-wrap lg:flex-nowrap items-center gap-x-3 gap-y-2">
+        <div className="flex items-center gap-2 shrink-0">
           <span className={LBL}>ประเภทเอกสาร</span>
           <select
             disabled={p.mode !== "CREATE"}
             value={p.docType}
             onChange={(e) => p.onDocTypeChange(e.target.value as "112" | "111")}
-            className={cn(SEL, "font-semibold", p.mode !== "CREATE" && HEADER_LOCKED_CLS)}
+            className={cn(
+              "h-7 w-[86px] bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs font-semibold text-slate-900 dark:text-slate-100 disabled:opacity-100",
+              p.mode !== "CREATE" && HEADER_LOCKED_CLS
+            )}
           >
-            <option value="112">ใบส่งสินค้า / ใบกำกับภาษี (เงินเชื่อ)</option>
-            <option value="111">ใบส่งสินค้าขายเงินสด</option>
+            <option value="112">เงินเชื่อ</option>
+            <option value="111">เงินสด</option>
           </select>
         </div>
 
-        <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-2 flex-[1.35] min-w-[165px]">
           <span className={LBL}>บริษัท</span>
           <select
             disabled={p.mode !== "CREATE"}
@@ -190,7 +193,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
           </select>
         </div>
 
-        <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-2 flex-1 min-w-[130px]">
           <span className={LBL}>สาขา</span>
           <select
             disabled={p.mode !== "CREATE"}
@@ -206,7 +209,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
           </select>
         </div>
 
-        <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-2 flex-1 min-w-[120px]">
           <span className={LBL}>
             แผนก <span className="text-rose-500">*</span>
           </span>
@@ -231,19 +234,37 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
           </select>
         </div>
 
-        <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-2 shrink-0">
           <span className={LBL}>เลขที่</span>
           <Input
             disabled
             value={p.mode === "CREATE" ? "(รันอัตโนมัติ)" : p.docNoDisplay}
-            className={cn("h-7 flex-1 min-w-0 text-center text-xs font-mono", HEADER_LOCKED_CLS)}
+            className={cn("h-7 w-[116px] px-1.5 text-center text-xs font-mono", HEADER_LOCKED_CLS)}
           />
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <span className={LBL}>
+            วันที่ <span className="text-rose-500">*</span>
+          </span>
+          <div className="w-[116px]">
+            <AS400DatePicker
+              disabled={p.isReadOnly}
+              value={p.invoiceDate}
+              onChange={p.onInvoiceDateChange}
+              className="h-7 text-xs"
+              inputClassName={cn(
+                p.isReadOnly && HEADER_LOCKED_CLS,
+                p.errorFields.invoiceDate && ERROR_INPUT_CLS
+              )}
+            />
+          </div>
         </div>
       </div>
 
-      {/* แถวที่ 2 (Inline): ลูกค้า * [ค้นหา][ล้าง] · ประเภทเอกสาร · วันที่จัดส่ง · เงื่อนไขขาย */}
+      {/* แถวที่ 2 (Inline): ลูกค้า * [ค้นหา][ล้าง] · งวด · วันที่จัดส่ง */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
-        <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+        <div className="md:col-span-8 flex items-center gap-2 min-w-0">
           <span className={LBL}>
             ลูกค้า <span className="text-rose-500">*</span>
           </span>
@@ -302,7 +323,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
           )}
         </div>
 
-        <div className="md:col-span-6 flex items-center gap-x-4 min-w-0">
+        <div className="md:col-span-4 flex items-center gap-x-4 min-w-0">
           <div className="flex items-center gap-2 shrink-0">
             <span className={LBL}>งวด</span>
             <Input
@@ -316,24 +337,6 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
                 p.errorFields.glPeriod && ERROR_INPUT_CLS
               )}
             />
-          </div>
-
-          <div className="flex items-center gap-2 flex-1 min-w-0">
-            <span className={LBL}>
-              วันที่ <span className="text-rose-500">*</span>
-            </span>
-            <div className="flex-1 min-w-0">
-              <AS400DatePicker
-                disabled={p.isReadOnly}
-                value={p.invoiceDate}
-                onChange={p.onInvoiceDateChange}
-                className="h-7 text-xs"
-                inputClassName={cn(
-                  p.isReadOnly && HEADER_LOCKED_CLS,
-                  p.errorFields.invoiceDate && ERROR_INPUT_CLS
-                )}
-              />
-            </div>
           </div>
 
           <div className="flex items-center gap-2 flex-1 min-w-0">
