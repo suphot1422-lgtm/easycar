@@ -282,8 +282,29 @@ export default function SAQ110CPage() {
       setErrorField(null)
       setHighlightedRowKey(null)
       setNavHistory([])
+      const overrides: { customerCode?: string; productCode?: string; frameNo?: string } = {}
+      if (nextTab === "F7" || nextTab === "F9") {
+        setCriteriaProductCode("")
+        setCriteriaProductName("")
+        setCriteriaFrame("")
+        overrides.productCode = ""
+        overrides.frameNo = ""
+      } else if (nextTab === "F11") {
+        setCriteriaCustomerCode("")
+        setCriteriaCustomerName("")
+        setCriteriaFrame("")
+        overrides.customerCode = ""
+        overrides.frameNo = ""
+      } else if (nextTab === "F10" || nextTab === "F13") {
+        setCriteriaCustomerCode("")
+        setCriteriaCustomerName("")
+        setCriteriaProductCode("")
+        setCriteriaProductName("")
+        overrides.customerCode = ""
+        overrides.productCode = ""
+      }
       setActiveTab(nextTab)
-      fetchInquiryData(nextTab, undefined, 1)
+      fetchInquiryData(nextTab, Object.keys(overrides).length > 0 ? overrides : undefined, 1)
     },
     [criteriaFrame, triggerF13MissingFrameError, fetchInquiryData]
   )
@@ -1015,8 +1036,12 @@ export default function SAQ110CPage() {
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600 dark:text-slate-300">
                 <span>บริษัท <strong className="text-slate-900 dark:text-white">{filterCompany} {selectedCompanyName}</strong></span>
                 <span>สาขา <strong className="text-slate-900 dark:text-white">{filterBranch} {selectedBranchName}</strong></span>
-                <span>ลูกค้า <strong className="text-slate-900 dark:text-white">{criteriaCustomerCode || "ทั้งหมด"} {criteriaCustomerName}</strong></span>
-                <span>สินค้า <strong className="text-slate-900 dark:text-white">{criteriaProductCode || "ทั้งหมด"} {criteriaProductName}</strong></span>
+                {activeTab !== "F11" && activeTab !== "F10" && activeTab !== "F13" && (
+                  <span>ลูกค้า <strong className="text-slate-900 dark:text-white">{criteriaCustomerCode || "ทั้งหมด"} {criteriaCustomerName}</strong></span>
+                )}
+                {activeTab !== "F7" && activeTab !== "F9" && activeTab !== "F10" && activeTab !== "F13" && (
+                  <span>สินค้า <strong className="text-slate-900 dark:text-white">{criteriaProductCode || "ทั้งหมด"} {criteriaProductName}</strong></span>
+                )}
                 <span>
                   {is12MonthTab ? "ปี " : "งวด "}
                   <strong className="font-mono text-blue-700 dark:text-blue-400">

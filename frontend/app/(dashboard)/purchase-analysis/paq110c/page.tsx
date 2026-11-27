@@ -780,17 +780,41 @@ export default function PAQ110CPage() {
         handleBackToPreviousTab(histIdx)
         return
       }
+      // Clear irrelevant filters for single-dimension summary/ranking tabs (F8/F10=Vendor, F9/F11=Product, F14=Frame)
+      const sanitizeForTab = (
+        tab: FKeyType,
+        src: { vCode: string; vName: string; pCode: string; pName: string; frame: string }
+      ) => {
+        if (tab === "F8" || tab === "F10") {
+          return { vCode: src.vCode, vName: src.vName, pCode: "", pName: "", frame: "" }
+        }
+        if (tab === "F9" || tab === "F11") {
+          return { vCode: "", vName: "", pCode: src.pCode, pName: src.pName, frame: "" }
+        }
+        if (tab === "F14") {
+          return { vCode: "", vName: "", pCode: "", pName: "", frame: src.frame }
+        }
+        return src
+      }
+
       // If user had drilled down (mutating filters) and now switches to a brand-new tab, restore base filters from root snapshot
       if (navHistory.length > 0) {
         const root = navHistory[0]
-        lastSearchedVendorRef.current = root.criteriaVendorCode.trim().toUpperCase()
-        lastSearchedProductRef.current = root.criteriaProductCode.trim().toUpperCase()
-        lastSearchedFrameRef.current = root.criteriaFrame.trim().toUpperCase()
-        setCriteriaVendorCode(root.criteriaVendorCode)
-        setCriteriaVendorName(root.criteriaVendorName)
-        setCriteriaProductCode(root.criteriaProductCode)
-        setCriteriaProductName(root.criteriaProductName)
-        setCriteriaFrame(root.criteriaFrame)
+        const next = sanitizeForTab(targetKey, {
+          vCode: root.criteriaVendorCode,
+          vName: root.criteriaVendorName,
+          pCode: root.criteriaProductCode,
+          pName: root.criteriaProductName,
+          frame: root.criteriaFrame,
+        })
+        lastSearchedVendorRef.current = next.vCode.trim().toUpperCase()
+        lastSearchedProductRef.current = next.pCode.trim().toUpperCase()
+        lastSearchedFrameRef.current = next.frame.trim().toUpperCase()
+        setCriteriaVendorCode(next.vCode)
+        setCriteriaVendorName(next.vName)
+        setCriteriaProductCode(next.pCode)
+        setCriteriaProductName(next.pName)
+        setCriteriaFrame(next.frame)
         setCriteriaMonthYear(root.criteriaMonthYear)
         setFilterDocNo(root.filterDocNo)
         setFilterDateFrom(root.filterDateFrom)
@@ -802,9 +826,9 @@ export default function PAQ110CPage() {
         fetchInquiryData(
           targetKey,
           {
-            vendorCode: root.criteriaVendorCode,
-            productCode: root.criteriaProductCode,
-            frameNo: root.criteriaFrame,
+            vendorCode: next.vCode,
+            productCode: next.pCode,
+            frameNo: next.frame,
             docNo: root.filterDocNo,
             monthYear: root.criteriaMonthYear,
             dateFrom: root.filterDateFrom,
@@ -814,10 +838,51 @@ export default function PAQ110CPage() {
         )
         return
       }
+      const next = sanitizeForTab(targetKey, {
+        vCode: criteriaVendorCode,
+        vName: criteriaVendorName,
+        pCode: criteriaProductCode,
+        pName: criteriaProductName,
+        frame: criteriaFrame,
+      })
+      const changedFilters =
+        next.vCode !== criteriaVendorCode ||
+        next.pCode !== criteriaProductCode ||
+        next.frame !== criteriaFrame
+      if (changedFilters) {
+        lastSearchedVendorRef.current = next.vCode.trim().toUpperCase()
+        lastSearchedProductRef.current = next.pCode.trim().toUpperCase()
+        lastSearchedFrameRef.current = next.frame.trim().toUpperCase()
+        setCriteriaVendorCode(next.vCode)
+        setCriteriaVendorName(next.vName)
+        setCriteriaProductCode(next.pCode)
+        setCriteriaProductName(next.pName)
+        setCriteriaFrame(next.frame)
+      }
       setNavHistory([])
+      isBackNavigatingRef.current = true
       setActiveTab(targetKey)
+      fetchInquiryData(
+        targetKey,
+        {
+          vendorCode: next.vCode,
+          productCode: next.pCode,
+          frameNo: next.frame,
+        },
+        1
+      )
     },
-    [navHistory, criteriaFrame, triggerF14MissingFrameError, handleBackToPreviousTab, fetchInquiryData]
+    [
+      navHistory,
+      criteriaVendorCode,
+      criteriaVendorName,
+      criteriaProductCode,
+      criteriaProductName,
+      criteriaFrame,
+      triggerF14MissingFrameError,
+      handleBackToPreviousTab,
+      fetchInquiryData,
+    ]
   )
 
   const handleOpenReceiptDetail = (row: any) => {
@@ -2446,7 +2511,10 @@ export default function PAQ110CPage() {
                       </span>
                     )}
                   </div>
-                  {(activeTab === "F5" || activeTab === "F8" || criteriaVendorCode) && (
+                  {activeTab !== "F9" &&
+                    activeTab !== "F11" &&
+                    activeTab !== "F14" &&
+                    (activeTab === "F5" || activeTab === "F8" || criteriaVendorCode) && (
                     <div className="flex items-center gap-1 min-w-0">
                       <span className="text-slate-500 font-medium shrink-0">Vendor</span>
                       <span className="font-mono font-bold text-blue-700 dark:text-blue-400 shrink-0">
@@ -2457,7 +2525,10 @@ export default function PAQ110CPage() {
                       </span>
                     </div>
                   )}
-                  {(activeTab === "F6" || activeTab === "F9" || criteriaProductCode) && (
+                  {activeTab !== "F8" &&
+                    activeTab !== "F10" &&
+                    activeTab !== "F14" &&
+                    (activeTab === "F6" || activeTab === "F9" || criteriaProductCode) && (
                     <div className="flex items-center gap-1 min-w-0">
                       <span className="text-slate-500 font-medium shrink-0">Item No</span>
                       <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400 shrink-0">
@@ -2468,7 +2539,11 @@ export default function PAQ110CPage() {
                       </span>
                     </div>
                   )}
-                  {(activeTab === "F4" || activeTab === "F7" || activeTab === "F13" || activeTab === "F14" || criteriaFrame) && (
+                  {activeTab !== "F8" &&
+                    activeTab !== "F9" &&
+                    activeTab !== "F10" &&
+                    activeTab !== "F11" &&
+                    (activeTab === "F4" || activeTab === "F7" || activeTab === "F13" || activeTab === "F14" || criteriaFrame) && (
                     <div className="flex items-center gap-1 shrink-0">
                       <span className="text-slate-500 font-medium">Frame No.</span>
                       <span className="font-mono font-bold text-indigo-700 dark:text-indigo-400">

@@ -58,8 +58,10 @@ def fetch_saq110_12m_yoy_summary(
 ) -> Dict[str, Any]:
     """F7/F11: สรุปยอดขาย 12 เดือน เปรียบเทียบปีปัจจุบัน vs ปีก่อนหน้า"""
     prev_yy = (yy - 1) % 100
-    cur_row = _query_sm1_year_totals(db, yy, company_code, branch_code, customer_code, product_code, frame_no)
-    last_row = _query_sm1_year_totals(db, prev_yy, company_code, branch_code, customer_code, product_code, frame_no)
+    eff_cust = customer_code if tab_code == "F7" else None
+    eff_prod = product_code if tab_code == "F11" else None
+    cur_row = _query_sm1_year_totals(db, yy, company_code, branch_code, eff_cust, eff_prod, None)
+    last_row = _query_sm1_year_totals(db, prev_yy, company_code, branch_code, eff_cust, eff_prod, None)
 
     items: List[Dict[str, Any]] = []
     tot_cur_sq1 = tot_cur_sq2 = tot_cur_rq1 = tot_cur_rq2 = 0
