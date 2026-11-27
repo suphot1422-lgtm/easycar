@@ -137,7 +137,7 @@ export default function SAQ110CPage() {
         if (data.departments?.length) setDepartments(data.departments)
         if (data.doc_types?.length) setDocTypes(data.doc_types)
       })
-      .catch(() => {})
+      .catch(() => { })
   }, [])
 
   const fetchInquiryData = useCallback(
@@ -466,13 +466,13 @@ export default function SAQ110CPage() {
       headers = activeTab === "F5"
         ? ["#", "รหัสลูกค้า", "ชื่อลูกค้า", "รหัสสินค้า", "ชื่อสินค้า", "ยอดขาย #1", "ยอดขาย #2", "มูลค่าขาย", "รับคืน #1", "รับคืน #2", "มูลค่ารับคืน", "ยอดสุทธิ", "% รับคืน"]
         : activeTab === "F14"
-        ? ["#", "รหัสสินค้า", "รายละเอียดสินค้า", "รหัสลูกหนี้", "ชื่อลูกหนี้", "ยอดขาย #1", "ยอดขาย #2", "มูลค่าขาย", "รับคืน #1", "รับคืน #2", "มูลค่ารับคืน", "ยอดสุทธิ", "% รับคืน"]
-        : ["#", "เลขที่งาน / คัสซี", "รหัสสินค้า", "ชื่อสินค้า", "ยอดขาย #1", "ยอดขาย #2", "มูลค่าขาย", "รับคืน #1", "รับคืน #2", "มูลค่ารับคืน", "ยอดสุทธิ", "% รับคืน"]
+          ? ["#", "รหัสสินค้า", "รายละเอียดสินค้า", "รหัสลูกหนี้", "ชื่อลูกหนี้", "ยอดขาย #1", "ยอดขาย #2", "มูลค่าขาย", "รับคืน #1", "รับคืน #2", "มูลค่ารับคืน", "ยอดสุทธิ", "% รับคืน"]
+          : ["#", "เลขที่งาน / คัสซี", "รหัสสินค้า", "ชื่อสินค้า", "ยอดขาย #1", "ยอดขาย #2", "มูลค่าขาย", "รับคืน #1", "รับคืน #2", "มูลค่ารับคืน", "ยอดสุทธิ", "% รับคืน"]
       rows = items.map((r, i) => activeTab === "F5"
         ? [i + 1, r.customer_code, r.customer_name, r.product_code, r.product_name, r.sales_qty1, r.sales_qty2, r.sales_amount, r.ret_qty1, r.ret_qty2, r.ret_amount, r.net_amount, r.ret_pct]
         : activeTab === "F14"
-        ? [i + 1, r.product_code, r.product_name, r.customer_code, r.customer_name, r.sales_qty1, r.sales_qty2, r.sales_amount, r.ret_qty1, r.ret_qty2, r.ret_amount, r.net_amount, r.ret_pct]
-        : [i + 1, r.serial_no, r.product_code, r.product_name, r.sales_qty1, r.sales_qty2, r.sales_amount, r.ret_qty1, r.ret_qty2, r.ret_amount, r.net_amount, r.ret_pct]
+          ? [i + 1, r.product_code, r.product_name, r.customer_code, r.customer_name, r.sales_qty1, r.sales_qty2, r.sales_amount, r.ret_qty1, r.ret_qty2, r.ret_amount, r.net_amount, r.ret_pct]
+          : [i + 1, r.serial_no, r.product_code, r.product_name, r.sales_qty1, r.sales_qty2, r.sales_amount, r.ret_qty1, r.ret_qty2, r.ret_amount, r.net_amount, r.ret_pct]
       )
     } else if (activeTab === "F7" || activeTab === "F11") {
       const curY = summaryMeta.current_year || "ปีนี้"
@@ -548,8 +548,7 @@ export default function SAQ110CPage() {
 
   const enrichedItems = useMemo(() => {
     if (activeTab !== "F3") return items
-    const getGroupKey = (row: any) =>
-      `${String(row.customer_code || "").trim()}__${String(row.product_code || "").trim()}`
+    const getGroupKey = (row: any) => String(row.customer_code || "").trim()
     let groupIdx = 0
     const groupNetByIdx: Record<number, number> = {}
     const tempRows = items.map((it, idx) => {

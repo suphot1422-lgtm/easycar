@@ -1149,7 +1149,7 @@ export default function PAQ110CPage() {
     const getGroupKey = (row: any) =>
       activeTab === "F4"
         ? String(row.frame_no || "").trim()
-        : `${String(row.vendor_code || "").trim()}__${String(row.item_code || "").trim()}`
+        : String(row.vendor_code || "").trim()
 
     const groupCostMap: Record<string, number> = {}
     const groupQty1Map: Record<string, number> = {}
@@ -2579,7 +2579,7 @@ export default function PAQ110CPage() {
                               onDoubleClick={() => handleOpenReceiptDetail(it)}
                               title="ดับเบิลคลิกเพื่อดูรายละเอียดใบรับสินค้า"
                               className={cn(
-                                "h-8 divide-x divide-slate-200 dark:divide-slate-800 font-mono transition-colors hover:bg-rose-100/60 dark:hover:bg-rose-900/30 cursor-pointer select-none",
+                                "h-8 divide-x divide-slate-200 dark:divide-slate-800 font-mono transition-colors hover:bg-blue-50/70 dark:hover:bg-slate-800/70 cursor-pointer select-none",
                                 isHighlighted
                                   ? "!bg-amber-100 dark:!bg-amber-900/40 ring-2 ring-inset ring-amber-400/80"
                                   : groupBgClass,
