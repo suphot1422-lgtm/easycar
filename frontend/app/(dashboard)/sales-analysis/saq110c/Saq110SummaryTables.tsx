@@ -20,7 +20,7 @@ interface SummaryTableProps {
   highlightedRowKey?: string | null
   onDrillMonth: (monthNo: string) => void
   onDrillCustomer: (code: string, name?: string) => void
-  onDrillSerial: (serial: string, target: "F4" | "F8") => void
+  onDrillSerial: (serial: string, target: "F4" | "F8" | "F13", rowKey?: string) => void
 }
 
 const fmtQty = (v: any) => Number(v || 0).toLocaleString()
@@ -157,13 +157,18 @@ export function Saq110SummaryTables({
           ) : (
             pagedItems.map((row, idx) => {
               const prl = Number(row.profit_loss || 0)
-              const isHighlighted = highlightedRowKey === `S:${String(row.serial_no || "").trim().toUpperCase()}`
+              const cleanSerial = String(row.serial_no || "").trim().toUpperCase()
+              const hasSerial = Boolean(cleanSerial && cleanSerial !== "-")
+              const rowF8Key = `F8:${cleanSerial}|${String(row.product_code || "").trim().toUpperCase()}`
+              const isHighlighted = highlightedRowKey === rowF8Key || highlightedRowKey === `S:${cleanSerial}`
               return (
                 <TableRow
                   key={`${row.serial_no}-${row.product_code}-${idx}`}
-                  onClick={() => row.serial_no && row.serial_no !== "-" && onDrillSerial(row.serial_no, "F4")}
+                  onClick={() => hasSerial && onDrillSerial(row.serial_no, "F13", rowF8Key)}
+                  title={hasSerial ? `คลิกเพื่อดูต้นทุนสินค้าของเลขงาน ${row.serial_no} (F13)` : undefined}
                   className={cn(
-                    "h-7 divide-x divide-slate-200 dark:divide-slate-700 hover:bg-blue-50/70 cursor-pointer text-[11px]",
+                    "h-7 divide-x divide-slate-200 dark:divide-slate-700 text-[11px]",
+                    hasSerial ? "hover:bg-blue-50/70 cursor-pointer" : "cursor-default",
                     isHighlighted && "!bg-amber-100 dark:!bg-amber-900/40 ring-2 ring-inset ring-amber-400/80 font-semibold"
                   )}
                 >

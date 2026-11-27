@@ -368,13 +368,24 @@ export default function SAQ110CPage() {
   )
 
   const handleDrillSerial = useCallback(
-    (serial: string, target: "F4" | "F8" = "F8", rowKey?: string) => {
+    (serial: string, target: "F4" | "F8" | "F13" = "F8", rowKey?: string) => {
       const snap = captureSnapshot(rowKey || `S:${serial.trim().toUpperCase()}`)
       if (snap) setNavHistory((prev) => [...prev, snap])
       lastSearchedFrameRef.current = serial.trim().toUpperCase()
       setCriteriaFrame(serial)
+      const overrides: { frameNo: string; customerCode?: string; productCode?: string } = { frameNo: serial }
+      if (target === "F13") {
+        lastSearchedCustRef.current = ""
+        lastSearchedProdRef.current = ""
+        setCriteriaCustomerCode("")
+        setCriteriaCustomerName("")
+        setCriteriaProductCode("")
+        setCriteriaProductName("")
+        overrides.customerCode = ""
+        overrides.productCode = ""
+      }
       setActiveTab(target)
-      fetchInquiryData(target, { frameNo: serial }, 1)
+      fetchInquiryData(target, overrides, 1)
     },
     [captureSnapshot, fetchInquiryData]
   )
@@ -1305,7 +1316,7 @@ export default function SAQ110CPage() {
                   highlightedRowKey={highlightedRowKey}
                   onDrillMonth={handleDrillMonth}
                   onDrillCustomer={(code, name) => handleDrillCustomer(code, name, "F7")}
-                  onDrillSerial={(ser, target) => handleDrillSerial(ser, target)}
+                  onDrillSerial={(ser, target, rowKey) => handleDrillSerial(ser, target, rowKey)}
                 />
               )}
               {activeTab === "F13" && (
