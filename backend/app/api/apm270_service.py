@@ -974,6 +974,36 @@ def apm270_payment_detail(
     ref_app_str = str(ref_app_no) if ref_app_no > 0 else ""
     primary_inv_no = invoices[0]["invoice_no"] if invoices and invoices[0]["invoice_no"] else (h["ref_invoice_no"] or "")
 
+    # Fetch WHT metadata (tax_model A/B/C/D, income type, rate, pre-VAT base) from BIKRT3 for APR272PT / PND3 / PND53
+    wht_meta_row = None
+    if referenced_voucher_nos:
+        wht_meta_row = db.execute(text("""
+            SELECT
+                TRIM(COALESCE(r."VTERT3", '')) AS tax_model,
+                TRIM(COALESCE(NULLIF(TRIM(r."VTPRT3"), ''), TRIM(r."CYTRT3"), '')) AS wht_type_code,
+                COALESCE(TRIM(pt."TNMCDE"), '') AS wht_type_name,
+                COALESCE(r."VPCRT3", 0) AS wht_rate,
+                TRIM(COALESCE(r."VADRT3", 'Y')) AS vat_flag,
+                COALESCE(r."VPTRT3", 7) AS vat_rate
+            FROM iszdta."BIKRT3" r
+            LEFT JOIN iszdta."BIKCDE" pt
+              ON pt."CIDCDE" = 'PT' AND TRIM(pt."CNOCDE") = COALESCE(NULLIF(TRIM(r."VTPRT3"), ''), TRIM(r."CYTRT3"))
+            WHERE r."DNORT3" = ANY(:v_nos)
+              AND (COALESCE(r."VAMRT3", 0) > 0 OR TRIM(COALESCE(r."VTERT3", '')) != '')
+            ORDER BY CASE WHEN r."DCDRT3" = '171' THEN 0 ELSE 1 END, r."SEQRT3" ASC
+            LIMIT 1
+        """), {"v_nos": referenced_voucher_nos}).mappings().fetchone()
+
+    wht_tax_model = (wht_meta_row["tax_model"] if wht_meta_row and wht_meta_row["tax_model"] else "B").strip().upper()
+    wht_type_code = (wht_meta_row["wht_type_code"] if wht_meta_row else "").strip()
+    wht_type_name = (wht_meta_row["wht_type_name"] if wht_meta_row else "").strip() or "ค่าบริการ / ค่าจ้าง"
+    wht_rate_val = float(wht_meta_row["wht_rate"] or 0) if wht_meta_row else 0.0
+    wht_vat_flag = (wht_meta_row["vat_flag"] if wht_meta_row and wht_meta_row["vat_flag"] else "Y").strip().upper()
+    wht_vat_rate = float(wht_meta_row["vat_rate"] or 7) if wht_meta_row else 7.0
+    wht_base_amt = round(gross_tot / (1.0 + (wht_vat_rate if wht_vat_rate > 0 else 7.0) / 100.0), 2) if wht_vat_flag != "N" else gross_tot
+    if wht_tot > 0 and wht_rate_val == 0 and wht_base_amt > 0:
+        wht_rate_val = round(wht_tot / wht_base_amt * 100.0, 2)
+
     header = {
         "status": h_status,
         "company_code": h["company_code"] or "99",
@@ -1003,6 +1033,11 @@ def apm270_payment_detail(
         "total_amount": gross_tot,
         "wht_amount": wht_tot,
         "net_amount": net_tot,
+        "tax_model": wht_tax_model,
+        "wht_type_code": wht_type_code,
+        "wht_type_name": wht_type_name,
+        "wht_rate": wht_rate_val,
+        "wht_base_amount": wht_base_amt,
         "narrative": h["narrative"] or "",
     }
 

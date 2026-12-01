@@ -49,7 +49,8 @@ import { cn, formatCurrency, as400SortCompare, thaiBahtText } from "@/lib/utils"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 import { exportReportToExcel } from "@/lib/report-exporter"
 import { SearchLookupDialog, LookupItem } from "../components/SearchLookupDialog"
-import { VoucherPrintDialog, VoucherPrintData } from "../components/VoucherPrintDialog"
+import { Apm270PrintModal } from "./Apm270PrintModal"
+import { Apm270PrintPayload } from "./Apm270VoucherForm"
 import { CancelPaymentDialog, ResetFormDialog } from "./Apm270Modals"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://opensoft.aimar.cloud"
@@ -378,9 +379,9 @@ export default function APM270CPage() {
   const [lookupTargetField, setLookupTargetField] = useState<string>("")
   const [targetGLIndex, setTargetGLIndex] = useState<number | null>(null)
 
-  // ── Print Voucher Modal ──
+  // ── Print Voucher Modal (2 Forms: APR270PT + APR272PT / PND3 / PND53) ──
   const [printOpen, setPrintOpen] = useState(false)
-  const [printData, setPrintData] = useState<VoucherPrintData | null>(null)
+  const [printData, setPrintData] = useState<Apm270PrintPayload | null>(null)
 
   // ── Calculate Totals (Cost Amount, Discount, Prepaid, WHT, Net Payment) ──
   const totals = useMemo(() => {
@@ -1476,45 +1477,81 @@ export default function APM270CPage() {
     }
   }
 
-  // ── Open Print Preview Dialog (APR270PT) ──
-  const handleOpenPrintPreview = (p: PaymentItem) => {
-    const voucherPrintData: VoucherPrintData = {
-      voucher_title: "ใบสำคัญจ่ายเงิน (Payment Voucher - APR270)",
-      doc_no: `RY-${formatDocNo6(p.payment_no)}`,
-      doc_date: p.payment_date_formatted || p.payment_date,
-      ref_doc_no: p.ref_approval_no ? String(p.ref_approval_no) : undefined,
-      payment_method: p.payment_type === "1" ? "เงินสด" : p.payment_type === "2" ? "ดร๊าฟ" : p.payment_type === "3" ? "เช็ค" : "อื่นๆ",
-      bank_name: p.bank_name || p.bank_code,
-      cheque_no: p.cheque_no || undefined,
-      cheque_date: p.cheque_date || undefined,
-      payee_code: p.vendor_code,
-      payee_name: p.payee_name || p.vendor_name,
-      tax_id: p.tax_id || undefined,
-      payee_address: [p.address1, p.address2].filter(Boolean).join(" ") || undefined,
-      invoices: subfileInvoices.filter(i => i.selected).map((inv, idx) => ({
-        seq_no: idx + 1,
-        invoice_no: inv.invoice_no || `INV-${inv.reserved_no}`,
-        invoice_date: inv.invoice_date,
-        department: inv.dept_code || "01",
-        amount: inv.invoice_amount,
-        wht_amount: inv.wht_amount || 0,
-        net_amount: inv.balance_amount,
-        narrative: `ใบอนุมัติ #${inv.reserved_no}`
-      })),
-      gl_entries: glLines.map((g, idx) => ({
-        seq_no: idx + 1,
-        account_code: g.account_code,
-        account_name: g.account_name,
-        debit_credit: g.debit_credit,
-        amount: g.amount,
-        narrative: g.narrative
-      })),
-      total_gross: p.gross_amount || totals.gross || p.net_amount || p.amount || 0,
-      total_wht: p.wht_amount || totals.wht || 0,
-      net_amount: p.net_amount || totals.net || p.amount || 0,
-      narrative: p.narrative || `จ่ายชำระ ${p.payee_name || p.vendor_name}`
+  // ── Open Print Preview Dialog (APR270PT + APR272PT / PND3 / PND53) ──
+  const handleOpenPrintPreview = async (p: PaymentItem) => {
+    let hdr: any = p
+    let invList: any[] = subfileInvoices.filter(i => i.selected)
+    let glList: any[] = glLines
+
+    if (p.payment_no) {
+      try {
+        const res = await fetch(
+          `${API_BASE}/api/v1/disbursement/apm270c/payments/${p.payment_no}?company=${p.company_code || formCompany || "99"}&branch=${p.branch_code || formBranch || "00"}`
+        )
+        if (res.ok) {
+          const det = await res.json()
+          if (det.header) hdr = { ...p, ...det.header }
+          if (Array.isArray(det.invoices) && det.invoices.length > 0) invList = det.invoices
+          if (Array.isArray(det.gl_entries) && det.gl_entries.length > 0) glList = det.gl_entries
+        }
+      } catch (e) {
+        console.error("Failed to fetch payment print detail:", e)
+      }
     }
-    setPrintData(voucherPrintData)
+
+    const ptCode = hdr.payment_type || "3"
+    const ptName = ptCode === "1" ? "เงินสด" : ptCode === "2" ? "ดร๊าฟ" : ptCode === "3" ? "เช็ค" : "อื่นๆ"
+    const grossAmt = Number(hdr.gross_amount || totals.gross || hdr.amount || hdr.net_amount || 0)
+    const whtAmt = Number(hdr.wht_amount ?? totals.wht ?? 0)
+    const netAmt = Number(hdr.net_amount || totals.net || Math.max(0, grossAmt - whtAmt))
+
+    const payload: Apm270PrintPayload = {
+      payment_no: Number(hdr.payment_no || 0),
+      doc_no: `RY-${formatDocNo6(hdr.payment_no)}`,
+      payment_date: hdr.payment_date_formatted || hdr.payment_date || "",
+      payment_type: ptCode,
+      payment_type_name: ptName,
+      payin_type: hdr.payin_type || formPayinType || "L",
+      bank_code: hdr.bank_code || "",
+      bank_name: hdr.bank_name || "",
+      cheque_no: hdr.cheque_no || "",
+      cheque_date: hdr.cheque_date || hdr.payment_date || "",
+      vendor_code: hdr.vendor_code || "",
+      payee_name: hdr.payee_name || hdr.vendor_name || "",
+      tax_id: hdr.tax_id || "",
+      address: [hdr.address1, hdr.address2].filter(Boolean).join(" "),
+      narrative: hdr.narrative || `จ่ายชำระ ${hdr.payee_name || hdr.vendor_name || ""}`,
+      gross_amount: grossAmt,
+      wht_amount: whtAmt,
+      net_amount: netAmt,
+      tax_model: (hdr.tax_model || "B").toUpperCase(),
+      wht_type_code: hdr.wht_type_code || "",
+      wht_type_name: hdr.wht_type_name || "ค่าบริการ / ค่าจ้าง",
+      wht_rate: Number(hdr.wht_rate || 0),
+      wht_base_amount: Number(hdr.wht_base_amount || grossAmt),
+      invoices: invList.map((inv, idx) => ({
+        seq_no: idx + 1,
+        reserved_no: Number(inv.reserved_no || hdr.ref_approval_no || 0),
+        reserved_date: inv.reserved_date || hdr.payment_date || "",
+        invoice_no: inv.invoice_no || `INV-${inv.reserved_no || idx + 1}`,
+        invoice_date: inv.invoice_date || "",
+        department: inv.department || inv.dept_code || "01",
+        amount: Number(inv.amount_to_pay ?? inv.invoice_amount ?? 0),
+        wht_amount: Number(inv.wht_amount || 0),
+        net_amount: Number(inv.net_amount ?? inv.balance_amount ?? 0),
+      })),
+      gl_entries: glList.map((g, idx) => ({
+        seq_no: idx + 1,
+        prefix_code: g.prefix_code || "00-00",
+        account_code: g.account_code || "",
+        account_name: g.account_name || "",
+        debit_credit: g.debit_credit || (g.debit > 0 ? "D" : "C"),
+        amount: Number(g.amount || g.debit || g.credit || 0),
+        cheque_no: g.cheque_no || "",
+        narrative: g.narrative || g.description || g.account_name || "",
+      })),
+    }
+    setPrintData(payload)
     setPrintOpen(true)
   }
 
@@ -3427,9 +3464,9 @@ export default function APM270CPage() {
       />
 
       {/* ─────────────────────────────────────────────────────────────
-          VOUCHER PRINT MODAL (APR270PT)
+          VOUCHER & WHT PRINT MODAL (APR270PT + APR272PT / PND3 / PND53)
       ───────────────────────────────────────────────────────────── */}
-      <VoucherPrintDialog
+      <Apm270PrintModal
         open={printOpen}
         onOpenChange={setPrintOpen}
         data={printData}
