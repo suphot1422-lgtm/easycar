@@ -965,11 +965,14 @@ def get_apm260c_voucher_detail(
 
         # Fallback if wht_type_code is not saved in DB but wht_amount > 0
         if not w_code and wht_amt > 0:
+            v_flag = (r["vat_flag"] or "Y").strip()
+            v_rate = float(r["vat_rate"] or 7)
+            wht_base = round(inv_amt / (1 + (v_rate if v_rate > 0 else 7) / 100), 2) if v_flag != "N" else inv_amt
             if def_wht_type:
                 w_code = def_wht_type
-                w_rate = def_wht_rate if def_wht_rate > 0 else (round(wht_amt / inv_amt * 100) if inv_amt > 0 else 0)
-            elif inv_amt > 0:
-                calc_rate = round(wht_amt / inv_amt * 100)
+                w_rate = def_wht_rate if def_wht_rate > 0 else (round(wht_amt / wht_base * 100) if wht_base > 0 else 0)
+            elif wht_base > 0:
+                calc_rate = round(wht_amt / wht_base * 100)
                 w_rate = calc_rate
                 w_code = "03" if calc_rate == 5 else ("01" if calc_rate == 3 else ("05" if calc_rate == 1 else "02"))
 

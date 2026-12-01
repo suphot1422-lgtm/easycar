@@ -460,12 +460,9 @@ export default function APM260CPage() {
 
         const invs = (d.invoices || []).map((inv: any) => {
           const amt = inv.balance || inv.amount || 0
-          const vat = inv.vat_flag === "Y" ? Math.round(amt * 7 / 107 * 100) / 100 : 0
           const typeCode = defCode
           const typeName = defName
           const whtRate = defRate
-          const wht = Math.round(amt * whtRate / 100 * 100) / 100
-          const net = amt - wht
 
           return {
             branch_code: inv.branch_code || "00",
@@ -511,6 +508,20 @@ export default function APM260CPage() {
     }
   }, [formHeader.payee_code, formHeader.branch_code, viewMode, isEditMode, fetchSubfileInvoices])
 
+  // ── คำนวณฐานภาษีและ ภ.ง.ด. ตามสูตร AS/400 APM260 (ถอด VAT ออกก่อนเมื่อ vat_flag = 'Y') ──
+  const calcWhtBase = (gross: number, vatFlag?: string, vatRate: number = 7): number => {
+    if (gross <= 0) return 0
+    if (vatFlag === "N") return Math.round(gross * 100) / 100
+    const divisor = 1 + (vatRate > 0 ? vatRate : 7) / 100
+    return Math.round((gross / divisor) * 100) / 100
+  }
+
+  const calcWhtAmount = (gross: number, whtRate: number, vatFlag?: string, vatRate: number = 7): number => {
+    if (gross <= 0 || whtRate <= 0) return 0
+    const base = calcWhtBase(gross, vatFlag, vatRate)
+    return Math.round((base * whtRate / 100) * 100) / 100
+  }
+
   // ── Toggle Single Invoice Selection (เลือก S) ──
   const toggleSelectInvoice = (invNo: string) => {
     setSubfileInvoices(prev => prev.map(inv => {
@@ -524,7 +535,7 @@ export default function APM260CPage() {
         const isWht = formHeader.withholding_tax_flag === "Y"
         const rate = isWht && inv.wht_type_code && inv.wht_type_code !== "99" ? (inv.wht_rate || 0) : 0
         const wht = isWht && inv.wht_type_code && inv.wht_type_code !== "99"
-          ? Math.round(gross * rate / 100 * 100) / 100
+          ? calcWhtAmount(gross, rate, inv.vat_flag, inv.vat_rate)
           : 0
         const net = gross - wht
         return {
@@ -549,7 +560,7 @@ export default function APM260CPage() {
       const isWht = formHeader.withholding_tax_flag === "Y"
       const rate = isWht && inv.wht_type_code && inv.wht_type_code !== "99" ? (inv.wht_rate || 0) : 0
       const wht = isWht && inv.wht_type_code && inv.wht_type_code !== "99"
-        ? Math.round(gross * rate / 100 * 100) / 100
+        ? calcWhtAmount(gross, rate, inv.vat_flag, inv.vat_rate)
         : 0
       const net = gross - wht
       return {
@@ -586,7 +597,7 @@ export default function APM260CPage() {
       if (isWht && inv.wht_type_code && inv.wht_type_code !== "99") {
         const found = lookups.wht_types?.find(t => t.code === inv.wht_type_code)
         rate = found ? found.rate : (inv.wht_rate || 0)
-        wht = Math.round(gross * rate / 100 * 100) / 100
+        wht = calcWhtAmount(gross, rate, inv.vat_flag, inv.vat_rate)
       }
       const net = gross - wht
       return {
@@ -608,7 +619,9 @@ export default function APM260CPage() {
         const rate = inv.wht_type_code && inv.wht_type_code !== "99"
           ? (found ? found.rate : (model === "A" ? 3.0 : 5.0))
           : 0
-        const wht = inv.wht_type_code && inv.wht_type_code !== "99" ? Math.round(gross * rate / 100 * 100) / 100 : 0
+        const wht = inv.wht_type_code && inv.wht_type_code !== "99"
+          ? calcWhtAmount(gross, rate, inv.vat_flag, inv.vat_rate)
+          : 0
         const net = gross - wht
         return {
           ...inv,
@@ -630,7 +643,7 @@ export default function APM260CPage() {
         const gross = inv.amount_to_pay - (inv.discount || 0) - (inv.prepaid || 0)
         const isWht = formHeader.withholding_tax_flag === "Y"
         const wht = isWht && typeCode && typeCode !== "99"
-          ? Math.round(gross * rate / 100 * 100) / 100
+          ? calcWhtAmount(gross, rate, inv.vat_flag, inv.vat_rate)
           : 0
         const net = gross - wht
         return {
@@ -654,7 +667,7 @@ export default function APM260CPage() {
         const vat = inv.vat_flag === "Y" ? Math.round(gross * 7 / 107 * 100) / 100 : 0
         const rate = (!inv.wht_type_code || inv.wht_type_code === "99") ? 0 : (inv.wht_rate || 0)
         const wht = formHeader.withholding_tax_flag === "Y" && inv.wht_type_code && inv.wht_type_code !== "99"
-          ? Math.round(gross * rate / 100 * 100) / 100
+          ? calcWhtAmount(gross, rate, inv.vat_flag, inv.vat_rate)
           : 0
         const net = gross - wht
         return {
@@ -678,10 +691,18 @@ export default function APM260CPage() {
       if (inv.invoice_no === invNo) {
         const gross = inv.amount_to_pay - inv.discount - inv.prepaid
         const vat = vatFlag === "Y" ? Math.round(gross * 7 / 107 * 100) / 100 : 0
+        const isWht = formHeader.withholding_tax_flag === "Y"
+        const rate = (!inv.wht_type_code || inv.wht_type_code === "99") ? 0 : (inv.wht_rate || 0)
+        const wht = isWht && inv.wht_type_code && inv.wht_type_code !== "99"
+          ? calcWhtAmount(gross, rate, vatFlag, inv.vat_rate)
+          : 0
+        const net = gross - wht
         return {
           ...inv,
           vat_flag: vatFlag,
-          vat_amount: vat
+          vat_amount: vat,
+          wht_amount: wht,
+          net_amount: net
         }
       }
       return inv
@@ -816,7 +837,9 @@ export default function APM260CPage() {
         const rate = isWht ? (found ? found.rate : (inv.wht_rate || 3)) : 0
         const gross = amt - (inv.discount || 0) - (inv.prepaid || 0)
         const vat = inv.vat_flag === "Y" ? Math.round(gross * 7 / 107 * 100) / 100 : 0
-        const wht = isWht && typeCode && typeCode !== "99" ? Math.round(gross * rate / 100 * 100) / 100 : 0
+        const wht = isWht && typeCode && typeCode !== "99"
+          ? calcWhtAmount(gross, rate, inv.vat_flag, inv.vat_rate)
+          : 0
         const net = gross - wht
 
         newlyAdded.push({
@@ -1106,16 +1129,21 @@ export default function APM260CPage() {
     }
 
     // Reset selected items to full original balance
-    setSubfileInvoices(prev => prev.map(inv => ({
-      ...inv,
-      amount_to_pay: inv.balance,
-      discount: 0,
-      prepaid: 0,
-      vat_amount: inv.vat_flag === "Y" ? Math.round(inv.balance * 7 / 107 * 100) / 100 : 0,
-      wht_amount: Math.round(inv.balance * inv.wht_rate / 100 * 100) / 100,
-      net_amount: inv.balance - (Math.round(inv.balance * inv.wht_rate / 100 * 100) / 100),
-      selected: true
-    })))
+    const isWht = formHeader.withholding_tax_flag === "Y"
+    setSubfileInvoices(prev => prev.map(inv => {
+      const rate = isWht && inv.wht_type_code && inv.wht_type_code !== "99" ? (inv.wht_rate || 0) : 0
+      const wht = rate > 0 ? calcWhtAmount(inv.balance, rate, inv.vat_flag, inv.vat_rate) : 0
+      return {
+        ...inv,
+        amount_to_pay: inv.balance,
+        discount: 0,
+        prepaid: 0,
+        vat_amount: inv.vat_flag === "Y" ? Math.round(inv.balance * 7 / 107 * 100) / 100 : 0,
+        wht_amount: wht,
+        net_amount: inv.balance - wht,
+        selected: true
+      }
+    }))
   }
 
   // ─── F1: WRITE ลงบัญชีแยกประเภท & บันทึกเอกสาร (AS/400 F1 WRITE G/L) ──
@@ -1430,7 +1458,8 @@ export default function APM260CPage() {
         let whtName = i.wht_type_name || ""
 
         if (!whtCode && whtAmt > 0) {
-          const calcRate = payAmt > 0 ? Math.round(whtAmt / payAmt * 100) : 0
+          const whtBase = calcWhtBase(payAmt, i.vat_flag === "N" ? "N" : "Y", i.vat_rate || 7)
+          const calcRate = whtBase > 0 ? Math.round(whtAmt / whtBase * 100) : 0
           whtRate = calcRate
           const matched = lookups.wht_types?.find(t => t.rate === calcRate)
           if (matched) {
@@ -2900,7 +2929,10 @@ export default function APM260CPage() {
                                 {/* 14. หัก ณ ที่จ่าย (%) - ช่องว่างเมื่อเลือก N หรือไม่ได้เลือกประเภทเงินได้ */}
                                 <TableCell className="text-right font-mono py-1 px-1 text-slate-700 dark:text-slate-300">
                                   {formHeader.withholding_tax_flag === "Y" && ((inv.wht_rate || 0) > 0 || (inv.wht_amount || 0) > 0)
-                                    ? (inv.wht_rate || (inv.wht_amount && (inv.amount_to_pay || inv.balance) ? Math.round(inv.wht_amount / (inv.amount_to_pay || inv.balance) * 100) : 0)).toFixed(2)
+                                    ? (inv.wht_rate || (() => {
+                                        const base = calcWhtBase(inv.amount_to_pay || inv.balance, inv.vat_flag, inv.vat_rate)
+                                        return inv.wht_amount && base > 0 ? Math.round(inv.wht_amount / base * 100) : 0
+                                      })()).toFixed(2)
                                     : ""}
                                 </TableCell>
 
