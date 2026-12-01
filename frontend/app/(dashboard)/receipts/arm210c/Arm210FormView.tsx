@@ -119,9 +119,22 @@ export function Arm210FormView(props: Arm210FormViewProps) {
       {/* การ์ดที่ 1: ข้อมูลหัวเอกสาร (คงที่ด้านบน ไม่เลื่อน) */}
       <div className="px-3 sm:px-4 pt-2 pb-1 shrink-0">
         <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 shadow-xs space-y-1.5 text-xs">
-          {/* แถวที่ 1: บริษัท | สาขา | งวดบัญชี | เลขที่ใบเสร็จ | วันที่รับเงิน */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-x-2.5 gap-y-1.5 items-center">
-            <div className="md:col-span-3 flex items-center gap-1.5">
+          {/* แถวที่ 1: ประเภท | บริษัท | สาขา | งวดบัญชี | เลขที่ใบเสร็จ | วันที่รับเงิน (ตรึง 1 บรรทัดเสมอ) */}
+          <div className="flex flex-nowrap items-center gap-x-2 min-w-0">
+            <div className="flex items-center gap-1 shrink-0">
+              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0">ประเภท</label>
+              <select
+                disabled={isReadOnly}
+                value={header.receipt_category}
+                onChange={(e) => onHeaderChange({ receipt_category: e.target.value as "C" | "S" })}
+                className="w-[102px] h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold"
+              >
+                <option value="C">รับชำระเชื่อ</option>
+                <option value="S">รับชำระสด</option>
+              </select>
+            </div>
+
+            <div className="flex-[1.2] min-w-0 flex items-center gap-1">
               <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0">บริษัท</label>
               <select
                 disabled={isEditMode}
@@ -130,7 +143,7 @@ export function Arm210FormView(props: Arm210FormViewProps) {
                   onClearError()
                   onHeaderChange({ company_code: e.target.value })
                 }}
-                className="flex-1 min-w-0 h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-red-700 dark:text-red-400"
+                className="flex-1 min-w-0 h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-red-700 dark:text-red-400 truncate"
               >
                 {(lookups.companies.length > 0 ? lookups.companies : [{ code: "99", name: "บ.ระยองอีซูซุเซลส์ จก." }]).map((c) => (
                   <option key={c.code} value={c.code}>{c.code} — {c.name}</option>
@@ -138,7 +151,7 @@ export function Arm210FormView(props: Arm210FormViewProps) {
               </select>
             </div>
 
-            <div className="md:col-span-3 flex items-center gap-1.5">
+            <div className="flex-1 min-w-0 flex items-center gap-1">
               <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0">
                 สาขา <span className="text-rose-500">*</span>
               </label>
@@ -149,7 +162,7 @@ export function Arm210FormView(props: Arm210FormViewProps) {
                   onClearError("branch_code")
                   onHeaderChange({ branch_code: e.target.value })
                 }}
-                className={cn("flex-1 min-w-0 h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold", errClass("branch_code"))}
+                className={cn("flex-1 min-w-0 h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold truncate", errClass("branch_code"))}
               >
                 {lookups.branches.map((b) => (
                   <option key={b.code} value={b.code}>{b.code} — {b.name}</option>
@@ -162,7 +175,7 @@ export function Arm210FormView(props: Arm210FormViewProps) {
               )}
             </div>
 
-            <div className="md:col-span-2 flex items-center gap-1">
+            <div className="flex items-center gap-1 shrink-0">
               <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0">งวดบัญชี</label>
               <Input
                 type="number"
@@ -174,7 +187,7 @@ export function Arm210FormView(props: Arm210FormViewProps) {
                   onClearError("period")
                   onHeaderChange({ period_month: Math.max(1, Math.min(12, parseInt(e.target.value, 10) || 1)) })
                 }}
-                className={cn("h-7 w-12 text-center font-mono text-xs bg-white dark:bg-slate-800", errClass("period"))}
+                className={cn("h-7 w-10 px-1 text-center font-mono text-xs bg-white dark:bg-slate-800", errClass("period"))}
               />
               <span className="text-slate-400">/</span>
               <Input
@@ -187,27 +200,27 @@ export function Arm210FormView(props: Arm210FormViewProps) {
                   onClearError("period")
                   onHeaderChange({ period_year: parseInt(e.target.value, 10) || 26 })
                 }}
-                className={cn("h-7 w-12 text-center font-mono text-xs bg-white dark:bg-slate-800", errClass("period"))}
+                className={cn("h-7 w-10 px-1 text-center font-mono text-xs bg-white dark:bg-slate-800", errClass("period"))}
               />
             </div>
 
-            <div className="md:col-span-2 flex items-center gap-1.5">
+            <div className="flex items-center gap-1 shrink-0">
               <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0">เลขที่</label>
               <Input
                 disabled
                 value={isEditMode && header.receipt_no ? formatDocNo6(header.receipt_no) : header.receipt_no ? `${header.receipt_no} (ประมาณการ)` : "(อัตโนมัติ)"}
                 className={cn(
-                  "h-7 flex-1 min-w-0 text-xs font-mono font-bold",
+                  "h-7 w-[112px] px-1.5 text-xs font-mono font-bold",
                   isEditMode ? "text-red-700 bg-red-50/40 border-red-300" : "bg-slate-50 dark:bg-slate-800/60 text-blue-600"
                 )}
               />
             </div>
 
-            <div className="md:col-span-2 flex items-center gap-1.5">
-              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0">
+            <div className="flex items-center gap-1 shrink-0">
+              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
                 วันที่รับเงิน <span className="text-rose-500">*</span>
               </label>
-              <div className="flex-1 min-w-0">
+              <div className="w-[116px] shrink-0">
                 <AS400DatePicker
                   disabled={isReadOnly}
                   value={header.receipt_date}
@@ -237,7 +250,7 @@ export function Arm210FormView(props: Arm210FormViewProps) {
               </select>
             </div>
 
-            <div className="md:col-span-6 flex items-center gap-1.5">
+            <div className="md:col-span-8 flex items-center gap-1.5">
               <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0">
                 ลูกหนี้ <span className="text-rose-500">*</span>
               </label>
@@ -284,19 +297,6 @@ export function Arm210FormView(props: Arm210FormViewProps) {
                   </button>
                 </>
               )}
-            </div>
-
-            <div className="md:col-span-2 flex items-center gap-1.5">
-              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0">ประเภท</label>
-              <select
-                disabled={isReadOnly}
-                value={header.receipt_category}
-                onChange={(e) => onHeaderChange({ receipt_category: e.target.value as "C" | "S" })}
-                className="flex-1 min-w-0 h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
-              >
-                <option value="C">รับชำระเชื่อ</option>
-                <option value="S">รับชำระสด</option>
-              </select>
             </div>
 
             <div className="md:col-span-2 flex items-center gap-1.5">
