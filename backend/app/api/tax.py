@@ -777,6 +777,40 @@ def get_arr420c_report(
     )
 
 
+@router.get("/apr120c", summary="รายงานตรวจสอบภาษีมูลค่าเพิ่มประจำวัน (APR120C — 1=ภาษีซื้อ, 2=ภาษีขาย)")
+def get_apr120c_report(
+    vat_side: str = Query("1", description="1=ตรวจสอบภาษีซื้อ (APR120), 2=ตรวจสอบภาษีขาย (APR421)"),
+    company_code: str = Query("99"),
+    branch_code: str = Query("ALL"),
+    dept_code: str = Query("ALL"),
+    start_date: Optional[str] = Query(None),
+    end_date: Optional[str] = Query(None),
+    vat_period: Optional[str] = Query(None),
+    vat_rate: str = Query("ALL"),
+    filing_mode: str = Query("ALL"),
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    from app.api.ap_tax_service import get_apr420_report, get_arr420_report
+    if vat_side == "2":
+        res = get_arr420_report(
+            db=db, company_code=company_code, branch_code=branch_code, dept_code=dept_code,
+            start_date=start_date, end_date=end_date, vat_period=vat_period,
+            vat_rate=vat_rate, filing_mode=filing_mode, search=search,
+        )
+        res["vat_side"] = "2"
+        res["side_label"] = "รายงานตรวจสอบภาษีขาย"
+        return res
+    res = get_apr420_report(
+        db=db, company_code=company_code, branch_code=branch_code, dept_code=dept_code,
+        start_date=start_date, end_date=end_date, vat_period=vat_period,
+        vat_rate=vat_rate, filing_mode=filing_mode, search=search,
+    )
+    res["vat_side"] = "1"
+    res["side_label"] = "รายงานตรวจสอบภาษีซื้อ"
+    return res
+
+
 # ─── 6. Undue Tax Report (APR300C - ภาษีซื้อที่ยังไม่ถึงกำหนด) ────────────────
 @router.get("/undue-tax", summary="รายงานภาษีซื้อที่ยังไม่ถึงกำหนด (APR300C)")
 def get_undue_tax(
