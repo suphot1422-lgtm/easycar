@@ -1258,6 +1258,7 @@ export default function Icm250BranchTransferOutPage() {
         open={printOpen}
         onOpenChange={setPrintOpen}
         data={printData}
+        glEntries={glEntries}
         onMarkedPrinted={() => {
           setPrintData((prev) => (prev ? { ...prev, is_printed: true } : prev))
           fetchDocuments(false)

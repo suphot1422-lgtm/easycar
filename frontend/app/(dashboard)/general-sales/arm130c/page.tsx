@@ -1930,6 +1930,7 @@ export default function Arm130SoDeliveryPage() {
         vatAmount={computedVat}
         netTotal={netTotal}
         isPrinted={isPrinted}
+        glEntries={glEntries}
         onMarkedPrinted={() => setIsPrinted(true)}
       />
     </div>

@@ -22,6 +22,8 @@ import {
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 import { formatCurrency, thaiBahtText, cn } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
+import { printElement } from "@/lib/print-utils"
+import { StandardGlPrintView } from "@/components/StandardGlPrintView"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || ""
 
@@ -447,6 +449,7 @@ export default function APM150Page() {
   const [vehicleLoading, setVehicleLoading] = useState(false)
 
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false)
+  const [printTab, setPrintTab] = useState<"doc" | "gl">("doc")
   const [printVoucherData, setPrintVoucherData] = useState<any | null>(null)
   const [printLoading, setPrintLoading] = useState(false)
 
@@ -4294,12 +4297,34 @@ export default function APM150Page() {
             <div className="flex items-center justify-between">
               <DialogTitle className="text-sm font-bold flex items-center gap-2">
                 <Printer className="w-4 h-4 text-purple-600" />
-                <span>ตัวอย่างเอกสาร / พิมพ์ซ้ำ (F8 Reprint Voucher)</span>
+                <span>ตัวอย่างเอกสาร / พิมพ์ซ้ำ</span>
               </DialogTitle>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={printTab === "doc" ? "default" : "outline"}
+                  onClick={() => setPrintTab("doc")}
+                  className="h-7 text-xs gap-1"
+                >
+                  <FileText className="w-3.5 h-3.5" /> ใบลดหนี้/เพิ่มหนี้
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={printTab === "gl" ? "default" : "outline"}
+                  onClick={() => setPrintTab("gl")}
+                  className="h-7 text-xs gap-1"
+                >
+                  <FileText className="w-3.5 h-3.5" /> รายการลงบัญชี
+                </Button>
                 <Button
                   size="sm"
-                  onClick={() => window.print()}
+                  onClick={() =>
+                    printTab === "gl"
+                      ? printElement("apm150-print-gl", `รายการลงบัญชี_${printVoucherData?.doc_no || ""}`)
+                      : printElement("apm150-print-doc", `ใบลดหนี้เพิ่มหนี้_${printVoucherData?.doc_no || ""}`)
+                  }
                   className="h-7 px-3 bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs gap-1.5"
                 >
                   <Printer className="w-3.5 h-3.5" />
@@ -4308,7 +4333,7 @@ export default function APM150Page() {
               </div>
             </div>
             <DialogDescription className="text-xs text-slate-500">
-              แบบฟอร์มใบลดหนี้ / ใบเพิ่มหนี้ตามมาตรฐาน AS/400 (APM150 / APM151)
+              แบบฟอร์มใบลดหนี้ / ใบเพิ่มหนี้
             </DialogDescription>
           </DialogHeader>
 
@@ -4317,8 +4342,24 @@ export default function APM150Page() {
               <RefreshCw className="w-5 h-5 animate-spin text-purple-600" />
               <span>กำลังเตรียมข้อมูลเอกสารสำหรับพิมพ์...</span>
             </div>
+          ) : printVoucherData && printTab === "gl" ? (
+            <StandardGlPrintView
+              id="apm150-print-gl"
+              voucherTitle={
+                printVoucherData.note_type === "C"
+                  ? "ใบสำคัญลดหนี้ และรายการลงบัญชีแยกประเภท"
+                  : "ใบสำคัญเพิ่มหนี้ และรายการลงบัญชีแยกประเภท"
+              }
+              docNo={String(printVoucherData.doc_no || "-")}
+              docDate={printVoucherData.process_date_formatted || "-"}
+              metaLines={[
+                { label: "ผู้จำหน่าย / เจ้าหนี้", value: `${printVoucherData.vendor_code || ""} — ${printVoucherData.vendor_name || ""}` },
+                { label: "เลขที่ใบกำกับภาษี", value: printVoucherData.tax_inv_no },
+              ]}
+              lines={printVoucherData.gl_entries || glLines}
+            />
           ) : printVoucherData ? (
-            <div className="p-4 space-y-4 font-sans text-slate-800 dark:text-slate-200 print:text-black">
+            <div id="apm150-print-doc" className="p-4 space-y-4 font-sans text-slate-800 dark:text-slate-200 print:text-black">
               {/* Voucher Header */}
               <div className="border-b pb-3 flex justify-between items-start">
                 <div>
@@ -4473,7 +4514,11 @@ export default function APM150Page() {
             </Button>
             <Button
               size="sm"
-              onClick={() => window.print()}
+              onClick={() =>
+                printTab === "gl"
+                  ? printElement("apm150-print-gl", `รายการลงบัญชี_${printVoucherData?.doc_no || ""}`)
+                  : printElement("apm150-print-doc", `ใบลดหนี้เพิ่มหนี้_${printVoucherData?.doc_no || ""}`)
+              }
               className="bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs gap-1.5"
             >
               <Printer className="w-3.5 h-3.5" />

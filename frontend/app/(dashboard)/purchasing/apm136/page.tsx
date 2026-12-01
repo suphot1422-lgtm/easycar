@@ -28,6 +28,8 @@ import {
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { printElement } from "@/lib/print-utils"
+import { StandardGlPrintView } from "@/components/StandardGlPrintView"
 import { Badge } from "@/components/ui/badge"
 import {
   Dialog,
@@ -283,6 +285,7 @@ export default function APM136Page() {
 
   // Modals
   const [isVoucherModalOpen, setIsVoucherModalOpen] = useState<boolean>(false)
+  const [voucherPrintTab, setVoucherPrintTab] = useState<"doc" | "gl">("doc")
   const [activeVoucher, setActiveVoucher] = useState<VoucherDetail | null>(null)
   const [isVendorModalOpen, setIsVendorModalOpen] = useState<boolean>(false)
   const [vendorSearch, setVendorSearch] = useState<string>("")
@@ -2656,12 +2659,34 @@ export default function APM136Page() {
             <div className="flex items-center justify-between">
               <DialogTitle className="text-sm font-bold flex items-center gap-2">
                 <Printer className="w-4 h-4 text-purple-600" />
-                <span>ตัวอย่างเอกสาร / พิมพ์ซ้ำ (F8 Reprint Voucher)</span>
+                <span>ตัวอย่างเอกสาร / พิมพ์ซ้ำ</span>
               </DialogTitle>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={voucherPrintTab === "doc" ? "default" : "outline"}
+                  onClick={() => setVoucherPrintTab("doc")}
+                  className="h-7 text-xs gap-1"
+                >
+                  <FileText className="w-3.5 h-3.5" /> ใบรับสินค้า
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={voucherPrintTab === "gl" ? "default" : "outline"}
+                  onClick={() => setVoucherPrintTab("gl")}
+                  className="h-7 text-xs gap-1"
+                >
+                  <FileText className="w-3.5 h-3.5" /> รายการลงบัญชี
+                </Button>
                 <Button
                   size="sm"
-                  onClick={() => window.print()}
+                  onClick={() =>
+                    voucherPrintTab === "gl"
+                      ? printElement("apm136-print-gl", `รายการลงบัญชี_${formatDocNo(activeVoucher?.receipt_no)}`)
+                      : printElement("apm136-print-doc", `ใบรับสินค้า_${formatDocNo(activeVoucher?.receipt_no)}`)
+                  }
                   className="h-7 px-3 bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs gap-1.5"
                 >
                   <Printer className="w-3.5 h-3.5" />
@@ -2670,12 +2695,24 @@ export default function APM136Page() {
               </div>
             </div>
             <DialogDescription className="text-xs text-slate-500">
-              แบบฟอร์มใบรับสินค้าค่าพ่นกันสนิม/ล้างรถ (APM136)
+              แบบฟอร์มใบรับสินค้าค่าพ่นกันสนิม / ล้างรถ
             </DialogDescription>
           </DialogHeader>
 
-          {activeVoucher && (
-            <div className="p-4 space-y-4 font-sans text-slate-800 dark:text-slate-200 print:text-black">
+          {activeVoucher && voucherPrintTab === "gl" ? (
+            <StandardGlPrintView
+              id="apm136-print-gl"
+              voucherTitle="ใบสำคัญรับสินค้าบริการ และรายการลงบัญชีแยกประเภท"
+              docNo={formatDocNo(activeVoucher.receipt_no)}
+              docDate={activeVoucher.receipt_date_formatted || "-"}
+              metaLines={[
+                { label: "ผู้จำหน่าย / เจ้าหนี้", value: `${activeVoucher.vendor_code} — ${activeVoucher.vendor_name}` },
+                { label: "เลขที่ใบกำกับภาษี", value: activeVoucher.invoice_no },
+              ]}
+              lines={(activeVoucher as { gl_entries?: typeof glLines }).gl_entries || glLines}
+            />
+          ) : activeVoucher && (
+            <div id="apm136-print-doc" className="p-4 space-y-4 font-sans text-slate-800 dark:text-slate-200 print:text-black">
               {/* Voucher Header */}
               <div className="border-b pb-3 flex justify-between items-start">
                 <div>
@@ -2815,7 +2852,11 @@ export default function APM136Page() {
             </Button>
             <Button
               size="sm"
-              onClick={() => window.print()}
+              onClick={() =>
+                voucherPrintTab === "gl"
+                  ? printElement("apm136-print-gl", `รายการลงบัญชี_${formatDocNo(activeVoucher?.receipt_no)}`)
+                  : printElement("apm136-print-doc", `ใบรับสินค้า_${formatDocNo(activeVoucher?.receipt_no)}`)
+              }
               className="h-8 px-4 bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs gap-1.5"
             >
               <Printer className="w-3.5 h-3.5" />

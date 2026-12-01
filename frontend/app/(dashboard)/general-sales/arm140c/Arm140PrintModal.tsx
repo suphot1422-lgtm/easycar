@@ -1,11 +1,12 @@
 "use client"
 
-import React, { useMemo } from "react"
-import { Printer } from "lucide-react"
+import React, { useMemo, useState } from "react"
+import { FileText, Printer } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { formatCurrency, formatDocNo, thaiBahtText } from "@/lib/utils"
 import { printElement } from "@/lib/print-utils"
+import { StandardGlLine, StandardGlPrintView } from "@/components/StandardGlPrintView"
 import { Arm140LineItem, Arm140VehicleInfo, deliveryMethodThai } from "./types"
 
 interface Arm140PrintModalProps {
@@ -45,10 +46,12 @@ interface Arm140PrintModalProps {
   netTotal: number
   isPrinted: boolean
   vehicleInfo?: Arm140VehicleInfo | null
+  glEntries?: StandardGlLine[]
   onMarkedPrinted: () => void
 }
 
 export function Arm140PrintModal(p: Arm140PrintModalProps) {
+  const [printTab, setPrintTab] = useState<"doc" | "gl">("doc")
   const isTaxInvoice = p.vatStatus !== "N" && p.vatType === "1"
   const docHeading =
     p.docType === "111"
@@ -125,6 +128,10 @@ export function Arm140PrintModal(p: Arm140PrintModalProps) {
     p.docNo && p.docNo !== "ออกเลขเมื่อบันทึก" ? `${p.docType || "112"}-N-${formatDocNo(p.docNo)}` : p.docNo
 
   const handlePrint = async () => {
+    if (printTab === "gl") {
+      printElement("arm140-print-gl", `รายการลงบัญชี เลขที่ ${printedDocNo}`)
+      return
+    }
     if (p.docNo && p.docNo !== "ออกเลขเมื่อบันทึก") {
       try {
         const qs = new URLSearchParams({
@@ -157,10 +164,49 @@ export function Arm140PrintModal(p: Arm140PrintModalProps) {
                 </span>
               )}
             </DialogTitle>
+            <div className="flex items-center gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                variant={printTab === "doc" ? "default" : "outline"}
+                onClick={() => setPrintTab("doc")}
+                className="h-7 px-2.5 text-xs gap-1"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                ใบส่งสินค้า/ใบกำกับ
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={printTab === "gl" ? "default" : "outline"}
+                onClick={() => setPrintTab("gl")}
+                className="h-7 px-2.5 text-xs gap-1"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                รายการลงบัญชี
+              </Button>
+            </div>
           </div>
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto p-4">
+          {printTab === "gl" ? (
+            <StandardGlPrintView
+              id="arm140-print-gl"
+              companyName={p.companyName || "บ.ระยองอีซูซุเซลส์ จก."}
+              branchName={p.branchName || issuerBranchCodeLabel}
+              voucherTitle="ใบสำคัญขาย และรายการลงบัญชีแยกประเภท"
+              docNo={printedDocNo}
+              docDate={p.invoiceDate}
+              metaLines={[
+                { label: "ผู้ซื้อ / ลูกหนี้", value: `${p.buyerCode} — ${p.buyerName}` },
+                { label: "แผนก", value: `${p.departmentCode} ${p.departmentName}`.trim() },
+                { label: "เลขตัวถัง", value: p.chassisNo },
+                { label: "หมายเหตุ", value: [p.remark1, p.remark2].filter(Boolean).join(" ") },
+              ]}
+              lines={p.glEntries || []}
+            />
+          ) : (
           <div
             id="arm140-print-area"
             className="mx-auto max-w-[790px] bg-white text-black p-6 shadow-sm border border-slate-300 text-xs space-y-4"
@@ -287,6 +333,7 @@ export function Arm140PrintModal(p: Arm140PrintModalProps) {
               </div>
             </div>
           </div>
+          )}
         </div>
 
         <div className="px-4 py-2.5 border-t bg-white dark:bg-slate-950 flex items-center justify-end gap-2 shrink-0">

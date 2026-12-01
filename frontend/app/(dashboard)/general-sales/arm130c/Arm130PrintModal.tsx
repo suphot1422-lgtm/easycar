@@ -1,11 +1,12 @@
 "use client"
 
-import React from "react"
-import { Printer } from "lucide-react"
+import React, { useState } from "react"
+import { FileText, Printer } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { formatCurrency, formatDocNo, thaiBahtText } from "@/lib/utils"
 import { printElement } from "@/lib/print-utils"
+import { StandardGlLine, StandardGlPrintView } from "@/components/StandardGlPrintView"
 import { DeliveryLineItem, deliveryMethodThai } from "./types"
 
 interface Arm130PrintModalProps {
@@ -49,6 +50,7 @@ interface Arm130PrintModalProps {
   vatAmount: number
   netTotal: number
   isPrinted: boolean
+  glEntries?: StandardGlLine[]
   onMarkedPrinted: () => void
 }
 
@@ -93,8 +95,10 @@ export function Arm130PrintModal({
   vatAmount,
   netTotal,
   isPrinted,
+  glEntries = [],
   onMarkedPrinted,
 }: Arm130PrintModalProps) {
+  const [printTab, setPrintTab] = useState<"doc" | "gl">("doc")
   const isTaxInvoice = vatStatus !== "N" && vatType === "1"
   const docHeading = isTaxInvoice
     ? "ต้นฉบับใบกำกับภาษี / ใบส่งสินค้า"
@@ -111,6 +115,10 @@ export function Arm130PrintModal({
   const totalGrossWeight = items.reduce((acc, it) => acc + (Number(it.gross_weight) || 0), 0)
 
   const handlePrint = async () => {
+    if (printTab === "gl") {
+      printElement("arm130-print-gl", `รายการลงบัญชี เลขที่ 112-N-${formatDocNo(docNo)}`)
+      return
+    }
     if (docNo && docNo !== "ออกเลขเมื่อบันทึก") {
       try {
         const qs = new URLSearchParams({ company_code: companyCode, branch_code: branchCode })
@@ -193,6 +201,26 @@ export function Arm130PrintModal({
               <Button
                 type="button"
                 size="sm"
+                variant={printTab === "doc" ? "default" : "outline"}
+                onClick={() => setPrintTab("doc")}
+                className="h-7 px-2.5 text-xs gap-1"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                ใบส่งสินค้า/ใบกำกับ
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={printTab === "gl" ? "default" : "outline"}
+                onClick={() => setPrintTab("gl")}
+                className="h-7 px-2.5 text-xs gap-1"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                รายการลงบัญชี
+              </Button>
+              <Button
+                type="button"
+                size="sm"
                 onClick={handlePrint}
                 className="h-7 px-3 text-xs bg-blue-600 hover:bg-blue-700 text-white gap-1.5 font-semibold"
               >
@@ -213,6 +241,22 @@ export function Arm130PrintModal({
         </DialogHeader>
 
         <div className="flex-1 overflow-auto p-4">
+          {printTab === "gl" ? (
+            <StandardGlPrintView
+              id="arm130-print-gl"
+              companyName={companyName || "บ.ระยองอีซูซุเซลส์ จก."}
+              branchName={branchName || "สำนักงานใหญ่"}
+              voucherTitle="ใบสำคัญขาย และรายการลงบัญชีแยกประเภท"
+              docNo={docNo && docNo !== "ออกเลขเมื่อบันทึก" ? `112-N-${formatDocNo(docNo)}` : docNo}
+              docDate={invoiceDate}
+              metaLines={[
+                { label: "ลูกหนี้", value: `${customerCode} — ${customerName}` },
+                { label: "แผนก", value: `${departmentCode} ${departmentName}`.trim() },
+                { label: "หมายเหตุ", value: [remark1, remark2].filter(Boolean).join(" ") },
+              ]}
+              lines={glEntries}
+            />
+          ) : (
           <div
             id="arm130-print-area"
             className="bg-white text-slate-900 mx-auto max-w-[210mm] p-6 shadow-sm border border-slate-300 text-xs leading-relaxed"
@@ -420,6 +464,7 @@ export function Arm130PrintModal({
               </div>
             </div>
           </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>

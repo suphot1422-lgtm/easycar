@@ -1,9 +1,11 @@
 "use client"
 
-import React from "react"
-import { Printer, X } from "lucide-react"
+import React, { useState } from "react"
+import { FileText, Printer, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { printElement } from "@/lib/print-utils"
+import { StandardGlPrintView } from "@/components/StandardGlPrintView"
 import {
   App210ChequeItem,
   App210FormState,
@@ -42,9 +44,11 @@ export function App210PrintModal({
   dateTo,
   onClose,
 }: PrintModalProps) {
+  const [printTab, setPrintTab] = useState<"doc" | "gl">("doc")
   const totalDr = glEntries.reduce((s, g) => s + Number(g.debit_amount || 0), 0)
   const totalCr = glEntries.reduce((s, g) => s + Number(g.credit_amount || 0), 0)
   const reportSum = reportItems.reduce((s, r) => s + Number(r.amount || 0), 0)
+  const showGlTab = mode === "voucher" && glEntries.length > 0
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
@@ -56,10 +60,38 @@ export function App210PrintModal({
               : "ตัวอย่างก่อนพิมพ์ — รายงานตรวจสอบการจ่ายชำระและตัดเช็คขึ้นเงิน"}
           </DialogTitle>
           <div className="flex items-center gap-2">
+            {showGlTab && (
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={printTab === "doc" ? "default" : "outline"}
+                  onClick={() => setPrintTab("doc")}
+                  className="h-7 text-xs gap-1"
+                >
+                  <FileText className="w-3.5 h-3.5" /> ใบสำคัญตัดเช็ค
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={printTab === "gl" ? "default" : "outline"}
+                  onClick={() => setPrintTab("gl")}
+                  className="h-7 text-xs gap-1"
+                >
+                  <FileText className="w-3.5 h-3.5" /> รายการลงบัญชี
+                </Button>
+              </>
+            )}
             <Button
               type="button"
               size="sm"
-              onClick={() => window.print()}
+              onClick={() => {
+                if (showGlTab && printTab === "gl") {
+                  printElement("app210-print-gl", `รายการลงบัญชี_${form.cheque_no || ""}`)
+                } else {
+                  printElement("app210-print-doc", "ใบสำคัญตัดเช็คขึ้นเงิน")
+                }
+              }}
               className="h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white gap-1"
             >
               <Printer className="w-3.5 h-3.5" /> สั่งพิมพ์เอกสาร
@@ -71,6 +103,22 @@ export function App210PrintModal({
         </div>
 
         <div className="flex-1 overflow-auto p-6 bg-white text-slate-900 text-xs space-y-4">
+          {showGlTab && printTab === "gl" ? (
+            <StandardGlPrintView
+              id="app210-print-gl"
+              companyName={companyLabel || "บ.ระยองอีซูซุเซลส์ จก."}
+              branchName={branchLabel || "สำนักงานใหญ่"}
+              voucherTitle="ใบสำคัญตัดเช็คขึ้นเงิน และรายการลงบัญชีแยกประเภท"
+              docNo={form.gl_voucher_no ? formatDocNo6(form.gl_voucher_no) : formatDocNo6(form.next_gl_voucher_no)}
+              docDate={form.clear_date}
+              metaLines={[
+                { label: "เลขที่เช็ค", value: `${form.cheque_no} (ลงวันที่ ${form.cheque_date})` },
+                { label: "ผู้รับเงิน", value: `${form.vendor_code || ""} ${form.vendor_name || ""}`.trim() },
+              ]}
+              lines={glEntries}
+            />
+          ) : (
+          <div id="app210-print-doc" className="space-y-4">
           {/* หัวกระดาษมาตรฐาน */}
           <div className="border-b-2 border-slate-800 pb-3 flex items-start justify-between">
             <div>
@@ -262,6 +310,8 @@ export function App210PrintModal({
               </div>
             ))}
           </div>
+          </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import {
   Search, RefreshCw, ArrowLeft,
   ChevronLeft, ChevronRight, Check, XCircle,
-  Printer, AlertTriangle, AlertCircle, Eye, Plus,
+  Printer, AlertTriangle, AlertCircle, Eye, Plus, FileText,
   Truck, PackageCheck, Building2, Layers, Trash2, Edit3
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -20,6 +20,7 @@ import {
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 import { cn, formatCurrency, thaiBahtText } from "@/lib/utils"
 import { printElement } from "@/lib/print-utils"
+import { StandardGlPrintView } from "@/components/StandardGlPrintView"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://opensoft.aimar.cloud"
 
@@ -299,6 +300,7 @@ export default function APM130Page() {
 
   // ── Modal State: Reprint Receipt & Cancel Confirmation ──
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false)
+  const [printTab, setPrintTab] = useState<"doc" | "gl">("doc")
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false)
   const [isPOSelectModalOpen, setIsPOSelectModalOpen] = useState(false)
   const [poModalSearch, setPoModalSearch] = useState("")
@@ -2960,13 +2962,49 @@ export default function APM130Page() {
       <Dialog open={isPrintModalOpen} onOpenChange={setIsPrintModalOpen}>
         <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col p-0" showClose={false}>
           <DialogHeader className="p-4 border-b">
-            <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Printer className="h-5 w-5 text-blue-600" />
-              <span>ตัวอย่างก่อนพิมพ์ — ใบรับสินค้าผ่านใบสั่งซื้อ (APM130P)</span>
-            </DialogTitle>
+            <div className="flex items-center justify-between gap-2">
+              <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Printer className="h-5 w-5 text-blue-600" />
+                <span>ตัวอย่างก่อนพิมพ์ — ใบรับสินค้าผ่านใบสั่งซื้อ</span>
+              </DialogTitle>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={printTab === "doc" ? "default" : "outline"}
+                  onClick={() => setPrintTab("doc")}
+                  className="h-7 text-xs gap-1"
+                >
+                  <FileText className="h-3.5 w-3.5" /> ใบรับสินค้า
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={printTab === "gl" ? "default" : "outline"}
+                  onClick={() => setPrintTab("gl")}
+                  className="h-7 text-xs gap-1"
+                >
+                  <FileText className="h-3.5 w-3.5" /> รายการลงบัญชี
+                </Button>
+              </div>
+            </div>
           </DialogHeader>
 
           <div className="p-6 overflow-y-auto flex-1 bg-slate-100 dark:bg-slate-950">
+            {printTab === "gl" ? (
+              <StandardGlPrintView
+                id="apm130-print-gl"
+                companyName={companies.find(c => c.code === formCompany)?.name || "บ.ระยองอีซูซุเซลส์ จก."}
+                voucherTitle="ใบสำคัญรับสินค้าผ่านใบสั่งซื้อ และรายการลงบัญชีแยกประเภท"
+                docNo={formatDocNo(formReceiptNo || selectedReceiptItem?.receipt_no)}
+                docDate={formReceiptDate || selectedReceiptItem?.receipt_date_formatted || "-"}
+                metaLines={[
+                  { label: "ผู้จำหน่าย", value: `${formVendorCode || selectedReceiptItem?.vendor_code || ""} — ${formVendorName || selectedReceiptItem?.vendor_name || ""}` },
+                  { label: "เลขที่ใบส่งของ/ใบกำกับภาษี", value: formDeliveryNoteNo || selectedReceiptItem?.invoice_no },
+                ]}
+                lines={glLines}
+              />
+            ) : (
             <div id="printable-area" className="bg-white text-slate-900 p-6 border border-slate-300 rounded shadow-sm space-y-4 text-xs">
               {/* Company Header */}
               <div className="text-center border-b border-slate-300 pb-3 space-y-1">
@@ -3067,21 +3105,28 @@ export default function APM130Page() {
                 </div>
               </div>
             </div>
+            )}
           </div>
 
           <DialogFooter className="p-3 border-t bg-slate-50 dark:bg-slate-800/50 flex justify-between items-center">
-            <span className="text-xs text-slate-500">พิมพ์เฉพาะกรอบเอกสาร A4 (APM130P)</span>
+            <span className="text-xs text-slate-500">
+              {printTab === "gl" ? "รายการลงบัญชีแยกประเภท" : "ใบรับสินค้าผ่านใบสั่งซื้อ"}
+            </span>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={() => setIsPrintModalOpen(false)}>
                 ปิดหน้าต่าง
               </Button>
               <Button
                 size="sm"
-                onClick={() => printElement("printable-area", `ใบรับสินค้า #${formatDocNo(formReceiptNo)}`)}
+                onClick={() =>
+                  printTab === "gl"
+                    ? printElement("apm130-print-gl", `รายการลงบัญชี #${formatDocNo(formReceiptNo || selectedReceiptItem?.receipt_no)}`)
+                    : printElement("printable-area", `ใบรับสินค้า #${formatDocNo(formReceiptNo || selectedReceiptItem?.receipt_no)}`)
+                }
                 className="bg-blue-600 hover:bg-blue-700 text-white gap-1.5 text-xs"
               >
                 <Printer className="h-3.5 w-3.5" />
-                สั่งพิมพ์เอกสาร (Print)
+                สั่งพิมพ์เอกสาร
               </Button>
             </div>
           </DialogFooter>

@@ -1,13 +1,14 @@
 "use client"
 
-import React from "react"
-import { Printer, X } from "lucide-react"
+import React, { useState } from "react"
+import { FileText, Printer, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog"
 import { formatCurrency, thaiBahtText } from "@/lib/utils"
 import { printElement } from "@/lib/print-utils"
+import { StandardGlPrintView } from "@/components/StandardGlPrintView"
 import { Arm220PrintPayload, formatDocNo6 } from "./types"
 
 interface Arm220PrintModalProps {
@@ -21,10 +22,15 @@ export function Arm220PrintModal({
   onOpenChange,
   data,
 }: Arm220PrintModalProps) {
+  const [printTab, setPrintTab] = useState<"deposit" | "gl">("deposit")
   if (!data) return null
 
   const handlePrint = () => {
-    printElement("arm220-printable-area", data.title || "ใบนำฝากเช็คเข้าบัญชี")
+    if (printTab === "gl") {
+      printElement("arm220-print-gl", `รายการลงบัญชี_${data.voucher_nos || data.clear_date || ""}`)
+    } else {
+      printElement("arm220-printable-area", data.title || "ใบนำฝากเช็คเข้าบัญชี")
+    }
   }
 
   return (
@@ -36,6 +42,24 @@ export function Arm220PrintModal({
             ตัวอย่างก่อนพิมพ์ใบนำฝากเช็คเข้าบัญชี
           </DialogTitle>
           <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant={printTab === "deposit" ? "default" : "outline"}
+              onClick={() => setPrintTab("deposit")}
+              className="h-7 text-xs gap-1"
+            >
+              <FileText className="w-3.5 h-3.5" /> ใบนำฝากเช็ค
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={printTab === "gl" ? "default" : "outline"}
+              onClick={() => setPrintTab("gl")}
+              className="h-7 text-xs gap-1"
+            >
+              <FileText className="w-3.5 h-3.5" /> รายการลงบัญชี
+            </Button>
             <Button
               type="button"
               size="sm"
@@ -57,6 +81,20 @@ export function Arm220PrintModal({
         </DialogHeader>
 
         <div className="flex-1 overflow-auto p-4 sm:p-6">
+          {printTab === "gl" ? (
+            <StandardGlPrintView
+              id="arm220-print-gl"
+              companyName={data.company_name || "บ.ระยองอีซูซุเซลส์ จก."}
+              branchName={data.branch_name || "สำนักงานใหญ่"}
+              voucherTitle="ใบสำคัญนำฝากเช็ค และรายการลงบัญชีแยกประเภท"
+              docNo={data.voucher_nos || "-"}
+              docDate={data.clear_date || "-"}
+              metaLines={[
+                { label: "จำนวนเช็คที่นำฝาก", value: `${data.cheques.length} ฉบับ` },
+              ]}
+              lines={data.gl_lines || []}
+            />
+          ) : (
           <div
             id="arm220-printable-area"
             className="mx-auto max-w-[794px] bg-white text-black p-6 shadow-sm border border-slate-300 text-[11px] leading-snug space-y-4"
@@ -185,6 +223,7 @@ export function Arm220PrintModal({
               </div>
             </div>
           </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>

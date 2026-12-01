@@ -20,6 +20,7 @@ import {
 import { AS400DatePicker, parseAS400Date } from "@/components/ui/as400-date-picker"
 import { cn, formatCurrency, thaiBahtText } from "@/lib/utils"
 import { printElement } from "@/lib/print-utils"
+import { StandardGlPrintView } from "@/components/StandardGlPrintView"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://opensoft.aimar.cloud"
 
@@ -340,6 +341,7 @@ export default function APM140Page() {
 
   // Modals
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false)
+  const [printTab, setPrintTab] = useState<"doc" | "gl">("doc")
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [feedbackMsg, setFeedbackMsg] = useState<{ type: "success" | "error"; text: string } | null>(null)
@@ -2790,12 +2792,47 @@ export default function APM140Page() {
       <Dialog open={isPrintModalOpen} onOpenChange={setIsPrintModalOpen}>
         <DialogContent showClose={false} className="max-w-4xl max-h-[90vh] overflow-y-auto bg-white text-slate-900">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold flex items-center gap-2">
-              <Printer className="h-4 w-4 text-blue-600" />
-              พิมพ์ใบรับสินค้าทั่วไปไม่อ้างอิงใบสั่งซื้อ — Receipt Voucher (APM140)
-            </DialogTitle>
+            <div className="flex items-center justify-between gap-2">
+              <DialogTitle className="text-base font-bold flex items-center gap-2">
+                <Printer className="h-4 w-4 text-blue-600" />
+                ตัวอย่างก่อนพิมพ์ — ใบรับสินค้าทั่วไปไม่อ้างอิงใบสั่งซื้อ
+              </DialogTitle>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={printTab === "doc" ? "default" : "outline"}
+                  onClick={() => setPrintTab("doc")}
+                  className="h-7 text-xs gap-1"
+                >
+                  <FileText className="h-3.5 w-3.5" /> ใบรับสินค้า
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={printTab === "gl" ? "default" : "outline"}
+                  onClick={() => setPrintTab("gl")}
+                  className="h-7 text-xs gap-1"
+                >
+                  <FileText className="h-3.5 w-3.5" /> รายการลงบัญชี
+                </Button>
+              </div>
+            </div>
           </DialogHeader>
 
+          {printTab === "gl" ? (
+            <StandardGlPrintView
+              id="apm140-print-gl"
+              voucherTitle="ใบสำคัญรับสินค้าทั่วไป และรายการลงบัญชีแยกประเภท"
+              docNo={formatDocNo(formReceiptNo || selectedReceiptItem?.receipt_no)}
+              docDate={formReceiptDate || selectedReceiptItem?.receipt_date_formatted || "-"}
+              metaLines={[
+                { label: "ผู้จำหน่าย", value: `${formVendorCode || selectedReceiptItem?.vendor_code || ""} — ${formVendorName || selectedReceiptItem?.vendor_name || ""}` },
+                { label: "เลขที่ใบกำกับภาษี", value: formTaxInvoiceNo || selectedReceiptItem?.tax_invoice_no },
+              ]}
+              lines={glLines}
+            />
+          ) : (
           <div
             id="printable-area"
             className="p-6 bg-white text-slate-900 border rounded-lg shadow-sm text-xs font-sans space-y-4"
@@ -2894,6 +2931,7 @@ export default function APM140Page() {
               </div>
             </div>
           </div>
+          )}
 
           <DialogFooter className="p-3 border-t bg-slate-50 flex justify-between items-center">
             <span className="text-xs text-slate-500">ตรวจสอบความถูกต้องก่อนสั่งพิมพ์</span>
@@ -2904,15 +2942,20 @@ export default function APM140Page() {
               <Button
                 size="sm"
                 onClick={() =>
-                  printElement(
-                    "printable-area",
-                    `ใบรับสินค้าทั่วไป #${formatDocNo(formReceiptNo || selectedReceiptItem?.receipt_no)}`
-                  )
+                  printTab === "gl"
+                    ? printElement(
+                        "apm140-print-gl",
+                        `รายการลงบัญชี #${formatDocNo(formReceiptNo || selectedReceiptItem?.receipt_no)}`
+                      )
+                    : printElement(
+                        "printable-area",
+                        `ใบรับสินค้าทั่วไป #${formatDocNo(formReceiptNo || selectedReceiptItem?.receipt_no)}`
+                      )
                 }
                 className="bg-blue-600 hover:bg-blue-700 text-white gap-1.5 text-xs"
               >
                 <Printer className="h-3.5 w-3.5" />
-                สั่งพิมพ์ (Print)
+                สั่งพิมพ์เอกสาร
               </Button>
             </div>
           </DialogFooter>

@@ -1,11 +1,12 @@
 "use client"
 
-import React, { useMemo } from "react"
-import { Printer } from "lucide-react"
+import React, { useMemo, useState } from "react"
+import { FileText, Printer } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { formatCurrency, formatDocNo } from "@/lib/utils"
 import { printElement } from "@/lib/print-utils"
+import { StandardGlLine, StandardGlPrintView } from "@/components/StandardGlPrintView"
 import { Icm220LineItem } from "./types"
 
 const THAI_MONTHS = [
@@ -58,11 +59,13 @@ interface Icm220PrintModalProps {
   remarks2: string
   description: string
   items: Icm220LineItem[]
+  glEntries?: StandardGlLine[]
   isPrinted: boolean
   onMarkedPrinted: () => void
 }
 
 export function Icm220PrintModal(p: Icm220PrintModalProps) {
+  const [printTab, setPrintTab] = useState<"doc" | "gl">("doc")
   const printedDocNo = formatDocNo(p.docNo)
   const activeRows = useMemo(
     () => p.items.filter((x) => x.frame_no.trim().length > 0),
@@ -85,6 +88,10 @@ export function Icm220PrintModal(p: Icm220PrintModalProps) {
   }, [p.open])
 
   const handlePrint = async () => {
+    if (printTab === "gl") {
+      printElement("icm220-print-gl", `รายการลงบัญชี เลขที่ ${printedDocNo}`)
+      return
+    }
     const numDoc = Number(p.docNo)
     if (numDoc > 0) {
       try {
@@ -131,6 +138,26 @@ export function Icm220PrintModal(p: Icm220PrintModalProps) {
               <Button
                 type="button"
                 size="sm"
+                variant={printTab === "doc" ? "default" : "outline"}
+                onClick={() => setPrintTab("doc")}
+                className="h-7 px-2.5 text-xs gap-1"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                ใบโอนรถออกอู่
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={printTab === "gl" ? "default" : "outline"}
+                onClick={() => setPrintTab("gl")}
+                className="h-7 px-2.5 text-xs gap-1"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                รายการลงบัญชี
+              </Button>
+              <Button
+                type="button"
+                size="sm"
                 onClick={handlePrint}
                 className="h-7 px-3 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold gap-1.5"
               >
@@ -151,6 +178,22 @@ export function Icm220PrintModal(p: Icm220PrintModalProps) {
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto p-4">
+          {printTab === "gl" ? (
+            <StandardGlPrintView
+              id="icm220-print-gl"
+              companyName={p.companyName || "บ.ระยองอีซูซุเซลส์ จก."}
+              branchName={p.branchName || "สำนักงานใหญ่"}
+              voucherTitle="ใบสำคัญโอนรถออกจากอู่ต่อเติม และรายการลงบัญชีแยกประเภท"
+              docNo={printedDocNo}
+              docDate={p.docDate}
+              metaLines={[
+                { label: "คลังต้นทาง → ปลายทาง", value: `${fromDisplay} → ${destDisplay}` },
+                { label: "เอกสารอ้างอิง", value: p.refDoc },
+                { label: "คำอธิบาย", value: p.description || p.remarks1 },
+              ]}
+              lines={p.glEntries || []}
+            />
+          ) : (
           <div
             id="printable-area"
             className="mx-auto max-w-[790px] bg-white text-black p-6 shadow-sm border border-slate-300 text-xs space-y-4"
@@ -255,6 +298,7 @@ export function Icm220PrintModal(p: Icm220PrintModalProps) {
               </div>
             </div>
           </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>

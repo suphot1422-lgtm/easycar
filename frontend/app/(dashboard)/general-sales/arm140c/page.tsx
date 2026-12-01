@@ -1963,6 +1963,7 @@ export default function Arm140DirectDeliveryPage() {
         netTotal={netTotal}
         isPrinted={isPrinted}
         vehicleInfo={vehicleInfo}
+        glEntries={glEntries}
         onMarkedPrinted={() => setIsPrinted(true)}
       />
     </div>

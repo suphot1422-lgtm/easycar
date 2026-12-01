@@ -1,8 +1,10 @@
 "use client"
 
-import React from "react"
-import { Printer, X } from "lucide-react"
+import React, { useState } from "react"
+import { FileText, Printer, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { printElement } from "@/lib/print-utils"
+import { StandardGlPrintView } from "@/components/StandardGlPrintView"
 import { Apm210DetailResponse, formatDocNo6, formatMoney, paymentTypeLabel, thaiBahtText } from "./types"
 
 interface PrintModalProps {
@@ -12,6 +14,7 @@ interface PrintModalProps {
 }
 
 export function Apm210PrintModal({ open, detail, onClose }: PrintModalProps) {
+  const [printTab, setPrintTab] = useState<"voucher" | "gl">("voucher")
   if (!open || !detail) return null
   const h = detail.header
   const totalDr = detail.gl_entries.reduce((s, g) => s + Number(g.debit_amount || 0), 0)
@@ -64,7 +67,30 @@ export function Apm210PrintModal({ open, detail, onClose }: PrintModalProps) {
             <Button
               type="button"
               size="sm"
-              onClick={() => window.print()}
+              variant={printTab === "voucher" ? "default" : "outline"}
+              onClick={() => setPrintTab("voucher")}
+              className="h-7 text-xs gap-1"
+            >
+              <FileText className="w-3.5 h-3.5" /> ใบสำคัญจ่าย
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={printTab === "gl" ? "default" : "outline"}
+              onClick={() => setPrintTab("gl")}
+              className="h-7 text-xs gap-1"
+            >
+              <FileText className="w-3.5 h-3.5" /> รายการลงบัญชี
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() =>
+                printElement(
+                  printTab === "gl" ? "apm210-print-gl" : "apm210-print-voucher",
+                  printTab === "gl" ? `รายการลงบัญชี_${formatDocNo6(h.payment_no)}` : `ใบสำคัญจ่ายเงินสด_${formatDocNo6(h.payment_no)}`
+                )
+              }
               className="h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white gap-1.5"
             >
               <Printer className="w-3.5 h-3.5" /> สั่งพิมพ์เอกสาร
@@ -75,7 +101,24 @@ export function Apm210PrintModal({ open, detail, onClose }: PrintModalProps) {
           </div>
         </div>
 
-        <div className="p-8 text-xs space-y-4">
+        {printTab === "gl" ? (
+          <div className="p-5 bg-slate-100">
+            <StandardGlPrintView
+              id="apm210-print-gl"
+              companyName={h.company_name || "บ.ระยองอีซูซุเซลส์ จก."}
+              voucherTitle="ใบสำคัญจ่ายเงินสด และรายการลงบัญชีแยกประเภท"
+              docNo={formatDocNo6(h.payment_no)}
+              docDate={h.payment_date}
+              metaLines={[
+                { label: "ผู้จำหน่าย/ผู้รับเงิน", value: `${h.vendor_code} — ${h.payee_name}` },
+                { label: "วิธีชำระเงิน", value: paymentTypeLabel(h.payment_type) },
+                { label: "คำอธิบาย", value: h.narrative },
+              ]}
+              lines={detail.gl_entries || []}
+            />
+          </div>
+        ) : (
+        <div id="apm210-print-voucher" className="p-8 text-xs space-y-4">
           {/* หัวบริษัทและชื่อเอกสาร */}
           <div className="text-center space-y-0.5">
             <div className="font-bold text-base">
@@ -269,6 +312,7 @@ export function Apm210PrintModal({ open, detail, onClose }: PrintModalProps) {
             </div>
           </div>
         </div>
+        )}
       </div>
     </div>
   )

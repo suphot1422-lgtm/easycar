@@ -9,6 +9,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { formatCurrency, thaiBahtText, cn } from "@/lib/utils"
+import { StandardGlPrintView } from "@/components/StandardGlPrintView"
 
 export interface VoucherPrintData {
   voucher_title: string // e.g. "ใบขออนุมัติการจ่ายเงิน (Approval Voucher)"
@@ -340,12 +341,14 @@ export function VoucherPrintDialog({
   const printRef = useRef<HTMLDivElement>(null)
   const [activeSheetIndex, setActiveSheetIndex] = useState(0)
   const [viewMode, setViewMode] = useState<"single" | "all">("single")
+  const [printTab, setPrintTab] = useState<"voucher" | "gl">("voucher")
 
   const voucherList: VoucherPrintData[] = React.useMemo(() => {
     if (!data) return []
     return Array.isArray(data) ? data : [data]
   }, [data])
 
+  const hasAnyGl = voucherList.some((v) => (v.gl_entries || []).length > 0)
   const isMulti = voucherList.length > 1
   const titleText = isMulti
     ? `ตัวอย่างการพิมพ์แบบฟอร์มเอกสาร — ใบขออนุมัติการจ่ายเงิน (${voucherList.length} รายการ)`
@@ -357,6 +360,7 @@ export function VoucherPrintDialog({
   useEffect(() => {
     if (open) {
       setActiveSheetIndex(0)
+      setPrintTab("voucher")
       setViewMode(voucherList.length > 3 ? "single" : "all")
     }
   }, [open, voucherList.length])
@@ -540,6 +544,28 @@ export function VoucherPrintDialog({
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+            {hasAnyGl && (
+              <div className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={printTab === "voucher" ? "default" : "outline"}
+                  onClick={() => setPrintTab("voucher")}
+                  className="h-7 text-xs gap-1"
+                >
+                  <FileText className="w-3.5 h-3.5" /> ใบสำคัญ
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={printTab === "gl" ? "default" : "outline"}
+                  onClick={() => setPrintTab("gl")}
+                  className="h-7 text-xs gap-1"
+                >
+                  <FileText className="w-3.5 h-3.5" /> รายการลงบัญชี
+                </Button>
+              </div>
+            )}
             {isMulti && (
               <div className="flex items-center bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md p-0.5 shadow-sm text-xs">
                 <Button
@@ -638,12 +664,39 @@ export function VoucherPrintDialog({
                         </span>
                       </div>
                     )}
-                    <SingleVoucherSheet
-                      data={vData}
-                      isMulti={isMulti}
-                      index={idx + 1}
-                      total={voucherList.length}
-                    />
+                    {printTab === "gl" ? (
+                      <StandardGlPrintView
+                        id={`voucher-print-gl-${idx}`}
+                        voucherTitle={`${vData.voucher_title} และรายการลงบัญชีแยกประเภท`}
+                        docNo={String(vData.doc_no)}
+                        docDate={vData.doc_date}
+                        metaLines={[
+                          {
+                            label: "ผู้รับเงิน / เจ้าหนี้",
+                            value: `${vData.payee_code ? `${vData.payee_code} — ` : ""}${vData.payee_name}`,
+                          },
+                          {
+                            label: "วิธีชำระเงิน",
+                            value: [
+                              vData.payment_method,
+                              vData.bank_name ? `(${vData.bank_name})` : "",
+                              vData.cheque_no ? `เลขที่เช็ค ${vData.cheque_no}` : "",
+                            ]
+                              .filter(Boolean)
+                              .join(" "),
+                          },
+                          { label: "คำอธิบาย", value: vData.narrative },
+                        ]}
+                        lines={vData.gl_entries || []}
+                      />
+                    ) : (
+                      <SingleVoucherSheet
+                        data={vData}
+                        isMulti={isMulti}
+                        index={idx + 1}
+                        total={voucherList.length}
+                      />
+                    )}
                   </div>
                 </React.Fragment>
               )

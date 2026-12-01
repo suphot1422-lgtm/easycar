@@ -1138,6 +1138,7 @@ export default function Icm210WorkshopTransferInPage() {
         remarks2={remarks2}
         description={description}
         items={items}
+        glEntries={glEntries}
         isPrinted={isPrinted}
         onMarkedPrinted={() => setIsPrinted(true)}
       />

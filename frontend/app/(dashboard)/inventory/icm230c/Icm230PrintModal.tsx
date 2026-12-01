@@ -1,11 +1,12 @@
 "use client"
 
-import React, { useEffect } from "react"
-import { Printer } from "lucide-react"
+import React, { useEffect, useState } from "react"
+import { FileText, Printer } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { formatCurrency, formatDocNo } from "@/lib/utils"
 import { printElement } from "@/lib/print-utils"
+import { StandardGlPrintView } from "@/components/StandardGlPrintView"
 import { Icm230DocumentDetail, formatThaiLongDate, getTodayDmy } from "./types"
 
 interface Icm230PrintModalProps {
@@ -15,6 +16,7 @@ interface Icm230PrintModalProps {
 }
 
 export function Icm230PrintModal({ open, onOpenChange, detail }: Icm230PrintModalProps) {
+  const [printTab, setPrintTab] = useState<"doc" | "gl">("doc")
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
@@ -34,6 +36,10 @@ export function Icm230PrintModal({ open, onOpenChange, detail }: Icm230PrintModa
   const printDateStr = getTodayDmy()
 
   const handlePrint = async () => {
+    if (printTab === "gl") {
+      printElement("icm230-print-gl", `รายการลงบัญชี เลขที่ ${docNoStr}`)
+      return
+    }
     try {
       const qs = new URLSearchParams({
         company: detail.company_code || "99",
@@ -58,6 +64,26 @@ export function Icm230PrintModal({ open, onOpenChange, detail }: Icm230PrintModa
               ตัวอย่างก่อนพิมพ์ใบรับโอนรถยนต์
             </DialogTitle>
             <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant={printTab === "doc" ? "default" : "outline"}
+                onClick={() => setPrintTab("doc")}
+                className="h-7 px-2.5 text-xs gap-1"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                ใบรับโอนรถยนต์
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={printTab === "gl" ? "default" : "outline"}
+                onClick={() => setPrintTab("gl")}
+                className="h-7 px-2.5 text-xs gap-1"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                รายการลงบัญชี
+              </Button>
               <Button type="button" size="sm" onClick={handlePrint} className="h-7 px-3 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold gap-1.5">
                 <Printer className="w-3.5 h-3.5" />
                 พิมพ์เอกสาร
@@ -70,6 +96,21 @@ export function Icm230PrintModal({ open, onOpenChange, detail }: Icm230PrintModa
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto p-4">
+          {printTab === "gl" ? (
+            <StandardGlPrintView
+              id="icm230-print-gl"
+              companyName={detail.company_name || "บ.ระยองอีซูซุเซลส์ จก."}
+              branchName={detail.to_whs_name || "สำนักงานใหญ่"}
+              voucherTitle="ใบสำคัญรับโอนรถยนต์ และรายการลงบัญชีแยกประเภท"
+              docNo={docNoStr}
+              docDate={detail.doc_date_formatted}
+              metaLines={[
+                { label: "ต้นทาง → ปลายทาง", value: `${detail.print_from_whs_name || detail.from_whs_name} → ${detail.to_whs_name || detail.to_whs}` },
+                { label: "เอกสารอ้างอิง", value: detail.ref_doc },
+              ]}
+              lines={detail.gl_entries || []}
+            />
+          ) : (
           <div
             id="printable-area"
             className="mx-auto max-w-[790px] bg-white text-black p-6 shadow-sm border border-slate-300 text-xs space-y-4"
@@ -181,6 +222,7 @@ export function Icm230PrintModal({ open, onOpenChange, detail }: Icm230PrintModa
               </div>
             </div>
           </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>
