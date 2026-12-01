@@ -604,6 +604,59 @@ def get_withholding_tax(
         return {"success": False, "error": str(e), "total": 0, "items": []}
 
 
+@router.get("/apr450c/lookups", summary="ตัวเลือกบริษัท สาขา แผนก สำหรับ APR450C")
+def get_apr450c_lookups(db: Session = Depends(get_db)):
+    branches = [
+        {"code": (r.cno or "").strip(), "name": (r.tnm or "").strip()}
+        for r in db.execute(text("""
+            SELECT TRIM("CNOCDE") AS cno, TRIM("TNMCDE") AS tnm
+            FROM iszdta."BIKCDE"
+            WHERE TRIM("CIDCDE") = 'BR' AND COALESCE(TRIM("STSCDE"), 'A') = 'A'
+            ORDER BY "CNOCDE" ASC
+        """))
+    ]
+    departments = [
+        {"code": (r.cno or "").strip(), "name": (r.tnm or "").strip()}
+        for r in db.execute(text("""
+            SELECT TRIM("CNOCDE") AS cno, TRIM("TNMCDE") AS tnm
+            FROM iszdta."BIKCDE"
+            WHERE TRIM("CIDCDE") = 'DP' AND COALESCE(TRIM("STSCDE"), 'A') = 'A'
+            ORDER BY "CNOCDE" ASC
+        """))
+    ]
+    return {
+        "companies": [{"code": "99", "name": "บ.ระยองอีซูซุเซลส์ จก."}],
+        "branches": branches or [{"code": "00", "name": "สำนักงานใหญ่"}],
+        "departments": departments,
+    }
+
+
+@router.get("/apr450c", summary="รายงานภาษีเงินได้หัก ณ ที่จ่าย (APR450C — คำนวณ Workfile PV2 สดจาก BIKRT1+BIKRT3+BIKPV2)")
+def get_apr450c_report(
+    company_code: str = Query("99"),
+    branch_code: str = Query("ALL"),
+    dept_code: str = Query("ALL"),
+    start_date: Optional[str] = Query(None),
+    end_date: Optional[str] = Query(None),
+    wht_type: str = Query("2", description="1=ภ.ง.ด.3, 2=ภ.ง.ด.53, 3=ภ.ง.ด.1, 4=ภ.ง.ด.2"),
+    report_type: str = Query("1", description="1=รายงานตรวจสอบ, 2=ใบแนบแบบฟอร์ม ภ.ง.ด."),
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    from app.api.apr450_service import build_apr450_report
+    return build_apr450_report(
+        db=db,
+        company_code=company_code,
+        branch_code=branch_code,
+        dept_code=dept_code,
+        start_date=start_date,
+        end_date=end_date,
+        wht_type=wht_type,
+        report_type=report_type,
+        search=search,
+    )
+
+
 # ─── 6. Undue Tax Report (APR300C - ภาษีซื้อที่ยังไม่ถึงกำหนด) ────────────────
 @router.get("/undue-tax", summary="รายงานภาษีซื้อที่ยังไม่ถึงกำหนด (APR300C)")
 def get_undue_tax(
