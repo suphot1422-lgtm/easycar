@@ -23,7 +23,12 @@ class Arm210InvoiceAllocation(BaseModel):
     itp_flag: str = ""
     serial_no: str = ""
     has_vat: bool = True
+    vat_flag: str = "Y"
     vat_rate: float = 7.0
+    wht_type_code: str = ""
+    wht_type_name: str = ""
+    wht_rate: float = 0.0
+    wht_amount: float = 0.0
 
 
 class Arm210GlLine(BaseModel):
@@ -103,6 +108,7 @@ class Arm210PreviewGlRequest(BaseModel):
     cheque_no: str = ""
     cheque_date: str = ""
     gl_description: str = ""
+    withholding_tax_flag: str = "N"
     is_advance: bool = False
     dept_code: str = "01"
     refer_sales_inv: str = "Y"

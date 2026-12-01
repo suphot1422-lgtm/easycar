@@ -34,6 +34,9 @@ interface Arm210FormViewProps {
   onRefreshInvoices: () => void
   onToggleInvoiceRow: (invNo: string) => void
   onUpdateInvoiceAmount: (invNo: string, amountPaid: number, beforeVat?: number) => void
+  onUpdateInvoiceVat: (invNo: string, vatFlag: "Y" | "N") => void
+  onUpdateInvoiceWhtType: (invNo: string, typeCode: string) => void
+  onWithholdingTaxFlagChange: (flag: "Y" | "N") => void
   onSelectAllInvoices: () => void
   onDeselectAllInvoices: () => void
   glLines: Arm210GlLine[]
@@ -64,7 +67,8 @@ export function Arm210FormView(props: Arm210FormViewProps) {
     lookups, header, onHeaderChange, onCustomerCodeBlur, onOpenLookup,
     formTab, onFormTabChange, isEditMode, saving, formError, errorField, onClearError,
     allocations, loadingInvoices, onRefreshInvoices, onToggleInvoiceRow,
-    onUpdateInvoiceAmount, onSelectAllInvoices, onDeselectAllInvoices,
+    onUpdateInvoiceAmount, onUpdateInvoiceVat, onUpdateInvoiceWhtType, onWithholdingTaxFlagChange,
+    onSelectAllInvoices, onDeselectAllInvoices,
     glLines, isGlCustomized, onUpdateGlField, onAccountBlur, onOpenAccountLookup,
     onDeleteGlLine, onResetAutoGl,
     vatRecords, onAddVat, onUpdateVat, onDeleteVat,
@@ -437,9 +441,21 @@ export function Arm210FormView(props: Arm210FormViewProps) {
             </div>
           </div>
 
-          {/* แถวที่ 4: คำอธิบายรายการ + ปีเริ่มแสดงใบกำกับ */}
+          {/* แถวที่ 4: หัก ณ ที่จ่าย + คำอธิบายรายการ + ปีเริ่มแสดงใบกำกับ */}
           <div className="grid grid-cols-1 md:grid-cols-12 gap-x-2.5 gap-y-1.5 items-center">
-            <div className="md:col-span-10 flex items-center gap-1.5">
+            <div className="md:col-span-3 flex items-center gap-1.5">
+              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0">หัก ณ ที่จ่าย</label>
+              <select
+                disabled={isReadOnly}
+                value={header.withholding_tax_flag || "N"}
+                onChange={(e) => onWithholdingTaxFlagChange(e.target.value as "Y" | "N")}
+                className="flex-1 min-w-0 h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold"
+              >
+                <option value="Y">Y — มีการหักภาษี ณ ที่จ่าย</option>
+                <option value="N">N — ไม่มีการหักภาษี ณ ที่จ่าย</option>
+              </select>
+            </div>
+            <div className="md:col-span-7 flex items-center gap-1.5">
               <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0">คำอธิบายรายการ</label>
               <Input
                 disabled={isReadOnly}
@@ -570,11 +586,14 @@ export function Arm210FormView(props: Arm210FormViewProps) {
               referSalesInv={header.refer_sales_inv}
               onReferSalesInvChange={(val) => onHeaderChange({ refer_sales_inv: val })}
               paymentAmount={header.payment_amount}
+              withholdingTaxFlag={header.withholding_tax_flag || "N"}
               whtRate={header.wht_rate || 0}
               whtIncomeTypeName={header.wht_income_type_name || ""}
               onRefreshInvoices={onRefreshInvoices}
               onToggleRow={onToggleInvoiceRow}
               onUpdateRowAmount={onUpdateInvoiceAmount}
+              onUpdateRowVat={onUpdateInvoiceVat}
+              onUpdateRowWhtType={onUpdateInvoiceWhtType}
             />
           )}
 

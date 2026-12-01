@@ -77,11 +77,14 @@ interface Arm210InvoiceTabProps {
   referSalesInv: "ALL" | "Y" | "N"
   onReferSalesInvChange: (val: "ALL" | "Y" | "N") => void
   paymentAmount: number
+  withholdingTaxFlag: "Y" | "N"
   whtRate?: number
   whtIncomeTypeName?: string
   onRefreshInvoices: () => void
   onToggleRow: (invNo: string) => void
   onUpdateRowAmount: (invNo: string, amountPaid: number, beforeVat?: number) => void
+  onUpdateRowVat: (invNo: string, vatFlag: "Y" | "N") => void
+  onUpdateRowWhtType: (invNo: string, typeCode: string) => void
 }
 
 export function Arm210InvoiceTab(props: Arm210InvoiceTabProps) {
@@ -89,14 +92,17 @@ export function Arm210InvoiceTab(props: Arm210InvoiceTabProps) {
     lookups, allocations, loadingInvoices, isReadOnly, isCancelled,
     customerCode, customerName, isAdvance, onToggleAdvance,
     deptCode, onDeptChange, referSalesInv, onReferSalesInvChange,
-    paymentAmount, whtRate = 0, whtIncomeTypeName = "",
-    onRefreshInvoices, onToggleRow, onUpdateRowAmount,
+    paymentAmount, withholdingTaxFlag, whtRate = 0, whtIncomeTypeName = "",
+    onRefreshInvoices, onToggleRow, onUpdateRowAmount, onUpdateRowVat, onUpdateRowWhtType,
   } = props
 
   const selectedRows = allocations.filter((a) => a.selected)
   const totalApplied = selectedRows.reduce((s, r) => s + (r.amount_paid || 0), 0)
   const effectiveGross = isAdvance ? paymentAmount : totalApplied
-  const whtOrDiff = Math.max(0, Number((effectiveGross - paymentAmount).toFixed(2)))
+  const totalRowWht = withholdingTaxFlag === "Y"
+    ? Number(selectedRows.reduce((s, r) => s + (r.wht_amount || 0), 0).toFixed(2))
+    : 0
+  const whtOrDiff = totalRowWht > 0 ? totalRowWht : Math.max(0, Number((effectiveGross - paymentAmount).toFixed(2)))
 
   return (
     <div className="flex-1 min-h-0 flex flex-col">
@@ -176,20 +182,24 @@ export function Arm210InvoiceTab(props: Arm210InvoiceTabProps) {
                 <TableHead className="w-24 text-right px-1.5 py-1.5">ยอดใบกำกับ</TableHead>
                 <TableHead className="w-24 text-right px-1.5 py-1.5">ยอดคงเหลือ</TableHead>
                 <TableHead className="w-28 text-right px-1.5 py-1.5 font-bold text-blue-700">ยอดรับตัดหนี้</TableHead>
+                <TableHead className="w-12 text-center px-1 py-1.5 font-bold">V.A.T.</TableHead>
+                <TableHead className="w-32 text-center px-1 py-1.5 font-semibold">ประเภทเงินได้</TableHead>
+                <TableHead className="w-12 text-right px-1 py-1.5">(%)</TableHead>
+                <TableHead className="w-20 text-right px-1.5 py-1.5 font-semibold text-amber-700">ภ.ง.ด.</TableHead>
                 <TableHead className="w-24 text-right px-1.5 py-1.5 font-bold text-emerald-700">คงเหลือหลังตัด</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
               {loadingInvoices ? (
                 <TableRow>
-                  <TableCell colSpan={11} className="text-center py-12 text-slate-400">
+                  <TableCell colSpan={15} className="text-center py-12 text-slate-400">
                     <RefreshCw className="h-5 w-5 animate-spin mx-auto text-blue-500 mb-2" />
                     <span>กำลังโหลดรายการใบกำกับภาษีค้างชำระ...</span>
                   </TableCell>
                 </TableRow>
               ) : allocations.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={11} className="text-center py-12 text-slate-400">
+                  <TableCell colSpan={15} className="text-center py-12 text-slate-400">
                     <div className="flex flex-col items-center justify-center gap-1.5">
                       <ShoppingCart className="w-7 h-7 text-slate-300" />
                       <span>
@@ -241,6 +251,51 @@ export function Arm210InvoiceTab(props: Arm210InvoiceTabProps) {
                             isOver ? "!bg-rose-50 !border-rose-400 text-rose-700" : "text-blue-700 dark:text-blue-400"
                           }`}
                         />
+                      </TableCell>
+                      {/* V.A.T. (Y/N) */}
+                      <TableCell className="text-center py-1 px-1">
+                        <select
+                          disabled={isReadOnly || !inv.selected}
+                          value={inv.vat_flag || (inv.has_vat === false ? "N" : "Y")}
+                          onChange={(e) => onUpdateRowVat(inv.invoice_no, e.target.value as "Y" | "N")}
+                          className="h-6 w-11 text-center font-mono font-bold text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 cursor-pointer disabled:opacity-60"
+                        >
+                          <option value="Y">Y</option>
+                          <option value="N">N</option>
+                        </select>
+                      </TableCell>
+                      {/* ประเภทเงินได้ */}
+                      <TableCell className="text-center py-1 px-1">
+                        {withholdingTaxFlag === "Y" ? (
+                          <select
+                            disabled={isReadOnly || !inv.selected}
+                            value={inv.wht_type_code || ""}
+                            onChange={(e) => onUpdateRowWhtType(inv.invoice_no, e.target.value)}
+                            className="h-6 w-full text-left font-sans text-[11px] rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-300 cursor-pointer px-1 truncate disabled:opacity-60"
+                            title={inv.wht_type_name || "— เลือกประเภทเงินได้ —"}
+                          >
+                            <option value="">— เลือกประเภทเงินได้ —</option>
+                            {(lookups.wht_types || []).map((t) => (
+                              <option key={t.code} value={t.code}>
+                                {t.code} — {t.name}{t.rate ? ` (${t.rate}%)` : ""}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          ""
+                        )}
+                      </TableCell>
+                      {/* (%) */}
+                      <TableCell className="text-right font-mono py-1 px-1 text-slate-700 dark:text-slate-300">
+                        {withholdingTaxFlag === "Y" && inv.selected && ((inv.wht_rate || 0) > 0 || (inv.wht_amount || 0) > 0)
+                          ? Number(inv.wht_rate || 0).toFixed(2)
+                          : ""}
+                      </TableCell>
+                      {/* ภ.ง.ด. */}
+                      <TableCell className="text-right font-mono font-semibold py-1 px-1.5 text-amber-700 dark:text-amber-400">
+                        {withholdingTaxFlag === "Y" && inv.selected && (inv.wht_amount || 0) > 0
+                          ? formatCurrency(inv.wht_amount || 0)
+                          : ""}
                       </TableCell>
                       <TableCell className={`text-right font-mono font-bold py-1 px-1.5 ${isOver ? "text-rose-600" : "text-emerald-700 dark:text-emerald-400"}`}>
                         {formatCurrency(afterBal)}

@@ -266,14 +266,28 @@ def build_auto_gl_and_tax(db: Session, req: Arm210PreviewGlRequest) -> Dict[str,
     selected = [a for a in (req.allocations or []) if round2(a.amount_paid) != Decimal("0.00")]
     pbal = sum((round2(a.amount_paid) for a in selected), Decimal("0.00"))
     wht_base_pre_vat = Decimal("0.00")
+    row_wht_type = ""
+    row_wht_name = ""
+    row_wht_rate = 0.0
     for a in selected:
         amt_a = round2(a.amount_paid)
-        v_rate_a = Decimal(str(a.vat_rate if getattr(a, "has_vat", True) else 0))
-        if getattr(a, "has_vat", True) and v_rate_a > 0:
+        is_vat_a = (getattr(a, "vat_flag", "Y") or "Y").strip().upper() != "N" and getattr(a, "has_vat", True)
+        v_rate_a = Decimal(str(a.vat_rate if is_vat_a else 0))
+        if is_vat_a and v_rate_a > 0:
             wht_base_pre_vat += round2(amt_a / (Decimal("1") + v_rate_a / Decimal("100")))
         else:
             wht_base_pre_vat += amt_a
+        if not row_wht_type and (getattr(a, "wht_type_code", "") or "").strip():
+            row_wht_type = (a.wht_type_code or "").strip()
+            row_wht_name = (a.wht_type_name or "").strip()
+            row_wht_rate = float(a.wht_rate or 0.0)
     wht_base_pre_vat = round2(wht_base_pre_vat)
+    if row_wht_type:
+        cust_wht_type = row_wht_type
+        if row_wht_name:
+            cust_wht_name = row_wht_name
+        if row_wht_rate > 0:
+            cust_wht_rate = row_wht_rate
     pamt = round2(req.payment_amount)
     if pamt == Decimal("0.00") and pbal > Decimal("0.00"):
         pamt = pbal

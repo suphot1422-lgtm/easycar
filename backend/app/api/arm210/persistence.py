@@ -322,7 +322,8 @@ def _build_print_data(
         item_desc = "รับเงินล่วงหน้า"
 
     tax_id = _get_customer_tax_id(db, cmp_val, brn_val, cno) if cno else ""
-    tot_paid = round2(header_row["payment_amount"])
+    alloc_total = round2(sum((round2(a.get("amount_paid") or 0) for a in allocations), Decimal("0.00")))
+    tot_paid = alloc_total if alloc_total > Decimal("0.00") else round2(header_row["payment_amount"])
     vat_rate = _get_vat_rate(db)
     if has_vat_line:
         if vat_records:
@@ -477,6 +478,11 @@ def get_arm210_receipt_detail(
         ).mappings().first()
         amt_paid = float(d["AMTRT2"] or 0)
         bal_now = float(am1["bal"] or 0) if am1 else 0.0
+        vad_flag = (d.get("VADRT2") or "Y").strip().upper() or "Y"
+        vpt_rate = float(d.get("VPTRT2") if d.get("VPTRT2") is not None else 7.0)
+        vtp_code = (d.get("VTPRT2") or "").strip()
+        vpc_rate = float(d.get("VPCRT2") or 0.0)
+        vam_amt = float(d.get("VAMRT2") or 0.0)
         allocations.append({
             "company_code": cmp_val,
             "branch_code": brn,
@@ -496,6 +502,13 @@ def get_arm210_receipt_detail(
             "discount_amount": 0.0,
             "itp_flag": am1["itp"] if am1 else "",
             "serial_no": am1["ser"] if am1 else "",
+            "has_vat": vad_flag != "N",
+            "vat_flag": vad_flag,
+            "vat_rate": vpt_rate if vad_flag != "N" else 0.0,
+            "wht_type_code": vtp_code,
+            "wht_type_name": "",
+            "wht_rate": vpc_rate,
+            "wht_amount": vam_amt,
         })
 
     acc_names = _load_account_names(db, cmp_val)
@@ -607,6 +620,35 @@ def get_arm210_receipt_detail(
     if (hdr_177["DCDRT2"] or "").strip() == "171":
         net_amt = sum(float(x["AMTRT2"] or 0) for x in det_171)
 
+    hdr_vat_rt2 = (hdr_177.get("VATRT2") or "").strip().upper()
+    has_row_wht = any((al.get("wht_amount") or 0) > 0 for al in allocations)
+    has_pv2_wht = any((w.get("wht_amount") or 0) > 0 for w in wht_records)
+    if hdr_vat_rt2 in ("Y", "N") and (hdr_vat_rt2 == "Y" or (not has_pv2_wht and not has_row_wht)):
+        wht_flag = hdr_vat_rt2
+    else:
+        wht_flag = "Y" if (has_row_wht or has_pv2_wht) else "N"
+
+    # Fallback for legacy receipts (saved before BIKRT2 WHT columns existed)
+    if wht_flag == "Y" and not has_row_wht and allocations and wht_records:
+        first_w = wht_records[0]
+        w_code_fb = first_w.get("income_type") or ""
+        w_name_fb = first_w.get("income_type_name") or ""
+        w_rate_fb = float(first_w.get("wht_rate") or 0.0)
+        tot_wht_fb = sum(float(w.get("wht_amount") or 0.0) for w in wht_records)
+        if len(allocations) == 1:
+            allocations[0]["wht_type_code"] = w_code_fb
+            allocations[0]["wht_type_name"] = w_name_fb
+            allocations[0]["wht_rate"] = w_rate_fb
+            allocations[0]["wht_amount"] = round(tot_wht_fb, 2)
+        else:
+            for al in allocations:
+                al["wht_type_code"] = w_code_fb
+                al["wht_type_name"] = w_name_fb
+                al["wht_rate"] = w_rate_fb
+                v_div = 1.0 + ((al.get("vat_rate") or 7.0) / 100.0) if al.get("vat_flag") != "N" else 1.0
+                base_al = round((al.get("amount_paid") or 0.0) / v_div, 2)
+                al["wht_amount"] = round(base_al * w_rate_fb / 100.0, 2)
+
     is_adv = any((d["PTPRT2"] or "").strip() == "A" and not (d["RDNRT2"] or "").strip() for d in det_171)
     header = {
         "company_code": cmp_val,
@@ -624,6 +666,7 @@ def get_arm210_receipt_detail(
         "customer_name": cust_name,
         "customer_address1": cust["ta1"] if cust else "",
         "customer_address2": cust["ta2"] if cust else "",
+        "withholding_tax_flag": wht_flag,
         "wht_income_type": (cust.get("income_type") or "") if cust else "",
         "wht_income_type_name": (cust.get("income_type_name") or "") if cust else "",
         "wht_rate": float(cust.get("wht_rate") or 0.0) if cust else 0.0,
@@ -901,6 +944,12 @@ def _allocate_next_biknb1(db: Session, cmp_val: str, brn_val: str, dcd_val: str,
 
 
 def _upsert_bikrt2_row(db: Session, row_data: Dict[str, Any]) -> None:
+    row_data.setdefault("vat_rt2", "N")
+    row_data.setdefault("vad_rt2", "Y")
+    row_data.setdefault("vpt_rt2", Decimal("7"))
+    row_data.setdefault("vtp_rt2", "")
+    row_data.setdefault("vpc_rt2", Decimal("0"))
+    row_data.setdefault("vam_rt2", Decimal("0"))
     exists = db.execute(
         text("""
             SELECT 1 FROM iszdta."BIKRT2"
@@ -922,7 +971,9 @@ def _upsert_bikrt2_row(db: Session, row_data: Dict[str, Any]) -> None:
                     "REGRT2" = :reg, "ARERT2" = :are, "SUBRT2" = :sub, "AMPRT2" = :amp,
                     "CTPRT2" = :ctp, "CPSRT2" = :cps, "DDTRT2" = :ddt, "PINRT2" = :pin,
                     "BAKRT2" = :bak, "NOTRT2" = :not_no, "NTYRT2" = :nty, "TGLRT2" = 'N',
-                    "RGCRT2" = '401', "RGDRT2" = :dno, "RGSRT2" = 1, "TCFRT2" = 'N', "NARRT2" = :nar
+                    "RGCRT2" = '401', "RGDRT2" = :dno, "RGSRT2" = 1, "TCFRT2" = 'N', "NARRT2" = :nar,
+                    "VATRT2" = :vat_rt2, "VADRT2" = :vad_rt2, "VPTRT2" = :vpt_rt2,
+                    "VTPRT2" = :vtp_rt2, "VPCRT2" = :vpc_rt2, "VAMRT2" = :vam_rt2
                 WHERE "YARRT2" = :yar AND TRIM("CMPRT2") = :cmp AND TRIM("BRNRT2") = :brn
                   AND TRIM("DCDRT2") = :dcd AND "DNORT2" = :dno AND "SEQRT2" = :seq
             """),
@@ -938,7 +989,8 @@ def _upsert_bikrt2_row(db: Session, row_data: Dict[str, Any]) -> None:
                     "CYTRT2", "CYRRT2", "ATPRT2", "CATRT2", "AMTRT2",
                     "REGRT2", "ARERT2", "SUBRT2", "AMPRT2", "CTPRT2", "CPSRT2",
                     "DDTRT2", "PINRT2", "BAKRT2", "NOTRT2", "NTYRT2",
-                    "TGLRT2", "RGCRT2", "RGDRT2", "RGSRT2", "TCFRT2", "NARRT2"
+                    "TGLRT2", "RGCRT2", "RGDRT2", "RGSRT2", "TCFRT2", "NARRT2",
+                    "VATRT2", "VADRT2", "VPTRT2", "VTPRT2", "VPCRT2", "VAMRT2"
                 ) VALUES (
                     'A', :yar, :cmp, :brn, :cno,
                     :rdc, :rdn, :rsq, :rdt, :rrc,
@@ -946,7 +998,8 @@ def _upsert_bikrt2_row(db: Session, row_data: Dict[str, Any]) -> None:
                     :cyt, :cyr, 'C', :cat, :amt,
                     :reg, :are, :sub, :amp, :ctp, :cps,
                     :ddt, :pin, :bak, :not_no, :nty,
-                    'N', '401', :dno, 1, 'N', :nar
+                    'N', '401', :dno, 1, 'N', :nar,
+                    :vat_rt2, :vad_rt2, :vpt_rt2, :vtp_rt2, :vpc_rt2, :vam_rt2
                 )
             """),
             row_data,
@@ -1154,6 +1207,11 @@ def save_arm210_receipt(db: Session, req: Arm210SaveRequest, edit_receipt_no: Op
 
     # 1. Write BIKRT2 Header (DCDRT2='177', SEQRT2=1)
     first_am1 = verified_allocs[0][1] if verified_allocs else {}
+    hdr_wht_flag = "Y" if (req.withholding_tax_flag or "N").strip().upper() == "Y" else "N"
+    hdr_wht_sum = round2(sum((round2(a.wht_amount or 0) for a, _ in verified_allocs), Decimal("0.00")))
+    if hdr_wht_sum == Decimal("0.00") and req.wht_records:
+        hdr_wht_sum = round2(sum((round2(w.wht_amount or 0) for w in req.wht_records), Decimal("0.00")))
+    first_alloc_req = verified_allocs[0][0] if verified_allocs else None
     _upsert_bikrt2_row(db, {
         "yar": yy, "cmp": cmp_val, "brn": brn_val, "cno": cno,
         "rdc": (first_am1.get("DCDAM1") or "").strip()[:3],
@@ -1166,6 +1224,12 @@ def save_arm210_receipt(db: Session, req: Arm210SaveRequest, edit_receipt_no: Op
         "cat": pamt, "amt": pamt, "reg": reg, "are": are, "sub": sub,
         "amp": amp, "ctp": ctp, "cps": cps, "ddt": cq_ymd, "pin": pin_type,
         "bak": bk_code, "not_no": cq_no, "nty": ptp, "nar": nar_hdr,
+        "vat_rt2": hdr_wht_flag,
+        "vad_rt2": ((first_alloc_req.vat_flag or "Y").strip().upper()[:1] if first_alloc_req else "Y"),
+        "vpt_rt2": round2(first_alloc_req.vat_rate if first_alloc_req else 7.0),
+        "vtp_rt2": ((first_alloc_req.wht_type_code or "").strip()[:2] if first_alloc_req and hdr_wht_flag == "Y" else ""),
+        "vpc_rt2": round2(first_alloc_req.wht_rate if first_alloc_req and hdr_wht_flag == "Y" else 0.0),
+        "vam_rt2": hdr_wht_sum if hdr_wht_flag == "Y" else Decimal("0.00"),
     })
 
     # 2. Write BIKRT2 Detail ('171'), BIKAM2 ('171' with MAX(RSQAM2)+1), Update BIKAM1 & BIKAM3
@@ -1224,6 +1288,11 @@ def save_arm210_receipt(db: Session, req: Arm210SaveRequest, edit_receipt_no: Op
             inv_dep = (am1.get("DEPAM1") or dept_val).strip()[:2]
 
             seq_rt2 = _next_free_rt2_seq(db, yy, cmp_val, brn_val, "171", pvc_no)
+            row_vad = "N" if ((a.vat_flag or "").strip().upper() == "N" or a.has_vat is False) else "Y"
+            row_vpt = round2(a.vat_rate if row_vad == "Y" else 0.0)
+            row_vtp = (a.wht_type_code or "").strip()[:2] if hdr_wht_flag == "Y" else ""
+            row_vpc = round2(a.wht_rate or 0.0) if hdr_wht_flag == "Y" else Decimal("0.00")
+            row_vam = round2(a.wht_amount or 0.0) if hdr_wht_flag == "Y" else Decimal("0.00")
             _upsert_bikrt2_row(db, {
                 "yar": yy, "cmp": cmp_val, "brn": brn_val, "cno": cno,
                 "rdc": inv_dcd, "rdn": inv_dno, "rsq": inv_seq, "rdt": inv_idt,
@@ -1233,6 +1302,8 @@ def save_arm210_receipt(db: Session, req: Arm210SaveRequest, edit_receipt_no: Op
                 "cat": cat_paid, "amt": amt_paid, "reg": reg, "are": are, "sub": sub,
                 "amp": amp, "ctp": ctp, "cps": cps, "ddt": cq_ymd, "pin": pin_type,
                 "bak": bk_code, "not_no": cq_no, "nty": ptp, "nar": nar_hdr,
+                "vat_rt2": hdr_wht_flag, "vad_rt2": row_vad, "vpt_rt2": row_vpt,
+                "vtp_rt2": row_vtp, "vpc_rt2": row_vpc, "vam_rt2": row_vam,
             })
 
             # BIKAM2_pkey = (CMPAM2, BRNAM2, YARAM2, RDCAM2, RDNAM2, RSQAM2) -> ALWAYS MAX(RSQAM2)+1

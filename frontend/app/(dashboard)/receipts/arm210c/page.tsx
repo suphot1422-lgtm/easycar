@@ -57,6 +57,7 @@ function makeDefaultHeader(lookups: Arm210Lookups): Arm210HeaderState {
     customer_name: "",
     customer_address1: "",
     customer_address2: "",
+    withholding_tax_flag: "N",
     wht_income_type: "",
     wht_income_type_name: "",
     wht_rate: 0,
@@ -189,7 +190,14 @@ export default function ARM210CPage() {
   }, [fetchReceipts])
 
   // โหลดใบกำกับภาษีค้างชำระของลูกหนี้
-  const loadUnpaidInvoices = useCallback(async (cno: string, brn: string, cmp: string, fromYr: number, refSales: string) => {
+  const loadUnpaidInvoices = useCallback(async (
+    cno: string,
+    brn: string,
+    cmp: string,
+    fromYr: number,
+    refSales: string,
+    defWht?: { code?: string; name?: string; rate?: number },
+  ) => {
     const clean = cno.replace(/-/g, "").trim()
     if (!clean) {
       setAllocations([])
@@ -207,6 +215,9 @@ export default function ARM210CPage() {
       const res = await fetch(`${API_PREFIX}/unpaid-invoices?${p.toString()}`)
       const data = await res.json().catch(() => ({}))
       if (res.ok && Array.isArray(data.items)) {
+        const dCode = (defWht?.code || "").trim()
+        const dName = (defWht?.name || "").trim()
+        const dRate = Number(defWht?.rate || 0)
         setAllocations(
           data.items.map((it: any) => ({
             ...it,
@@ -214,6 +225,12 @@ export default function ARM210CPage() {
             before_vat: 0,
             vat_amount: 0,
             discount_amount: 0,
+            vat_flag: it.has_vat === false ? "N" : "Y",
+            vat_rate: it.has_vat === false ? 0 : (it.vat_rate ?? 7),
+            wht_type_code: dCode,
+            wht_type_name: dName,
+            wht_rate: dRate,
+            wht_amount: 0,
             selected: false,
           }))
         )
@@ -257,6 +274,7 @@ export default function ARM210CPage() {
           cheque_no: hdr.cheque_no,
           cheque_date: hdr.cheque_date,
           gl_description: hdr.gl_description,
+          withholding_tax_flag: hdr.withholding_tax_flag || "N",
           is_advance: hdr.is_advance,
           dept_code: hdr.dept_code,
           refer_sales_inv: hdr.refer_sales_inv,
@@ -304,6 +322,9 @@ export default function ARM210CPage() {
       const data = await res.json().catch(() => ({}))
       const match = (data.items || []).find((c: any) => c.customer_code === clean || c.customer_code_formatted === rawCode.trim())
       if (match) {
+        const defRate = Number(match.wht_rate || 0)
+        const defCode = (match.income_type || "").trim()
+        const defName = (match.income_type_name || "").trim()
         const nextHdr: Arm210HeaderState = {
           ...header,
           customer_code: match.customer_code,
@@ -311,13 +332,14 @@ export default function ARM210CPage() {
           customer_name: match.customer_name,
           customer_address1: match.address1 || "",
           customer_address2: match.address2 || "",
-          wht_income_type: match.income_type || "",
-          wht_income_type_name: match.income_type_name || "",
-          wht_rate: Number(match.wht_rate || 0),
+          withholding_tax_flag: defCode || defRate > 0 ? "Y" : "N",
+          wht_income_type: defCode,
+          wht_income_type_name: defName,
+          wht_rate: defRate,
         }
         setHeader(nextHdr)
         clearError("customer_code")
-        loadUnpaidInvoices(match.customer_code, nextHdr.branch_code, nextHdr.company_code, nextHdr.display_from_year, nextHdr.refer_sales_inv)
+        loadUnpaidInvoices(match.customer_code, nextHdr.branch_code, nextHdr.company_code, nextHdr.display_from_year, nextHdr.refer_sales_inv, { code: defCode, name: defName, rate: defRate })
       } else {
         setFormError("ไม่พบรหัสลูกหนี้ในทะเบียน กรุณากดปุ่มค้นหาเพื่อเลือกลูกหนี้")
         setErrorField("customer_code")
@@ -454,6 +476,9 @@ export default function ARM210CPage() {
     } else if (searchTarget === "customer") {
       clearError("customer_code")
       const grp = item.group === "1" ? "1" : "2"
+      const defRate = Number(item.wht_rate || 0)
+      const defCode = (item.income_type || "").trim()
+      const defName = (item.income_type_name || "").trim()
       const nextHdr: Arm210HeaderState = {
         ...header,
         customer_code: item.code,
@@ -461,12 +486,13 @@ export default function ARM210CPage() {
         customer_name: item.name,
         customer_address1: item.address1 || "",
         customer_address2: item.address2 || "",
-        wht_income_type: item.income_type || "",
-        wht_income_type_name: item.income_type_name || "",
-        wht_rate: Number(item.wht_rate || 0),
+        withholding_tax_flag: defCode || defRate > 0 ? "Y" : "N",
+        wht_income_type: defCode,
+        wht_income_type_name: defName,
+        wht_rate: defRate,
       }
       setHeader(nextHdr)
-      loadUnpaidInvoices(item.code, nextHdr.branch_code, nextHdr.company_code, nextHdr.display_from_year, nextHdr.refer_sales_inv)
+      loadUnpaidInvoices(item.code, nextHdr.branch_code, nextHdr.company_code, nextHdr.display_from_year, nextHdr.refer_sales_inv, { code: defCode, name: defName, rate: defRate })
     } else if (searchTarget === "bank") {
       clearError("bank_code")
       handleHeaderChange({ bank_code: item.code, bank_name: item.name })
@@ -513,22 +539,28 @@ export default function ARM210CPage() {
     }
   }
 
-  const computeAutoWht = (allocs: Arm210AllocationRow[], whtRate: number): number => {
-    if (!whtRate || whtRate <= 0) return 0
-    let totalBase = 0
-    for (const a of allocs) {
-      if (!a.selected || !a.amount_paid) continue
-      const vRate = a.has_vat === false ? 0 : (a.vat_rate ?? 7)
-      totalBase += vRate > 0 ? a.amount_paid / (1 + vRate / 100) : a.amount_paid
-    }
-    return Number(((totalBase * whtRate) / 100).toFixed(2))
+  const calcRowWht = (
+    amountPaid: number,
+    vatFlag: "Y" | "N" | undefined,
+    vatRate: number | undefined,
+    whtRate: number | undefined,
+    isWht: boolean,
+  ): number => {
+    if (!isWht || !amountPaid || amountPaid <= 0 || !whtRate || whtRate <= 0) return 0
+    const isVat = vatFlag !== "N"
+    const vRate = isVat ? (vatRate && vatRate > 0 ? vatRate : 7) : 0
+    const base = vRate > 0 ? Math.round((amountPaid / (1 + vRate / 100)) * 100) / 100 : Math.round(amountPaid * 100) / 100
+    return Math.round(((base * whtRate) / 100) * 100) / 100
   }
 
   const syncPaymentAndGl = (nextAllocs: Arm210AllocationRow[], nextHdr?: Arm210HeaderState) => {
-    const sumPaid = Number(nextAllocs.filter((a) => a.selected).reduce((s, a) => s + (a.amount_paid || 0), 0).toFixed(2))
     const baseHdr = nextHdr || header
-    const autoWht = computeAutoWht(nextAllocs, Number(baseHdr.wht_rate || 0))
-    const netPayment = sumPaid > 0 ? Number(Math.max(0, sumPaid - autoWht).toFixed(2)) : (baseHdr.is_advance ? baseHdr.payment_amount : 0)
+    const isWht = (baseHdr.withholding_tax_flag || "N") === "Y"
+    const sumPaid = Number(nextAllocs.filter((a) => a.selected).reduce((s, a) => s + (a.amount_paid || 0), 0).toFixed(2))
+    const totalWht = isWht
+      ? Number(nextAllocs.filter((a) => a.selected).reduce((s, a) => s + (a.wht_amount || 0), 0).toFixed(2))
+      : 0
+    const netPayment = sumPaid > 0 ? Number(Math.max(0, sumPaid - totalWht).toFixed(2)) : (baseHdr.is_advance ? baseHdr.payment_amount : 0)
     const updatedHdr = { ...baseHdr, payment_amount: netPayment }
     setHeader(updatedHdr)
     if (!isGlCustomized) {
@@ -536,15 +568,70 @@ export default function ARM210CPage() {
     }
   }
 
+  const handleWithholdingTaxFlagChange = (flag: "Y" | "N") => {
+    clearError()
+    const isWht = flag === "Y"
+    const defCode = (header.wht_income_type || "").trim()
+    const defName = (header.wht_income_type_name || "").trim()
+    const defRate = Number(header.wht_rate || 0)
+    const nextHdr: Arm210HeaderState = { ...header, withholding_tax_flag: flag }
+    const nextAllocs = allocations.map((inv) => {
+      const code = inv.wht_type_code || (isWht ? defCode : "")
+      const matched = lookups.wht_types?.find((t) => t.code === code)
+      const name = inv.wht_type_name || (matched ? matched.name : (isWht ? defName : ""))
+      const rate = isWht ? (code ? (matched ? matched.rate : (inv.wht_rate || defRate)) : 0) : 0
+      const wht = inv.selected ? calcRowWht(inv.amount_paid, inv.vat_flag, inv.vat_rate, rate, isWht) : 0
+      return {
+        ...inv,
+        wht_type_code: isWht ? code : inv.wht_type_code,
+        wht_type_name: isWht ? name : inv.wht_type_name,
+        wht_rate: rate,
+        wht_amount: wht,
+      }
+    })
+    setAllocations(nextAllocs)
+    syncPaymentAndGl(nextAllocs, nextHdr)
+  }
+
+  const handleUpdateInvoiceVat = (invNo: string, vatFlag: "Y" | "N") => {
+    clearError()
+    const isWht = (header.withholding_tax_flag || "N") === "Y"
+    const next = allocations.map((inv) => {
+      if (inv.invoice_no !== invNo) return inv
+      const vRate = vatFlag === "Y" ? 7 : 0
+      const wht = inv.selected ? calcRowWht(inv.amount_paid, vatFlag, vRate, inv.wht_rate, isWht) : 0
+      return { ...inv, vat_flag: vatFlag, has_vat: vatFlag === "Y", vat_rate: vRate, wht_amount: wht }
+    })
+    setAllocations(next)
+    syncPaymentAndGl(next)
+  }
+
+  const handleUpdateInvoiceWhtType = (invNo: string, typeCode: string) => {
+    clearError()
+    const isWht = (header.withholding_tax_flag || "N") === "Y"
+    const matched = lookups.wht_types?.find((t) => t.code === typeCode)
+    const rate = !typeCode || typeCode === "99" ? 0 : (matched ? matched.rate : 0)
+    const name = matched ? matched.name : ""
+    const next = allocations.map((inv) => {
+      if (inv.invoice_no !== invNo) return inv
+      const wht = inv.selected ? calcRowWht(inv.amount_paid, inv.vat_flag, inv.vat_rate, rate, isWht) : 0
+      return { ...inv, wht_type_code: typeCode, wht_type_name: name, wht_rate: rate, wht_amount: wht }
+    })
+    setAllocations(next)
+    syncPaymentAndGl(next)
+  }
+
   const handleToggleInvoiceRow = (invNo: string) => {
     clearError()
+    const isWht = (header.withholding_tax_flag || "N") === "Y"
     const next = allocations.map((inv) => {
       if (inv.invoice_no !== invNo) return inv
       const nextSel = !inv.selected
       const amt = nextSel ? (inv.amount_paid > 0 ? inv.amount_paid : inv.balance_amount) : 0
       const sfx = inv.invoice_no.length >= 8 ? inv.invoice_no.slice(6, 8) : ""
       const bvat = nextSel && (sfx === "/1" || sfx === "/5") ? Number((amt / 1.07).toFixed(2)) : 0
-      return { ...inv, selected: nextSel, amount_paid: amt, before_vat: bvat, vat_amount: bvat > 0 ? Number((amt - bvat).toFixed(2)) : 0 }
+      const wht = nextSel ? calcRowWht(amt, inv.vat_flag, inv.vat_rate, inv.wht_rate, isWht) : 0
+      return { ...inv, selected: nextSel, amount_paid: amt, before_vat: bvat, vat_amount: bvat > 0 ? Number((amt - bvat).toFixed(2)) : 0, wht_amount: wht }
     })
     setAllocations(next)
     syncPaymentAndGl(next)
@@ -552,15 +639,18 @@ export default function ARM210CPage() {
 
   const handleUpdateInvoiceAmount = (invNo: string, amountPaid: number, beforeVat?: number) => {
     clearError()
+    const isWht = (header.withholding_tax_flag || "N") === "Y"
     const next = allocations.map((inv) => {
       if (inv.invoice_no !== invNo) return inv
       const sfx = inv.invoice_no.length >= 8 ? inv.invoice_no.slice(6, 8) : ""
       const bvat = beforeVat !== undefined && beforeVat > 0 ? beforeVat : (sfx === "/1" || sfx === "/5" ? Number((amountPaid / 1.07).toFixed(2)) : 0)
+      const wht = inv.selected ? calcRowWht(amountPaid, inv.vat_flag, inv.vat_rate, inv.wht_rate, isWht) : 0
       return {
         ...inv,
         amount_paid: amountPaid,
         before_vat: bvat,
         vat_amount: bvat > 0 ? Number((amountPaid - bvat).toFixed(2)) : 0,
+        wht_amount: wht,
       }
     })
     setAllocations(next)
@@ -568,11 +658,13 @@ export default function ARM210CPage() {
   }
 
   const handleSelectBillingNote = (bn: Arm210BillingNoteItem) => {
+    const isWht = (header.withholding_tax_flag || "N") === "Y"
     const invSet = new Set(bn.invoice_nos.map((s) => s.trim()))
     const next = allocations.map((inv) => {
       if (!invSet.has(inv.invoice_no.trim())) return inv
       const amt = inv.amount_paid > 0 ? inv.amount_paid : inv.balance_amount
-      return { ...inv, selected: true, amount_paid: amt }
+      const wht = calcRowWht(amt, inv.vat_flag, inv.vat_rate, inv.wht_rate, isWht)
+      return { ...inv, selected: true, amount_paid: amt, wht_amount: wht }
     })
     setAllocations(next)
     syncPaymentAndGl(next)
@@ -842,16 +934,24 @@ export default function ARM210CPage() {
           onClearError={clearError}
           allocations={allocations}
           loadingInvoices={loadingInvoices}
-          onRefreshInvoices={() => loadUnpaidInvoices(header.customer_code, header.branch_code, header.company_code, header.display_from_year, header.refer_sales_inv)}
+          onRefreshInvoices={() => loadUnpaidInvoices(header.customer_code, header.branch_code, header.company_code, header.display_from_year, header.refer_sales_inv, { code: header.wht_income_type, name: header.wht_income_type_name, rate: header.wht_rate })}
           onToggleInvoiceRow={handleToggleInvoiceRow}
           onUpdateInvoiceAmount={handleUpdateInvoiceAmount}
+          onUpdateInvoiceVat={handleUpdateInvoiceVat}
+          onUpdateInvoiceWhtType={handleUpdateInvoiceWhtType}
+          onWithholdingTaxFlagChange={handleWithholdingTaxFlagChange}
           onSelectAllInvoices={() => {
-            const next = allocations.map((a) => ({ ...a, selected: true, amount_paid: a.amount_paid > 0 ? a.amount_paid : a.balance_amount }))
+            const isWht = (header.withholding_tax_flag || "N") === "Y"
+            const next = allocations.map((a) => {
+              const amt = a.amount_paid > 0 ? a.amount_paid : a.balance_amount
+              const wht = calcRowWht(amt, a.vat_flag, a.vat_rate, a.wht_rate, isWht)
+              return { ...a, selected: true, amount_paid: amt, wht_amount: wht }
+            })
             setAllocations(next)
             syncPaymentAndGl(next)
           }}
           onDeselectAllInvoices={() => {
-            const next = allocations.map((a) => ({ ...a, selected: false, amount_paid: 0, before_vat: 0, vat_amount: 0 }))
+            const next = allocations.map((a) => ({ ...a, selected: false, amount_paid: 0, before_vat: 0, vat_amount: 0, wht_amount: 0 }))
             setAllocations(next)
             syncPaymentAndGl(next)
           }}

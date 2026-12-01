@@ -45,6 +45,7 @@ export interface Arm210HeaderState {
   customer_name: string
   customer_address1: string
   customer_address2: string
+  withholding_tax_flag: "Y" | "N"
   wht_income_type?: string
   wht_income_type_name?: string
   wht_rate?: number
@@ -89,7 +90,12 @@ export interface Arm210AllocationRow {
   serial_no: string
   is_overpay_allowed?: boolean
   has_vat?: boolean
+  vat_flag?: "Y" | "N"
   vat_rate?: number
+  wht_type_code?: string
+  wht_type_name?: string
+  wht_rate?: number
+  wht_amount?: number
   selected: boolean
 }
 
