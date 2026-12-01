@@ -677,7 +677,7 @@ export default function APM270CPage() {
   const fetchLookups = useCallback(async () => {
     try {
       // 1. Common disbursement lookups (banks, vendors, accounts)
-      const resLookups = await fetch(`${API_BASE}/api/v1/disbursement/lookups`)
+      const resLookups = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/lookups`)
       if (resLookups.ok) {
         const d = await resLookups.json()
         if (d.banks && Array.isArray(d.banks)) {
@@ -1584,12 +1584,8 @@ export default function APM270CPage() {
 
   // ── Open Vendor Lookup Dialog (F2/F4) ──
   const openVendorLookup = () => {
-    setLookupItems(vendors.length > 0 ? vendors : [
-      { code: "30001", name: "ตรีเพชรอีซูซุเซลส์ บจก." },
-      { code: "74194", name: "พัฒน์ยศ อินเตอร์เทรด บจก." },
-      { code: "74284", name: "สหชัย คาร์แคร์ บจก." }
-    ])
-    setLookupTitle("ค้นหารหัสผู้ขาย / เจ้าหนี้ (F2 Lookups — SFLVNO)")
+    setLookupItems(vendors)
+    setLookupTitle("ค้นหารหัสผู้จำหน่าย / เจ้าหนี้")
     setLookupTargetField("vendor_code")
     setLookupOpen(true)
   }
@@ -1923,12 +1919,8 @@ export default function APM270CPage() {
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    setLookupItems(vendors.length > 0 ? vendors : [
-                      { code: "30001", name: "ตรีเพชรอีซูซุเซลส์ บจก." },
-                      { code: "74194", name: "พัฒน์ยศ อินเตอร์เทรด บจก." },
-                      { code: "74284", name: "สหชัย คาร์แคร์ บจก." }
-                    ])
-                    setLookupTitle("ค้นหาเจ้าหนี้ / ผู้รับเงิน (F2 Lookups)")
+                    setLookupItems(vendors)
+                    setLookupTitle("ค้นหารหัสผู้จำหน่าย / เจ้าหนี้")
                     setLookupTargetField("filter_vendor")
                     setLookupOpen(true)
                   }}

@@ -301,6 +301,7 @@ def _format_bikcde_va1_acc(va1_val) -> str:
     return f"{s[0]}-{s[1]}-{s[2:4]}-{s[4:6]}"
 
 
+@router.get("/lookups")
 @router.get("/apm260c/lookups")
 def get_disbursement_lookups(db: Session = Depends(get_db)):
     """Lookup data for banks, tax models, payin types, departments, and active vendors"""
