@@ -1,8 +1,8 @@
 "use client"
 
 import React from "react"
-import { formatCurrency, thaiBahtText } from "@/lib/utils"
 import { Apm270PrintPayload } from "./Apm270VoucherForm"
+import { Apm270Cert50Form } from "./Apm270Cert50Form"
 
 const COMPANY_TAX_ID = "0215532000181"
 const COMPANY_NAME = "บริษัท ระยองอีซูซุเซลส์ จำกัด"
@@ -48,11 +48,13 @@ export function Apm270WhtForm({
   whtSubMode: "cert50" | "pnd"
 }) {
   const mdl = (data.tax_model || "B").toUpperCase()
-  const pndLabel = mdl === "A" ? "ภ.ง.ด.3" : mdl === "C" ? "ภ.ง.ด.1" : mdl === "D" ? "ภ.ง.ด.2" : "ภ.ง.ด.53"
-  const { month, yearBE, year2 } = parseDmyMonthYear(data.payment_date)
-  const docNo6 = String(data.payment_no || 0).padStart(6, "0")
+  const { month, yearBE } = parseDmyMonthYear(data.payment_date)
   const baseAmt = data.wht_base_amount > 0 ? data.wht_base_amount : data.gross_amount
   const whtAmt = data.wht_amount || 0
+
+  if (whtSubMode === "cert50") {
+    return <Apm270Cert50Form data={data} />
+  }
 
   if (whtSubMode === "pnd") {
     const isPnd3 = mdl === "A"
@@ -259,106 +261,5 @@ export function Apm270WhtForm({
     )
   }
 
-  // Default: หนังสือรับรองการหักภาษี ณ ที่จ่าย 50 ทวิ (matching AS/400 APR272PT Image 2)
-  return (
-    <div id="apm270-print-wht" className="bg-white text-black p-7 mx-auto max-w-[780px] shadow-md border border-slate-300 text-xs space-y-3.5">
-      <div className="flex justify-between items-start border-b-2 border-black pb-2">
-        <div>
-          <div className="text-base font-bold">หนังสือรับรองการหักภาษี ณ ที่จ่าย</div>
-          <div className="text-[11px]">ตามมาตรา 50 ทวิ แห่งประมวลรัษฎากร (APR272)</div>
-        </div>
-        <div className="text-right text-[11px] space-y-0.5">
-          <div className="font-bold">({pndLabel}) เลขที่: <span className="font-mono">{year2}-{docNo6}</span></div>
-          <div>เล่มที่: <span className="font-mono">{year2}</span> | อ้างอิงใบจ่าย: <span className="font-mono">{data.doc_no}</span></div>
-        </div>
-      </div>
-
-      {/* ผู้มีหน้าที่หักภาษี */}
-      <div className="border border-black p-2.5 space-y-1 text-[11px]">
-        <div className="flex items-center justify-between">
-          <span className="font-bold underline">ผู้มีหน้าที่หักภาษี ณ ที่จ่าย</span>
-          <div className="flex items-center gap-1.5">
-            <span>เลขประจำตัวผู้เสียภาษีอากร:</span>
-            <TaxIdBoxes taxId={COMPANY_TAX_ID} />
-          </div>
-        </div>
-        <div><span className="font-bold">ชื่อ: </span>{COMPANY_NAME}</div>
-        <div><span className="font-bold">ที่อยู่: </span>{COMPANY_ADDR}</div>
-      </div>
-
-      {/* ผู้ถูกหักภาษี */}
-      <div className="border border-black p-2.5 space-y-1 text-[11px]">
-        <div className="flex items-center justify-between">
-          <span className="font-bold underline">ผู้ถูกหักภาษี ณ ที่จ่าย</span>
-          <div className="flex items-center gap-1.5">
-            <span>เลขประจำตัวผู้เสียภาษีอากร:</span>
-            <TaxIdBoxes taxId={data.tax_id} />
-          </div>
-        </div>
-        <div><span className="font-bold">ชื่อ: </span><strong>{data.payee_name}</strong> ({data.vendor_code})</div>
-        <div><span className="font-bold">ที่อยู่: </span>{data.address || "-"}</div>
-        <div className="flex flex-wrap items-center gap-4 pt-1 border-t border-slate-200 mt-1">
-          <span className="font-bold">แบบยื่นรายการ:</span>
-          <span className={mdl === "C" ? "font-bold" : "text-slate-500"}>{mdl === "C" ? "☑" : "☐"} (1) ภ.ง.ด.1ก</span>
-          <span className={mdl === "D" ? "font-bold" : "text-slate-500"}>{mdl === "D" ? "☑" : "☐"} (2) ภ.ง.ด.2</span>
-          <span className={mdl === "A" ? "font-bold" : "text-slate-500"}>{mdl === "A" ? "☑" : "☐"} (4) ภ.ง.ด.3</span>
-          <span className={mdl === "B" ? "font-bold" : "text-slate-500"}>{mdl === "B" ? "☑" : "☐"} (7) ภ.ง.ด.53</span>
-        </div>
-      </div>
-
-      {/* ตารางรายการเงินได้ */}
-      <table className="w-full border-collapse border border-black text-xs">
-        <thead>
-          <tr className="bg-slate-100 border-b border-black text-[11px]">
-            <th className="border-r border-black px-2 py-1.5 text-left font-bold">ประเภทเงินได้พึงประเมินที่จ่าย</th>
-            <th className="border-r border-black px-2 py-1.5 w-28 text-center font-bold">วัน เดือน ปี ที่จ่าย</th>
-            <th className="border-r border-black px-2 py-1.5 w-32 text-right font-bold">จำนวนเงินที่จ่าย</th>
-            <th className="px-2 py-1.5 w-32 text-right font-bold">ภาษีที่หักและนำส่งไว้</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr className="border-b border-black">
-            <td className="border-r border-black px-2 py-2.5">
-              {data.wht_type_name}{data.wht_rate > 0 ? ` (อัตรา ${data.wht_rate}%)` : ""}
-            </td>
-            <td className="border-r border-black px-2 py-2.5 text-center font-mono">{data.payment_date}</td>
-            <td className="border-r border-black px-2 py-2.5 text-right font-mono">{formatCurrency(baseAmt)}</td>
-            <td className="px-2 py-2.5 text-right font-mono font-bold">{formatCurrency(whtAmt)}</td>
-          </tr>
-        </tbody>
-        <tfoot>
-          <tr className="border-b border-black bg-slate-50 font-bold">
-            <td colSpan={2} className="border-r border-black px-2 py-1.5 text-right">รวมเงินที่จ่ายและภาษีที่หักนำส่ง</td>
-            <td className="border-r border-black px-2 py-1.5 text-right font-mono">{formatCurrency(baseAmt)}</td>
-            <td className="px-2 py-1.5 text-right font-mono">{formatCurrency(whtAmt)}</td>
-          </tr>
-          <tr className="bg-slate-100 font-bold">
-            <td colSpan={4} className="px-2 py-1.5">
-              รวมเงินภาษีที่หักนำส่ง (ตัวอักษร): ({thaiBahtText(whtAmt)})
-            </td>
-          </tr>
-        </tfoot>
-      </table>
-
-      <div className="flex items-center justify-between border border-black p-2.5 text-[11px]">
-        <div className="flex items-center gap-4">
-          <span className="font-bold">ผู้จ่ายเงิน:</span>
-          <span className="font-bold">☑ (1) หัก ณ ที่จ่าย</span>
-          <span className="text-slate-500">☐ (2) ออกให้ตลอดไป</span>
-          <span className="text-slate-500">☐ (3) ออกให้ครั้งเดียว</span>
-        </div>
-      </div>
-
-      <div className="flex justify-end items-center gap-6 pt-4 text-[11px]">
-        <div className="text-center space-y-1">
-          <div className="border-b border-dotted border-black w-56 h-6" />
-          <div>ลงชื่อผู้จ่ายเงิน / ผู้มีอำนาจลงนาม</div>
-          <div>วันที่ {data.payment_date}</div>
-        </div>
-        <div className="w-16 h-16 rounded-full border border-dashed border-slate-500 flex items-center justify-center text-[9px] text-center text-slate-500 leading-tight">
-          ประทับตรา<br />นิติบุคคล<br />(ถ้ามี)
-        </div>
-      </div>
-    </div>
-  )
+  return <Apm270Cert50Form data={data} />
 }

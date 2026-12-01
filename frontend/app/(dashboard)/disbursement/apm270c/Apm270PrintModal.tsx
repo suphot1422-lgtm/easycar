@@ -43,9 +43,9 @@ export function Apm270PrintModal({ open, onOpenChange, data }: Apm270PrintModalP
   <title>${printTab === "voucher" ? `ใบสำคัญจ่าย ${data.doc_no}` : `หนังสือรับรองหัก ณ ที่จ่าย ${data.doc_no}`}</title>
   ${styles}
   <style>
-    @page { size: A4 portrait; margin: 10mm; }
-    html, body { background: #fff !important; color: #000 !important; margin: 0; padding: 0; }
-    #${targetId} { box-shadow: none !important; border: none !important; max-width: 100% !important; margin: 0 !important; padding: 8px !important; }
+    @page { size: A4 portrait; margin: 6mm 8mm; }
+    html, body { background: #fff !important; color: #000 !important; margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    #${targetId} { box-shadow: none !important; border: none !important; max-width: 100% !important; margin: 0 !important; padding: 4px !important; }
   </style>
 </head>
 <body>${el.outerHTML}</body>
