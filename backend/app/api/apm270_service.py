@@ -258,8 +258,22 @@ def apm270_vendor_approved_vouchers(
             r."RDTRT3" AS invoice_date_num,
             COALESCE(r."AMTRT3", 0) AS invoice_amount,
             COALESCE(r."VAMRT3", 0) AS wht_amount,
-            TRIM(r."BAKRT3") AS bank_code,
-            TRIM(r."PINRT3") AS payin_type
+            COALESCE(
+                NULLIF(TRIM(r."BAKRT3"), ''),
+                (SELECT NULLIF(TRIM(h."BAKRT3"), '') FROM iszdta."BIKRT3" h
+                 WHERE h."DNORT3" = r."DNORT3" AND TRIM(h."CMPRT3") = TRIM(r."CMPRT3")
+                   AND TRIM(h."BRNRT3") = TRIM(r."BRNRT3") AND h."DCDRT3" IN ('176', '177')
+                 ORDER BY h."SEQRT3" ASC LIMIT 1),
+                ''
+            ) AS bank_code,
+            COALESCE(
+                NULLIF(TRIM(r."PINRT3"), ''),
+                (SELECT NULLIF(TRIM(h."PINRT3"), '') FROM iszdta."BIKRT3" h
+                 WHERE h."DNORT3" = r."DNORT3" AND TRIM(h."CMPRT3") = TRIM(r."CMPRT3")
+                   AND TRIM(h."BRNRT3") = TRIM(r."BRNRT3") AND h."DCDRT3" IN ('176', '177')
+                 ORDER BY h."SEQRT3" ASC LIMIT 1),
+                ''
+            ) AS payin_type
         FROM iszdta."BIKRT3" r
         WHERE {inv_where}
         ORDER BY r."DNORT3" ASC, r."SEQRT3" ASC
@@ -408,14 +422,21 @@ def apm270_vendor_approved_vouchers(
                 "narrative": desc,
             })
 
+    final_bank = default_bank or "SCB"
+    bk_name_row = db.execute(
+        text("""SELECT TRIM("TNMCDE") FROM iszdta."BIKCDE" WHERE "CIDCDE" = 'BK' AND TRIM("CNOCDE") = :bk LIMIT 1"""),
+        {"bk": final_bank},
+    ).scalar()
+    final_bank_name = (bk_name_row or default_bank_name or final_bank).strip()
+
     return {
         "vendor_code": clean_vno,
         "vendor_name": vendor_name,
         "tax_id": tax_id,
         "address1": address1,
         "address2": address2,
-        "bank_code": default_bank or "SCB",
-        "bank_name": default_bank_name or "CU-ไทยพาณิชย์ 523-3-03824-6",
+        "bank_code": final_bank,
+        "bank_name": final_bank_name,
         "payin_type": default_payin,
         "approved_vouchers": approved_vouchers,
         "invoices": invoices,

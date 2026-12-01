@@ -2334,32 +2334,32 @@ export default function APM270CPage() {
             </div>
           </div>
 
-          {/* Form Header Box (Card with light background matching APM260 Image 2) */}
-          <div className="px-3 sm:px-4 pt-3 pb-1 shrink-0">
-            <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-3 sm:p-3.5 shadow-xs space-y-2.5">
+          {/* Form Header Box — Inline Horizontal มาตรฐานกลาง (AGENTS.md #63/#64) */}
+          <div className="px-3 sm:px-4 pt-2 pb-1 shrink-0">
+            <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 px-3.5 py-2.5 shadow-xs space-y-2 text-xs">
               
-              {/* Row 1: บริษัท, สาขา, เลขที่ใบจ่ายเงิน, วันที่ทำใบจ่าย (4 columns) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
-                <div>
-                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block">
-                    รหัสบริษัท (Company)
+              {/* Row 1: บริษัท | สาขา | เลขที่ | วันที่ทำใบจ่าย */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+                <div className="md:col-span-4 flex items-center gap-2">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+                    บริษัท
                   </label>
                   <Input
                     value="99 — บ.ระยองอีซูซุเซลส์ จก."
                     disabled
-                    className="h-7 text-xs font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    className="h-7 flex-1 min-w-0 text-xs font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
 
-                <div>
-                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block">
-                    รหัสสาขา*
+                <div className="md:col-span-3 flex items-center gap-2">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+                    สาขา <span className="text-rose-500">*</span>
                   </label>
                   <select
                     value={formBranch}
                     onChange={(e) => setFormBranch(e.target.value)}
                     disabled={isEditMode}
-                    className="h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 px-2 py-1 font-medium disabled:bg-slate-50"
+                    className="h-7 flex-1 min-w-0 text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 px-2 font-medium disabled:bg-slate-50"
                   >
                     <option value="00">00 — สำนักงานใหญ่</option>
                     <option value="01">01 — สาขาเมืองระยอง</option>
@@ -2369,18 +2369,15 @@ export default function APM270CPage() {
                   </select>
                 </div>
 
-                <div>
-                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block flex items-center justify-between">
-                    <span>เลขที่ใบจ่ายเงิน</span>
-                    <span className="text-[10px] text-blue-600 font-normal">
-                      {isEditMode ? "(เอกสารเดิม)" : "(ระบบรันอัตโนมัติ)"}
-                    </span>
+                <div className="md:col-span-2 flex items-center gap-2">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+                    เลขที่
                   </label>
                   <Input
-                    value={isEditMode && formPaymentNo ? formatDocNo6(formPaymentNo) : "(รันอัตโนมัติ)"}
+                    value={isEditMode && formPaymentNo ? formatDocNo6(formPaymentNo) : "(อัตโนมัติ)"}
                     disabled
                     className={cn(
-                      "h-7 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800",
+                      "h-7 flex-1 min-w-0 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800",
                       isEditMode
                         ? "text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                         : "text-blue-700 dark:text-blue-300"
@@ -2388,89 +2385,88 @@ export default function APM270CPage() {
                   />
                 </div>
 
-                <div>
-                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block">
-                    วันที่ทำใบจ่าย (DD/MM/YY)
+                <div className="md:col-span-3 flex items-center gap-2">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+                    วันที่ทำใบจ่าย
                   </label>
-                  <AS400DatePicker
-                    value={formPaymentDate}
-                    disabled={isCancelled}
-                    onChange={setFormPaymentDate}
-                  />
-                </div>
-              </div>
-
-              {/* Row 2: ผู้จำหน่าย/เจ้าหนี้ (5 cols), ประเภทการจ่าย (2 cols), คำอธิบายรายการ (5 cols) */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
-                <div className="md:col-span-5">
-                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block">
-                    ผู้จำหน่าย / เจ้าหนี้ *
-                  </label>
-                  <div className="flex items-center gap-1.5">
-                    <Input
-                      value={formVendorCode}
+                  <div className="flex-1 min-w-0">
+                    <AS400DatePicker
+                      value={formPaymentDate}
                       disabled={isCancelled}
-                      onChange={(e) => {
-                        const val = e.target.value
-                        setFormVendorCode(val)
-                        if (!val.trim()) {
-                          setFormVendorName("")
-                          setSubfileInvoices([])
-                        }
-                      }}
-                      onBlur={() => {
-                        if (!isCancelled && formVendorCode.trim()) {
-                          fetchVendorApprovedVouchers(formVendorCode.trim())
-                        }
-                      }}
-                      onKeyDown={(e) => {
-                        if (isCancelled) return
-                        if (e.key === "Enter") {
-                          e.preventDefault()
-                          if (formVendorCode.trim()) {
-                            fetchVendorApprovedVouchers(formVendorCode.trim())
-                          }
-                        } else if (e.key === "F2" || e.key === "F4") {
-                          e.preventDefault()
-                          openVendorLookup()
-                        }
-                      }}
-                      className={cn(
-                        "h-7 w-28 text-xs font-mono font-bold",
-                        isEditMode ? "text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]" : "text-slate-900 dark:text-slate-100"
-                      )}
-                    />
-                    {!isCancelled && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={openVendorLookup}
-                        className="h-7 px-2.5 text-xs text-blue-600 border-blue-200 hover:bg-blue-50 dark:hover:bg-blue-950/40 gap-1 font-medium shrink-0"
-                        title="ค้นหาผู้ขาย (F2/F4)"
-                      >
-                        <Search className="h-3 w-3" />
-                        <span>ค้นหาผู้ขาย (F2)</span>
-                      </Button>
-                    )}
-                    <Input
-                      value={formVendorName}
-                      disabled
-                      placeholder="ชื่อผู้จำหน่าย / เจ้าหนี้"
-                      className="h-7 flex-1 text-xs bg-slate-50 dark:bg-slate-800/60 font-medium text-slate-800 dark:text-slate-200 [&&:disabled]:opacity-100"
+                      onChange={setFormPaymentDate}
                     />
                   </div>
                 </div>
+              </div>
 
-                <div className="md:col-span-2">
-                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block">
+              {/* Row 2: ผู้จำหน่าย | ประเภทการจ่าย | คำอธิบายบัญชี */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+                <div className="md:col-span-5 flex items-center gap-2">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+                    ผู้จำหน่าย <span className="text-rose-500">*</span>
+                  </label>
+                  <Input
+                    value={formVendorCode}
+                    disabled={isCancelled}
+                    onChange={(e) => {
+                      const val = e.target.value
+                      setFormVendorCode(val)
+                      if (!val.trim()) {
+                        setFormVendorName("")
+                        setSubfileInvoices([])
+                      }
+                    }}
+                    onBlur={() => {
+                      if (!isCancelled && formVendorCode.trim()) {
+                        fetchVendorApprovedVouchers(formVendorCode.trim())
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (isCancelled) return
+                      if (e.key === "Enter") {
+                        e.preventDefault()
+                        if (formVendorCode.trim()) {
+                          fetchVendorApprovedVouchers(formVendorCode.trim())
+                        }
+                      } else if (e.key === "F2" || e.key === "F4") {
+                        e.preventDefault()
+                        openVendorLookup()
+                      }
+                    }}
+                    className={cn(
+                      "h-7 w-20 shrink-0 text-xs font-mono font-bold",
+                      isEditMode ? "text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]" : "text-slate-900 dark:text-slate-100"
+                    )}
+                  />
+                  <Input
+                    value={formVendorName}
+                    disabled
+                    placeholder="ชื่อผู้จำหน่าย / เจ้าหนี้"
+                    className="h-7 flex-1 min-w-0 text-xs bg-slate-50 dark:bg-slate-800/60 font-medium text-slate-800 dark:text-slate-200 [&:disabled]:opacity-100"
+                  />
+                  {!isCancelled && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={openVendorLookup}
+                      className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1 font-semibold shrink-0"
+                      title="ค้นหาผู้จำหน่าย (F2/F4)"
+                    >
+                      <Search className="h-3 w-3" />
+                      <span>ค้นหา</span>
+                    </Button>
+                  )}
+                </div>
+
+                <div className="md:col-span-3 flex items-center gap-2">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
                     ประเภทการจ่าย
                   </label>
                   <select
                     value={formPaymentType}
                     disabled={isCancelled}
                     onChange={(e) => setFormPaymentType(e.target.value)}
-                    className="h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 px-2 py-1 font-medium disabled:bg-slate-50"
+                    className="h-7 flex-1 min-w-0 text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 px-2 font-medium disabled:bg-slate-50"
                   >
                     <option value="1">1 — เงินสด</option>
                     <option value="2">2 — ดร๊าฟ</option>
@@ -2479,40 +2475,40 @@ export default function APM270CPage() {
                   </select>
                 </div>
 
-                <div className="md:col-span-5">
-                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block">
-                    คำอธิบายการลงบัญชี
+                <div className="md:col-span-4 flex items-center gap-2">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+                    คำอธิบายบัญชี
                   </label>
                   <Input
                     value={formNarrative}
                     disabled={isCancelled}
                     onChange={(e) => setFormNarrative(e.target.value)}
-                    placeholder="(ถ้าเป็นช่องว่าง จะดึงใบจ่ายเงินมาแสดงแทน)"
-                    className="h-7 text-xs"
+                    placeholder="คำอธิบายการลงบัญชี"
+                    className="h-7 flex-1 min-w-0 text-xs"
                   />
                 </div>
               </div>
 
-              {/* Row 3: ประเภท Pay-in, รหัสธนาคาร, เลขที่เช็ค, วันที่เช็ค (4 columns) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 pt-0.5">
-                <div>
-                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block">
-                    ประเภทการโอน
+              {/* Row 3: ประเภทโอน | ธนาคารตัดจ่าย | เลขที่เช็ค | วันที่เช็ค */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+                <div className="md:col-span-3 flex items-center gap-2">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+                    ประเภทโอน
                   </label>
                   <select
                     value={formPayinType}
                     disabled={isCancelled}
                     onChange={(e) => setFormPayinType(e.target.value)}
-                    className="h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 px-2 py-1 font-medium disabled:bg-slate-50"
+                    className="h-7 flex-1 min-w-0 text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 px-2 font-medium disabled:bg-slate-50"
                   >
                     <option value="L">L — โอนในเขต</option>
                     <option value="U">U — โอนข้ามเขต</option>
                   </select>
                 </div>
 
-                <div>
-                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block">
-                    ธนาคารตัดจ่าย *
+                <div className="md:col-span-4 flex items-center gap-2">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+                    ธนาคารตัดจ่าย <span className="text-rose-500">*</span>
                   </label>
                   <select
                     value={formBankCode}
@@ -2524,7 +2520,7 @@ export default function APM270CPage() {
                       if (bk) setFormBankName(bk.name)
                       updateAutoGL(totals.net, nextBank, formChequeNo, formVendorName, totals.wht)
                     }}
-                    className="h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 px-2 py-1 font-medium disabled:bg-slate-50"
+                    className="h-7 flex-1 min-w-0 text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 px-2 font-medium disabled:bg-slate-50"
                   >
                     {banks.map(b => (
                       <option key={b.code} value={b.code}>{b.code} — {b.name}</option>
@@ -2532,9 +2528,9 @@ export default function APM270CPage() {
                   </select>
                 </div>
 
-                <div>
-                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block">
-                    เลขที่เช็ค {formPaymentType === "3" && <span className="text-red-500 font-bold ml-0.5">*</span>}
+                <div className="md:col-span-2 flex items-center gap-2">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+                    เลขที่เช็ค{formPaymentType === "3" && <span className="text-rose-500 font-bold ml-0.5">*</span>}
                   </label>
                   <Input
                     value={formChequeNo}
@@ -2552,28 +2548,30 @@ export default function APM270CPage() {
                         setErrorField("")
                       }
                       setGlLines(prev => prev.map(g => {
-                        if (g.debit_credit === "C" && !((g.account_code || "").includes("2-1-31") || (g.narrative || "").includes("ภาษี"))) {
+                        if (g.debit_credit === "C" && !((g.account_code || "").includes("2-1-31") || (g.account_code || "").startsWith("5-8-0") || (g.narrative || "").includes("ภาษี"))) {
                           return { ...g, cheque_no: nextChq }
                         }
                         return g
                       }))
                     }}
                     className={cn(
-                      "h-7 text-xs font-mono font-bold text-slate-800 dark:text-slate-200",
+                      "h-7 flex-1 min-w-0 text-xs font-mono font-bold text-slate-800 dark:text-slate-200",
                       errorField === "cheque_no" && "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
                     )}
                   />
                 </div>
 
-                <div>
-                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block">
-                    วันที่เช็ค (DD/MM/YY) {formPaymentType === "3" && <span className="text-red-500 font-bold ml-0.5">*</span>}
+                <div className="md:col-span-3 flex items-center gap-2">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+                    วันที่เช็ค{formPaymentType === "3" && <span className="text-rose-500 font-bold ml-0.5">*</span>}
                   </label>
-                  <AS400DatePicker
-                    value={formChequeDate}
-                    onChange={setFormChequeDate}
-                    disabled={isCancelled || formPaymentType === "1"}
-                  />
+                  <div className="flex-1 min-w-0">
+                    <AS400DatePicker
+                      value={formChequeDate}
+                      onChange={setFormChequeDate}
+                      disabled={isCancelled || formPaymentType === "1"}
+                    />
+                  </div>
                 </div>
               </div>
               {formError && (
