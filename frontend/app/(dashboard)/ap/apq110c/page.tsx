@@ -1107,10 +1107,10 @@ export default function APQ110CPage() {
     }
   }
 
-  const handleSearchLookupVendors = async () => {
+  const handleSearchLookupVendors = async (queryOverride?: string) => {
     setLoadingLookup(true)
     try {
-      const q = lookupQuery.trim()
+      const q = (queryOverride !== undefined ? queryOverride : lookupQuery).trim()
       const url = q
         ? `${API_BASE}/api/v1/ap/vendors?search=${encodeURIComponent(q)}&limit=200`
         : `${API_BASE}/api/v1/ap/vendors?limit=200`
@@ -1125,6 +1125,16 @@ export default function APQ110CPage() {
       setLoadingLookup(false)
     }
   }
+
+  // Live Server Search ตั้งแต่ตัวอักษรแรก (AGENTS.md #60 — ค้นครบทั้ง 1,276+ เจ้าหนี้ใน BIKVM1)
+  useEffect(() => {
+    if (!isLookupOpen) return
+    const q = lookupQuery.trim()
+    const timer = setTimeout(() => {
+      handleSearchLookupVendors(q)
+    }, 150)
+    return () => clearTimeout(timer)
+  }, [isLookupOpen, lookupQuery])
 
   const filteredLookupList = useMemo(() => {
     if (!lookupQuery.trim()) return lookupList
