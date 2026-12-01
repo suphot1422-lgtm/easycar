@@ -21,6 +21,7 @@ import {
   Search,
   RefreshCw,
   ArrowLeft,
+  CheckSquare,
   Save,
   CheckCircle2,
   Building2,
@@ -187,106 +188,104 @@ export default function ARM320CPage() {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-3.5rem)] bg-slate-50 dark:bg-slate-950">
-      {/* Top Header */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2 flex flex-wrap items-center justify-between gap-3 shrink-0 shadow-xs">
-        <div className="flex items-center gap-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.push("/tax")}
-            className="h-8 w-8 p-0 text-slate-500 hover:text-slate-800"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <div className="flex items-center gap-2">
-            <h1 className="text-sm font-bold text-slate-800 dark:text-slate-100">
-              เลือกใบกำกับภาษีขายที่ต้องการทำการยื่น
+    <div className="flex flex-col h-full bg-background overflow-hidden text-xs rounded-lg border border-border shadow-xs">
+      {/* Header มาตรฐานกลาง (ภาษาไทยสะอาด ไม่มีปุ่มบนหัวหน้าจอ) */}
+      <div className="shrink-0 bg-card border-b border-border px-4 py-2 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <div className="p-1.5 rounded-md bg-rose-50 dark:bg-rose-950/40 text-rose-600">
+            <CheckSquare className="w-4 h-4" />
+          </div>
+          <div>
+            <h1 className="text-sm font-bold text-slate-900 dark:text-white leading-tight">
+              เลือกใบกำกับที่ต้องยื่น (ขาย)
             </h1>
+            <p className="text-[11px] text-slate-500">
+              เลือกรายการใบกำกับภาษีขายที่ต้องการยื่นในเดือนภาษี {month}
+            </p>
           </div>
         </div>
+      </div>
 
-        {/* Filters */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded text-xs">
-            <Building2 className="h-3.5 w-3.5 text-slate-400" />
-            <span className="text-slate-500 font-medium">บริษัท:</span>
-            <select
-              value={companyCode}
-              onChange={(e) => {
-                setCompanyCode(e.target.value)
-                setPage(1)
-              }}
-              className="bg-transparent font-semibold text-slate-700 dark:text-slate-200 focus:outline-hidden cursor-pointer"
-            >
-              <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)</option>
-              <option value="77">77 — บจก. รวมถาวรพาณิชย์</option>
-            </select>
-          </div>
-
-          <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded text-xs">
-            <Calendar className="h-3.5 w-3.5 text-slate-400" />
-            <span className="text-slate-500 font-medium">เดือนภาษี:</span>
-            <input
-              type="text"
-              value={month}
-              onChange={(e) => setMonth(e.target.value)}
-              maxLength={5}
-              className="w-16 bg-white dark:bg-slate-900 border border-slate-300 rounded px-1.5 py-0.5 text-center font-mono font-bold text-xs"
-            />
-          </div>
-
-          <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded text-xs">
-            <Layers className="h-3.5 w-3.5 text-slate-400" />
-            <span className="text-slate-500 font-medium">งวดยื่น:</span>
-            <select
-              value={period}
-              onChange={(e) => {
-                setPeriod(Number(e.target.value))
-                setPage(1)
-              }}
-              className="bg-transparent font-semibold text-slate-700 dark:text-slate-200 focus:outline-hidden cursor-pointer"
-            >
-              <option value={0}>0 — ปกติ</option>
-              <option value={1}>1 — ยื่นเพิ่มเติม 1</option>
-              <option value={2}>2 — ยื่นเพิ่มเติม 2</option>
-            </select>
-          </div>
-
-          <div className="relative w-52">
-            <Search className="h-3.5 w-3.5 absolute left-2 top-1/2 -translate-y-1/2 text-slate-400" />
-            <Input
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value)
-                setPage(1)
-              }}
-              placeholder="ค้นหาเลขที่ / ลูกค้า..."
-              className="h-7 pl-7 text-xs bg-slate-50 border-slate-200 focus:bg-white"
-            />
-          </div>
-
-          <Button
-            size="sm"
-            onClick={handleSaveSelection}
-            disabled={submitting}
-            className="h-7 text-xs bg-rose-600 hover:bg-rose-700 text-white gap-1 shadow-xs"
+      {/* Inline Criteria Bar */}
+      <div className="shrink-0 bg-slate-50/70 dark:bg-slate-900/60 border-b border-border px-4 py-2 flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-2">
+          <Building2 className="h-3.5 w-3.5 text-slate-400" />
+          <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">บริษัท</label>
+          <select
+            value={companyCode}
+            onChange={(e) => {
+              setCompanyCode(e.target.value)
+              setPage(1)
+            }}
+            className="h-7 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs font-semibold"
           >
-            <Save className="h-3.5 w-3.5" />
-            บันทึกการเลือก
-          </Button>
-
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={fetchData}
-            disabled={loading}
-            className="h-8 w-8 p-0 text-slate-500"
-            title="รีเฟรชข้อมูล (F5)"
-          >
-            <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
-          </Button>
+            <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)</option>
+            <option value="77">77 — บจก. รวมถาวรพาณิชย์</option>
+          </select>
         </div>
+
+        <div className="flex items-center gap-2">
+          <Calendar className="h-3.5 w-3.5 text-slate-400" />
+          <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">เดือนภาษี</label>
+          <input
+            type="text"
+            value={month}
+            onChange={(e) => setMonth(e.target.value)}
+            maxLength={5}
+            className="h-7 w-20 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-2 text-center font-mono font-bold text-xs"
+          />
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Layers className="h-3.5 w-3.5 text-slate-400" />
+          <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">งวดยื่น</label>
+          <select
+            value={period}
+            onChange={(e) => {
+              setPeriod(Number(e.target.value))
+              setPage(1)
+            }}
+            className="h-7 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs font-semibold"
+          >
+            <option value={0}>0 — ปกติ</option>
+            <option value={1}>1 — ยื่นเพิ่มเติม 1</option>
+            <option value={2}>2 — ยื่นเพิ่มเติม 2</option>
+          </select>
+        </div>
+
+        <div className="relative flex-1 min-w-48 max-w-xs">
+          <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Input
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              setPage(1)
+            }}
+            placeholder="ค้นหาเลขที่ใบกำกับ / ลูกค้า..."
+            className="h-7 pl-8 text-xs bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700"
+          />
+        </div>
+
+        <Button
+          size="sm"
+          onClick={handleSaveSelection}
+          disabled={submitting}
+          className="h-7 text-xs bg-rose-600 hover:bg-rose-700 text-white gap-1 shadow-xs"
+        >
+          <Save className="h-3.5 w-3.5" />
+          บันทึกการเลือก
+        </Button>
+
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={fetchData}
+          disabled={loading}
+          className="h-7 w-7 p-0 text-slate-500"
+          title="รีเฟรชข้อมูล (F5)"
+        >
+          <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+        </Button>
       </div>
 
       {/* Sub-Header Notice */}
