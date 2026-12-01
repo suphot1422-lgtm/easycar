@@ -78,13 +78,14 @@ def build_apr450_report(
         """))
     }
 
-    # ── SOURCE 1: BIKRT1 (DCDRT1='171', VPCRT1!=0, STSRT1!='I') -> Fresh PV2 Build (APP450/451) ──
+    # ── SOURCE 1: BIKRT1 (DCDRT1='171', STSRT1!='I') -> Fresh PV2 Build (APP450/451) ──
+    # รองรับทั้งข้อมูล AS/400 เดิม (VPCRT1!=0, AMPRT1='A'/'B') และใบจ่ายเงินใหม่จาก APM270C ที่ผูก BIKRT3 (VAMRT3>0, VTPRT3='A'/'B')
     rt1_cond = [
         'TRIM(r1."CMPRT1") = :cmp',
         'TRIM(r1."DCDRT1") = \'171\'',
-        'COALESCE(r1."VPCRT1", 0) != 0',
-        'COALESCE(TRIM(r1."STSRT1"), \'A\') != \'I\'',
-        'LEFT(TRIM(COALESCE(r1."AMPRT1", \'\')), 1) = :wht_letter',
+        'COALESCE(NULLIF(TRIM(r1."STSRT1"), \'\'), \'A\') != \'I\'',
+        '(COALESCE(r1."VPCRT1", 0) != 0 OR COALESCE(r3."VAMRT3", 0) > 0 OR COALESCE(r3h."VAMRT3", 0) > 0)',
+        'LEFT(TRIM(COALESCE(NULLIF(TRIM(r1."AMPRT1"), \'\'), NULLIF(TRIM(r3h."VTPRT3"), \'\'), \'\')), 1) = :wht_letter',
     ]
     params: Dict[str, Any] = {"cmp": cmp_val, "wht_letter": wht_letter}
     if brn_val and brn_val != "ALL":
@@ -119,9 +120,11 @@ def build_apr450_report(
             COALESCE(r1."RGDRT1", 0) AS rgd,
             TRIM(COALESCE(r1."RDNRT1", '')) AS rdn,
             COALESCE(r1."RSDRT1", 0) AS rsd,
-            COALESCE(TRIM(r3."VADRT3"), 'Y') AS vad_rt3,
-            COALESCE(r3."VAMRT3", 0) AS vam_rt3,
+            COALESCE(NULLIF(TRIM(r3."VADRT3"), ''), NULLIF(TRIM(r3."VATRT3"), ''), NULLIF(TRIM(r3h."VATRT3"), ''), 'Y') AS vad_rt3,
+            COALESCE(r3."AMTRT3", r3h."AMTRT3", 0) AS amt_rt3,
+            COALESCE(r3."VAMRT3", r3h."VAMRT3", 0) AS vam_rt3,
             COALESCE(r3."VPCRT3", 0) AS vpc_rt3,
+            TRIM(COALESCE(r3."VTPRT3", '')) AS tpi_rt3,
             TRIM(COALESCE(r9."TNMRT9", '')) AS tnm_rt9,
             TRIM(COALESCE(r9."TAXRT9", '')) AS tax_rt9,
             TRIM(COALESCE(r9."TA1RT9", '')) AS ta1_rt9,
@@ -134,16 +137,27 @@ def build_apr450_report(
             TRIM(COALESCE(vm3."TAXVM3", '')) AS tax_vm3
         FROM iszdta."BIKRT1" r1
         LEFT JOIN LATERAL (
-            SELECT r3."VADRT3", r3."VAMRT3", r3."VPCRT3"
+            SELECT r3."VADRT3", r3."VATRT3", r3."AMTRT3", r3."VAMRT3", r3."VPCRT3", r3."VTPRT3"
             FROM iszdta."BIKRT3" r3
             WHERE TRIM(r3."CMPRT3") = TRIM(r1."CMPRT1")
               AND TRIM(r3."BRNRT3") = TRIM(r1."BRNRT1")
               AND r3."DNORT3" = r1."RSDRT1"
               AND TRIM(r3."RDNRT3") = TRIM(r1."RDNRT1")
-              AND COALESCE(TRIM(r3."STSRT3"), 'A') != 'I'
+              AND COALESCE(NULLIF(TRIM(r3."STSRT3"), ''), 'A') != 'I'
             ORDER BY CASE WHEN r3."DCDRT3" = '171' THEN 0 ELSE 1 END, r3."SEQRT3" ASC
             LIMIT 1
         ) r3 ON TRUE
+        LEFT JOIN LATERAL (
+            SELECT r3h."VTPRT3", r3h."VATRT3", r3h."AMTRT3", r3h."VAMRT3"
+            FROM iszdta."BIKRT3" r3h
+            WHERE TRIM(r3h."CMPRT3") = TRIM(r1."CMPRT1")
+              AND TRIM(r3h."BRNRT3") = TRIM(r1."BRNRT1")
+              AND r3h."DNORT3" = r1."RSDRT1"
+              AND TRIM(r3h."DCDRT3") IN ('176', '177')
+              AND COALESCE(NULLIF(TRIM(r3h."STSRT3"), ''), 'A') != 'I'
+            ORDER BY r3h."SEQRT3" ASC
+            LIMIT 1
+        ) r3h ON TRUE
         LEFT JOIN LATERAL (
             SELECT r9."TNMRT9", r9."TAXRT9", r9."TA1RT9", r9."TA2RT9"
             FROM iszdta."BIKRT9" r9
@@ -175,14 +189,18 @@ def build_apr450_report(
             tax_id = r["tax_vm3"] or r["tax_rt9"]
 
         amt_rt1 = float(r["amt_rt1"] or 0)
+        amt_rt3 = float(r["amt_rt3"] or 0)
+        gross_amt = amt_rt3 if (float(r["vpc"] or 0) <= 0 and amt_rt3 > 0) else amt_rt1
         vad = (r["vad_rt3"] or "Y").strip().upper()
-        base_amt = round(amt_rt1 / vat_div, 2) if vad == "Y" else round(amt_rt1, 2)
+        base_amt = round(gross_amt / vat_div, 2) if vad == "Y" else round(gross_amt, 2)
         vpc = float(r["vpc_rt3"] or r["vpc"] or 0)
         vam = float(r["vam_rt3"] or 0)
         if vam <= 0 and vpc > 0:
             vam = round(base_amt * vpc / 100.0, 2)
+        if vpc <= 0 and base_amt > 0 and vam > 0:
+            vpc = round(vam / base_amt * 100.0, 2)
 
-        tpi = (r["tpi"] or "").strip()
+        tpi = (r["tpi"] or r["tpi_rt3"] or "").strip()
         doc_key = (int(r["yar"] or 0), r["brn"], "402" if is_walkin else r["dcd"], int(r["dno"] or 0), int(r["seq"] or 0))
         seen_keys.add(doc_key)
         voucher_ref = f"{r['rgc']}-{str(int(r['rgd'] or 0)).zfill(6)}" if r["rgc"] and r["rgd"] else f"{r['dcd']}-{str(int(r['dno'] or 0)).zfill(6)}"
