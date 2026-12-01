@@ -684,19 +684,31 @@ export default function APM150Page() {
     }
   }, [])
 
-  // Search Vendors (F2)
+  // Search Vendors (F2) — Live Server Search (AGENTS.md #60)
   const handleOpenVendorModal = async () => {
+    setVendorSearchQuery("")
     setIsVendorModalOpen(true)
-    try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm150/vendors?limit=100`)
-      if (res.ok) {
-        const data = await res.json()
-        setVendorList(data || [])
-      }
-    } catch (err) {
-      console.error(err)
-    }
   }
+
+  useEffect(() => {
+    if (!isVendorModalOpen) return
+    const q = vendorSearchQuery.trim()
+    const timer = setTimeout(async () => {
+      try {
+        const url = q
+          ? `${API_BASE}/api/purchasing/apm150/vendors?search=${encodeURIComponent(q)}&limit=200`
+          : `${API_BASE}/api/purchasing/apm150/vendors?limit=200`
+        const res = await fetch(url)
+        if (res.ok) {
+          const data = await res.json()
+          setVendorList(data || [])
+        }
+      } catch (err) {
+        console.error(err)
+      }
+    }, 150)
+    return () => clearTimeout(timer)
+  }, [isVendorModalOpen, vendorSearchQuery])
 
   const handleSelectVendor = (v: VendorLookupItem) => {
     setFormVendorCode(v.vendor_code)

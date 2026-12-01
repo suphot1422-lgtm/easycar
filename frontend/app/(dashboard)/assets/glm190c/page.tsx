@@ -143,8 +143,8 @@ export default function GLM190CPage() {
     try {
       const [depRes, accRes, venRes] = await Promise.all([
         fetch(`/api/v1/codes?cid=DP`),
-        fetch(`/api/v1/gl/accounts?company_code=${companyCode}&limit=100`),
-        fetch(`/api/v1/ap/vendors?company_code=${companyCode}&limit=100`),
+        fetch(`/api/v1/gl/accounts?company_code=${companyCode}&limit=2000`),
+        fetch(`/api/v1/ap/vendors?company_code=${companyCode}&limit=2000`),
       ])
       if (depRes.ok) {
         const dJson = await depRes.json()

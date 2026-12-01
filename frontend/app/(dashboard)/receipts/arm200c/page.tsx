@@ -105,7 +105,7 @@ export default function ARM200CPage() {
     try {
       const [lkRes, cusRes] = await Promise.all([
         fetch(`${API_BASE}/api/v1/receipts/arm200c/lookups`),
-        fetch(`${API_BASE}/api/v1/receipts/arm200c/customers?limit=500`),
+        fetch(`${API_BASE}/api/v1/receipts/arm200c/customers?limit=2000`),
       ])
       if (lkRes.ok) {
         const lk = await lkRes.json().catch(() => ({}))

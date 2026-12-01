@@ -35,13 +35,14 @@ interface Arm210SearchDialogProps {
   isCustomerMode?: boolean
   customerGroupFilter?: "ALL" | "1" | "2"
   onCustomerGroupFilterChange?: (g: "ALL" | "1" | "2") => void
+  onRemoteSearch?: (q: string) => void
   onSelect: (item: Arm210LookupRow) => void
 }
 
 export function Arm210SearchDialog({
   open, onOpenChange, title, items, loading = false,
   isCustomerMode = false, customerGroupFilter = "ALL", onCustomerGroupFilterChange,
-  onSelect,
+  onRemoteSearch, onSelect,
 }: Arm210SearchDialogProps) {
   const [searchTerm, setSearchTerm] = useState("")
   const [selectedIndex, setSelectedIndex] = useState(0)
@@ -54,6 +55,17 @@ export function Arm210SearchDialog({
       setTimeout(() => inputRef.current?.focus(), 80)
     }
   }, [open])
+
+  const onRemoteSearchRef = useRef(onRemoteSearch)
+  onRemoteSearchRef.current = onRemoteSearch
+
+  useEffect(() => {
+    if (!open || !onRemoteSearchRef.current) return
+    const timer = setTimeout(() => {
+      onRemoteSearchRef.current?.(searchTerm.trim())
+    }, 150)
+    return () => clearTimeout(timer)
+  }, [open, searchTerm])
 
   const filtered = useMemo(() => {
     let list = items

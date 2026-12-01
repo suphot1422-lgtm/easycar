@@ -1050,6 +1050,33 @@ export default function ARM210CPage() {
         isCustomerMode={searchTarget === "filterCustomer" || searchTarget === "customer"}
         customerGroupFilter={custGroupFilter}
         onCustomerGroupFilterChange={setCustGroupFilter}
+        onRemoteSearch={
+          searchTarget === "filterCustomer" || searchTarget === "customer"
+            ? async (q: string) => {
+                setSearchDialogLoading(true)
+                try {
+                  const qs = q ? `search=${encodeURIComponent(q)}&` : ""
+                  const res = await fetch(`${API_PREFIX}/customers?${qs}customer_group=ALL&company_code=${encodeURIComponent(header.company_code)}&limit=300`)
+                  const data = await res.json().catch(() => ({}))
+                  setSearchDialogItems(
+                    (data.items || []).map((c: any) => ({
+                      code: c.customer_code,
+                      name: c.customer_name,
+                      extra: c.customer_group_label,
+                      group: c.customer_group,
+                      address1: c.address1,
+                      address2: c.address2,
+                      income_type: c.income_type || "",
+                      income_type_name: c.income_type_name || "",
+                      wht_rate: Number(c.wht_rate || 0),
+                    }))
+                  )
+                } finally {
+                  setSearchDialogLoading(false)
+                }
+              }
+            : undefined
+        }
         onSelect={handleLookupSelect}
       />
 

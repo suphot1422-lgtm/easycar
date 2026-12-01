@@ -352,24 +352,32 @@ export default function ARM120CPage() {
     async (type: Exclude<LookupModalType, null>) => {
       setLookupSearch("")
       setLookupType(type)
-      if (type === "CUSTOMER") {
-        setLoadingCustomers(true)
-        try {
-          const cmp = filterCompany !== "ALL" ? filterCompany : "99"
-          const res = await fetch(
-            `/api/v1/general-sales/lookups/customers?company_code=${encodeURIComponent(cmp)}&limit=100`
-          )
-          if (res.ok) {
-            const rows = await res.json()
-            setCustomerLookupRows(Array.isArray(rows) ? rows : [])
-          }
-        } finally {
-          setLoadingCustomers(false)
-        }
-      }
     },
-    [filterCompany]
+    []
   )
+
+  // Live Server Search สำหรับค้นหาลูกค้าใน ARM120C (AGENTS.md #60)
+  useEffect(() => {
+    if (lookupType !== "CUSTOMER") return
+    const q = lookupSearch.trim()
+    const timer = setTimeout(async () => {
+      setLoadingCustomers(true)
+      try {
+        const cmp = filterCompany !== "ALL" ? filterCompany : "99"
+        const url = q
+          ? `/api/v1/general-sales/lookups/customers?company_code=${encodeURIComponent(cmp)}&search=${encodeURIComponent(q)}&limit=200`
+          : `/api/v1/general-sales/lookups/customers?company_code=${encodeURIComponent(cmp)}&limit=200`
+        const res = await fetch(url)
+        if (res.ok) {
+          const rows = await res.json()
+          setCustomerLookupRows(Array.isArray(rows) ? rows : [])
+        }
+      } finally {
+        setLoadingCustomers(false)
+      }
+    }, 150)
+    return () => clearTimeout(timer)
+  }, [lookupType, lookupSearch, filterCompany])
 
   const handleOpenDetailView = useCallback(
     async (

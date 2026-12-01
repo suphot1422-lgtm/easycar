@@ -294,25 +294,30 @@ export default function APM136Page() {
     { vendor_code: "84077", vendor_name_th: "อีซูซุระยอง บจก.", credit_term: 30 }
   ])
 
-  // Load real vendors from BIKVM1 for F2 Lookup
+  // Load real vendors from BIKVM1 for F2 Lookup (Live Server Search — AGENTS.md #60)
   useEffect(() => {
-    fetch(`${API_BASE}/api/purchasing/vendors?limit=500`)
-      .then(r => (r.ok ? r.json() : null))
-      .then(d => {
-        const list = d?.vendors || d?.items || d?.data
-        if (Array.isArray(list) && list.length > 0) {
-          const mapped = list.map((v: any) => ({
-            vendor_code: String(v.vendor_code || v.VNOVM1 || "").trim(),
-            vendor_name_th: String(v.vendor_name_th || v.vendor_name || v.TNMWM1 || "").trim(),
-            credit_term: Number(v.credit_days || v.credit_term || 30)
-          })).filter((v: any) => v.vendor_code)
-          if (mapped.length > 0) {
+    const q = isVendorModalOpen ? vendorSearch.trim() : ""
+    const timer = setTimeout(() => {
+      const url = q
+        ? `${API_BASE}/api/purchasing/vendors?search=${encodeURIComponent(q)}&limit=200`
+        : `${API_BASE}/api/purchasing/vendors?limit=2000`
+      fetch(url)
+        .then(r => (r.ok ? r.json() : null))
+        .then(d => {
+          const list = d?.vendors || d?.items || d?.data
+          if (Array.isArray(list)) {
+            const mapped = list.map((v: any) => ({
+              vendor_code: String(v.vendor_code || v.VNOVM1 || "").trim(),
+              vendor_name_th: String(v.vendor_name_th || v.vendor_name || v.TNMWM1 || "").trim(),
+              credit_term: Number(v.credit_days || v.credit_term || 30)
+            })).filter((v: any) => v.vendor_code)
             setVendorList(mapped)
           }
-        }
-      })
-      .catch(() => {})
-  }, [])
+        })
+        .catch(() => {})
+    }, isVendorModalOpen ? 150 : 0)
+    return () => clearTimeout(timer)
+  }, [isVendorModalOpen, vendorSearch])
 
   // Sync Period G/L when Receipt Date changes in Create Mode
   useEffect(() => {

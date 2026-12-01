@@ -92,6 +92,7 @@ const TITLE_MAP: Record<Exclude<Arm140LookupKind, null>, string> = {
 export function Arm140LookupModal(p: Arm140LookupModalProps) {
   const [search, setSearch] = useState("")
   const [customerGroup, setCustomerGroup] = useState<"ALL" | "1" | "2">("ALL")
+  const [remoteCustomers, setRemoteCustomers] = useState<Arm140LookupModalProps["customers"] | null>(null)
   const q = search.trim().toLowerCase()
   const qNoDash = q.replace(/-/g, "")
 
@@ -99,8 +100,30 @@ export function Arm140LookupModal(p: Arm140LookupModalProps) {
     if (p.kind) {
       setSearch("")
       setCustomerGroup("ALL")
+      setRemoteCustomers(null)
     }
   }, [p.kind])
+
+  // Live Server Search สำหรับค้นหาลูกค้าทั้งระบบใน ARM140C (AGENTS.md #60)
+  useEffect(() => {
+    if (p.kind !== "CUSTOMER" && p.kind !== "BILL_TO_CUSTOMER") return
+    if (!qNoDash) {
+      setRemoteCustomers(null)
+      return
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/v1/general-sales/lookups/customers?search=${encodeURIComponent(qNoDash)}&limit=200`)
+        if (res.ok) {
+          const cd = await res.json()
+          setRemoteCustomers(Array.isArray(cd) ? cd : cd.items || [])
+        }
+      } catch {
+        // fallback to local list
+      }
+    }, 150)
+    return () => clearTimeout(timer)
+  }, [p.kind, qNoDash])
 
   const fmtCustHyphen = (code: string) => {
     const clean = (code || "").trim()
@@ -109,7 +132,8 @@ export function Arm140LookupModal(p: Arm140LookupModalProps) {
 
   const filteredCustomers = useMemo(() => {
     if (p.kind !== "CUSTOMER" && p.kind !== "BILL_TO_CUSTOMER") return []
-    return p.customers.filter((c) => {
+    const src = remoteCustomers !== null ? remoteCustomers : p.customers
+    return src.filter((c) => {
       const grp = c.customer_code.startsWith("1") ? "1" : c.customer_code.startsWith("2") ? "2" : ""
       if (customerGroup !== "ALL" && grp !== customerGroup) return false
       if (!q) return true
@@ -120,7 +144,7 @@ export function Arm140LookupModal(p: Arm140LookupModalProps) {
         (c.eng_name || "").toLowerCase().includes(q)
       )
     })
-  }, [p.kind, p.customers, q, qNoDash, customerGroup])
+  }, [p.kind, p.customers, remoteCustomers, q, qNoDash, customerGroup])
 
   const filteredEmployees = useMemo(() => {
     if (p.kind !== "EMPLOYEE" && p.kind !== "BILL_TO_EMPLOYEE") return []

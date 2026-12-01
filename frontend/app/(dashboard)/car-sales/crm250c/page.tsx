@@ -468,22 +468,34 @@ export default function CRM250CPage() {
     }
   }
 
-  // Lookup Vendors (F4)
+  // Lookup Vendors (F4) — Live Server Search (AGENTS.md #60)
   const handleOpenVendorLookup = async () => {
+    setVendorSearch("")
     setOpenVendorLookupModal(true)
-    setLoadingVendors(true)
-    try {
-      const res = await fetch("/api/v1/car/lookups/vendors?limit=50")
-      if (res.ok) {
-        const data = await res.json()
-        setVendors(data || [])
-      }
-    } catch (e) {
-      console.error(e)
-    } finally {
-      setLoadingVendors(false)
-    }
   }
+
+  useEffect(() => {
+    if (!openVendorLookupModal) return
+    const q = vendorSearch.trim()
+    const timer = setTimeout(async () => {
+      setLoadingVendors(true)
+      try {
+        const url = q
+          ? `/api/v1/car/lookups/vendors?search=${encodeURIComponent(q)}&limit=200`
+          : `/api/v1/car/lookups/vendors?limit=200`
+        const res = await fetch(url)
+        if (res.ok) {
+          const data = await res.json()
+          setVendors(data || [])
+        }
+      } catch (e) {
+        console.error(e)
+      } finally {
+        setLoadingVendors(false)
+      }
+    }, 150)
+    return () => clearTimeout(timer)
+  }, [openVendorLookupModal, vendorSearch])
 
   const handleSelectVendor = (vendor: VendorLookup) => {
     setEntryForm((prev) => ({
