@@ -482,78 +482,73 @@ export default function APM270CPage() {
       const netAmt = Math.max(0, Math.round((grossAmt - whtAmt) * 100) / 100)
 
       const templateList = resolvedTemplates.get(rNo) || []
-      const templateDebits = templateList.filter(t => (t.debit_credit || "D").toUpperCase() === "D")
-      const templateBank = templateList.find(t => (t.debit_credit || "C").toUpperCase() === "C" && !((t.account_code || "").includes("2-1-31") || (t.narrative || "").includes("ภาษี")))
 
-      // 1. Debit Line(s) for this voucher (Dr. เจ้าหนี้การค้า)
-      if (templateDebits.length > 0) {
-        const tmplTot = templateDebits.reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
-        templateDebits.forEach(t => {
-          const lineAmt = tmplTot > 0 && templateDebits.length > 1
-            ? Math.round((Number(t.amount || 0) / tmplTot) * grossAmt * 100) / 100
-            : grossAmt
-
+      // ── โอนรายการ GL จากใบอนุมัติจ่ายเงิน (GSKGT2) ยกมาทั้งก้อนโดยไม่คำนวณใหม่ ──
+      if (templateList.length > 0) {
+        templateList.forEach(t => {
+          const dcr = (t.debit_credit || "D").toUpperCase()
+          const acc = (t.account_code || "").trim()
+          const isWhtAcc = acc.startsWith("5-8-0") || acc.includes("2-1-31") || (t.narrative || t.account_name || "").includes("ภาษี")
+          const isBankCredit = dcr === "C" && !isWhtAcc
           newEntries.push({
             seq_no: newEntries.length + 1,
             line_no: newEntries.length + 1,
             prefix_code: t.prefix_code || `00-${g.dept_code || "01"}`,
-            account_code: t.account_code || "5-3-01-00",
-            account_name: t.account_name || "เจ้าหนี้การค้า-รถยนต์",
-            description: t.description || t.account_name || "เจ้าหนี้การค้า",
-            cheque_no: "",
-            debit_credit: "D",
-            amount: lineAmt,
-            narrative: `${t.account_name || "เจ้าหนี้การค้า"} (ใบอนุมัติ #${rNoStr})`,
+            account_code: acc,
+            account_name: t.account_name || t.description || t.narrative || "",
+            description: t.description || t.narrative || t.account_name || "",
+            cheque_no: isBankCredit ? (chequeNo || t.cheque_no || "") : (t.cheque_no || ""),
+            debit_credit: dcr,
+            amount: Number(t.amount || 0),
+            narrative: t.narrative || t.description || t.account_name || "",
             status: "A"
           })
         })
-      } else {
-        // Standard Debit line
-        newEntries.push({
-          seq_no: newEntries.length + 1,
-          line_no: newEntries.length + 1,
-          prefix_code: `00-${g.dept_code || "01"}`,
-          account_code: "5-3-01-00",
-          account_name: "เจ้าหนี้การค้า",
-          description: "เจ้าหนี้การค้า",
-          cheque_no: "",
-          debit_credit: "D",
-          amount: grossAmt,
-          narrative: `เจ้าหนี้การค้า (ใบอนุมัติ #${rNoStr})`,
-          status: "A"
-        })
+        return
       }
 
-      // 2. WHT Line for this voucher if whtAmt > 0
+      // ── Fallback เฉพาะกรณีใบอนุมัติเก่าที่ไม่มีรายการใน GSKGT2 ──
+      newEntries.push({
+        seq_no: newEntries.length + 1,
+        line_no: newEntries.length + 1,
+        prefix_code: `00-${g.dept_code || "01"}`,
+        account_code: "5-3-01-00",
+        account_name: "เจ้าหนี้การค้า",
+        description: "เจ้าหนี้การค้า",
+        cheque_no: "",
+        debit_credit: "D",
+        amount: grossAmt,
+        narrative: `เจ้าหนี้การค้า (ใบอนุมัติ #${rNoStr})`,
+        status: "A"
+      })
+
       if (whtAmt > 0) {
-        const templateWht = templateList.find(t => (t.debit_credit || "C").toUpperCase() === "C" && ((t.account_code || "").includes("2-1-31") || (t.narrative || "").includes("ภาษี")))
         newEntries.push({
           seq_no: newEntries.length + 1,
           line_no: newEntries.length + 1,
-          prefix_code: templateWht?.prefix_code || "00-00",
-          account_code: templateWht?.account_code || "2-1-31-00",
-          account_name: templateWht?.account_name || "ภาษีเงินได้หัก ณ ที่จ่ายรอนำส่ง",
-          description: templateWht?.description || "ภาษีเงินได้หัก ณ ที่จ่ายรอนำส่ง",
+          prefix_code: "00-00",
+          account_code: "5-8-03-00",
+          account_name: "ภาษีหัก ณ.ที่จ่าย (ภงด.53)",
+          description: "ภาษีหัก ณ.ที่จ่าย (ภงด.53)",
           cheque_no: "",
           debit_credit: "C",
           amount: whtAmt,
-          narrative: `ภาษีหัก ณ ที่จ่าย (ใบอนุมัติ #${rNoStr})`,
+          narrative: `ภาษีหัก ณ.ที่จ่าย (ภงด.53) (ใบอนุมัติ #${rNoStr})`,
           status: "A"
         })
       }
 
-      // 3. Bank Credit Line for this voucher (Cr. ธนาคาร per approval voucher)
       if (netAmt > 0) {
-        const currentBankAccount = (matchedBank as any)?.account_code || templateBank?.account_code || bankAccount
-        const finalBankDesc = matchedBank?.name || templateBank?.account_name || bankDesc
+        const currentBankAccount = (matchedBank as any)?.account_code || bankAccount
+        const finalBankDesc = matchedBank?.name || bankDesc
         newEntries.push({
           seq_no: newEntries.length + 1,
           line_no: newEntries.length + 1,
-          prefix_code: templateBank?.prefix_code || "00-00",
+          prefix_code: "00-00",
           account_code: currentBankAccount,
           account_name: finalBankDesc,
           description: finalBankDesc,
-          cheque_no: chequeNo || templateBank?.cheque_no || "",
+          cheque_no: chequeNo || "",
           debit_credit: "C",
           amount: netAmt,
           narrative: `${finalBankDesc} (ใบอนุมัติ #${rNoStr})`,
@@ -572,7 +567,8 @@ export default function APM270CPage() {
       )
       if (isApDebit) return false
 
-      const isWht = (gl.account_code || "").includes("2-1-31") ||
+      const isWht = (gl.account_code || "").startsWith("5-8-0") ||
+        (gl.account_code || "").includes("2-1-31") ||
         (gl.account_name || "").includes("ภาษี") ||
         (gl.narrative || "").includes("ภาษี")
       if (isWht) return false
