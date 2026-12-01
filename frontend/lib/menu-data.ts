@@ -9,6 +9,7 @@ export interface MenuItem {
   fullLabel: string
   code: string
   href: string
+  group?: string
   subitems?: string[]
   hidden?: boolean
 }
@@ -2413,10 +2414,11 @@ export const MENU_SYSTEMS: SystemSection[] = [
     "categories": [
       {
         "id": "tax-cat-1",
-        "name": "บันทึกข้อมูล",
+        "name": "ระบบจัดซื้อ",
         "items": [
           {
             "id": "tax-cat-1-item-1",
+            "group": "บันทึกข้อมูล",
             "label": "เปลี่ยนใบแจ้งหนี้เป็นใบกำกับ",
             "fullLabel": "เปลี่ยนใบแจ้งหนี้เป็นใบกำกับ (APM300C)",
             "code": "APM300C",
@@ -2424,6 +2426,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "tax-cat-1-item-2",
+            "group": "บันทึกข้อมูล",
             "label": "แก้ไขใบกำกับภาษี",
             "fullLabel": "แก้ไขใบกำกับภาษีซื้อ (APM330C)",
             "code": "APM330C",
@@ -2431,6 +2434,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "tax-cat-1-item-3",
+            "group": "บันทึกข้อมูล",
             "label": "เลือกใบกำกับที่ต้องยื่น",
             "fullLabel": "เลือกใบกำกับภาษีซื้อที่ต้องยื่น (APM320C)",
             "code": "APM320C",
@@ -2438,71 +2442,31 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "tax-cat-1-item-4",
-            "label": "แก้ไขใบกำกับภาษีขาย",
-            "fullLabel": "แก้ไขใบกำกับภาษีขาย (ARM310C)",
-            "code": "ARM310C",
-            "href": "/tax/arm310c"
-          },
-          {
-            "id": "tax-cat-1-item-5",
-            "label": "เลือกใบกำกับขายที่ต้องยื่น",
-            "fullLabel": "เลือกใบกำกับภาษีขายที่ต้องยื่น (ARM320C)",
-            "code": "ARM320C",
-            "href": "/tax/arm320c"
-          },
-          {
-            "id": "tax-cat-1-item-6",
-            "label": "แก้ไขหนังสือรับรองหัก ณ ที่จ่าย",
-            "fullLabel": "แก้ไขหนังสือรับรองการหักภาษี ณ ที่จ่าย (ARM410C)",
-            "code": "ARM410C",
-            "href": "/tax/arm410c"
-          }
-        ]
-      },
-      {
-        "id": "tax-cat-2",
-        "name": "รายงานตรวจสอบประจำวัน",
-        "items": [
-          {
-            "id": "tax-cat-2-item-1",
-            "label": "ตรวจสอบภาษีมูลค่าเพิ่ม",
-            "fullLabel": "รายงานตรวจสอบภาษีมูลค่าเพิ่ม (APR120C)",
-            "code": "APR120C",
-            "href": "/tax/apr120c",
-            "subitems": [
-              "รายงานภาษีซื้อ",
-              "รายงานภาษีขาย"
-            ]
-          }
-        ]
-      },
-      {
-        "id": "tax-cat-3",
-        "name": "รายงาน",
-        "items": [
-          {
-            "id": "tax-cat-3-item-1",
+            "group": "รายงาน",
             "label": "แบบฟอร์มยื่นภาษีซื้อ",
             "fullLabel": "รายงานแบบฟอร์มยื่นภาษีซื้อ (APR410C)",
             "code": "APR410C",
             "href": "/tax/apr410c"
           },
           {
-            "id": "tax-cat-3-item-2",
+            "id": "tax-cat-1-item-5",
+            "group": "รายงาน",
             "label": "รายงานภาษีซื้อ",
             "fullLabel": "รายงานภาษีซื้อ (APR420C)",
             "code": "APR420C",
             "href": "/tax/apr420c"
           },
           {
-            "id": "tax-cat-3-item-3",
+            "id": "tax-cat-1-item-6",
+            "group": "รายงาน",
             "label": "ภาษีซื้อที่ยังไม่ถึงกำหนด",
             "fullLabel": "รายงานภาษีซื้อที่ยังไม่ถึงกำหนด (APR300C)",
             "code": "APR300C",
             "href": "/tax/apr300c"
           },
           {
-            "id": "tax-cat-3-item-4",
+            "id": "tax-cat-1-item-7",
+            "group": "รายงาน",
             "label": "ภาษีหัก ณ ที่จ่าย (ภ.ง.ด.)",
             "fullLabel": "รายงานภาษีเงินได้หัก ณ ที่จ่าย ภ.ง.ด.3/53/1/2 (APR450C)",
             "code": "APR450C",
@@ -2511,20 +2475,69 @@ export const MENU_SYSTEMS: SystemSection[] = [
               "รายงานตรวจสอบ",
               "ใบแนบแบบฟอร์ม ภ.ง.ด."
             ]
+          }
+        ]
+      },
+      {
+        "id": "tax-cat-2",
+        "name": "ระบบขาย",
+        "items": [
+          {
+            "id": "tax-cat-2-item-1",
+            "group": "บันทึกข้อมูล",
+            "label": "แก้ไขใบกำกับภาษี",
+            "fullLabel": "แก้ไขใบกำกับภาษีขาย (ARM310C)",
+            "code": "ARM310C",
+            "href": "/tax/arm310c"
           },
           {
-            "id": "tax-cat-3-item-5",
+            "id": "tax-cat-2-item-2",
+            "group": "บันทึกข้อมูล",
+            "label": "เลือกใบกำกับที่ต้องยื่น",
+            "fullLabel": "เลือกใบกำกับภาษีขายที่ต้องยื่น (ARM320C)",
+            "code": "ARM320C",
+            "href": "/tax/arm320c"
+          },
+          {
+            "id": "tax-cat-2-item-3",
+            "group": "บันทึกข้อมูล",
+            "label": "แก้ไขหนังสือรับรองหัก ณ ที่จ่าย",
+            "fullLabel": "แก้ไขหนังสือรับรองการหักภาษี ณ ที่จ่าย (ARM410C)",
+            "code": "ARM410C",
+            "href": "/tax/arm410c"
+          },
+          {
+            "id": "tax-cat-2-item-4",
+            "group": "รายงาน",
             "label": "รายงานภาษีขาย",
             "fullLabel": "รายงานภาษีขาย (ARR420C)",
             "code": "ARR420C",
             "href": "/tax/arr420c"
           },
           {
-            "id": "tax-cat-3-item-6",
+            "id": "tax-cat-2-item-5",
+            "group": "รายงาน",
             "label": "หนังสือรับรองหัก ณ ที่จ่าย",
             "fullLabel": "รายงานหนังสือรับรองการหักภาษี ณ ที่จ่าย (ARR430C)",
             "code": "ARR430C",
             "href": "/tax/arr430c"
+          }
+        ]
+      },
+      {
+        "id": "tax-cat-3",
+        "name": "รายงานตรวจสอบประจำวัน",
+        "items": [
+          {
+            "id": "tax-cat-3-item-1",
+            "label": "ตรวจสอบภาษีมูลค่าเพิ่ม",
+            "fullLabel": "รายงานตรวจสอบภาษีมูลค่าเพิ่ม (APR120C)",
+            "code": "APR120C",
+            "href": "/tax/apr120c",
+            "subitems": [
+              "รายงานภาษีซื้อ",
+              "รายงานภาษีขาย"
+            ]
           }
         ]
       }

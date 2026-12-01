@@ -241,27 +241,68 @@ export default function System17TaxHubPage() {
                 ฟังก์ชันงานภาษีตามมาตรฐาน AS/400
               </CardDescription>
             </CardHeader>
-            <CardContent className="pt-3 divide-y divide-slate-100 dark:divide-slate-800/60">
-              {cat.items.map((item) => (
-                <Link
-                  key={item.id}
-                  href={item.href}
-                  className="py-2.5 flex items-center justify-between text-xs text-slate-700 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 group transition-colors"
-                >
-                  <div className="flex items-center gap-2 min-w-0 pr-2">
-                    <FileText className="h-3.5 w-3.5 text-slate-400 group-hover:text-rose-500 shrink-0" />
-                    <span className="truncate font-medium">{item.label}</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {item.code && (
-                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 group-hover:border-rose-300 group-hover:bg-rose-50 group-hover:text-rose-700">
-                        {item.code}
-                      </span>
-                    )}
-                    <ArrowRight className="h-3 w-3 text-slate-300 group-hover:text-rose-500 opacity-0 group-hover:opacity-100 transition-opacity" />
-                  </div>
-                </Link>
-              ))}
+            <CardContent className="pt-3">
+              {cat.items.some((i) => i.group) ? (
+                <div className="space-y-3">
+                  {Array.from(new Set(cat.items.map((i) => i.group || "อื่นๆ"))).map((grpName) => {
+                    const grpItems = cat.items.filter((i) => (i.group || "อื่นๆ") === grpName)
+                    return (
+                      <div key={grpName}>
+                        <div className="flex items-center gap-1.5 text-[11px] font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wide mb-1 pb-1 border-b border-slate-100 dark:border-slate-800">
+                          <Folder className="h-3 w-3" />
+                          <span>{grpName}</span>
+                          <span className="text-[10px] font-normal text-slate-400">({grpItems.length})</span>
+                        </div>
+                        <div className="divide-y divide-slate-100 dark:divide-slate-800/60 pl-1">
+                          {grpItems.map((item) => (
+                            <Link
+                              key={item.id}
+                              href={item.href}
+                              className="py-2 flex items-center justify-between text-xs text-slate-700 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 group transition-colors"
+                            >
+                              <div className="flex items-center gap-2 min-w-0 pr-2">
+                                <FileText className="h-3.5 w-3.5 text-slate-400 group-hover:text-rose-500 shrink-0" />
+                                <span className="truncate font-medium">{item.label}</span>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {item.code && (
+                                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 group-hover:border-rose-300 group-hover:bg-rose-50 group-hover:text-rose-700">
+                                    {item.code}
+                                  </span>
+                                )}
+                                <ArrowRight className="h-3 w-3 text-slate-300 group-hover:text-rose-500 opacity-0 group-hover:opacity-100 transition-opacity" />
+                              </div>
+                            </Link>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                  {cat.items.map((item) => (
+                    <Link
+                      key={item.id}
+                      href={item.href}
+                      className="py-2.5 flex items-center justify-between text-xs text-slate-700 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 group transition-colors"
+                    >
+                      <div className="flex items-center gap-2 min-w-0 pr-2">
+                        <FileText className="h-3.5 w-3.5 text-slate-400 group-hover:text-rose-500 shrink-0" />
+                        <span className="truncate font-medium">{item.label}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {item.code && (
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 group-hover:border-rose-300 group-hover:bg-rose-50 group-hover:text-rose-700">
+                            {item.code}
+                          </span>
+                        )}
+                        <ArrowRight className="h-3 w-3 text-slate-300 group-hover:text-rose-500 opacity-0 group-hover:opacity-100 transition-opacity" />
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
         ))}

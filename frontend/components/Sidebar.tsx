@@ -83,12 +83,18 @@ export function Sidebar() {
     setExpandedCategoryId(null)
   }
 
+  const [expandedGroupKey, setExpandedGroupKey] = useState<string | null>(null)
+
   const toggleCategory = (catId: string) => {
     if (expandedCategoryId === catId) {
       setExpandedCategoryId(null)
     } else {
       setExpandedCategoryId(catId)
     }
+  }
+
+  const toggleSubGroup = (key: string) => {
+    setExpandedGroupKey((prev) => (prev === key ? null : key))
   }
 
   const isItemActive = (href: string): boolean => {
@@ -380,16 +386,14 @@ export function Sidebar() {
                               />
                             </button>
 
-                            {/* Category Items */}
-                            {isCatOpen && (
-                              <div className="pl-2 space-y-1 border-l-2 border-slate-300 ml-1.5 my-1">
-                                {visibleItems.map((item) => {
+                            {/* Category Items (รองรับกลุ่มย่อย Level 3 เช่น บันทึกข้อมูล / รายงาน ภายใต้ ระบบจัดซื้อ / ระบบขาย) */}
+                            {isCatOpen && (() => {
+                              const renderLink = (item: MenuItem, groupName?: string) => {
                                 const active = isItemActive(item.href)
-                                const isReportCategory = cat.name.includes("รายงาน")
+                                const isReportCategory = (groupName || cat.name).includes("รายงาน")
                                 const displayLabel = (isReportCategory && item.label.startsWith("รายงาน") && item.label.length > 6)
                                   ? item.label.replace(/^รายงาน\s*/, "")
                                   : item.label
-
                                 return (
                                   <Link
                                     key={item.id}
@@ -419,9 +423,62 @@ export function Sidebar() {
                                     </div>
                                   </Link>
                                 )
-                              })}
-                            </div>
-                          )}
+                              }
+
+                              const hasGroups = visibleItems.some((i) => i.group)
+                              if (!hasGroups) {
+                                return (
+                                  <div className="pl-2 space-y-1 border-l-2 border-slate-300 ml-1.5 my-1">
+                                    {visibleItems.map((item) => renderLink(item))}
+                                  </div>
+                                )
+                              }
+
+                              const groupOrder: { name: string; items: MenuItem[] }[] = []
+                              for (const item of visibleItems) {
+                                const gName = item.group || "อื่นๆ"
+                                let grp = groupOrder.find((g) => g.name === gName)
+                                if (!grp) {
+                                  grp = { name: gName, items: [] }
+                                  groupOrder.push(grp)
+                                }
+                                grp.items.push(item)
+                              }
+
+                              return (
+                                <div className="pl-2 space-y-1 border-l-2 border-slate-300 ml-1.5 my-1">
+                                  {groupOrder.map((grp) => {
+                                    const gKey = `${cat.id}::${grp.name}`
+                                    const hasActiveItem = grp.items.some((i) => isItemActive(i.href))
+                                    const isGrpOpen = isSearching || expandedGroupKey === gKey || (expandedGroupKey === null && (hasActiveItem || grp.name === groupOrder[0].name))
+                                    return (
+                                      <div key={gKey} className="space-y-0.5">
+                                        <button
+                                          onClick={() => toggleSubGroup(gKey)}
+                                          className="w-full flex items-center justify-between px-2 py-1 text-xs font-bold text-slate-700 hover:text-slate-950 rounded hover:bg-slate-200/60 transition-colors text-left"
+                                        >
+                                          <span className="flex items-center gap-1.5 truncate">
+                                            <Folder className="h-3 w-3 text-rose-500 shrink-0" />
+                                            <span className="truncate">{grp.name}</span>
+                                          </span>
+                                          <ChevronDown
+                                            className={cn(
+                                              "h-3 w-3 text-slate-500 transition-transform duration-150 shrink-0 ml-1",
+                                              !isGrpOpen && "-rotate-90"
+                                            )}
+                                          />
+                                        </button>
+                                        {isGrpOpen && (
+                                          <div className="pl-2 space-y-0.5 border-l border-slate-300 ml-2 my-0.5">
+                                            {grp.items.map((item) => renderLink(item, grp.name))}
+                                          </div>
+                                        )}
+                                      </div>
+                                    )
+                                  })}
+                                </div>
+                              )
+                            })()}
                         </div>
                       )
                     })}
