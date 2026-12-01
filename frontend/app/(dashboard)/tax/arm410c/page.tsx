@@ -1,462 +1,553 @@
 "use client"
 
-import { useState, useEffect, useMemo } from "react"
+import React, { useState, useEffect, useCallback, useMemo } from "react"
 import { useRouter } from "next/navigation"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-} from "@/components/ui/dialog"
-import {
-  Search,
+  FileEdit,
   RefreshCw,
   ArrowLeft,
-  Edit3,
-  CheckCircle2,
-  Building2,
+  Search,
   ChevronLeft,
   ChevronRight,
-  LogOut,
+  Loader2,
+  Pencil,
+  CheckCircle2,
+  Clock,
+  AlertCircle,
   X,
-  Receipt,
+  Save,
 } from "lucide-react"
-import { formatCurrency, cn, as400SortCompare } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
+import { formatCurrency } from "@/lib/utils"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || ""
 const PAGE_SIZE = 10
 
-export default function ARM410CPage() {
+interface LookupOption {
+  code: string
+  name: string
+}
+
+interface Arm410Item {
+  yar: number
+  cmp: string
+  brn: string
+  dep: string
+  dept_name: string
+  dcd: string
+  dno: number
+  seq: number
+  voucher_no: string
+  doc_date: string
+  cert_no: string
+  cert_date: string
+  customer_code: string
+  payee_name: string
+  address: string
+  income_type_code: string
+  income_type_name: string
+  wht_rate: number
+  base_amount: number
+  wht_amount: number
+  confirmed: boolean
+}
+
+function getFirstOfMonthDmy(): string {
+  const now = new Date()
+  const mm = String(now.getMonth() + 1).padStart(2, "0")
+  const yy = String(now.getFullYear()).slice(-2)
+  return `01/${mm}/${yy}`
+}
+
+function getTodayDmy(): string {
+  const now = new Date()
+  const dd = String(now.getDate()).padStart(2, "0")
+  const mm = String(now.getMonth() + 1).padStart(2, "0")
+  const yy = String(now.getFullYear()).slice(-2)
+  return `${dd}/${mm}/${yy}`
+}
+
+export default function Arm410cPage() {
   const router = useRouter()
+
+  const [companies, setCompanies] = useState<LookupOption[]>([{ code: "99", name: "บ.ระยองอีซูซุเซลส์ จก." }])
+  const [branches, setBranches] = useState<LookupOption[]>([
+    { code: "00", name: "สำนักงานใหญ่" },
+    { code: "01", name: "สาขาแกลง" },
+  ])
+  const [departments, setDepartments] = useState<LookupOption[]>([])
+
   const [companyCode, setCompanyCode] = useState("99")
-  const [data, setData] = useState<any[]>([])
-  const [loading, setLoading] = useState(true)
-  const [search, setSearch] = useState("")
+  const [branchCode, setBranchCode] = useState("ALL")
+  const [deptCode, setDeptCode] = useState("ALL")
+  const [dateFrom, setDateFrom] = useState(getFirstOfMonthDmy)
+  const [dateTo, setDateTo] = useState(getTodayDmy)
+  const [rateGroup, setRateGroup] = useState<"ALL" | "1" | "2">("ALL")
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "PENDING" | "CONFIRMED">("ALL")
+  const [searchQuery, setSearchQuery] = useState("")
+
+  const [items, setItems] = useState<Arm410Item[]>([])
+  const [totalBase, setTotalBase] = useState(0)
+  const [totalWht, setTotalWht] = useState(0)
+  const [loading, setLoading] = useState(false)
   const [page, setPage] = useState(1)
-  const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(null)
 
-  // Edit Modal State
-  const [isEditOpen, setIsEditOpen] = useState(false)
-  const [selectedItem, setSelectedItem] = useState<any>(null)
-  const [certNo, setCertNo] = useState("")
-  const [certDate, setCertDate] = useState("05/01/26")
-  const [submitting, setSubmitting] = useState(false)
-  const [successMessage, setSuccessMessage] = useState("")
+  const [editing, setEditing] = useState<Arm410Item | null>(null)
+  const [editCertNo, setEditCertNo] = useState("")
+  const [editCertDate, setEditCertDate] = useState("")
+  const [saving, setSaving] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [errorField, setErrorField] = useState<"cert_no" | "cert_date" | null>(null)
+  const [toastMsg, setToastMsg] = useState<string | null>(null)
 
-  const fetchData = async () => {
+  useEffect(() => {
+    fetch(`${API_BASE}/api/v1/tax/apr450c/lookups`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d) return
+        if (Array.isArray(d.companies) && d.companies.length > 0) setCompanies(d.companies)
+        if (Array.isArray(d.branches) && d.branches.length > 0) setBranches(d.branches)
+        if (Array.isArray(d.departments)) setDepartments(d.departments)
+      })
+      .catch(() => {})
+  }, [])
+
+  const fetchList = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await fetch(`/api/v1/tax/withholding?company_code=${companyCode}&limit=500`)
+      const qs = new URLSearchParams({
+        company_code: companyCode,
+        branch_code: branchCode,
+        dept_code: deptCode,
+        start_date: dateFrom,
+        end_date: dateTo,
+        rate_group: rateGroup,
+        status_filter: statusFilter,
+      })
+      if (searchQuery.trim()) qs.set("search", searchQuery.trim())
+      const res = await fetch(`${API_BASE}/api/v1/tax/arm410c?${qs.toString()}`)
       if (res.ok) {
-        const json = await res.json()
-        setData(json.items || [])
-      } else {
-        setData([])
+        const d = await res.json()
+        setItems(Array.isArray(d.items) ? d.items : [])
+        setTotalBase(Number(d.total_base || 0))
+        setTotalWht(Number(d.total_wht || 0))
+        setPage(1)
       }
     } catch {
-      setData([])
+      // ignore
     } finally {
       setLoading(false)
     }
-  }
+  }, [companyCode, branchCode, deptCode, dateFrom, dateTo, rateGroup, statusFilter, searchQuery])
 
   useEffect(() => {
-    fetchData()
-  }, [companyCode])
+    const t = setTimeout(() => { fetchList() }, 180)
+    return () => clearTimeout(t)
+  }, [fetchList])
 
-  // AS/400 Keyboard Shortcuts: F3 Exit, F5 Refresh
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "F3") {
-        e.preventDefault()
-        router.push("/tax")
-      } else if (e.key === "F5") {
-        e.preventDefault()
-        fetchData()
+    const onKey = (e: KeyboardEvent) => {
+      if (editing) {
+        if (e.key === "Escape") setEditing(null)
+        return
       }
+      if (e.key === "F3") { e.preventDefault(); router.push("/") }
+      else if (e.key === "F12") { e.preventDefault(); fetchList() }
     }
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [router, companyCode])
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [router, fetchList, editing])
 
-  const filteredData = useMemo(() => {
-    let result = [...data]
-    if (search.trim()) {
-      const q = search.toLowerCase()
-      result = result.filter(
-        (item) =>
-          item.cert_no?.toLowerCase().includes(q) ||
-          item.vendor_code?.toLowerCase().includes(q) ||
-          item.vendor_name?.toLowerCase().includes(q)
-      )
-    }
-    result.sort((a, b) => as400SortCompare(String(a.cert_no || ""), String(b.cert_no || "")))
-    return result
-  }, [data, search])
-
-  const totalPages = Math.max(1, Math.ceil(filteredData.length / PAGE_SIZE))
-  const paginatedData = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE
-    return filteredData.slice(start, start + PAGE_SIZE)
-  }, [filteredData, page])
-
-  const handleOpenEdit = (item: any) => {
-    setSelectedItem(item)
-    setCertNo(item.cert_no || "")
-    setCertDate(item.cert_date || "05/01/26")
-    setIsEditOpen(true)
+  const openEditModal = (it: Arm410Item) => {
+    setEditing(it)
+    setEditCertNo(it.cert_no || "")
+    setEditCertDate(it.cert_date && it.cert_date !== "-" ? it.cert_date : it.doc_date)
+    setFormError(null)
+    setErrorField(null)
   }
 
-  const handleSaveEdit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setSubmitting(true)
+  const handleSave = async () => {
+    if (!editing) return
+    if (!editCertNo.trim()) {
+      setFormError("กรุณาระบุเลขที่หนังสือรับรองการหักภาษี ณ ที่จ่าย")
+      setErrorField("cert_no")
+      return
+    }
+    if (!editCertDate.trim() || editCertDate.trim().length < 6) {
+      setFormError("กรุณาระบุวันที่ออกหนังสือรับรองให้ถูกต้อง (DD/MM/YY)")
+      setErrorField("cert_date")
+      return
+    }
+    setSaving(true)
+    setFormError(null)
+    setErrorField(null)
     try {
-      const res = await fetch(`/api/v1/tax/withholding-cert/${encodeURIComponent(selectedItem?.cert_no || "DOC")}`, {
+      const res = await fetch(`${API_BASE}/api/v1/tax/arm410c`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          company_code: companyCode,
-          branch_code: selectedItem?.branch_code || "00",
-          document_no: selectedItem?.cert_no || "",
-          cert_no: certNo.trim(),
-          cert_date: certDate,
+          yar: editing.yar,
+          cmp: editing.cmp,
+          brn: editing.brn,
+          dcd: editing.dcd,
+          dno: editing.dno,
+          seq: editing.seq,
+          cert_no: editCertNo.trim(),
+          cert_date: editCertDate.trim(),
         }),
       })
-      if (res.ok) {
-        setSuccessMessage(`แก้ไขหนังสือรับรองการหักภาษี ${selectedItem?.cert_no} เป็นเลขที่ ${certNo} เรียบร้อยแล้ว`)
-        setIsEditOpen(false)
-        fetchData()
-        setTimeout(() => setSuccessMessage(""), 4000)
+      const d = await res.json()
+      if (!res.ok || !d.success) {
+        setFormError(d.error || "ไม่สามารถบันทึกข้อมูลได้ กรุณาตรวจสอบอีกครั้ง")
+        if ((d.error || "").includes("วันที่")) setErrorField("cert_date")
+        else setErrorField("cert_no")
+        return
       }
+      setEditing(null)
+      setToastMsg(d.message || "บันทึกข้อมูลเรียบร้อยแล้ว")
+      setTimeout(() => setToastMsg(null), 3500)
+      fetchList()
     } catch {
-      // error handling
+      setFormError("ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้")
     } finally {
-      setSubmitting(false)
+      setSaving(false)
     }
   }
 
+  const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE))
+  const pagedItems = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE
+    return items.slice(start, start + PAGE_SIZE)
+  }, [items, page])
+
   return (
-    <div className="flex flex-col h-[calc(100vh-3.5rem)] bg-slate-50 dark:bg-slate-950">
-      {/* Top Header */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2 flex flex-wrap items-center justify-between gap-3 shrink-0 shadow-xs">
-        <div className="flex items-center gap-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.push("/tax")}
-            className="h-8 w-8 p-0 text-slate-500 hover:text-slate-800"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-rose-900 text-rose-100 shadow-xs">
-              ARM410C
-            </span>
-            <h1 className="text-sm font-bold text-slate-800 dark:text-slate-100">
-              แก้ไขหนังสือรับรองการหักภาษี ณ.ที่จ่าย (Maintain Withholding Tax Certificate)
+    <div className="flex flex-col h-full bg-background overflow-hidden text-xs rounded-lg border border-border shadow-xs">
+      {/* Header มาตรฐานกลาง */}
+      <div className="shrink-0 bg-card border-b border-border px-4 py-2 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <div className="p-1.5 rounded-md bg-rose-50 dark:bg-rose-950/40 text-rose-600">
+            <FileEdit className="w-4 h-4" />
+          </div>
+          <div>
+            <h1 className="text-sm font-bold text-slate-900 dark:text-white leading-tight">
+              แก้ไขหนังสือรับรองการหักภาษี ณ ที่จ่าย
             </h1>
-            <Badge variant="outline" className="text-[10px] text-slate-400 border-slate-300">
-              ISZLIB/CUSSRC
-            </Badge>
+            <p className="text-[11px] text-slate-500">
+              ทั้งหมด {items.length} รายการ · จำนวนเงินที่จ่ายรวม {formatCurrency(totalBase)} บาท · ภาษีหัก ณ ที่จ่ายรวม{" "}
+              <span className="font-bold text-amber-700 dark:text-amber-400">{formatCurrency(totalWht)} บาท</span>
+            </p>
           </div>
         </div>
+        {toastMsg && (
+          <div className="rounded-md border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+            <CheckCircle2 className="w-3.5 h-3.5" /> {toastMsg}
+          </div>
+        )}
+      </div>
 
-        {/* Filters */}
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded text-xs">
-            <Building2 className="h-3.5 w-3.5 text-slate-400" />
-            <span className="text-slate-500 font-medium">บริษัท:</span>
+      {/* Criteria Bar — Inline 2 แถวครบทุกตัวกรองตามต้นฉบับ ARM410 SCRN01+SCRN02 */}
+      <div className="shrink-0 bg-slate-50/70 dark:bg-slate-900/60 border-b border-border px-4 py-2 space-y-2">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-1.5 items-center">
+          <div className="md:col-span-3 flex items-center gap-2">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0">บริษัท</label>
             <select
               value={companyCode}
-              onChange={(e) => {
-                setCompanyCode(e.target.value)
-                setPage(1)
-              }}
-              className="bg-transparent font-semibold text-slate-700 dark:text-slate-200 focus:outline-hidden cursor-pointer"
+              onChange={(e) => setCompanyCode(e.target.value)}
+              className="h-7 flex-1 min-w-0 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs font-semibold"
             >
-              <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)</option>
-              <option value="77">77 — บจก. รวมถาวรพาณิชย์</option>
+              {companies.map((c) => (
+                <option key={c.code} value={c.code}>{c.code} — {c.name}</option>
+              ))}
             </select>
           </div>
 
-          <div className="relative w-56">
-            <Search className="h-3.5 w-3.5 absolute left-2 top-1/2 -translate-y-1/2 text-slate-400" />
-            <Input
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value)
-                setPage(1)
-              }}
-              placeholder="ค้นหาเลขที่หนังสือ / ผู้มีเงินได้..."
-              className="h-7 pl-7 text-xs bg-slate-50 border-slate-200 focus:bg-white"
-            />
+          <div className="md:col-span-3 flex items-center gap-2">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0">สาขา</label>
+            <select
+              value={branchCode}
+              onChange={(e) => setBranchCode(e.target.value)}
+              className="h-7 flex-1 min-w-0 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs font-medium"
+            >
+              <option value="ALL">ทุกสาขา</option>
+              {branches.map((b) => (
+                <option key={b.code} value={b.code}>{b.code} — {b.name}</option>
+              ))}
+            </select>
           </div>
 
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={fetchData}
-            disabled={loading}
-            className="h-8 w-8 p-0 text-slate-500"
-            title="รีเฟรชข้อมูล (F5)"
-          >
-            <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
-          </Button>
+          <div className="md:col-span-3 flex items-center gap-2">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0">แผนก</label>
+            <select
+              value={deptCode}
+              onChange={(e) => setDeptCode(e.target.value)}
+              className="h-7 flex-1 min-w-0 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs font-medium"
+            >
+              <option value="ALL">ทุกแผนก</option>
+              {departments.map((d) => (
+                <option key={d.code} value={d.code}>{d.code} — {d.name}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="md:col-span-3 flex items-center gap-2">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0">อัตราภาษี</label>
+            <select
+              value={rateGroup}
+              onChange={(e) => setRateGroup(e.target.value as "ALL" | "1" | "2")}
+              className="h-7 flex-1 min-w-0 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs font-semibold text-blue-700 dark:text-blue-300"
+            >
+              <option value="ALL">ทั้งหมด (1–10%)</option>
+              <option value="1">1 — อัตรา 1–2%</option>
+              <option value="2">2 — อัตรา 3–10%</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-1.5 items-center">
+          <div className="md:col-span-4 flex items-center gap-2">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0">ช่วงวันที่</label>
+            <div className="flex items-center gap-1.5 flex-1 min-w-0">
+              <AS400DatePicker value={dateFrom} onChange={setDateFrom} className="h-7 text-xs w-28" />
+              <span className="text-slate-400 text-[11px]">ถึง</span>
+              <AS400DatePicker value={dateTo} onChange={setDateTo} className="h-7 text-xs w-28" />
+            </div>
+          </div>
+
+          <div className="md:col-span-3 flex items-center gap-2">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0">สถานะ</label>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as "ALL" | "PENDING" | "CONFIRMED")}
+              className="h-7 flex-1 min-w-0 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs font-medium"
+            >
+              <option value="ALL">ทั้งหมด</option>
+              <option value="PENDING">รอตรวจสอบ / แก้ไข</option>
+              <option value="CONFIRMED">ยืนยันแล้ว</option>
+            </select>
+          </div>
+
+          <div className="md:col-span-5 flex items-center gap-1.5">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="ค้นหาเลขที่หนังสือรับรอง, ชื่อผู้จ่ายเงิน, เลขใบสำคัญ..."
+                className="h-7 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 pl-8 pr-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500"
+              />
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Sub-Header Notice */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-1.5 flex items-center justify-between gap-3 shrink-0">
-        <span className="text-[11px] text-slate-500 italic">
-          * ดับเบิลคลิกที่รายการหนังสือรับรองเพื่อเปิดหน้าต่างแก้ไขทันที
-        </span>
-        <span className="text-xs text-slate-600 dark:text-slate-400 font-mono">
-          ทั้งหมด: <strong className="text-slate-900 dark:text-slate-100">{filteredData.length}</strong> รายการ
-        </span>
+      {/* ตารางรายการ (ตาม SFL03) */}
+      <div className="flex-1 min-h-0 overflow-auto bg-card">
+        <table className="w-full border-collapse text-xs">
+          <thead className="sticky top-0 z-10 bg-slate-100/95 dark:bg-slate-900/95 border-b border-border text-[11px] text-slate-600 dark:text-slate-300">
+            <tr>
+              <th className="py-2 px-2 text-center font-semibold w-10">#</th>
+              <th className="py-2 px-2 text-left font-semibold w-32">เลขที่หนังสือรับรอง</th>
+              <th className="py-2 px-2 text-center font-semibold w-22">วันที่ออกหนังสือ</th>
+              <th className="py-2 px-2 text-left font-semibold">ชื่อผู้จ่ายเงิน / ลูกค้า</th>
+              <th className="py-2 px-2 text-left font-semibold w-36">ประเภทเงินได้</th>
+              <th className="py-2 px-2 text-center font-semibold w-14">อัตรา</th>
+              <th className="py-2 px-2 text-right font-semibold w-28">จำนวนเงินที่จ่าย</th>
+              <th className="py-2 px-2 text-right font-semibold w-24 text-amber-700 dark:text-amber-400">ภาษีหัก ณ ที่จ่าย</th>
+              <th className="py-2 px-2 text-left font-semibold w-26">เลขใบสำคัญ</th>
+              <th className="py-2 px-2 text-center font-semibold w-24">สถานะ</th>
+              <th className="py-2 px-2 text-center font-semibold w-20">จัดการ</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border/60">
+            {loading ? (
+              <tr>
+                <td colSpan={11} className="py-12 text-center text-slate-400">
+                  <Loader2 className="w-5 h-5 animate-spin mx-auto mb-1.5 text-blue-500" />
+                  กำลังโหลดรายการหนังสือรับรองการหักภาษี ณ ที่จ่าย...
+                </td>
+              </tr>
+            ) : pagedItems.length === 0 ? (
+              <tr>
+                <td colSpan={11} className="py-12 text-center text-slate-400">
+                  ไม่พบรายการหนังสือรับรองการหักภาษี ณ ที่จ่ายตามเงื่อนไขที่ระบุ
+                </td>
+              </tr>
+            ) : (
+              pagedItems.map((it, idx) => (
+                <tr
+                  key={`${it.yar}-${it.cmp}-${it.brn}-${it.dcd}-${it.dno}-${it.seq}`}
+                  onDoubleClick={() => openEditModal(it)}
+                  className="hover:bg-blue-50/50 dark:hover:bg-blue-950/20 cursor-pointer transition-colors"
+                >
+                  <td className="py-1.5 px-2 text-center text-slate-500">{(page - 1) * PAGE_SIZE + idx + 1}</td>
+                  <td className="py-1.5 px-2 font-mono font-semibold text-rose-700 dark:text-rose-400">{it.cert_no || "-"}</td>
+                  <td className="py-1.5 px-2 text-center text-slate-600 dark:text-slate-400">{it.cert_date}</td>
+                  <td className="py-1.5 px-2">
+                    <div className="font-semibold text-slate-800 dark:text-slate-100">{it.payee_name}</div>
+                    {it.customer_code && <div className="text-[10px] text-slate-400">รหัส: {it.customer_code}</div>}
+                  </td>
+                  <td className="py-1.5 px-2 text-slate-700 dark:text-slate-300">
+                    {it.income_type_code ? `${it.income_type_code} — ` : ""}{it.income_type_name}
+                  </td>
+                  <td className="py-1.5 px-2 text-center text-slate-600">{it.wht_rate}%</td>
+                  <td className="py-1.5 px-2 text-right font-mono font-medium">{formatCurrency(it.base_amount)}</td>
+                  <td className="py-1.5 px-2 text-right font-mono font-bold text-amber-700 dark:text-amber-400">{formatCurrency(it.wht_amount)}</td>
+                  <td className="py-1.5 px-2 font-mono text-slate-600 dark:text-slate-400">{it.voucher_no}</td>
+                  <td className="py-1.5 px-2 text-center">
+                    {it.confirmed ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 text-[10px] font-semibold">
+                        <CheckCircle2 className="w-3 h-3" /> ยืนยันแล้ว
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 px-2 py-0.5 text-[10px] font-semibold">
+                        <Clock className="w-3 h-3" /> รอตรวจสอบ
+                      </span>
+                    )}
+                  </td>
+                  <td className="py-1.5 px-2 text-center">
+                    <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] gap-1" onClick={() => openEditModal(it)}>
+                      <Pencil className="w-3 h-3" /> แก้ไข
+                    </Button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+          {!loading && items.length > 0 && (
+            <tfoot className="sticky bottom-0 bg-slate-100 dark:bg-slate-900 border-t-2 border-slate-300 dark:border-slate-700 font-bold text-xs">
+              <tr>
+                <td colSpan={6} className="py-2 px-3 text-right text-slate-700 dark:text-slate-200">
+                  รวมทั้งสิ้น ({items.length} รายการ)
+                </td>
+                <td className="py-2 px-2 text-right font-mono text-slate-900 dark:text-white">{formatCurrency(totalBase)}</td>
+                <td className="py-2 px-2 text-right font-mono text-amber-700 dark:text-amber-400">{formatCurrency(totalWht)}</td>
+                <td colSpan={3} />
+              </tr>
+            </tfoot>
+          )}
+        </table>
       </div>
 
-      {/* Success Notification */}
-      {successMessage && (
-        <div className="bg-emerald-50 border-b border-emerald-200 px-4 py-2 flex items-center gap-2 text-xs text-emerald-800 shrink-0">
-          <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-          <span>{successMessage}</span>
+      {/* Pagination + Footer Action Bar */}
+      <div className="shrink-0 bg-card border-t border-border px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-3 text-[11px] text-slate-600 dark:text-slate-400">
+          <span>ทั้งหมด <b>{items.length}</b> รายการ (ดับเบิลคลิกแถวเพื่อแก้ไขเลขที่/วันที่หนังสือรับรอง)</span>
         </div>
-      )}
-
-      {/* Table Area */}
-      <div className="flex-1 overflow-auto p-3 bg-white dark:bg-slate-900">
-        <div className="rounded border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs">
-          <Table>
-            <TableHeader className="bg-slate-100/80 dark:bg-slate-800/80 sticky top-0 z-10">
-              <TableRow className="hover:bg-transparent border-b border-slate-200 dark:border-slate-700">
-                <TableHead className="w-12 text-center text-xs font-bold text-slate-700 py-1.5">#</TableHead>
-                <TableHead className="text-xs font-bold text-slate-700 py-1.5">เลขที่หนังสือรับรอง</TableHead>
-                <TableHead className="text-xs font-bold text-slate-700 py-1.5 text-center">วันที่เอกสาร</TableHead>
-                <TableHead className="text-xs font-bold text-slate-700 py-1.5 text-center">รหัสผู้มีเงินได้</TableHead>
-                <TableHead className="text-xs font-bold text-slate-700 py-1.5">ชื่อผู้มีเงินได้ / ผู้รับเงิน</TableHead>
-                <TableHead className="text-xs font-bold text-slate-700 py-1.5 text-center">แบบฟอร์ม</TableHead>
-                <TableHead className="text-xs font-bold text-slate-700 py-1.5 text-right">มูลค่าฐานภาษี</TableHead>
-                <TableHead className="text-xs font-bold text-slate-700 py-1.5 text-center">อัตรา</TableHead>
-                <TableHead className="text-xs font-bold text-slate-700 py-1.5 text-right">ภาษีหัก ณ ที่จ่าย</TableHead>
-                <TableHead className="text-xs font-bold text-slate-700 py-1.5 text-center w-24">แก้ไข</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loading ? (
-                <TableRow>
-                  <TableCell colSpan={10} className="h-48 text-center text-slate-400">
-                    <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2 text-rose-500" />
-                    กำลังโหลดข้อมูลหนังสือรับรองการหักภาษี (BIKPV2)...
-                  </TableCell>
-                </TableRow>
-              ) : paginatedData.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={10} className="h-48 text-center text-slate-400">
-                    ไม่พบรายการหนังสือรับรองการหักภาษี
-                  </TableCell>
-                </TableRow>
-              ) : (
-                paginatedData.map((item, idx) => {
-                  const globalIdx = (page - 1) * PAGE_SIZE + idx + 1
-                  const isSelected = selectedRowIndex === globalIdx
-                  return (
-                    <TableRow
-                      key={idx}
-                      onClick={() => setSelectedRowIndex(globalIdx)}
-                      onDoubleClick={() => handleOpenEdit(item)}
-                      title="ดับเบิลคลิกเพื่อแก้ไขรายละเอียด"
-                      className={cn(
-                        "h-8 border-b border-slate-100 hover:bg-rose-50/40 cursor-pointer select-none transition-colors",
-                        isSelected && "bg-rose-100/50 dark:bg-rose-950/30 font-medium"
-                      )}
-                    >
-                      <TableCell className="text-center text-xs font-mono text-slate-400 py-1">
-                        {globalIdx}
-                      </TableCell>
-                      <TableCell className="text-xs font-mono font-bold text-red-700 dark:text-red-400 py-1">
-                        {item.cert_no}
-                      </TableCell>
-                      <TableCell className="text-xs font-mono text-center py-1">{item.cert_date}</TableCell>
-                      <TableCell className="text-xs font-mono text-center py-1">{item.vendor_code}</TableCell>
-                      <TableCell className="text-xs font-medium py-1">{item.vendor_name}</TableCell>
-                      <TableCell className="text-xs font-mono text-center py-1">
-                        <Badge variant="outline" className="text-[10px] py-0 px-1 font-mono">
-                          {item.form_type}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-xs font-mono text-right py-1">
-                        ฿{formatCurrency(item.base_amount || 0)}
-                      </TableCell>
-                      <TableCell className="text-xs font-mono text-center py-1">
-                        {item.wht_rate}%
-                      </TableCell>
-                      <TableCell className="text-xs font-mono text-right py-1 font-bold text-amber-600">
-                        ฿{formatCurrency(item.wht_amount || 0)}
-                      </TableCell>
-                      <TableCell className="text-center py-1">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            handleOpenEdit(item)
-                          }}
-                          className="h-6 text-[11px] px-2 text-slate-700 border-slate-300 gap-1 hover:bg-rose-50"
-                        >
-                          <Edit3 className="h-3 w-3 text-rose-600" />
-                          แก้ไข
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  )
-                })
-              )}
-            </TableBody>
-          </Table>
-        </div>
-      </div>
-
-      {/* APM120 Gold Standard Single-Line Sticky Footer */}
-      <div className="flex items-center justify-between px-3 py-1.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 shrink-0 text-xs select-none">
-        {/* Left: Summary Metrics */}
-        <div className="flex items-center gap-4 text-slate-600 dark:text-slate-400">
-          <span>
-            แสดง {paginatedData.length} จากทั้งหมด <strong className="text-slate-900 dark:text-slate-100 font-mono">{filteredData.length}</strong> รายการ
-          </span>
-        </div>
-
-        {/* Center: Pagination */}
         <div className="flex items-center gap-1.5">
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-6 w-6 p-0 text-slate-500 hover:text-slate-900"
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            disabled={page <= 1}
-          >
-            <ChevronLeft className="h-3.5 w-3.5" />
+          <span className="text-[11px] text-slate-500 mr-1">หน้า {page} / {totalPages}</span>
+          <Button variant="outline" size="icon" className="h-7 w-7" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
+            <ChevronLeft className="w-3.5 h-3.5" />
           </Button>
-          <span className="text-[11px] font-mono px-1 text-slate-700 dark:text-slate-300">
-            {page} / {totalPages}
-          </span>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-6 w-6 p-0 text-slate-500 hover:text-slate-900"
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            disabled={page >= totalPages}
-          >
-            <ChevronRight className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-
-        {/* Right: Actions */}
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="default"
-            className="h-7 text-xs px-3 gap-1 bg-slate-900 hover:bg-slate-800 text-white"
-            onClick={() => router.push("/tax")}
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            ออก (F3)
+          <Button variant="outline" size="icon" className="h-7 w-7" disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}>
+            <ChevronRight className="w-3.5 h-3.5" />
           </Button>
         </div>
       </div>
 
-      {/* ─── Edit Modal ─── */}
-      <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
-        <DialogContent className="max-w-md bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-2xl p-0 overflow-hidden text-xs">
-          <form onSubmit={handleSaveEdit}>
-            <div className="flex items-center justify-between px-4 py-2.5 bg-slate-900 text-white shrink-0">
+      <div className="shrink-0 bg-slate-50 dark:bg-slate-950 border-t border-border px-4 py-2 flex items-center justify-between gap-2">
+        <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5" onClick={fetchList} disabled={loading}>
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /> รีเฟรช (F12)
+        </Button>
+        <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5" onClick={() => router.push("/")}>
+          <ArrowLeft className="w-3.5 h-3.5" /> ออก (F3)
+        </Button>
+      </div>
+
+      {/* Edit Modal (ตาม SCRN03 + SCRN04) */}
+      {editing && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-lg overflow-hidden">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950">
               <div className="flex items-center gap-2">
-                <Edit3 className="h-4 w-4 text-rose-400" />
-                <span className="font-semibold text-sm">แก้ไขหนังสือรับรองการหักภาษี (ARM410C)</span>
+                <Pencil className="w-4 h-4 text-rose-600" />
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                  แก้ไขหนังสือรับรองการหักภาษี ณ ที่จ่าย
+                </h2>
               </div>
-              <button
-                type="button"
-                onClick={() => setIsEditOpen(false)}
-                className="text-slate-400 hover:text-white rounded p-1 transition-colors"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setEditing(null)}>
+                <X className="w-4 h-4" />
+              </Button>
             </div>
 
-            <div className="p-4 space-y-3">
-              <div className="bg-slate-50 dark:bg-slate-800/60 p-3 rounded border border-slate-200 dark:border-slate-700/80 space-y-1">
+            <div className="p-4 space-y-3 text-xs">
+              <div className="rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-3 space-y-1">
                 <div className="flex justify-between">
-                  <span className="text-slate-500">เลขที่หนังสือรับรองเดิม:</span>
-                  <span className="font-mono font-bold text-red-700 dark:text-red-400">
-                    {selectedItem?.cert_no}
+                  <span className="text-slate-500">เลขใบสำคัญ:</span>
+                  <span className="font-mono font-bold text-slate-900 dark:text-white">{editing.voucher_no} ({editing.doc_date})</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">ชื่อผู้จ่ายเงิน / ลูกค้า:</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-100 text-right">{editing.payee_name}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">จำนวนเงินที่จ่าย / ภาษี ({editing.wht_rate}%):</span>
+                  <span className="font-mono font-bold text-amber-700 dark:text-amber-400">
+                    {formatCurrency(editing.base_amount)} / {formatCurrency(editing.wht_amount)} บาท
                   </span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">ผู้มีเงินได้:</span>
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">{selectedItem?.vendor_name}</span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    เลขที่หนังสือรับรอง *
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={15}
+                    value={editCertNo}
+                    onChange={(e) => {
+                      setEditCertNo(e.target.value)
+                      if (errorField === "cert_no") { setErrorField(null); setFormError(null) }
+                    }}
+                    className={`h-8 w-full rounded-md border px-2.5 text-xs font-mono font-semibold focus:outline-none focus:ring-1 focus:ring-blue-500 ${
+                      errorField === "cert_no"
+                        ? "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 text-rose-700"
+                        : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                    }`}
+                  />
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">ภาษีหัก ณ ที่จ่าย:</span>
-                  <span className="font-mono font-bold text-amber-600">฿{formatCurrency(selectedItem?.wht_amount || 0)}</span>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    วันที่ออกหนังสือรับรอง *
+                  </label>
+                  <AS400DatePicker
+                    value={editCertDate}
+                    onChange={(v: string) => {
+                      setEditCertDate(v)
+                      if (errorField === "cert_date") { setErrorField(null); setFormError(null) }
+                    }}
+                    className={`h-8 text-xs w-full ${
+                      errorField === "cert_date"
+                        ? "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 text-rose-700"
+                        : ""
+                    }`}
+                  />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1">
-                  เลขที่หนังสือรับรองใหม่
-                </label>
-                <Input
-                  required
-                  maxLength={15}
-                  value={certNo}
-                  onChange={(e) => setCertNo(e.target.value)}
-                  className="h-8 font-mono font-bold text-xs"
-                />
-              </div>
-
-              <div>
-                <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1">
-                  วันที่ออกหนังสือรับรอง
-                </label>
-                <AS400DatePicker
-                  value={certDate}
-                  onChange={(val) => setCertDate(val)}
-                  className="h-8 text-xs font-mono"
-                />
-              </div>
+              {formError && (
+                <div className="rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>{formError}</span>
+                </div>
+              )}
             </div>
 
-            <DialogFooter className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setIsEditOpen(false)}
-                className="h-7 text-xs"
-              >
+            <div className="flex items-center justify-end gap-2 px-4 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950">
+              <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setEditing(null)} disabled={saving}>
                 ยกเลิก
               </Button>
-              <Button
-                type="submit"
-                size="sm"
-                disabled={submitting}
-                className="h-7 text-xs bg-rose-600 hover:bg-rose-700 text-white"
-              >
-                บันทึกการแก้ไข
+              <Button size="sm" className="h-8 text-xs gap-1.5 bg-blue-600 hover:bg-blue-700 text-white" onClick={handleSave} disabled={saving}>
+                {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                ยืนยันบันทึก
               </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

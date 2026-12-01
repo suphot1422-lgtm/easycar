@@ -657,6 +657,66 @@ def get_apr450c_report(
     )
 
 
+@router.get("/arm410c", summary="รายการหนังสือรับรองการหักภาษี ณ ที่จ่าย ฝั่งขาย (ARM410C)")
+def get_arm410c_records(
+    company_code: str = Query("99"),
+    branch_code: str = Query("ALL"),
+    dept_code: str = Query("ALL"),
+    start_date: Optional[str] = Query(None),
+    end_date: Optional[str] = Query(None),
+    rate_group: str = Query("ALL"),
+    status_filter: str = Query("ALL"),
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    from app.api.ar_wht_service import get_arm410_list
+    return get_arm410_list(
+        db=db, company_code=company_code, branch_code=branch_code, dept_code=dept_code,
+        start_date=start_date, end_date=end_date, rate_group=rate_group,
+        status_filter=status_filter, search=search,
+    )
+
+
+class Arm410UpdatePayload(BaseModel):
+    yar: int
+    cmp: str
+    brn: str
+    dcd: str
+    dno: int
+    seq: int
+    cert_no: str
+    cert_date: str
+
+
+@router.put("/arm410c", summary="บันทึกแก้ไขเลขที่/วันที่หนังสือรับรอง ฝั่งขาย (ARM410C UPDPV2)")
+def put_arm410c_record(payload: Arm410UpdatePayload, db: Session = Depends(get_db)):
+    from app.api.ar_wht_service import update_arm410_cert
+    return update_arm410_cert(
+        db=db, yar=payload.yar, cmp=payload.cmp, brn=payload.brn, dcd=payload.dcd,
+        dno=payload.dno, seq=payload.seq, cert_no=payload.cert_no, cert_date=payload.cert_date,
+    )
+
+
+@router.get("/arr430c", summary="รายงานหนังสือรับรองการหักภาษี ณ ที่จ่าย ฝั่งขาย (ARR430C)")
+def get_arr430c_report(
+    company_code: str = Query("99"),
+    branch_code: str = Query("ALL"),
+    dept_code: str = Query("ALL"),
+    start_date: Optional[str] = Query(None),
+    end_date: Optional[str] = Query(None),
+    rate_group: str = Query("ALL", description="ALL=ทั้งหมด, 1=1-2%, 2=3-10%"),
+    report_type: str = Query("2", description="1=บรรทัดเดียว, 2=หลายบรรทัด (แสดงที่อยู่)"),
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    from app.api.ar_wht_service import get_arr430_report
+    return get_arr430_report(
+        db=db, company_code=company_code, branch_code=branch_code, dept_code=dept_code,
+        start_date=start_date, end_date=end_date, rate_group=rate_group,
+        report_type=report_type, search=search,
+    )
+
+
 # ─── 6. Undue Tax Report (APR300C - ภาษีซื้อที่ยังไม่ถึงกำหนด) ────────────────
 @router.get("/undue-tax", summary="รายงานภาษีซื้อที่ยังไม่ถึงกำหนด (APR300C)")
 def get_undue_tax(
