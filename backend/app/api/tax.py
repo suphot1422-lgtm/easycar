@@ -717,6 +717,45 @@ def get_arr430c_report(
     )
 
 
+@router.get("/apr420c", summary="รายงานภาษีซื้อ (APR420C — BIKPV1+BIKVM1+BIKVM3+BIKRT9)")
+def get_apr420c_report(
+    company_code: str = Query("99"),
+    branch_code: str = Query("ALL"),
+    dept_code: str = Query("ALL"),
+    start_date: Optional[str] = Query(None),
+    end_date: Optional[str] = Query(None),
+    vat_period: Optional[str] = Query(None),
+    vat_rate: str = Query("ALL"),
+    filing_mode: str = Query("ALL"),
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    from app.api.ap_tax_service import get_apr420_report
+    return get_apr420_report(
+        db=db, company_code=company_code, branch_code=branch_code, dept_code=dept_code,
+        start_date=start_date, end_date=end_date, vat_period=vat_period,
+        vat_rate=vat_rate, filing_mode=filing_mode, search=search,
+    )
+
+
+@router.get("/apr300c", summary="รายงานภาษีซื้อที่ยังไม่ถึงกำหนด (APR300C — BIKPV1)")
+def get_apr300c_report(
+    company_code: str = Query("99"),
+    branch_code: str = Query("ALL"),
+    dept_code: str = Query("ALL"),
+    start_date: Optional[str] = Query(None),
+    end_date: Optional[str] = Query(None),
+    report_mode: str = Query("1"),
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    from app.api.ap_tax_service import get_apr300_report
+    return get_apr300_report(
+        db=db, company_code=company_code, branch_code=branch_code, dept_code=dept_code,
+        start_date=start_date, end_date=end_date, report_mode=report_mode, search=search,
+    )
+
+
 # ─── 6. Undue Tax Report (APR300C - ภาษีซื้อที่ยังไม่ถึงกำหนด) ────────────────
 @router.get("/undue-tax", summary="รายงานภาษีซื้อที่ยังไม่ถึงกำหนด (APR300C)")
 def get_undue_tax(

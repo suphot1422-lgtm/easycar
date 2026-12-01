@@ -25,6 +25,7 @@ import {
   Search,
   RefreshCw,
   ArrowLeft,
+  ArrowLeftRight,
   FileCheck,
   CheckCircle2,
   Calendar,
@@ -180,72 +181,53 @@ export default function APM300CPage() {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-3.5rem)] bg-slate-50 dark:bg-slate-950">
-      {/* Top Header */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2 flex flex-wrap items-center justify-between gap-3 shrink-0 shadow-xs">
-        <div className="flex items-center gap-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.push("/tax")}
-            className="h-8 w-8 p-0 text-slate-500 hover:text-slate-800"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-rose-900 text-rose-100 shadow-xs">
-              APM300C
-            </span>
-            <h1 className="text-sm font-bold text-slate-800 dark:text-slate-100">
-              บันทึกการเปลี่ยนใบแจ้งหนี้เป็นใบกำกับภาษี (Online Update Delivery No.)
+    <div className="flex flex-col h-full bg-background overflow-hidden text-xs rounded-lg border border-border shadow-xs">
+      {/* Header มาตรฐานกลาง (ภาษาไทยสะอาด ไม่มีปุ่มบนหัวหน้าจอ) */}
+      <div className="shrink-0 bg-card border-b border-border px-4 py-2 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <div className="p-1.5 rounded-md bg-rose-50 dark:bg-rose-950/40 text-rose-600">
+            <ArrowLeftRight className="w-4 h-4" />
+          </div>
+          <div>
+            <h1 className="text-sm font-bold text-slate-900 dark:text-white leading-tight">
+              เปลี่ยนใบแจ้งหนี้เป็นใบกำกับ
             </h1>
-            <Badge variant="outline" className="text-[10px] text-slate-400 border-slate-300">
-              ISZLIB/PURSRC
-            </Badge>
+            <p className="text-[11px] text-slate-500">
+              ดับเบิลคลิกที่รายการใบส่งของเพื่อเปิดหน้าต่างเปลี่ยนเป็นใบกำกับภาษี
+            </p>
           </div>
         </div>
+      </div>
 
-        {/* Company & Search */}
+      {/* Inline Criteria Bar */}
+      <div className="shrink-0 bg-slate-50/70 dark:bg-slate-900/60 border-b border-border px-4 py-2 flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded text-xs">
-            <Building2 className="h-3.5 w-3.5 text-slate-400" />
-            <span className="text-slate-500 font-medium">บริษัท:</span>
-            <select
-              value={companyCode}
-              onChange={(e) => {
-                setCompanyCode(e.target.value)
-                setPage(1)
-              }}
-              className="bg-transparent font-semibold text-slate-700 dark:text-slate-200 focus:outline-hidden cursor-pointer"
-            >
-              <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)</option>
-              <option value="77">77 — บจก. รวมถาวรพาณิชย์</option>
-            </select>
-          </div>
-
-          <div className="relative w-64">
-            <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <Input
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value)
-                setPage(1)
-              }}
-              placeholder="ค้นหาเลขที่ใบส่งของ / ผู้ขาย..."
-              className="h-7 pl-8 text-xs bg-slate-50 border-slate-200 focus:bg-white"
-            />
-          </div>
-
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={fetchData}
-            disabled={loading}
-            className="h-8 w-8 p-0 text-slate-500"
-            title="รีเฟรชข้อมูล (F5)"
+          <Building2 className="h-3.5 w-3.5 text-slate-400" />
+          <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">บริษัท</label>
+          <select
+            value={companyCode}
+            onChange={(e) => {
+              setCompanyCode(e.target.value)
+              setPage(1)
+            }}
+            className="h-7 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs font-semibold"
           >
-            <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
-          </Button>
+            <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)</option>
+            <option value="77">77 — บจก. รวมถาวรพาณิชย์</option>
+          </select>
+        </div>
+
+        <div className="relative flex-1 min-w-52 max-w-sm">
+          <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Input
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              setPage(1)
+            }}
+            placeholder="ค้นหาเลขที่ใบส่งของ / ผู้ขาย..."
+            className="h-7 pl-8 text-xs bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700"
+          />
         </div>
       </div>
 
@@ -418,7 +400,7 @@ export default function APM300CPage() {
             <div className="flex items-center justify-between px-4 py-2.5 bg-slate-900 text-white shrink-0">
               <div className="flex items-center gap-2">
                 <FileCheck className="h-4 w-4 text-rose-400" />
-                <span className="font-semibold text-sm">เปลี่ยนใบส่งของเป็นใบกำกับภาษี (APM300C)</span>
+                <span className="font-semibold text-sm">เปลี่ยนใบส่งของเป็นใบกำกับภาษี</span>
               </div>
               <button
                 type="button"
