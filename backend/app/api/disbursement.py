@@ -288,7 +288,6 @@ class APM240ReplaceChequeRequest(BaseModel):
 # COMMON LOOKUPS
 # ==============================================================================
 
-@router.get("/lookups")
 def _format_bikcde_va1_acc(va1_val) -> str:
     """Convert AS/400 BIKCDE VA1CDE numeric (e.g. 21310 -> 0-2-13-10, 580300 -> 5-8-03-00)."""
     try:
