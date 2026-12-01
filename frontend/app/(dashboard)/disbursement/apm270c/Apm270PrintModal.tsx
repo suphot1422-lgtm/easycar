@@ -15,7 +15,7 @@ interface Apm270PrintModalProps {
 
 export function Apm270PrintModal({ open, onOpenChange, data }: Apm270PrintModalProps) {
   const [printTab, setPrintTab] = useState<"voucher" | "wht">("voucher")
-  const [whtSubMode, setWhtSubMode] = useState<"cert50" | "pnd">("cert50")
+  const [whtSubMode, setWhtSubMode] = useState<"cert50" | "pnd">("pnd")
 
   if (!data) return null
 
@@ -100,20 +100,20 @@ export function Apm270PrintModal({ open, onOpenChange, data }: Apm270PrintModalP
               <Button
                 type="button"
                 size="sm"
-                variant={whtSubMode === "cert50" ? "default" : "outline"}
-                onClick={() => setWhtSubMode("cert50")}
-                className="h-6 text-[11px] px-2.5"
-              >
-                หนังสือรับรองฯ 50 ทวิ
-              </Button>
-              <Button
-                type="button"
-                size="sm"
                 variant={whtSubMode === "pnd" ? "default" : "outline"}
                 onClick={() => setWhtSubMode("pnd")}
                 className="h-6 text-[11px] px-2.5"
               >
                 แบบยื่น {pndName} (กรมสรรพากร)
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={whtSubMode === "cert50" ? "default" : "outline"}
+                onClick={() => setWhtSubMode("cert50")}
+                className="h-6 text-[11px] px-2.5"
+              >
+                หนังสือรับรองฯ 50 ทวิ
               </Button>
             </div>
           </div>
