@@ -289,11 +289,23 @@ class APM240ReplaceChequeRequest(BaseModel):
 # ==============================================================================
 
 @router.get("/lookups")
+def _format_bikcde_va1_acc(va1_val) -> str:
+    """Convert AS/400 BIKCDE VA1CDE numeric (e.g. 21310 -> 0-2-13-10, 580300 -> 5-8-03-00)."""
+    try:
+        n = int(round(float(va1_val or 0)))
+    except (TypeError, ValueError):
+        return ""
+    if n <= 0:
+        return ""
+    s = str(n).zfill(6)
+    return f"{s[0]}-{s[1]}-{s[2:4]}-{s[4:6]}"
+
+
 @router.get("/apm260c/lookups")
 def get_disbursement_lookups(db: Session = Depends(get_db)):
     """Lookup data for banks, tax models, payin types, departments, and active vendors"""
     banks_sql = text("""
-        SELECT TRIM("CNOCDE") AS code, TRIM("TNMCDE") AS name, "VA2CDE" AS va2
+        SELECT TRIM("CNOCDE") AS code, TRIM("TNMCDE") AS name, "VA1CDE" AS va1, "VA2CDE" AS va2
         FROM iszdta."BIKCDE"
         WHERE "CIDCDE" = 'BK' AND COALESCE("STSCDE", 'A') = 'A' AND "CNOCDE" IS NOT NULL
         ORDER BY "CNOCDE" ASC
@@ -302,8 +314,9 @@ def get_disbursement_lookups(db: Session = Depends(get_db)):
     for r in db.execute(banks_sql):
         b_code = r.code or ""
         b_name = r.name or ""
-        # Default GL account mapping based on AS/400 VA2CDE (e.g. 2.1310 -> 0-2-13-10)
-        acc_code = "0-2-13-10" if b_code == "SCB" else ("0-2-13-20" if "บ่อวิน" in b_name else "0-2-11-10")
+        acc_code = _format_bikcde_va1_acc(r.va1) or (
+            "0-2-13-10" if b_code == "SCB" else ("0-2-13-20" if "บ่อวิน" in b_name else "0-2-50-00")
+        )
         banks.append({
             "code": b_code,
             "name": b_name,
@@ -348,11 +361,33 @@ def get_disbursement_lookups(db: Session = Depends(get_db)):
         {"code": "U", "name": "U — โอนข้ามเขต (Upcountry)", "label": "U — โอนข้ามเขต (Upcountry)"}
     ]
 
+    av_sql = text("""
+        SELECT TRIM("CNOCDE") AS code, TRIM("TNMCDE") AS name, "VA1CDE" AS va1
+        FROM iszdta."BIKCDE"
+        WHERE "CIDCDE" = 'AV' AND TRIM("CNOCDE") IN ('A', 'B', 'C', 'D')
+        ORDER BY "CNOCDE" ASC
+    """)
+    av_map = {
+        (r.code or "").strip(): {
+            "name": (r.name or "").strip(),
+            "account_code": _format_bikcde_va1_acc(r.va1),
+        }
+        for r in db.execute(av_sql)
+    }
+    default_av_acc = {"A": "5-8-02-00", "B": "5-8-03-00", "C": "5-8-01-00", "D": "5-8-04-00"}
     tax_models = [
-        {"code": "A", "label": "A — ภ.ง.ด.3"},
-        {"code": "B", "label": "B — ภ.ง.ด.53"},
-        {"code": "C", "label": "C — ภ.ง.ด.1"},
-        {"code": "D", "label": "D — ภ.ง.ด.2"}
+        {
+            "code": c,
+            "label": lbl,
+            "name": av_map.get(c, {}).get("name") or lbl,
+            "account_code": av_map.get(c, {}).get("account_code") or default_av_acc[c],
+        }
+        for c, lbl in [
+            ("A", "A — ภ.ง.ด.3"),
+            ("B", "B — ภ.ง.ด.53"),
+            ("C", "C — ภ.ง.ด.1"),
+            ("D", "D — ภ.ง.ด.2"),
+        ]
     ]
 
     deps_sql = text("""
@@ -3618,34 +3653,47 @@ def get_apm270c_payment_detail(
             "status": "A",
         })
         if wht_tot > 0:
+            mdl_code = (header.get("tax_model") or "B").strip().upper()
+            wht_acc_map = {"A": "5-8-02-00", "B": "5-8-03-00", "C": "5-8-01-00", "D": "5-8-04-00"}
+            wht_acc_name_map = {
+                "A": "ภาษีหัก ณ.ที่จ่าย (ภงด.3)",
+                "B": "ภาษีหัก ณ.ที่จ่าย (ภงด.53)",
+                "C": "ภาษีหัก ณ ที่จ่าย (ภงด.1)",
+                "D": "ภาษีหัก ณ ที่จ่าย (ภงด.2)",
+            }
             gl_entries.append({
                 "seq_no": 2,
                 "line_no": 2,
                 "prefix_code": "00-00",
-                "account_code": "2-1-31-00",
-                "account_name": "ภาษีหัก ณ ที่จ่าย ภ.ง.ด. B",
-                "description": "ภาษีหัก ณ ที่จ่าย ภ.ง.ด. B",
+                "account_code": wht_acc_map.get(mdl_code, "5-8-03-00"),
+                "account_name": wht_acc_name_map.get(mdl_code, "ภาษีหัก ณ.ที่จ่าย (ภงด.53)"),
+                "description": wht_acc_name_map.get(mdl_code, "ภาษีหัก ณ.ที่จ่าย (ภงด.53)"),
                 "debit_credit": "C",
                 "amount": wht_tot,
                 "debit": 0.0,
                 "credit": wht_tot,
                 "cheque_no": "",
-                "narrative": "ภาษีหัก ณ ที่จ่าย ภ.ง.ด. B",
+                "narrative": wht_acc_name_map.get(mdl_code, "ภาษีหัก ณ.ที่จ่าย (ภงด.53)"),
                 "status": "A",
             })
+        bk_va1 = db.execute(
+            text("""SELECT "VA1CDE" FROM iszdta."BIKCDE" WHERE "CIDCDE" = 'BK' AND TRIM("CNOCDE") = :bk LIMIT 1"""),
+            {"bk": (header.get("bank_code") or "").strip()},
+        ).scalar()
+        bk_acc = _format_bikcde_va1_acc(bk_va1) or "0-2-13-10"
         gl_entries.append({
             "seq_no": len(gl_entries) + 1,
             "line_no": len(gl_entries) + 1,
             "prefix_code": "00-00",
-            "account_code": "0-2-11-10",
-            "account_name": f"C/A-{header['bank_name'] or 'ไทยพาณิชย์'}",
-            "description": f"C/A-{header['bank_name'] or 'ไทยพาณิชย์'}",
+            "account_code": bk_acc,
+            "account_name": header.get("bank_name") or "C/A-ไทยพาณิชย์",
+            "description": (header.get("bank_name") or "C/A-ไทยพาณิชย์")[:15],
             "debit_credit": "C",
             "amount": net_tot,
             "debit": 0.0,
             "credit": net_tot,
             "cheque_no": raw_chq,
-            "narrative": f"C/A-{header['bank_name'] or 'ไทยพาณิชย์'}",
+            "narrative": (header.get("bank_name") or "C/A-ไทยพาณิชย์")[:15],
             "status": "A",
         })
 

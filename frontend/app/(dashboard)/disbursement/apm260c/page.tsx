@@ -173,6 +173,7 @@ interface LookupData {
   payin_types: { code: string; name: string; label: string }[]
   accounts: { code: string; name: string; full_label: string }[]
   wht_types: { code: string; name: string; rate: number; label: string }[]
+  tax_models?: { code: string; label: string; name?: string; account_code?: string }[]
 }
 
 const PAGE_SIZE = 10
@@ -292,7 +293,8 @@ export default function APM260CPage() {
     departments: [],
     payin_types: [],
     accounts: [],
-    wht_types: []
+    wht_types: [],
+    tax_models: []
   })
 
   // ── F4 Prompt Lookup Dialog State ──
@@ -375,6 +377,7 @@ export default function APM260CPage() {
           payin_types: data.payin_types || [],
           accounts: data.accounts || [],
           wht_types: data.wht_types || [],
+          tax_models: data.tax_models || [],
         })
       }
     } catch (e) {
@@ -881,7 +884,7 @@ export default function APM260CPage() {
 
   // ─── AUTO-GENERATE & SYNC GL LINES (AS/400 SCRDA02 / SCRCT02 / SCRN05 matching Image 4) ──
   useEffect(() => {
-    if (viewMode !== "form") return
+    if (viewMode !== "form" || isReadOnlyDoc) return
 
     const totalGross = totals.gross
     const net = totals.net
@@ -894,13 +897,30 @@ export default function APM260CPage() {
       return
     }
 
+    // ดึงรหัสบัญชี WHT ตามตาราง BIKCDE (CIDCDE='AV', CNOCDE=A/B/C/D) ของ AS/400 APM260 (L3815-3825)
+    const defaultWhtAccMap: Record<string, { code: string; name: string }> = {
+      A: { code: "5-8-02-00", name: "ภาษีหัก ณ.ที่จ่าย (ภงด.3)" },
+      B: { code: "5-8-03-00", name: "ภาษีหัก ณ.ที่จ่าย (ภงด.53)" },
+      C: { code: "5-8-01-00", name: "ภาษีหัก ณ ที่จ่าย (ภงด.1)" },
+      D: { code: "5-8-04-00", name: "ภาษีหัก ณ ที่จ่าย (ภงด.2)" },
+    }
+    const mdl = formHeader.tax_model || "B"
+    const matchedTaxModel = lookups.tax_models?.find(t => t.code === mdl)
+    const whtAccountCode = matchedTaxModel?.account_code || defaultWhtAccMap[mdl]?.code || "5-8-03-00"
+    const whtAccountName = matchedTaxModel?.name || defaultWhtAccMap[mdl]?.name || "ภาษีหัก ณ.ที่จ่าย (ภงด.53)"
+
+    const matchedBank = lookups.banks.find(b => b.code === formHeader.bank_code)
+    const bankAccount = matchedBank?.account_code || (formHeader.bank_code === "SCB" ? "0-2-13-10" : "0-2-50-00")
+    const bankName = matchedBank?.name || formHeader.bank_name || "C/A-ไทยพาณิชย์"
+    const bankDesc = bankName.slice(0, 15)
+
+    const WHT_ACC_SET = new Set(["5-8-01-00", "5-8-02-00", "5-8-03-00", "5-8-04-00", "2-1-31-00"])
+    const isWhtLine = (g: GLLine) =>
+      WHT_ACC_SET.has((g.account_code || "").trim()) || Boolean(g.description && g.description.includes("ภาษีหัก"))
+
     setGlLines(prev => {
       // หากยังไม่มีรายการบัญชี ให้สร้างรายการมาตรฐานเริ่มต้น
       if (prev.length === 0) {
-        const matchedBank = lookups.banks.find(b => b.code === formHeader.bank_code)
-        const bankAccount = matchedBank?.account_code || (formHeader.bank_code === "SCB" ? "0-2-13-10" : "0-2-11-10")
-        const bankDesc = matchedBank?.name ? matchedBank.name.slice(0, 15) : "C/A-ไทยพาณิชย์"
-
         const lines: GLLine[] = [
           {
             id: `gl-auto-1-${Date.now()}`,
@@ -924,9 +944,9 @@ export default function APM260CPage() {
             rc_no: 2,
             sq_no: 2,
             prefix_code: `${formHeader.branch_code}-00`,
-            account_code: "2-1-31-00",
-            account_name: "ภาษีเงินได้หัก ณ ที่จ่ายรอนำส่ง",
-            description: `ภาษีหัก ณ ที่จ่าย ภ.ง.ด. ${formHeader.tax_model}`,
+            account_code: whtAccountCode,
+            account_name: whtAccountName,
+            description: whtAccountName,
             cheque_no: "",
             debit: 0,
             credit: wht,
@@ -941,7 +961,7 @@ export default function APM260CPage() {
           sq_no: lines.length + 1,
           prefix_code: `${formHeader.branch_code}-00`,
           account_code: bankAccount,
-          account_name: matchedBank?.name || "C/A-ไทยพาณิชย์ 523-3-03824",
+          account_name: bankName,
           description: bankDesc,
           cheque_no: "",
           debit: 0,
@@ -954,12 +974,12 @@ export default function APM260CPage() {
       }
 
       // หากมีรายการบัญชีอยู่แล้ว (โหลดจาก DB หรือสร้างไว้):
-      // ซิงค์ยอดเดบิต เจ้าหนี้การค้า, เครดิต ภาษีหัก ณ ที่จ่าย, และเครดิต ธนาคาร ให้ตรงกับยอดตัดจ่ายล่าสุดเสมอ
-      const hasWhtLine = prev.some(g => g.account_code === "2-1-31-00" || (g.description && g.description.includes("ภาษีหัก")))
+      // ซิงค์ยอดเดบิต เจ้าหนี้การค้า, เครดิต ภาษีหัก ณ ที่จ่าย (ตามประเภท ภ.ง.ด. AV), และเครดิต ธนาคาร (ตามธนาคาร BK) เสมอ
+      const hasWhtLine = prev.some(isWhtLine)
 
       // หาตำแหน่งบรรทัดเดบิตหลัก (เจ้าหนี้การค้า) และเครดิตหลัก (ธนาคาร)
       const firstDebitIdx = prev.findIndex(g => g.debit > 0 || (g.credit === 0 && (g.account_code.startsWith("5-") || g.account_code.startsWith("2-1-01"))))
-      const firstBankCreditIdx = prev.findIndex(g => g.credit > 0 && g.account_code !== "2-1-31-00" && !(g.description && g.description.includes("ภาษีหัก")))
+      const firstBankCreditIdx = prev.findIndex(g => g.credit > 0 && !isWhtLine(g))
 
       let updated = prev.map((g, idx) => {
         // บรรทัดเดบิตเจ้าหนี้การค้า
@@ -970,18 +990,28 @@ export default function APM260CPage() {
             debit_str: undefined
           }
         }
-        // บรรทัดภาษีหัก ณ ที่จ่าย
-        if (g.account_code === "2-1-31-00" || (g.description && g.description.includes("ภาษีหัก"))) {
+        // บรรทัดภาษีหัก ณ ที่จ่าย (ซิงค์รหัสบัญชีตาม ประเภท ภ.ง.ด. A/B/C/D ใน BIKCDE AV)
+        if (isWhtLine(g)) {
           return {
             ...g,
+            ...(isGlCustomized ? {} : {
+              account_code: whtAccountCode,
+              account_name: whtAccountName,
+              description: whtAccountName,
+            }),
             credit: wht,
             credit_str: undefined
           }
         }
-        // บรรทัดเครดิตธนาคาร
+        // บรรทัดเครดิตธนาคาร (ซิงค์รหัสบัญชีและชื่อบัญชีตาม ธนาคาร * ที่เลือกใน BIKCDE BK)
         if (idx === firstBankCreditIdx) {
           return {
             ...g,
+            ...(isGlCustomized ? {} : {
+              account_code: bankAccount,
+              account_name: bankName,
+              description: bankDesc,
+            }),
             credit: net,
             credit_str: undefined
           }
@@ -996,9 +1026,9 @@ export default function APM260CPage() {
           rc_no: updated.length + 1,
           sq_no: updated.length + 1,
           prefix_code: `${formHeader.branch_code}-00`,
-          account_code: "2-1-31-00",
-          account_name: "ภาษีเงินได้หัก ณ ที่จ่ายรอนำส่ง",
-          description: `ภาษีหัก ณ ที่จ่าย ภ.ง.ด. ${formHeader.tax_model}`,
+          account_code: whtAccountCode,
+          account_name: whtAccountName,
+          description: whtAccountName,
           cheque_no: "",
           debit: 0,
           credit: wht,
@@ -1013,13 +1043,13 @@ export default function APM260CPage() {
         updated = updated.map((g, idx) => ({ ...g, rc_no: idx + 1, sq_no: idx + 1 }))
       } else if (wht === 0 && hasWhtLine && !isGlCustomized) {
         // ลบบรรทัด WHT ออกหากยอด WHT เป็น 0 และไม่ได้แก้ไขเอง
-        updated = updated.filter(g => g.account_code !== "2-1-31-00" && !(g.description && g.description.includes("ภาษีหัก")))
+        updated = updated.filter(g => !isWhtLine(g))
         updated = updated.map((g, idx) => ({ ...g, rc_no: idx + 1, sq_no: idx + 1 }))
       }
 
       return updated
     })
-  }, [viewMode, totals.gross, totals.net, totals.wht, formHeader.branch_code, formHeader.dept_code, formHeader.bank_code, formHeader.bank_name, formHeader.tax_model, formHeader.link_code, lookups.banks, isGlCustomized])
+  }, [viewMode, isReadOnlyDoc, totals.gross, totals.net, totals.wht, formHeader.branch_code, formHeader.dept_code, formHeader.bank_code, formHeader.bank_name, formHeader.tax_model, formHeader.link_code, lookups.banks, lookups.tax_models, isGlCustomized])
 
   // ─── GL BALANCES & EDIT HELPERS ─────────────────────────────────────
   const glTotals = useMemo(() => {
