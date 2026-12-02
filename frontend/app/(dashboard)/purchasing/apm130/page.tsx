@@ -645,6 +645,7 @@ export default function APM130Page() {
     setFormDeliveryNoteNo("")
     setFormRemark("")
     setFormVatIncluded(initDocCode === "611" ? "I" : "E")
+    setFormVatType("1")
     setReceiveLines([])
     setGlLines([])
     setItemSearchText("")
@@ -1996,8 +1997,8 @@ export default function APM130Page() {
               </div>
 
               {/* Row 2: ใบสั่งซื้อ | ผู้จำหน่าย | เลขที่ใบกำกับ | วันที่ใบส่งของ | ภาษี */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-2.5 gap-y-1.5 items-center">
-                <div className="md:col-span-2 flex items-center gap-1">
+              <div className="grid grid-cols-1 md:grid-cols-[3.6fr_6.6fr_3.8fr_3.6fr_6.4fr] gap-x-2 gap-y-1.5 items-center">
+                <div className="flex items-center gap-1 min-w-0">
                   <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
                     ใบสั่งซื้อ <span className="text-rose-500">*</span>
                   </label>
@@ -2020,7 +2021,7 @@ export default function APM130Page() {
                   )}
                 </div>
 
-                <div className="md:col-span-4 flex items-center gap-1.5">
+                <div className="flex items-center gap-1 min-w-0">
                   <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
                     ผู้จำหน่าย <span className="text-rose-500">*</span>
                   </label>
@@ -2048,7 +2049,7 @@ export default function APM130Page() {
                       }
                     }}
                     className={cn(
-                      "text-xs h-7 w-16 shrink-0 px-1.5 font-mono font-bold bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100",
+                      "text-xs h-7 w-14 shrink-0 px-1.5 font-mono font-bold bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100",
                       formError && (formError.includes("ผู้จำหน่าย") || formError.includes("เจ้าหนี้")) && !formError.includes("ใบส่งของ") && !formError.includes("ใบกำกับ") &&
                         "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300",
                       isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
@@ -2071,7 +2072,7 @@ export default function APM130Page() {
                   )}
                 </div>
 
-                <div className="md:col-span-2 flex items-center gap-1">
+                <div className="flex items-center gap-1 min-w-0">
                   <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
                     เลขที่ใบกำกับ <span className="text-rose-500">*</span>
                   </label>
@@ -2109,7 +2110,7 @@ export default function APM130Page() {
                   )}
                 </div>
 
-                <div className="md:col-span-2 flex items-center gap-1">
+                <div className="flex items-center gap-1 min-w-0">
                   <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">วันที่ใบส่ง</label>
                   <div className="flex-1 min-w-0">
                     <AS400DatePicker
@@ -2124,14 +2125,14 @@ export default function APM130Page() {
                   </div>
                 </div>
 
-                <div className="md:col-span-2 flex items-center gap-1">
+                <div className="flex items-center gap-1 min-w-0">
                   <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">ภาษี</label>
                   <select
                     value={formVatIncluded}
                     disabled={isReadOnly}
                     onChange={(e) => setFormVatIncluded(e.target.value as "I" | "E" | "N")}
                     className={cn(
-                      "h-7 flex-1 min-w-0 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs font-medium text-slate-900 dark:text-slate-100",
+                      "h-7 flex-[45_1_0%] min-w-0 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-1.5 text-xs font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500",
                       isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                     )}
                   >
@@ -2139,6 +2140,22 @@ export default function APM130Page() {
                     <option value="E">แยก VAT 7%</option>
                     <option value="N">ไม่คิด VAT</option>
                   </select>
+                  {formVatIncluded !== "N" && (
+                    <select
+                      value={formVatType}
+                      disabled={isReadOnly}
+                      onChange={(e) => setFormVatType(e.target.value)}
+                      title="ประเภทภาษี: 1-ปกติ, 2-ไม่ถึงกำหนด, 3-ต้องห้าม"
+                      className={cn(
+                        "h-7 flex-[55_1_0%] min-w-0 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-1.5 text-xs font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500",
+                        isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      )}
+                    >
+                      <option value="1">1-ปกติ</option>
+                      <option value="2">2-ไม่ถึงกำหนด</option>
+                      <option value="3">3-ต้องห้าม</option>
+                    </select>
+                  )}
                 </div>
               </div>
 
