@@ -2443,7 +2443,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "tax-cat-1-item-4",
             "group": "รายงาน",
-            "label": "แบบฟอร์มยื่นภาษีซื้อ",
+            "label": "แบบฟอร์มภาษีซื้อ",
             "fullLabel": "รายงานแบบฟอร์มยื่นภาษีซื้อ (APR410C)",
             "code": "APR410C",
             "href": "/tax/apr410c"
@@ -2501,7 +2501,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "tax-cat-2-item-3",
             "group": "บันทึกข้อมูล",
-            "label": "แก้ไขหนังสือรับรองหัก ณ ที่จ่าย",
+            "label": "แก้ไขหนังสือรับรอง",
             "fullLabel": "แก้ไขหนังสือรับรองการหักภาษี ณ ที่จ่าย (ARM410C)",
             "code": "ARM410C",
             "href": "/tax/arm410c"
@@ -2509,7 +2509,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "tax-cat-2-item-4",
             "group": "รายงาน",
-            "label": "รายงานภาษีขาย",
+            "label": "แบบฟอร์มภาษีขาย",
             "fullLabel": "รายงานภาษีขาย (ARR420C)",
             "code": "ARR420C",
             "href": "/tax/arr420c"
@@ -2517,7 +2517,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "tax-cat-2-item-5",
             "group": "รายงาน",
-            "label": "หนังสือรับรองหัก ณ ที่จ่าย",
+            "label": "หนังสือรับรอง ภงด",
             "fullLabel": "รายงานหนังสือรับรองการหักภาษี ณ ที่จ่าย (ARR430C)",
             "code": "ARR430C",
             "href": "/tax/arr430c"
