@@ -49,6 +49,13 @@ from app.api.apm320_service import (
     get_apm320_meta,
     get_apm320_records,
 )
+from app.api.arm320_service import (
+    Arm320ValidationError,
+    commit_arm320_select,
+    commit_arm320_unselect,
+    get_arm320_meta,
+    get_arm320_records,
+)
 
 router = APIRouter()
 
@@ -1454,4 +1461,59 @@ def apm320c_unselect(req: Apm320ActionRequest, db: Session = Depends(get_db)):
     try:
         return commit_apm320_unselect(db, req.model_dump())
     except Apm320ValidationError as e:
+        raise HTTPException(status_code=400, detail={"field": e.field, "message": e.message})
+
+
+# ─── ARM320C Real AS/400 Workflow Endpoints ──────────────────────────────────
+class Arm320ActionRequest(BaseModel):
+    company_code: str = "99"
+    branch_code: str = "00"
+    dept_code: str = "ALL"
+    month: str
+    period: int = 0
+    vat_pct_opt: str = "2"
+    selected_keys: List[str]
+
+
+@router.get("/arm320c/meta", summary="ข้อมูลตั้งต้นระบบเลือกใบกำกับภาษีขาย (ARM320C)")
+def arm320c_meta(company_code: str = Query("99"), db: Session = Depends(get_db)):
+    return get_arm320_meta(db, company_code=company_code)
+
+
+@router.get("/arm320c/records", summary="รายการใบกำกับภาษีขายสำหรับเลือก/แสดง/ถอน (ARM320C)")
+def arm320c_records(
+    company_code: str = Query("99"),
+    branch_code: str = Query("00"),
+    dept_code: str = Query("ALL"),
+    month: str = Query(...),
+    period: int = Query(0),
+    vat_pct_opt: str = Query("2"),
+    mode: str = Query("SELECT"),
+    search: Optional[str] = Query(None),
+    start_date: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    try:
+        return get_arm320_records(
+            db, company_code=company_code, branch_code=branch_code, dept_code=dept_code,
+            month=month, period=period, vat_pct_opt=vat_pct_opt, mode=mode, search=search,
+            start_date=start_date,
+        )
+    except Arm320ValidationError as e:
+        raise HTTPException(status_code=400, detail={"field": e.field, "message": e.message})
+
+
+@router.post("/arm320c/select", summary="ยืนยันเลือกยื่นภาษีขาย ภ.พ.30 จริง (ARM320C UPDSV1)")
+def arm320c_select(req: Arm320ActionRequest, db: Session = Depends(get_db)):
+    try:
+        return commit_arm320_select(db, req.model_dump())
+    except Arm320ValidationError as e:
+        raise HTTPException(status_code=400, detail={"field": e.field, "message": e.message})
+
+
+@router.post("/arm320c/unselect", summary="ยืนยันถอนรายการออกจากงวดยื่นภาษีขายจริง (ARM320C UP@SV1)")
+def arm320c_unselect(req: Arm320ActionRequest, db: Session = Depends(get_db)):
+    try:
+        return commit_arm320_unselect(db, req.model_dump())
+    except Arm320ValidationError as e:
         raise HTTPException(status_code=400, detail={"field": e.field, "message": e.message})
