@@ -85,3 +85,47 @@ export interface ConvertPreviewData {
   gl_preview: GlPreviewLine[]
   selected_items: DeliveryItem[]
 }
+
+
+export interface Apm300DocumentItem {
+  year: number
+  company_code: string
+  branch_code: string
+  department_code: string
+  department_name: string
+  doc_no: number
+  doc_no_formatted: string
+  process_date: string
+  invoice_no: string
+  invoice_date: string
+  vendor_code: string
+  vendor_name: string
+  vendor_branch_no: string
+  amount_before_vat: number
+  vat_amount: number
+  amount_after_vat: number
+  status: string
+  status_label: string
+  is_vat_filed: boolean
+  vat_period: number
+  is_restorable: boolean
+}
+
+export interface Apm300SourceDelivery {
+  year: number
+  company_code: string
+  branch_code: string
+  department_code: string
+  delivery_no: string
+  seq: number
+  delivery_date: string
+  amount: number
+  vat_amount: number
+  ref_voucher_no: number
+}
+
+export interface Apm300DocumentDetail {
+  document: Apm300DocumentItem
+  source_deliveries: Apm300SourceDelivery[]
+  gl_lines: (GlPreviewLine & { status?: string })[]
+}

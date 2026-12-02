@@ -878,7 +878,8 @@ def commit_apm300_convert(db: Session, payload: Dict[str, Any]) -> Dict[str, Any
             db.execute(
                 text("""
                     UPDATE iszdta."BIKPV1"
-                    SET "STSPV1" = 'I'
+                    SET "STSPV1" = 'I',
+                        "VDNPV1" = :doc_no
                     WHERE "YARPV1" = :yar
                       AND TRIM("CMPPV1") = :cmp
                       AND TRIM("BRNPV1") = :brn
@@ -888,6 +889,7 @@ def commit_apm300_convert(db: Session, payload: Dict[str, Any]) -> Dict[str, Any
                       AND COALESCE("RSQPV1", 1) = :rsq
                 """),
                 {
+                    "doc_no": doc_no,
                     "yar": item["year"],
                     "cmp": item["company_code"],
                     "brn": item["branch_code"],
@@ -1051,7 +1053,8 @@ def commit_apm300_restore(db: Session, payload: Dict[str, Any]) -> Dict[str, Any
                     UPDATE iszdta."BIKPV1"
                     SET "STSPV1" = 'A',
                         "AC1PV1" = "AT1PV1",
-                        "AC2PV1" = "AT2PV1"
+                        "AC2PV1" = "AT2PV1",
+                        "VDNPV1" = 0
                     WHERE "YARPV1" = :yar
                       AND TRIM("CMPPV1") = :cmp
                       AND TRIM("BRNPV1") = :brn
@@ -1145,6 +1148,463 @@ def commit_apm300_restore(db: Session, payload: Dict[str, Any]) -> Dict[str, Any
             "restored_count": len(rows),
             "cancelled_invoices": sorted(cancelled_invoices),
             "cancelled_gl_count": cancelled_gl_count,
+        }
+    except Apm300ValidationError:
+        db.rollback()
+        raise
+    except Exception:
+        db.rollback()
+        raise
+
+
+def _parse_nar_delivery_no(nar: str) -> str:
+    s = (nar or "").strip()
+    if "(" in s and ")" in s:
+        inner = s.split("(", 1)[1].split(")", 1)[0].strip()
+        return inner
+    return ""
+
+
+def _resolve_source_deliveries(
+    db: Session,
+    cmp_val: str,
+    brn_val: str,
+    doc_no: int,
+    vendor_code: str,
+    gl_narrations: List[str],
+) -> List[Dict[str, Any]]:
+    rows = db.execute(
+        text("""
+            SELECT "YARPV1" AS yar, TRIM("CMPPV1") AS cmp, TRIM("BRNPV1") AS brn,
+                   TRIM(COALESCE("DEPPV1", '00')) AS dep, TRIM("VNOPV1") AS vno, TRIM("RNOPV1") AS rno,
+                   COALESCE("RSQPV1", 1) AS rsq, "RDVPV1" AS rdv,
+                   COALESCE("AT1PV1", 0) + COALESCE("AT2PV1", 0) AS amt,
+                   COALESCE("VAMPV1", 0) AS vam, COALESCE("RDNPV1", 0) AS rdn
+            FROM iszdta."BIKPV1"
+            WHERE TRIM("CMPPV1") = :cmp
+              AND TRIM("BRNPV1") = :brn
+              AND TRIM("RCDPV1") = '600'
+              AND "VDNPV1" = :doc_no
+            ORDER BY "RDVPV1" ASC, TRIM("RNOPV1") ASC
+        """),
+        {"cmp": cmp_val, "brn": brn_val, "doc_no": doc_no},
+    ).mappings().all()
+
+    if not rows:
+        delivery_nos = [d for d in {_parse_nar_delivery_no(n) for n in gl_narrations} if d]
+        if delivery_nos:
+            rows = db.execute(
+                text("""
+                    SELECT "YARPV1" AS yar, TRIM("CMPPV1") AS cmp, TRIM("BRNPV1") AS brn,
+                           TRIM(COALESCE("DEPPV1", '00')) AS dep, TRIM("VNOPV1") AS vno, TRIM("RNOPV1") AS rno,
+                           COALESCE("RSQPV1", 1) AS rsq, "RDVPV1" AS rdv,
+                           COALESCE("AT1PV1", 0) + COALESCE("AT2PV1", 0) AS amt,
+                           COALESCE("VAMPV1", 0) AS vam, COALESCE("RDNPV1", 0) AS rdn
+                    FROM iszdta."BIKPV1"
+                    WHERE TRIM("CMPPV1") = :cmp
+                      AND TRIM("BRNPV1") = :brn
+                      AND TRIM("RCDPV1") = '600'
+                      AND TRIM("VNOPV1") = :vno
+                      AND TRIM("RNOPV1") = ANY(:rnos)
+                    ORDER BY "RDVPV1" ASC, TRIM("RNOPV1") ASC
+                """),
+                {"cmp": cmp_val, "brn": brn_val, "vno": vendor_code, "rnos": delivery_nos},
+            ).mappings().all()
+
+    return [
+        {
+            "year": int(r["yar"] or 0),
+            "company_code": r["cmp"],
+            "branch_code": r["brn"],
+            "department_code": r["dep"],
+            "vendor_code": r["vno"],
+            "delivery_no": r["rno"],
+            "seq": int(r["rsq"] or 1),
+            "delivery_date": _yymmdd_to_dmy(r["rdv"]),
+            "amount": _round2(r["amt"]),
+            "vat_amount": _round2(r["vam"]),
+            "ref_voucher_no": int(r["rdn"] or 0),
+        }
+        for r in rows
+    ]
+
+
+def list_apm300_documents(
+    db: Session,
+    company_code: str = "99",
+    branch_code: str = "00",
+    department_code: str = "ALL",
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+    status: str = "ALL",
+    action_mode: str = "ALL",
+    search: str = "",
+) -> Dict[str, Any]:
+    cmp_val = (company_code or "99").strip()
+    brn_val = (branch_code or "00").strip()
+    dep_val = (department_code or "ALL").strip()
+    sts_val = (status or "ALL").strip().upper()
+    act_val = (action_mode or "ALL").strip().upper()
+    q = (search or "").strip()
+
+    cond = [
+        'TRIM(p."CMPPV1") = :cmp',
+        'TRIM(p."RCDPV1") = \'602\'',
+        'TRIM(COALESCE(p."RDCPV1", \'\')) = \'408\'',
+    ]
+    params: Dict[str, Any] = {"cmp": cmp_val}
+
+    if brn_val and brn_val != "ALL":
+        cond.append('TRIM(p."BRNPV1") = :brn')
+        params["brn"] = brn_val
+    if dep_val and dep_val != "ALL":
+        cond.append('TRIM(COALESCE(p."DEPPV1", \'\')) = :dep')
+        params["dep"] = dep_val
+
+    df = _parse_dmy(date_from) if date_from else None
+    dt = _parse_dmy(date_to) if date_to else None
+    if df:
+        cond.append('COALESCE(NULLIF(p."RDTPV1", 0), p."RDVPV1") >= :d_from')
+        params["d_from"] = df[3]
+    if dt:
+        cond.append('COALESCE(NULLIF(p."RDTPV1", 0), p."RDVPV1") <= :d_to')
+        params["d_to"] = dt[3]
+
+    if sts_val == "ACTIVE":
+        cond.append('COALESCE(NULLIF(TRIM(p."STSPV1"), \'\'), \'A\') != \'I\'')
+    elif sts_val == "CANCELLED":
+        cond.append('TRIM(COALESCE(p."STSPV1", \'\')) = \'I\'')
+
+    if act_val == "RESTORABLE":
+        cond.append('COALESCE(NULLIF(TRIM(p."STSPV1"), \'\'), \'A\') != \'I\'')
+        cond.append('TRIM(COALESCE(p."VUPPV1", \'N\')) != \'Y\'')
+    elif act_val == "VIEW_ONLY":
+        cond.append('(TRIM(COALESCE(p."STSPV1", \'\')) = \'I\' OR TRIM(COALESCE(p."VUPPV1", \'N\')) = \'Y\')')
+
+    if q:
+        params["q_like"] = f"%{q.lower()}%"
+        cond.append("""(
+            CAST(COALESCE(p."RDNPV1", 0) AS VARCHAR) LIKE :q_like
+            OR LOWER(TRIM(COALESCE(p."RNOPV1", ''))) LIKE :q_like
+            OR LOWER(TRIM(COALESCE(p."VNOPV1", ''))) LIKE :q_like
+            OR LOWER(COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), TRIM(COALESCE(p."TNMPV1", '')))) LIKE :q_like
+        )""")
+
+    rows = db.execute(
+        text(f"""
+            SELECT p."YARPV1" AS yar, TRIM(p."CMPPV1") AS cmp, TRIM(p."BRNPV1") AS brn,
+                   TRIM(COALESCE(p."DEPPV1", '00')) AS dep,
+                   TRIM(COALESCE(dp."TNMCDE", '')) AS dep_name,
+                   COALESCE(p."RDNPV1", 0) AS doc_no,
+                   COALESCE(NULLIF(p."RDTPV1", 0), p."RDVPV1") AS proc_ymd,
+                   p."RDVPV1" AS inv_ymd,
+                   TRIM(COALESCE(p."RNOPV1", '')) AS inv_no,
+                   TRIM(COALESCE(p."VNOPV1", '')) AS vno,
+                   COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), NULLIF(TRIM(p."TNMPV1"), ''), 'เจ้าหนี้รหัส ' || TRIM(p."VNOPV1")) AS vname,
+                   COALESCE(v."SDTVM1", 0) AS sdt,
+                   COALESCE(p."AT1PV1", 0) + COALESCE(p."AT2PV1", 0) AS before_vat,
+                   COALESCE(p."VAMPV1", 0) AS vat_amt,
+                   COALESCE(NULLIF(TRIM(p."STSPV1"), ''), 'A') AS sts,
+                   TRIM(COALESCE(p."VUPPV1", 'N')) AS vup,
+                   COALESCE(p."VPRPV1", 0) AS vpr
+            FROM iszdta."BIKPV1" p
+            LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(p."VNOPV1")
+            LEFT JOIN iszdta."BIKCDE" dp ON TRIM(dp."FMTCDE") = '1' AND TRIM(dp."CIDCDE") = 'DP' AND TRIM(dp."CNOCDE") = TRIM(COALESCE(p."DEPPV1", ''))
+            WHERE {' AND '.join(cond)}
+            ORDER BY COALESCE(NULLIF(p."RDTPV1", 0), p."RDVPV1") DESC, p."RDNPV1" DESC, TRIM(p."RNOPV1") DESC
+        """),
+        params,
+    ).mappings().all()
+
+    items = []
+    tot_before = tot_vat = tot_after = 0.0
+    for r in rows:
+        doc_no = int(r["doc_no"] or 0)
+        b_vat = _round2(r["before_vat"])
+        v_amt = _round2(r["vat_amt"])
+        a_vat = _round2(b_vat + v_amt)
+        sts = str(r["sts"] or "A").strip()
+        is_filed = str(r["vup"] or "N").strip().upper() == "Y"
+        is_restorable = (sts != "I") and not is_filed
+        if sts != "I":
+            tot_before = _round2(tot_before + b_vat)
+            tot_vat = _round2(tot_vat + v_amt)
+            tot_after = _round2(tot_after + a_vat)
+
+        items.append(
+            {
+                "year": int(r["yar"] or 0),
+                "company_code": r["cmp"],
+                "branch_code": r["brn"],
+                "department_code": r["dep"],
+                "department_name": r["dep_name"] or r["dep"],
+                "doc_no": doc_no,
+                "doc_no_formatted": str(doc_no).zfill(6),
+                "process_date": _yymmdd_to_dmy(r["proc_ymd"]),
+                "invoice_no": r["inv_no"],
+                "invoice_date": _yymmdd_to_dmy(r["inv_ymd"]),
+                "vendor_code": r["vno"],
+                "vendor_name": str(r["vname"] or "").strip(),
+                "vendor_branch_no": str(int(r["sdt"] or 0)).zfill(5),
+                "amount_before_vat": b_vat,
+                "vat_amount": v_amt,
+                "amount_after_vat": a_vat,
+                "status": sts,
+                "status_label": "ยกเลิก" if sts == "I" else "ปกติ",
+                "is_vat_filed": is_filed,
+                "vat_period": int(r["vpr"] or 0),
+                "is_restorable": is_restorable,
+            }
+        )
+
+    return {
+        "success": True,
+        "items": items,
+        "total": len(items),
+        "total_before_vat": tot_before,
+        "total_vat": tot_vat,
+        "total_after_vat": tot_after,
+    }
+
+
+def _fetch_doc_header_row(
+    db: Session,
+    doc_no: int,
+    company_code: str,
+    branch_code: str,
+    year: Optional[int] = None,
+) -> Optional[Dict[str, Any]]:
+    cond = [
+        'TRIM(p."CMPPV1") = :cmp',
+        'TRIM(p."RCDPV1") = \'602\'',
+        'TRIM(COALESCE(p."RDCPV1", \'\')) = \'408\'',
+        'p."RDNPV1" = :doc_no',
+    ]
+    params: Dict[str, Any] = {"cmp": company_code.strip(), "doc_no": int(doc_no)}
+    if branch_code and branch_code != "ALL":
+        cond.append('TRIM(p."BRNPV1") = :brn')
+        params["brn"] = branch_code.strip()
+    if year is not None and year > 0:
+        cond.append('p."YARPV1" = :yar')
+        params["yar"] = int(year)
+
+    row = db.execute(
+        text(f"""
+            SELECT p."YARPV1" AS yar, TRIM(p."CMPPV1") AS cmp, TRIM(p."BRNPV1") AS brn,
+                   TRIM(COALESCE(p."DEPPV1", '00')) AS dep,
+                   TRIM(COALESCE(dp."TNMCDE", '')) AS dep_name,
+                   COALESCE(p."RDNPV1", 0) AS doc_no,
+                   COALESCE(NULLIF(p."RDTPV1", 0), p."RDVPV1") AS proc_ymd,
+                   p."RDVPV1" AS inv_ymd,
+                   TRIM(COALESCE(p."RNOPV1", '')) AS inv_no,
+                   TRIM(COALESCE(p."VNOPV1", '')) AS vno,
+                   COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), NULLIF(TRIM(p."TNMPV1"), ''), 'เจ้าหนี้รหัส ' || TRIM(p."VNOPV1")) AS vname,
+                   COALESCE(v."SDTVM1", 0) AS sdt,
+                   COALESCE(p."AT1PV1", 0) + COALESCE(p."AT2PV1", 0) AS before_vat,
+                   COALESCE(p."VAMPV1", 0) AS vat_amt,
+                   COALESCE(NULLIF(TRIM(p."STSPV1"), ''), 'A') AS sts,
+                   TRIM(COALESCE(p."VUPPV1", 'N')) AS vup,
+                   COALESCE(p."VPRPV1", 0) AS vpr
+            FROM iszdta."BIKPV1" p
+            LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(p."VNOPV1")
+            LEFT JOIN iszdta."BIKCDE" dp ON TRIM(dp."FMTCDE") = '1' AND TRIM(dp."CIDCDE") = 'DP' AND TRIM(dp."CNOCDE") = TRIM(COALESCE(p."DEPPV1", ''))
+            WHERE {' AND '.join(cond)}
+            ORDER BY p."YARPV1" DESC, COALESCE(NULLIF(TRIM(p."STSPV1"), ''), 'A') ASC
+            LIMIT 1
+        """),
+        params,
+    ).mappings().first()
+    return dict(row) if row else None
+
+
+def get_apm300_document_detail(
+    db: Session,
+    doc_no: int,
+    company_code: str = "99",
+    branch_code: str = "00",
+    year: Optional[int] = None,
+) -> Dict[str, Any]:
+    hdr = _fetch_doc_header_row(db, doc_no, company_code, branch_code, year)
+    if not hdr:
+        raise Apm300ValidationError("document", f"ไม่พบเอกสารเลขที่ {str(doc_no).zfill(6)} ในระบบ")
+
+    yar = int(hdr["yar"] or 0)
+    cmp_val = hdr["cmp"]
+    brn_val = hdr["brn"]
+    av_by_raw = {info["raw"]: info["name"] for info in _get_av_accounts(db).values()}
+
+    gl_rows = db.execute(
+        text("""
+            SELECT "SEQGT1" AS seq, TRIM(COALESCE("DCRGT1", '')) AS dcr,
+                   TRIM(COALESCE("AGPGT1", '')) AS agp, TRIM(COALESCE("ASGGT1", '')) AS asg,
+                   TRIM(COALESCE("ATPGT1", '')) AS atp, TRIM(COALESCE("ARNGT1", '')) AS arn,
+                   COALESCE("AMTGT1", 0) AS amt, TRIM(COALESCE("NARGT1", '')) AS nar,
+                   TRIM(COALESCE("RVCGT1", '')) AS rvc, COALESCE(NULLIF(TRIM("STSGT1"), ''), 'A') AS sts
+            FROM iszdta."GSKGT1"
+            WHERE "YARGT1" = :yar AND TRIM("CMPGT1") = :cmp AND TRIM("BRNGT1") = :brn
+              AND TRIM("DCDGT1") = '408' AND "DNOGT1" = :dno
+            ORDER BY "SEQGT1" ASC
+        """),
+        {"yar": yar, "cmp": cmp_val, "brn": brn_val, "dno": int(doc_no)},
+    ).mappings().all()
+
+    if not gl_rows:
+        gl_rows = db.execute(
+            text("""
+                SELECT "SEQGMM" AS seq, TRIM(COALESCE("DCRGMM", '')) AS dcr,
+                       TRIM(COALESCE("AGPGMM", '')) AS agp, TRIM(COALESCE("ASGGMM", '')) AS asg,
+                       TRIM(COALESCE("ATPGMM", '')) AS atp, TRIM(COALESCE("ARNGMM", '')) AS arn,
+                       COALESCE("AMTGMM", 0) AS amt, TRIM(COALESCE("NARGMM", '')) AS nar,
+                       TRIM(COALESCE("RVCGMM", '')) AS rvc, COALESCE(NULLIF(TRIM("STSGMM"), ''), 'A') AS sts
+                FROM iszdta."GSKGMM"
+                WHERE "YARGMM" = :yar AND TRIM("CMPGMM") = :cmp AND TRIM("BRNGMM") = :brn
+                  AND TRIM("DCDGMM") = '408' AND "DNOGMM" = :dno
+                ORDER BY "SEQGMM" ASC
+            """),
+            {"yar": yar, "cmp": cmp_val, "brn": brn_val, "dno": int(doc_no)},
+        ).mappings().all()
+
+    gl_lines = []
+    gl_narrations = []
+    src_vendor = hdr["vno"]
+    for g in gl_rows:
+        raw6 = f"{g['agp']}{g['asg']}{g['atp'].zfill(2)}{g['arn'].zfill(2)}"
+        amt = _round2(g["amt"])
+        dcr = g["dcr"]
+        if g["nar"]:
+            gl_narrations.append(g["nar"])
+        if g["rvc"]:
+            src_vendor = g["rvc"]
+        gl_lines.append(
+            {
+                "seq": int(g["seq"] or 0),
+                "dcr": dcr,
+                "side_label": "เดบิต" if dcr == "D" else "เครดิต",
+                "account_code": f"{g['agp']}-{g['asg']}-{g['atp'].zfill(2)}-{g['arn'].zfill(2)}",
+                "account_name": av_by_raw.get(raw6, f"รหัสบัญชี {raw6}"),
+                "amount": amt,
+                "debit": amt if dcr == "D" else 0.0,
+                "credit": amt if dcr == "C" else 0.0,
+                "narration": g["nar"],
+                "status": g["sts"],
+            }
+        )
+
+    source_deliveries = _resolve_source_deliveries(db, cmp_val, brn_val, int(doc_no), src_vendor, gl_narrations)
+    b_vat = _round2(hdr["before_vat"])
+    v_amt = _round2(hdr["vat_amt"])
+    sts = str(hdr["sts"] or "A").strip()
+    is_filed = str(hdr["vup"] or "N").strip().upper() == "Y"
+
+    return {
+        "success": True,
+        "document": {
+            "year": yar,
+            "company_code": cmp_val,
+            "branch_code": brn_val,
+            "department_code": hdr["dep"],
+            "department_name": hdr["dep_name"] or hdr["dep"],
+            "doc_no": int(doc_no),
+            "doc_no_formatted": str(int(doc_no)).zfill(6),
+            "process_date": _yymmdd_to_dmy(hdr["proc_ymd"]),
+            "invoice_no": hdr["inv_no"],
+            "invoice_date": _yymmdd_to_dmy(hdr["inv_ymd"]),
+            "vendor_code": hdr["vno"],
+            "vendor_name": str(hdr["vname"] or "").strip(),
+            "vendor_branch_no": str(int(hdr["sdt"] or 0)).zfill(5),
+            "amount_before_vat": b_vat,
+            "vat_amount": v_amt,
+            "amount_after_vat": _round2(b_vat + v_amt),
+            "status": sts,
+            "status_label": "ยกเลิก" if sts == "I" else "ปกติ",
+            "is_vat_filed": is_filed,
+            "vat_period": int(hdr["vpr"] or 0),
+            "is_restorable": (sts != "I") and not is_filed,
+        },
+        "source_deliveries": source_deliveries,
+        "gl_lines": gl_lines,
+    }
+
+
+def cancel_apm300_document(
+    db: Session,
+    doc_no: int,
+    company_code: str = "99",
+    branch_code: str = "00",
+    year: Optional[int] = None,
+) -> Dict[str, Any]:
+    try:
+        detail = get_apm300_document_detail(db, doc_no, company_code, branch_code, year)
+        doc = detail["document"]
+        if doc["status"] == "I":
+            raise Apm300ValidationError("document", f"เอกสารเลขที่ {doc['doc_no_formatted']} ถูกยกเลิกไปแล้ว")
+        if doc["is_vat_filed"]:
+            raise Apm300ValidationError("document", f"เอกสารเลขที่ {doc['doc_no_formatted']} ยื่นภาษีซื้อ (ภ.พ.30) แล้ว ไม่สามารถคืนสถานะได้")
+
+        yar = doc["year"]
+        cmp_val = doc["company_code"]
+        brn_val = doc["branch_code"]
+        inv_no = doc["invoice_no"]
+
+        # 1. Mark '602' Tax Invoice inactive
+        db.execute(
+            text("""
+                UPDATE iszdta."BIKPV1"
+                SET "STSPV1" = 'I'
+                WHERE "YARPV1" = :yar AND TRIM("CMPPV1") = :cmp AND TRIM("BRNPV1") = :brn
+                  AND TRIM("RCDPV1") = '602' AND TRIM("RNOPV1") = :inv_no
+                  AND TRIM(COALESCE("RDCPV1", '')) = '408' AND "RDNPV1" = :dno
+                  AND COALESCE(NULLIF(TRIM("STSPV1"), ''), 'A') != 'I'
+            """),
+            {"yar": yar, "cmp": cmp_val, "brn": brn_val, "inv_no": inv_no, "dno": int(doc_no)},
+        )
+
+        # 2. Mark GL rows in GSKGT1 & GSKGMM inactive
+        gt1_res = db.execute(
+            text("""
+                UPDATE iszdta."GSKGT1"
+                SET "STSGT1" = 'I'
+                WHERE "YARGT1" = :yar AND TRIM("CMPGT1") = :cmp AND TRIM("BRNGT1") = :brn
+                  AND TRIM("DCDGT1") = '408' AND "DNOGT1" = :dno
+                  AND TRIM(COALESCE("STSGT1", 'A')) != 'I'
+            """),
+            {"yar": yar, "cmp": cmp_val, "brn": brn_val, "dno": int(doc_no)},
+        )
+        gmm_res = db.execute(
+            text("""
+                UPDATE iszdta."GSKGMM"
+                SET "STSGMM" = 'I'
+                WHERE "YARGMM" = :yar AND TRIM("CMPGMM") = :cmp AND TRIM("BRNGMM") = :brn
+                  AND TRIM("DCDGMM") = '408' AND "DNOGMM" = :dno
+                  AND TRIM(COALESCE("STSGMM", 'A')) != 'I'
+            """),
+            {"yar": yar, "cmp": cmp_val, "brn": brn_val, "dno": int(doc_no)},
+        )
+
+        # 3. Restore all linked '600' source delivery notes back to 'A'
+        restored_count = 0
+        for src in detail["source_deliveries"]:
+            res = db.execute(
+                text("""
+                    UPDATE iszdta."BIKPV1"
+                    SET "STSPV1" = 'A', "AC1PV1" = "AT1PV1", "AC2PV1" = "AT2PV1", "VDNPV1" = 0
+                    WHERE "YARPV1" = :yar AND TRIM("CMPPV1") = :cmp AND TRIM("BRNPV1") = :brn
+                      AND TRIM("VNOPV1") = :vno
+                      AND TRIM("RCDPV1") = '600' AND TRIM("RNOPV1") = :rno
+                      AND COALESCE("RSQPV1", 1) = :rsq
+                """),
+                {"yar": src["year"], "cmp": src["company_code"], "brn": src["branch_code"], "vno": src["vendor_code"], "rno": src["delivery_no"], "rsq": src["seq"]},
+            )
+            restored_count += int(res.rowcount or 0)
+
+        db.commit()
+        return {
+            "success": True,
+            "message": f"คืนสถานะใบแจ้งหนี้จากเอกสารเลขที่ {doc['doc_no_formatted']} ({restored_count} รายการ) และยกเลิกใบกำกับภาษี {inv_no} สำเร็จ",
+            "doc_no": int(doc_no),
+            "invoice_no": inv_no,
+            "restored_count": restored_count,
+            "cancelled_gl_count": int(gt1_res.rowcount or 0) + int(gmm_res.rowcount or 0),
         }
     except Apm300ValidationError:
         db.rollback()

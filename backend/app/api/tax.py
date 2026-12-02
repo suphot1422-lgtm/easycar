@@ -24,10 +24,13 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.api.apm300_service import (
     Apm300ValidationError,
+    cancel_apm300_document,
     commit_apm300_convert,
     commit_apm300_restore,
     get_apm300_deliveries,
+    get_apm300_document_detail,
     get_apm300_meta,
+    list_apm300_documents,
     search_apm300_vendors,
     validate_and_preview_apm300,
 )
@@ -1274,6 +1277,57 @@ def apm300c_convert(req: Apm300ConvertRequest, db: Session = Depends(get_db)):
 def apm300c_restore(req: Apm300RestoreRequest, db: Session = Depends(get_db)):
     try:
         return commit_apm300_restore(db, req.model_dump())
+    except Apm300ValidationError as e:
+        raise HTTPException(status_code=400, detail={"field": e.field, "message": e.message})
+
+
+@router.get("/apm300c/documents", summary="รายการเอกสารที่เปลี่ยนใบแจ้งหนี้เป็นใบกำกับภาษีแล้ว (APM300C Screen 1)")
+def apm300c_documents(
+    company_code: str = Query("99"),
+    branch_code: str = Query("00"),
+    department_code: str = Query("ALL"),
+    date_from: Optional[str] = Query(None),
+    date_to: Optional[str] = Query(None),
+    status: str = Query("ALL"),
+    action_mode: str = Query("ALL"),
+    search: str = Query(""),
+    db: Session = Depends(get_db),
+):
+    return list_apm300_documents(
+        db, company_code=company_code, branch_code=branch_code,
+        department_code=department_code, date_from=date_from, date_to=date_to,
+        status=status, action_mode=action_mode, search=search,
+    )
+
+
+@router.get("/apm300c/documents/{doc_no}", summary="รายละเอียดเอกสารเปลี่ยนใบแจ้งหนี้เป็นใบกำกับภาษีและ G/L (APM300C)")
+def apm300c_document_detail(
+    doc_no: int,
+    company_code: str = Query("99"),
+    branch_code: str = Query("00"),
+    year: Optional[int] = Query(None),
+    db: Session = Depends(get_db),
+):
+    try:
+        return get_apm300_document_detail(
+            db, doc_no=doc_no, company_code=company_code, branch_code=branch_code, year=year,
+        )
+    except Apm300ValidationError as e:
+        raise HTTPException(status_code=404, detail={"field": e.field, "message": e.message})
+
+
+@router.post("/apm300c/documents/{doc_no}/cancel", summary="คืนสถานะใบแจ้งหนี้จากเอกสารเลขที่ 408 (APM300C)")
+def apm300c_document_cancel(
+    doc_no: int,
+    company_code: str = Query("99"),
+    branch_code: str = Query("00"),
+    year: Optional[int] = Query(None),
+    db: Session = Depends(get_db),
+):
+    try:
+        return cancel_apm300_document(
+            db, doc_no=doc_no, company_code=company_code, branch_code=branch_code, year=year,
+        )
     except Apm300ValidationError as e:
         raise HTTPException(status_code=400, detail={"field": e.field, "message": e.message})
 
