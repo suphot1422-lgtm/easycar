@@ -2419,7 +2419,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "tax-cat-1-item-1",
             "group": "บันทึกข้อมูล",
-            "label": "เปลี่ยนใบแจ้งหนี้เป็นใบกำกับ",
+            "label": "เปลี่ยนสถานะใบแจ้งหนี้",
             "fullLabel": "เปลี่ยนใบแจ้งหนี้เป็นใบกำกับ (APM300C)",
             "code": "APM300C",
             "href": "/tax/apm300c"
