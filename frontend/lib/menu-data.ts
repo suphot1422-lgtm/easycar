@@ -2471,7 +2471,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "tax-cat-1-item-6",
             "group": "รายงาน",
-            "label": "ซื้อไม่ถึงกำหนด",
+            "label": "ภาษีซื้อไม่ถึงกำหนด",
             "fullLabel": "รายงานภาษีซื้อที่ยังไม่ถึงกำหนด (APR300C)",
             "code": "APR300C",
             "href": "/tax/apr300c"
