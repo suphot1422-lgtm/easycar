@@ -2459,7 +2459,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "tax-cat-1-item-6",
             "group": "รายงาน",
-            "label": "ภาษีซื้อที่ยังไม่ถึงกำหนด",
+            "label": "ซื้อไม่ถึงกำหนด",
             "fullLabel": "รายงานภาษีซื้อที่ยังไม่ถึงกำหนด (APR300C)",
             "code": "APR300C",
             "href": "/tax/apr300c"
@@ -2467,7 +2467,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "tax-cat-1-item-7",
             "group": "รายงาน",
-            "label": "ภาษีหัก ณ ที่จ่าย (ภ.ง.ด.)",
+            "label": "ภาษีหัก ณ ที่จ่าย",
             "fullLabel": "รายงานภาษีเงินได้หัก ณ ที่จ่าย ภ.ง.ด.3/53/1/2 (APR450C)",
             "code": "APR450C",
             "href": "/tax/apr450c",
