@@ -39,6 +39,13 @@ from app.api.apm330_service import (
     search_apm330_vendors,
     validate_apm330_change,
 )
+from app.api.apm320_service import (
+    Apm320ValidationError,
+    commit_apm320_select,
+    commit_apm320_unselect,
+    get_apm320_meta,
+    get_apm320_records,
+)
 
 router = APIRouter()
 
@@ -1338,4 +1345,57 @@ def apm330c_update(req: Apm330UpdateRequest, db: Session = Depends(get_db)):
     try:
         return commit_apm330_update(db, req.model_dump())
     except Apm330ValidationError as e:
+        raise HTTPException(status_code=400, detail={"field": e.field, "message": e.message})
+
+
+# ─── APM320C Real AS/400 Workflow Endpoints ──────────────────────────────────
+class Apm320ActionRequest(BaseModel):
+    company_code: str = "99"
+    branch_code: str = "00"
+    dept_code: str = "ALL"
+    month: str
+    period: int = 0
+    vat_pct_opt: str = "2"
+    selected_keys: List[str]
+
+
+@router.get("/apm320c/meta", summary="ข้อมูลตั้งต้นระบบเลือกใบกำกับภาษีซื้อ (APM320C)")
+def apm320c_meta(company_code: str = Query("99"), db: Session = Depends(get_db)):
+    return get_apm320_meta(db, company_code=company_code)
+
+
+@router.get("/apm320c/records", summary="รายการใบกำกับภาษีซื้อสำหรับเลือก/แสดง/ถอน (APM320C)")
+def apm320c_records(
+    company_code: str = Query("99"),
+    branch_code: str = Query("00"),
+    dept_code: str = Query("ALL"),
+    month: str = Query(...),
+    period: int = Query(0),
+    vat_pct_opt: str = Query("2"),
+    mode: str = Query("SELECT"),
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    try:
+        return get_apm320_records(
+            db, company_code=company_code, branch_code=branch_code, dept_code=dept_code,
+            month=month, period=period, vat_pct_opt=vat_pct_opt, mode=mode, search=search,
+        )
+    except Apm320ValidationError as e:
+        raise HTTPException(status_code=400, detail={"field": e.field, "message": e.message})
+
+
+@router.post("/apm320c/select", summary="ยืนยันเลือกยื่นภาษีซื้อ ภ.พ.30 จริง (APM320C UPDPV1)")
+def apm320c_select(req: Apm320ActionRequest, db: Session = Depends(get_db)):
+    try:
+        return commit_apm320_select(db, req.model_dump())
+    except Apm320ValidationError as e:
+        raise HTTPException(status_code=400, detail={"field": e.field, "message": e.message})
+
+
+@router.post("/apm320c/unselect", summary="ยืนยันถอนรายการออกจากงวดยื่นภาษีซื้อจริง (APM320C UP@PV1)")
+def apm320c_unselect(req: Apm320ActionRequest, db: Session = Depends(get_db)):
+    try:
+        return commit_apm320_unselect(db, req.model_dump())
+    except Apm320ValidationError as e:
         raise HTTPException(status_code=400, detail={"field": e.field, "message": e.message})
