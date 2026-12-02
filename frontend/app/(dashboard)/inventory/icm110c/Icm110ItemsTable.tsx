@@ -67,35 +67,37 @@ export function Icm110ItemsTable(p: Icm110ItemsTableProps) {
       </div>
 
       <div className="flex-1 min-h-0 overflow-auto">
-        <Table className="text-xs">
-          <TableHeader className="sticky top-0 z-10 bg-slate-100/95 dark:bg-slate-800/95 shadow-xs">
-            <TableRow>
-              <TableHead className="w-10 text-center font-bold">#</TableHead>
-              <TableHead className="w-20 text-center font-bold">สถานะ</TableHead>
-              <TableHead className="w-36 font-bold">
+        <Table className="w-full text-xs border-collapse">
+          <TableHeader className="sticky top-0 z-10 bg-slate-100/95 dark:bg-slate-800/95 border-b border-slate-300 dark:border-slate-700 shadow-xs">
+            <TableRow className="hover:bg-transparent text-[11px]">
+              <TableHead className="w-8 h-auto py-1 px-1 text-center font-bold">#</TableHead>
+              <TableHead className="w-16 h-auto py-1 px-1 text-center font-bold border-l border-slate-200 dark:border-slate-700">สถานะ</TableHead>
+              <TableHead className="w-36 h-auto py-1 px-1.5 font-bold border-l border-slate-200 dark:border-slate-700">
                 เคลื่อนไหว <span className="text-rose-500">*</span>
               </TableHead>
-              <TableHead className="w-28 font-bold">คลังต้นทาง</TableHead>
-              <TableHead className="w-28 font-bold">คลังปลายทาง</TableHead>
-              <TableHead className="min-w-[200px] font-bold">
+              <TableHead className="w-28 h-auto py-1 px-1.5 font-bold border-l border-slate-200 dark:border-slate-700">คลังต้นทาง</TableHead>
+              <TableHead className="w-28 h-auto py-1 px-1.5 font-bold border-l border-slate-200 dark:border-slate-700">คลังปลายทาง</TableHead>
+              <TableHead className="min-w-[200px] h-auto py-1 px-1.5 font-bold border-l border-slate-200 dark:border-slate-700">
                 รหัสสินค้า / รายละเอียด <span className="text-rose-500">*</span>
               </TableHead>
-              <TableHead className="w-28 font-bold">สี</TableHead>
-              <TableHead className="min-w-[165px] font-bold">
+              <TableHead className="w-28 h-auto py-1 px-1.5 font-bold border-l border-slate-200 dark:border-slate-700">สี</TableHead>
+              <TableHead className="min-w-[165px] h-auto py-1 px-1.5 font-bold border-l border-slate-200 dark:border-slate-700">
                 {is222 ? "เลขคัสซีต้นทาง *" : "เลขคัสซี / ตัวถัง"}
               </TableHead>
               {is222 && (
-                <TableHead className="min-w-[165px] font-bold">
+                <TableHead className="min-w-[165px] h-auto py-1 px-1.5 font-bold border-l border-slate-200 dark:border-slate-700">
                   เลขคัสซีปลายทาง <span className="text-rose-500">*</span>
                 </TableHead>
               )}
-              <TableHead className="w-24 text-right font-bold">
+              <TableHead className="w-24 h-auto py-1 px-1 text-right font-bold border-l border-slate-200 dark:border-slate-700">
                 จำนวน 1 <span className="text-rose-500">*</span>
               </TableHead>
-              <TableHead className="w-20 text-right font-bold">จำนวน 2</TableHead>
-              <TableHead className="w-28 text-right font-bold">ต้นทุน/หน่วย</TableHead>
-              <TableHead className="w-32 text-right font-bold">มูลค่ารวม</TableHead>
-              {!p.isReadOnly && <TableHead className="w-20 text-center font-bold">จัดการ</TableHead>}
+              <TableHead className="w-20 h-auto py-1 px-1 text-right font-bold border-l border-slate-200 dark:border-slate-700">จำนวน 2</TableHead>
+              <TableHead className="w-28 h-auto py-1 px-1.5 text-right font-bold border-l border-slate-200 dark:border-slate-700">ต้นทุน/หน่วย</TableHead>
+              <TableHead className="w-32 h-auto py-1 px-1.5 text-right font-bold border-l border-slate-200 dark:border-slate-700">มูลค่ารวม</TableHead>
+              {!p.isReadOnly && (
+                <TableHead className="w-20 h-auto py-1 px-1 text-center font-bold border-l border-slate-200 dark:border-slate-700">จัดการ</TableHead>
+              )}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -123,14 +125,14 @@ export function Icm110ItemsTable(p: Icm110ItemsTableProps) {
                 <TableRow
                   key={ln.id}
                   className={cn(
-                    "align-top",
+                    "align-top border-b border-border/50 divide-x divide-slate-200/70 dark:divide-slate-700/70",
                     isVoided && "bg-rose-50/40 dark:bg-rose-950/20 opacity-75"
                   )}
                 >
-                  <TableCell className="text-center font-mono text-muted-foreground pt-2.5">
+                  <TableCell className="px-1 py-2 text-center font-mono text-muted-foreground">
                     {idx + 1}
                   </TableCell>
-                  <TableCell className="text-center pt-2">
+                  <TableCell className="px-1 py-1.5 text-center">
                     {isVoided ? (
                       <Badge className="bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
                         ยกเลิก
@@ -141,7 +143,7 @@ export function Icm110ItemsTable(p: Icm110ItemsTableProps) {
                       </Badge>
                     )}
                   </TableCell>
-                  <TableCell className="pt-1.5">
+                  <TableCell className="px-0.5 py-1">
                     <select
                       disabled={lineLocked}
                       value={ln.movement_code}
@@ -167,7 +169,7 @@ export function Icm110ItemsTable(p: Icm110ItemsTableProps) {
                       ))}
                     </select>
                   </TableCell>
-                  <TableCell className="pt-1.5">
+                  <TableCell className="px-0.5 py-1">
                     <select
                       disabled={lockFwh}
                       value={lockFwh && p.docCode === "211" ? "" : ln.from_whs}
@@ -185,7 +187,7 @@ export function Icm110ItemsTable(p: Icm110ItemsTableProps) {
                       ))}
                     </select>
                   </TableCell>
-                  <TableCell className="pt-1.5">
+                  <TableCell className="px-0.5 py-1">
                     <select
                       disabled={lockTwh}
                       value={lockTwh && p.docCode === "212" ? "" : ln.to_whs}
@@ -203,8 +205,8 @@ export function Icm110ItemsTable(p: Icm110ItemsTableProps) {
                       ))}
                     </select>
                   </TableCell>
-                  <TableCell className="pt-1.5">
-                    <div className="flex items-center gap-1">
+                  <TableCell className="px-0.5 py-1">
+                    <div className="flex items-center gap-0.5">
                       <Input
                         disabled={lineLocked}
                         maxLength={20}
@@ -218,7 +220,7 @@ export function Icm110ItemsTable(p: Icm110ItemsTableProps) {
                           }
                         }}
                         className={cn(
-                          "h-7 font-mono text-xs",
+                          "h-7 px-1.5 font-mono text-xs",
                           lineLocked && LOCKED_INPUT_CLS,
                           p.hasItemsError && !ln.item_code.trim() && ERROR_INPUT_CLS
                         )}
@@ -246,8 +248,8 @@ export function Icm110ItemsTable(p: Icm110ItemsTableProps) {
                       </div>
                     )}
                   </TableCell>
-                  <TableCell className="pt-1.5">
-                    <div className="flex items-center gap-1">
+                  <TableCell className="px-0.5 py-1">
+                    <div className="flex items-center gap-0.5">
                       <Input
                         disabled={lineLocked}
                         maxLength={4}
@@ -260,7 +262,7 @@ export function Icm110ItemsTable(p: Icm110ItemsTableProps) {
                             p.onOpenColorLookup(idx)
                           }
                         }}
-                        className={cn("h-7 font-mono text-xs", lineLocked && LOCKED_INPUT_CLS)}
+                        className={cn("h-7 px-1.5 font-mono text-xs", lineLocked && LOCKED_INPUT_CLS)}
                       />
                       {!lineLocked && (
                         <Button
@@ -280,8 +282,8 @@ export function Icm110ItemsTable(p: Icm110ItemsTableProps) {
                       </div>
                     )}
                   </TableCell>
-                  <TableCell className="pt-1.5">
-                    <div className="flex items-center gap-1">
+                  <TableCell className="px-0.5 py-1">
+                    <div className="flex items-center gap-0.5">
                       <Input
                         disabled={lineLocked}
                         maxLength={20}
@@ -294,7 +296,7 @@ export function Icm110ItemsTable(p: Icm110ItemsTableProps) {
                             p.onOpenSerialLookup(idx, "SER1")
                           }
                         }}
-                        className={cn("h-7 font-mono text-xs", lineLocked && LOCKED_INPUT_CLS)}
+                        className={cn("h-7 px-1.5 font-mono text-xs", lineLocked && LOCKED_INPUT_CLS)}
                       />
                       {!lineLocked && (
                         <Button
@@ -315,8 +317,8 @@ export function Icm110ItemsTable(p: Icm110ItemsTableProps) {
                     )}
                   </TableCell>
                   {is222 && (
-                    <TableCell className="pt-1.5">
-                      <div className="flex items-center gap-1">
+                    <TableCell className="px-0.5 py-1">
+                      <div className="flex items-center gap-0.5">
                         <Input
                           disabled={lineLocked}
                           maxLength={20}
@@ -328,7 +330,7 @@ export function Icm110ItemsTable(p: Icm110ItemsTableProps) {
                               p.onOpenSerialLookup(idx, "SER2")
                             }
                           }}
-                          className={cn("h-7 font-mono text-xs", lineLocked && LOCKED_INPUT_CLS)}
+                          className={cn("h-7 px-1.5 font-mono text-xs", lineLocked && LOCKED_INPUT_CLS)}
                         />
                         {!lineLocked && (
                           <Button
@@ -349,24 +351,24 @@ export function Icm110ItemsTable(p: Icm110ItemsTableProps) {
                       )}
                     </TableCell>
                   )}
-                  <TableCell className="pt-1.5">
+                  <TableCell className="px-0.5 py-1">
                     <AS400AmountInput
                       decimals={0}
                       disabled={lineLocked}
                       value={ln.qty}
                       onChange={(v) => p.onQtyOrCostChange(idx, "qty", Math.max(0, Math.round(v)))}
-                      className={cn("h-7 text-xs", lineLocked && LOCKED_INPUT_CLS)}
+                      className={cn("h-7 px-1.5 text-xs", lineLocked && LOCKED_INPUT_CLS)}
                     />
                     <div className="text-[10px] text-right text-muted-foreground mt-0.5">{ln.unit || "ชิ้น"}</div>
                   </TableCell>
-                  <TableCell className="pt-1.5">
+                  <TableCell className="px-0.5 py-1">
                     <AS400AmountInput
                       decimals={0}
                       disabled={lineLocked || (ln.conv_factor || 1) <= 1}
                       value={ln.qty2}
                       onChange={(v) => p.onQtyOrCostChange(idx, "qty2", Math.max(0, Math.round(v)))}
                       className={cn(
-                        "h-7 text-xs",
+                        "h-7 px-1.5 text-xs",
                         (lineLocked || (ln.conv_factor || 1) <= 1) && LOCKED_INPUT_CLS
                       )}
                     />
@@ -374,26 +376,26 @@ export function Icm110ItemsTable(p: Icm110ItemsTableProps) {
                       <div className="text-[10px] text-right text-muted-foreground mt-0.5">{ln.unit2}</div>
                     )}
                   </TableCell>
-                  <TableCell className="pt-1.5">
+                  <TableCell className="px-0.5 py-1">
                     <AS400AmountInput
                       decimals={2}
                       disabled={lockCost}
                       value={ln.unit_cost}
                       onChange={(v) => p.onQtyOrCostChange(idx, "unit_cost", Math.max(0, v))}
-                      className={cn("h-7 text-xs", lockCost && LOCKED_INPUT_CLS)}
+                      className={cn("h-7 px-1.5 text-xs", lockCost && LOCKED_INPUT_CLS)}
                     />
                   </TableCell>
-                  <TableCell className="pt-1.5">
+                  <TableCell className="px-0.5 py-1">
                     <AS400AmountInput
                       decimals={2}
                       disabled={lockCost}
                       value={ln.total_amount}
                       onChange={(v) => p.onQtyOrCostChange(idx, "total_amount", Math.max(0, v))}
-                      className={cn("h-7 text-xs font-bold", lockCost && LOCKED_INPUT_CLS)}
+                      className={cn("h-7 px-1.5 text-xs font-bold", lockCost && LOCKED_INPUT_CLS)}
                     />
                   </TableCell>
                   {!p.isReadOnly && (
-                    <TableCell className="text-center pt-1.5">
+                    <TableCell className="px-0.5 py-1 text-center">
                       {p.mode === "EDIT" && ln.seq_no ? (
                         ln.orig_status === "I" ? (
                           <span className="text-[11px] text-rose-600 font-medium">ยกเลิกแล้ว</span>

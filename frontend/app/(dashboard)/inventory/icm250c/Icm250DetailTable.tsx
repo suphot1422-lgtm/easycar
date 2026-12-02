@@ -92,34 +92,39 @@ export function Icm250DetailTable(p: Icm250DetailTableProps) {
 
       {tab === "ITEMS" ? (
         <div className="flex-1 min-h-0 overflow-auto bg-card">
-          <Table className="text-xs">
-            <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 shadow-xs border-b border-border">
-              <TableRow className="h-8">
-                <TableHead className="w-10 text-center font-bold">#</TableHead>
-                <TableHead className="min-w-[230px] font-bold">
+          <Table className="w-full text-xs border-collapse">
+            <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-xs">
+              <TableRow className="hover:bg-transparent text-[11px]">
+                <TableHead className="w-8 h-auto py-1 px-1 text-center font-bold">#</TableHead>
+                <TableHead className="min-w-[210px] h-auto py-1 px-1.5 font-bold border-l border-slate-200 dark:border-slate-700">
                   เลขคัสซี / ตัวถัง <span className="text-rose-500">*</span>
                 </TableHead>
-                <TableHead className="min-w-[140px] font-bold">
+                <TableHead className="min-w-[130px] h-auto py-1 px-1.5 font-bold border-l border-slate-200 dark:border-slate-700">
                   เลขเครื่องยนต์ <span className="text-rose-500">*</span>
                 </TableHead>
-                <TableHead className="w-36 font-bold">
+                <TableHead className="w-32 h-auto py-1 px-1.5 font-bold border-l border-slate-200 dark:border-slate-700">
                   รหัสสี <span className="text-rose-500">*</span>
                 </TableHead>
-                <TableHead className="w-28 font-bold">รหัสสินค้า</TableHead>
-                <TableHead className="min-w-[180px] font-bold">ชื่อสินค้า / รุ่นรถ</TableHead>
-                <TableHead className="w-20 text-right font-bold">จำนวน</TableHead>
-                <TableHead className="w-32 text-right font-bold">มูลค่าสินค้า (บาท)</TableHead>
-                {!p.isReadOnly && <TableHead className="w-12 text-center font-bold">ลบ</TableHead>}
+                <TableHead className="w-28 h-auto py-1 px-1.5 font-bold border-l border-slate-200 dark:border-slate-700">รหัสสินค้า</TableHead>
+                <TableHead className="min-w-[170px] h-auto py-1 px-1.5 font-bold border-l border-slate-200 dark:border-slate-700">ชื่อสินค้า / รุ่นรถ</TableHead>
+                <TableHead className="w-20 h-auto py-1 px-1 text-right font-bold border-l border-slate-200 dark:border-slate-700">จำนวน</TableHead>
+                <TableHead className="w-28 h-auto py-1 px-1.5 text-right font-bold border-l border-slate-200 dark:border-slate-700">มูลค่าสินค้า (บาท)</TableHead>
+                {!p.isReadOnly && (
+                  <TableHead className="w-8 h-auto py-1 px-1 text-center font-bold border-l border-slate-200 dark:border-slate-700">ลบ</TableHead>
+                )}
               </TableRow>
             </TableHeader>
             <TableBody>
               {p.items.map((ln, idx) => (
-                <TableRow key={ln.id} className="border-b hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                  <TableCell className="text-center font-mono text-muted-foreground py-1.5">
+                <TableRow
+                  key={ln.id}
+                  className="h-8 align-middle border-b border-border/50 divide-x divide-slate-200/70 dark:divide-slate-700/70 hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                >
+                  <TableCell className="p-0.5 text-center font-mono text-muted-foreground">
                     {idx + 1}
                   </TableCell>
-                  <TableCell className="py-1.5">
-                    <div className="flex items-center gap-1">
+                  <TableCell className="p-0.5">
+                    <div className="flex items-center gap-0.5">
                       <Input
                         maxLength={20}
                         disabled={p.isReadOnly}
@@ -136,7 +141,7 @@ export function Icm250DetailTable(p: Icm250DetailTableProps) {
                           }
                         }}
                         className={cn(
-                          "h-7 flex-1 min-w-0 font-mono text-xs font-semibold",
+                          "h-7 flex-1 min-w-0 px-1.5 font-mono text-xs font-semibold",
                           p.isReadOnly && LOCKED_INPUT_CLS,
                           p.hasItemsError && !ln.frame_no.trim() && ERROR_INPUT_CLS
                         )}
@@ -154,17 +159,17 @@ export function Icm250DetailTable(p: Icm250DetailTableProps) {
                       )}
                     </div>
                   </TableCell>
-                  <TableCell className="py-1.5">
+                  <TableCell className="p-0.5">
                     <Input
                       maxLength={20}
                       disabled={p.isReadOnly}
                       value={ln.engine_no}
                       onChange={(e) => p.onUpdateLine(idx, "engine_no", e.target.value.toUpperCase())}
-                      className={cn("h-7 font-mono text-xs", p.isReadOnly && LOCKED_INPUT_CLS)}
+                      className={cn("h-7 px-1.5 font-mono text-xs", p.isReadOnly && LOCKED_INPUT_CLS)}
                     />
                   </TableCell>
-                  <TableCell className="py-1.5">
-                    <div className="flex items-center gap-1">
+                  <TableCell className="p-0.5">
+                    <div className="flex items-center gap-0.5">
                       <Input
                         maxLength={4}
                         disabled={p.isReadOnly}
@@ -177,7 +182,7 @@ export function Icm250DetailTable(p: Icm250DetailTableProps) {
                           }
                         }}
                         className={cn(
-                          "h-7 w-16 font-mono text-xs font-semibold uppercase",
+                          "h-7 w-14 px-1.5 font-mono text-xs font-semibold uppercase",
                           p.isReadOnly && LOCKED_INPUT_CLS,
                           p.hasItemsError && !ln.color_code.trim() && ERROR_INPUT_CLS
                         )}
@@ -200,34 +205,37 @@ export function Icm250DetailTable(p: Icm250DetailTableProps) {
                       )}
                     </div>
                   </TableCell>
-                  <TableCell className="py-1.5">
+                  <TableCell className="p-0.5">
                     <Input
                       disabled
                       value={ln.item_code}
-                      className={cn("h-7 font-mono text-xs", LOCKED_INPUT_CLS)}
+                      className={cn("h-7 px-1.5 font-mono text-xs", LOCKED_INPUT_CLS)}
                     />
                   </TableCell>
-                  <TableCell className="py-1.5">
-                    <div className="truncate max-w-[220px] font-medium text-foreground" title={ln.item_name}>
-                      {ln.item_name || "-"}
-                    </div>
+                  <TableCell className="p-0.5">
+                    <Input
+                      disabled
+                      value={ln.item_name || ""}
+                      title={ln.item_name || ""}
+                      className={cn("h-7 w-full px-1.5 text-xs", LOCKED_INPUT_CLS)}
+                    />
                   </TableCell>
-                  <TableCell className="py-1.5">
+                  <TableCell className="p-0.5">
                     <Input
                       disabled
                       value={ln.item_code ? `${ln.qty.toLocaleString("en-US")} ${ln.unit_name || "คัน"}` : "0"}
-                      className={cn("h-7 text-right font-mono text-xs", LOCKED_INPUT_CLS)}
+                      className={cn("h-7 px-1.5 text-right font-mono text-xs", LOCKED_INPUT_CLS)}
                     />
                   </TableCell>
-                  <TableCell className="py-1.5">
+                  <TableCell className="p-0.5">
                     <Input
                       disabled
                       value={formatCurrency(ln.unit_cost)}
-                      className={cn("h-7 text-right font-mono text-xs", LOCKED_INPUT_CLS)}
+                      className={cn("h-7 px-1.5 text-right font-mono text-xs", LOCKED_INPUT_CLS)}
                     />
                   </TableCell>
                   {!p.isReadOnly && (
-                    <TableCell className="py-1.5 text-center">
+                    <TableCell className="p-0.5 text-center">
                       <Button
                         type="button"
                         variant="ghost"
