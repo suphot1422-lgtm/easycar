@@ -31,6 +31,14 @@ from app.api.apm300_service import (
     search_apm300_vendors,
     validate_and_preview_apm300,
 )
+from app.api.apm330_service import (
+    Apm330ValidationError,
+    commit_apm330_update,
+    get_apm330_meta,
+    get_apm330_records,
+    search_apm330_vendors,
+    validate_apm330_change,
+)
 
 router = APIRouter()
 
@@ -1260,4 +1268,74 @@ def apm300c_restore(req: Apm300RestoreRequest, db: Session = Depends(get_db)):
     try:
         return commit_apm300_restore(db, req.model_dump())
     except Apm300ValidationError as e:
+        raise HTTPException(status_code=400, detail={"field": e.field, "message": e.message})
+
+
+# ─── APM330C Real AS/400 Workflow Endpoints ──────────────────────────────────
+class Apm330UpdateRequest(BaseModel):
+    yar: int
+    company_code: str = "99"
+    branch_code: str = "00"
+    tax_date_raw: int
+    rcd: str
+    rsq: int = 1
+    old_tax_invoice_no: str
+    old_vendor_code: str
+    new_tax_invoice_no: str
+    new_vendor_code: str
+
+
+@router.get("/apm330c/meta", summary="ข้อมูลตั้งต้นบริษัท สาขา และเดือนภาษี (APM330C)")
+def apm330c_meta(
+    company_code: str = Query("99"),
+    branch_code: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    return get_apm330_meta(db, company_code=company_code, branch_code=branch_code)
+
+
+@router.get("/apm330c/records", summary="รายการใบกำกับภาษีซื้อสำหรับแก้ไข (APM330C - BIKPV1)")
+def apm330c_records(
+    company_code: str = Query("99"),
+    branch_code: str = Query("00"),
+    month: str = Query(...),
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    try:
+        return get_apm330_records(
+            db, company_code=company_code, branch_code=branch_code, month=month, search=search
+        )
+    except Apm330ValidationError as e:
+        raise HTTPException(status_code=400, detail={"field": e.field, "message": e.message})
+
+
+@router.get("/apm330c/vendors", summary="ค้นหารหัสผู้ขายจากทะเบียนผู้จำหน่าย (APM330C)")
+def apm330c_vendors(
+    search: str = Query(""),
+    exact_code: Optional[str] = Query(None),
+    limit: int = Query(200, ge=1, le=500),
+    db: Session = Depends(get_db),
+):
+    try:
+        return search_apm330_vendors(db, search=search, exact_code=exact_code, limit=limit)
+    except Apm330ValidationError as e:
+        raise HTTPException(status_code=400, detail={"field": e.field, "message": e.message})
+
+
+@router.post("/apm330c/validate", summary="ตรวจสอบความถูกต้องก่อนยืนยันแก้ไขใบกำกับภาษี (APM330C SCRN03)")
+def apm330c_validate(req: Apm330UpdateRequest, db: Session = Depends(get_db)):
+    try:
+        res = validate_apm330_change(db, req.model_dump())
+        res.pop("_ctid", None)
+        return res
+    except Apm330ValidationError as e:
+        raise HTTPException(status_code=400, detail={"field": e.field, "message": e.message})
+
+
+@router.put("/apm330c/update", summary="บันทึกแก้ไขเลขที่ใบกำกับภาษีและรหัสผู้ขายจริง (APM330C UPDPV1)")
+def apm330c_update(req: Apm330UpdateRequest, db: Session = Depends(get_db)):
+    try:
+        return commit_apm330_update(db, req.model_dump())
+    except Apm330ValidationError as e:
         raise HTTPException(status_code=400, detail={"field": e.field, "message": e.message})
