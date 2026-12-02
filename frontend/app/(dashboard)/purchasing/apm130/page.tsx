@@ -21,6 +21,7 @@ import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 import { cn, formatCurrency, thaiBahtText } from "@/lib/utils"
 import { printElement } from "@/lib/print-utils"
 import { StandardGlPrintView } from "@/components/StandardGlPrintView"
+import { ChassisLookupModal, ChassisLookupItem, lookupExactChassis } from "@/components/lookups/ChassisLookupModal"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://opensoft.aimar.cloud"
 
@@ -304,6 +305,21 @@ export default function APM130Page() {
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false)
   const [isPOSelectModalOpen, setIsPOSelectModalOpen] = useState(false)
   const [poModalSearch, setPoModalSearch] = useState("")
+  const [chassisModalOpen, setChassisModalOpen] = useState(false)
+  const [chassisModalSearch, setChassisModalSearch] = useState("")
+  const [activeChassisLineIndex, setActiveChassisLineIndex] = useState<number | null>(null)
+
+  const applyChassisToReceiveLine = (targetIdx: number, v: ChassisLookupItem) => {
+    setReceiveLines(prev => prev.map((l, i) => {
+      if (i !== targetIdx) return l
+      return {
+        ...l,
+        chassis_no: v.chassis_no,
+        engine_no: v.engine_no || l.engine_no,
+        color_code: !(l.color_code || "").trim() && v.color_code ? v.color_code : l.color_code,
+      }
+    }))
+  }
 
   // Filtered branches by company
   const filterBranches = useMemo(() => {
@@ -1261,6 +1277,7 @@ export default function APM130Page() {
           handleOpenVendorModal()
         }
       } else if (e.key === "F4" && !e.ctrlKey && !e.altKey) {
+        if (chassisModalOpen) return
         e.preventDefault()
         if (viewMode === "detail" && !isReadOnly) {
           setIsPOSelectModalOpen(true)
@@ -1283,7 +1300,7 @@ export default function APM130Page() {
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [viewMode, isReadOnly, actionTargetMode, formIsEditable, formStatus, router])
+  }, [viewMode, isReadOnly, actionTargetMode, formIsEditable, formStatus, router, chassisModalOpen])
 
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden text-slate-800 dark:text-slate-200">
@@ -2298,7 +2315,7 @@ export default function APM130Page() {
                           <TableHead rowSpan={2} className="w-20 h-auto text-center align-middle px-1 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">รหัสสินค้า</TableHead>
                           <TableHead rowSpan={2} className="w-28 h-auto text-left align-middle px-1.5 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">ชื่อสินค้า</TableHead>
                           <TableHead rowSpan={2} className="w-12 h-auto text-center align-middle px-0.5 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">รหัสสี</TableHead>
-                          <TableHead rowSpan={2} className="w-36 h-auto text-center align-middle px-1 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">คัสซี / เลขตัวถัง</TableHead>
+                          <TableHead rowSpan={2} className="w-44 h-auto text-center align-middle px-1 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">คัสซี / เลขตัวถัง</TableHead>
                           <TableHead rowSpan={2} className="w-24 h-auto text-center align-middle px-1 py-1 text-[11px] border-l border-slate-200 dark:border-slate-700">เลขเครื่อง</TableHead>
                           <TableHead colSpan={2} className="h-auto text-center px-1 py-0.5 text-[11px] border-l border-slate-200 dark:border-slate-700">ปริมาณค้างรับ</TableHead>
                           <TableHead colSpan={2} className="h-auto text-center px-0.5 py-0.5 text-[11px] border-l border-slate-200 dark:border-slate-700">ปริมาณรับ</TableHead>
@@ -2416,19 +2433,55 @@ export default function APM130Page() {
 
                                 {/* 6. คัสซี / เลขตัวถัง */}
                                 <TableCell className="text-center px-1 py-1">
-                                  <Input
-                                    value={line.chassis_no || ""}
-                                    disabled={isRowLocked}
-                                    maxLength={20}
-                                    onChange={(e) => {
-                                      const val = e.target.value
-                                      setReceiveLines(prev => prev.map((l, i) => i === targetIdx ? { ...l, chassis_no: val } : l))
-                                    }}
-                                    className={cn(
-                                      "h-7 text-xs font-mono text-center px-1 w-full bg-white dark:bg-slate-800",
-                                      isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                  <div className="relative flex items-center">
+                                    <Input
+                                      value={line.chassis_no || ""}
+                                      disabled={isRowLocked}
+                                      maxLength={20}
+                                      onChange={(e) => {
+                                        const val = e.target.value.toUpperCase()
+                                        setReceiveLines(prev => prev.map((l, i) => i === targetIdx ? { ...l, chassis_no: val } : l))
+                                      }}
+                                      onBlur={async (e) => {
+                                        if (isRowLocked) return
+                                        const match = await lookupExactChassis(e.target.value)
+                                        if (match) applyChassisToReceiveLine(targetIdx, match)
+                                      }}
+                                      onKeyDown={async (e) => {
+                                        if (isRowLocked) return
+                                        if (e.key === "F4") {
+                                          e.preventDefault()
+                                          e.stopPropagation()
+                                          setActiveChassisLineIndex(targetIdx)
+                                          setChassisModalSearch(line.chassis_no || "")
+                                          setChassisModalOpen(true)
+                                        } else if (e.key === "Enter") {
+                                          e.preventDefault()
+                                          const match = await lookupExactChassis((e.target as HTMLInputElement).value)
+                                          if (match) applyChassisToReceiveLine(targetIdx, match)
+                                        }
+                                      }}
+                                      className={cn(
+                                        "h-7 text-xs font-mono text-center px-1 pr-6 w-full bg-white dark:bg-slate-800",
+                                        isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed pr-1 text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                      )}
+                                    />
+                                    {!isRowLocked && (
+                                      <button
+                                        type="button"
+                                        tabIndex={-1}
+                                        onClick={() => {
+                                          setActiveChassisLineIndex(targetIdx)
+                                          setChassisModalSearch(line.chassis_no || "")
+                                          setChassisModalOpen(true)
+                                        }}
+                                        title="ค้นหาคัสซี / เลขตัวถัง (F4)"
+                                        className="absolute right-1 text-slate-400 hover:text-blue-600 p-0.5"
+                                      >
+                                        <Search className="w-3.5 h-3.5" />
+                                      </button>
                                     )}
-                                  />
+                                  </div>
                                 </TableCell>
 
                                 {/* 7. เลขเครื่อง */}
@@ -3263,6 +3316,17 @@ export default function APM130Page() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <ChassisLookupModal
+        open={chassisModalOpen}
+        onOpenChange={setChassisModalOpen}
+        initialSearch={chassisModalSearch}
+        onSelect={(v) => {
+          if (activeChassisLineIndex !== null) {
+            applyChassisToReceiveLine(activeChassisLineIndex, v)
+          }
+        }}
+      />
 
     </div>
   )
