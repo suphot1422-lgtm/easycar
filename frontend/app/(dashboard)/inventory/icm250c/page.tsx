@@ -101,7 +101,7 @@ export default function Icm250BranchTransferOutPage() {
   const [descEditedManually, setDescEditedManually] = useState(false)
   const [remarks1, setRemarks1] = useState("")
   const [remarks2, setRemarks2] = useState("")
-  const [items, setItems] = useState<Icm250LineForm[]>(() => [createEmptyIcm250Line(1, "W00", "")])
+  const [items, setItems] = useState<Icm250LineForm[]>([])
   const [glEntries, setGlEntries] = useState<Icm250GlEntry[]>([])
   const [isEditableCurrent, setIsEditableCurrent] = useState(false)
   const [isCancellableCurrent, setIsCancellableCurrent] = useState(false)
@@ -265,7 +265,6 @@ export default function Icm250BranchTransferOutPage() {
     const today = getTodayDmy()
     const cmp = filterCompany === "ALL" ? "99" : filterCompany
     const brn = filterBranch === "ALL" ? "00" : filterBranch
-    const fwh = branchToFromWhs(brn)
     setFormMode("CREATE")
     setCompanyCode(cmp)
     setBranchCode(brn)
@@ -280,7 +279,7 @@ export default function Icm250BranchTransferOutPage() {
     setDescEditedManually(false)
     setRemarks1("")
     setRemarks2("")
-    setItems([createEmptyIcm250Line(1, fwh, "")])
+    setItems([])
     setGlEntries([])
     setIsEditableCurrent(false)
     setIsCancellableCurrent(false)
@@ -1076,11 +1075,13 @@ export default function Icm250BranchTransferOutPage() {
               isReadOnly={isReadOnly}
               items={items}
               glEntries={glEntries}
-              onAddLine={() =>
-                setItems((prev) => [...prev, createEmptyIcm250Line(prev.length + 1, formFromWhs, destBranch)])
-              }
+              onAddLine={() => {
+                setLineTargetIdx(null)
+                setLookupKind("STOCK_VEHICLE")
+                loadStockVehicles(companyCode, branchCode, destBranch)
+              }}
               onRemoveLine={(idx) =>
-                setItems((prev) => (prev.length <= 1 ? prev : prev.filter((_, i) => i !== idx)))
+                setItems((prev) => prev.filter((_, i) => i !== idx))
               }
               onUpdateLine={(idx, key, val) => {
                 clearFieldError("items")
@@ -1090,6 +1091,7 @@ export default function Icm250BranchTransferOutPage() {
               onOpenLineFrameLookup={(idx) => {
                 setLineTargetIdx(idx)
                 setLookupKind("STOCK_VEHICLE")
+                loadStockVehicles(companyCode, branchCode, destBranch)
               }}
               onOpenLineColorLookup={(idx) => {
                 setLineTargetIdx(idx)
@@ -1202,10 +1204,52 @@ export default function Icm250BranchTransferOutPage() {
           setLineTargetIdx(null)
         }}
         fromWhs={formFromWhs}
+        fromWhsLabel={`${formFromWhs} — ${formFromWhsName}`}
         stockVehicles={stockVehicles}
         warehouses={warehouses}
         colors={colors}
         loading={loadingStock}
+        multiSelect={lookupKind === "STOCK_VEHICLE" && lineTargetIdx === null}
+        selectedFrameNos={items.map((it) => it.frame_no).filter(Boolean)}
+        onSelectMultipleVehicles={(vehicles) => {
+          clearFieldError("items")
+          const nowTs = Date.now()
+          setItems((prev) => {
+            const validExisting = prev.filter((it) => it.frame_no.trim().length > 0)
+            const existingSet = new Set(validExisting.map((it) => it.frame_no.trim().toUpperCase()))
+            const additions: Icm250LineForm[] = []
+            vehicles.forEach((v, i) => {
+              const frameKey = (v.frame_no || "").trim().toUpperCase()
+              if (!frameKey || existingSet.has(frameKey)) return
+              existingSet.add(frameKey)
+              const sameFrameRows = stockVehicles.filter((x) => x.frame_no === v.frame_no)
+              const sumCost =
+                sameFrameRows.reduce((s, m) => s + (Number(m.unit_cost) || 0), 0) || v.unit_cost
+              const baseLine = createEmptyIcm250Line(validExisting.length + additions.length + 1, formFromWhs, destBranch)
+              additions.push({
+                ...baseLine,
+                id: `ln-${nowTs}-${i}-${v.frame_no}`,
+                frame_no: v.frame_no,
+                engine_no: v.engine_no,
+                item_code: v.item_code,
+                item_name: v.item_name,
+                unit_name: v.unit_name || "คัน",
+                color_code: v.color_code,
+                color_name: v.color_name,
+                qty: v.qty1 || 1,
+                unit_cost: Math.round(sumCost * 100) / 100,
+              })
+            })
+            return [...validExisting, ...additions].map((it, idx) => ({
+              ...it,
+              seq_no: (idx + 1) * 10,
+            }))
+          })
+          if (freightAmount === 0) {
+            const withFreight = vehicles.find((v) => Number(v.freight_amount) > 0)
+            if (withFreight) setFreightAmount(withFreight.freight_amount)
+          }
+        }}
         onSelectVehicle={(v) => {
           clearFieldError("items")
           const target = lineTargetIdx !== null ? lineTargetIdx : 0

@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useEffect, useMemo, useState } from "react"
-import { AlertCircle, Search, XCircle } from "lucide-react"
+import { AlertCircle, Check, Search, XCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -13,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { formatCurrency, formatDocNo } from "@/lib/utils"
+import { cn, formatCurrency, formatDocNo } from "@/lib/utils"
 import { Icm250DocumentRecord, LookupOption, StockVehicleLookupItem } from "./types"
 
 export type Icm250LookupKind = "STOCK_VEHICLE" | "DEST_WHS" | "COLOR" | null
@@ -22,27 +22,40 @@ interface Icm250LookupModalProps {
   kind: Icm250LookupKind
   onClose: () => void
   fromWhs: string
+  fromWhsLabel?: string
   stockVehicles: StockVehicleLookupItem[]
   warehouses: LookupOption[]
   colors: LookupOption[]
   loading?: boolean
+  multiSelect?: boolean
+  selectedFrameNos?: string[]
   onSelectVehicle: (v: StockVehicleLookupItem) => void
+  onSelectMultipleVehicles?: (vehicles: StockVehicleLookupItem[]) => void
   onSelectCode: (kind: "DEST_WHS" | "COLOR", code: string, name: string) => void
 }
 
 const MODAL_TITLE: Record<Exclude<Icm250LookupKind, null>, string> = {
-  STOCK_VEHICLE: "ค้นหารายการรถยนต์ / สินค้าคงเหลือในคลังต้นทาง",
+  STOCK_VEHICLE: "เลือกสินค้า / รถยนต์คงเหลือในคลังต้นทาง",
   DEST_WHS: "ค้นหาคลัง / สาขาปลายทาง",
   COLOR: "ค้นหารหัสสีรถยนต์",
 }
 
 export function Icm250LookupModal(p: Icm250LookupModalProps) {
   const [search, setSearch] = useState("")
+  const [pickedFrames, setPickedFrames] = useState<Set<string>>(new Set())
   const q = search.trim().toLowerCase()
 
   useEffect(() => {
-    if (p.kind) setSearch("")
-  }, [p.kind])
+    if (p.kind) {
+      setSearch("")
+      setPickedFrames(new Set())
+    }
+  }, [p.kind, p.multiSelect])
+
+  const existingFrameSet = useMemo(
+    () => new Set((p.selectedFrameNos || []).map((s) => s.trim().toUpperCase())),
+    [p.selectedFrameNos]
+  )
 
   const filteredVehicles = useMemo(() => {
     if (p.kind !== "STOCK_VEHICLE") return []
@@ -72,6 +85,31 @@ export function Icm250LookupModal(p: Icm250LookupModalProps) {
     return []
   }, [p.kind, p.warehouses, p.colors, p.fromWhs, q])
 
+  const toggleFrame = (frameKey: string) => {
+    setPickedFrames((prev) => {
+      const next = new Set(prev)
+      if (next.has(frameKey)) next.delete(frameKey)
+      else next.add(frameKey)
+      return next
+    })
+  }
+
+  const handleConfirmMulti = () => {
+    if (pickedFrames.size === 0) return
+    const seen = new Set<string>()
+    const selectedList: StockVehicleLookupItem[] = []
+    for (const v of p.stockVehicles) {
+      const k = (v.frame_no || "").trim().toUpperCase()
+      if (!k || !pickedFrames.has(k) || seen.has(k)) continue
+      seen.add(k)
+      selectedList.push(v)
+    }
+    p.onSelectMultipleVehicles?.(selectedList)
+    setSearch("")
+    setPickedFrames(new Set())
+    p.onClose()
+  }
+
   if (!p.kind) return null
 
   return (
@@ -80,6 +118,7 @@ export function Icm250LookupModal(p: Icm250LookupModalProps) {
       onOpenChange={(o) => {
         if (!o) {
           setSearch("")
+          setPickedFrames(new Set())
           p.onClose()
         }
       }}
@@ -92,7 +131,7 @@ export function Icm250LookupModal(p: Icm250LookupModalProps) {
             </DialogTitle>
             {p.kind === "STOCK_VEHICLE" && (
               <span className="text-[11px] font-semibold text-blue-700 dark:text-blue-400">
-                คลังต้นทาง: {p.fromWhs}
+                คลังต้นทาง: {p.fromWhsLabel || p.fromWhs}
               </span>
             )}
           </div>
@@ -120,6 +159,7 @@ export function Icm250LookupModal(p: Icm250LookupModalProps) {
             <Table className="text-xs">
               <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800">
                 <TableRow className="h-8 border-b">
+                  {p.multiSelect && <TableHead className="w-10 text-center font-bold">เลือก</TableHead>}
                   <TableHead className="font-bold">เลขคัสซี / ตัวถัง</TableHead>
                   <TableHead className="font-bold">เลขเครื่องยนต์</TableHead>
                   <TableHead className="font-bold">รหัสสินค้า</TableHead>
@@ -132,29 +172,70 @@ export function Icm250LookupModal(p: Icm250LookupModalProps) {
               <TableBody>
                 {p.loading ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={p.multiSelect ? 8 : 7} className="text-center py-8 text-muted-foreground">
                       กำลังโหลดข้อมูลสต็อก...
                     </TableCell>
                   </TableRow>
                 ) : filteredVehicles.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={p.multiSelect ? 8 : 7} className="text-center py-8 text-muted-foreground">
                       ไม่พบรายการสินค้าคงเหลือในคลังต้นทางที่ค้นหา
                     </TableCell>
                   </TableRow>
                 ) : (
                   filteredVehicles.map((v, i) => {
-                    const blocked = v.is_approved_order || v.in_transit_gd2
+                    const frameKey = (v.frame_no || "").trim().toUpperCase()
+                    const alreadyAdded = existingFrameSet.has(frameKey)
+                    const blocked = Boolean(v.is_approved_order || v.in_transit_gd2)
+                    const disabled = blocked || (Boolean(p.multiSelect) && alreadyAdded)
+                    const checked = pickedFrames.has(frameKey)
                     return (
                       <TableRow
                         key={`${v.frame_no}-${v.item_code}-${i}`}
                         onClick={() => {
-                          p.onSelectVehicle(v)
+                          if (disabled) return
+                          if (p.multiSelect) {
+                            toggleFrame(frameKey)
+                          } else {
+                            p.onSelectVehicle(v)
+                            setSearch("")
+                            p.onClose()
+                          }
+                        }}
+                        onDoubleClick={() => {
+                          if (!p.multiSelect || disabled) return
+                          p.onSelectMultipleVehicles?.([v])
                           setSearch("")
+                          setPickedFrames(new Set())
                           p.onClose()
                         }}
-                        className="cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-950/30 border-b"
+                        className={cn(
+                          "border-b transition-colors",
+                          disabled
+                            ? "opacity-60 cursor-not-allowed bg-slate-50/50 dark:bg-slate-900/30"
+                            : checked
+                              ? "cursor-pointer bg-blue-50/90 dark:bg-blue-950/40"
+                              : "cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-950/30"
+                        )}
                       >
+                        {p.multiSelect && (
+                          <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              disabled={disabled}
+                              onClick={() => toggleFrame(frameKey)}
+                              className={cn(
+                                "w-4 h-4 rounded border inline-flex items-center justify-center transition-colors",
+                                checked || alreadyAdded
+                                  ? "bg-blue-600 border-blue-600 text-white"
+                                  : "bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-600",
+                                disabled && "opacity-60 cursor-not-allowed"
+                              )}
+                            >
+                              {(checked || alreadyAdded) && <Check className="w-3 h-3" />}
+                            </button>
+                          </TableCell>
+                        )}
                         <TableCell className="font-mono font-bold text-blue-700 dark:text-blue-400">
                           {v.frame_no}
                         </TableCell>
@@ -169,7 +250,11 @@ export function Icm250LookupModal(p: Icm250LookupModalProps) {
                           {formatCurrency(v.unit_cost)}
                         </TableCell>
                         <TableCell className="text-center">
-                          {!blocked ? (
+                          {alreadyAdded ? (
+                            <span className="px-2 py-0.5 rounded-full border bg-blue-50 text-blue-700 border-blue-300 text-[10px] font-medium">
+                              เลือกแล้ว
+                            </span>
+                          ) : !blocked ? (
                             <span className="px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-300 text-[10px] font-medium">
                               พร้อมโอน
                             </span>
@@ -227,19 +312,41 @@ export function Icm250LookupModal(p: Icm250LookupModalProps) {
           )}
         </div>
 
-        <div className="px-4 py-2 border-t bg-card flex items-center justify-end shrink-0">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setSearch("")
-              p.onClose()
-            }}
-            className="h-7 px-3 text-xs"
-          >
-            ปิดหน้าต่าง (ย้อนกลับ)
-          </Button>
+        <div className="px-4 py-2 border-t bg-card flex items-center justify-between gap-2 shrink-0">
+          <div className="text-xs text-muted-foreground">
+            {p.kind === "STOCK_VEHICLE" && p.multiSelect && (
+              <span>
+                เลือกแล้ว <strong className="font-mono text-blue-700 dark:text-blue-400">{pickedFrames.size}</strong> รายการ
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setSearch("")
+                setPickedFrames(new Set())
+                p.onClose()
+              }}
+              className="h-7 px-3 text-xs"
+            >
+              ปิดหน้าต่าง (ย้อนกลับ)
+            </Button>
+            {p.kind === "STOCK_VEHICLE" && p.multiSelect && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={pickedFrames.size === 0}
+                onClick={handleConfirmMulti}
+                className="h-7 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1"
+              >
+                <Check className="w-3.5 h-3.5" />
+                เพิ่มรายการที่เลือก ({pickedFrames.size})
+              </Button>
+            )}
+          </div>
         </div>
       </DialogContent>
     </Dialog>

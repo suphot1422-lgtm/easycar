@@ -115,7 +115,27 @@ export function Icm250DetailTable(p: Icm250DetailTableProps) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {p.items.map((ln, idx) => (
+              {p.items.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={p.isReadOnly ? 8 : 9} className="h-36 text-center">
+                    <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground">
+                      <span>ยังไม่มีรายการสินค้า / รถยนต์ที่โอนออก</span>
+                      {!p.isReadOnly && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={p.onAddLine}
+                          className="h-7 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          กดเพื่อเลือกสินค้าจากคลังต้นทาง
+                        </Button>
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                p.items.map((ln, idx) => (
                 <TableRow
                   key={ln.id}
                   className="h-8 align-middle border-b border-border/50 divide-x divide-slate-200/70 dark:divide-slate-700/70 hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
@@ -240,9 +260,8 @@ export function Icm250DetailTable(p: Icm250DetailTableProps) {
                         type="button"
                         variant="ghost"
                         size="sm"
-                        disabled={p.items.length <= 1}
                         onClick={() => p.onRemoveLine(idx)}
-                        className="h-7 w-7 p-0 text-rose-600 hover:bg-rose-100 disabled:opacity-30"
+                        className="h-7 w-7 p-0 text-rose-600 hover:bg-rose-100"
                         title="ลบรายการ"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -250,7 +269,8 @@ export function Icm250DetailTable(p: Icm250DetailTableProps) {
                     </TableCell>
                   )}
                 </TableRow>
-              ))}
+                ))
+              )}
             </TableBody>
           </Table>
         </div>
