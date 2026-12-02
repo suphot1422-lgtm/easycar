@@ -19,7 +19,6 @@ import {
   LogOut,
   RefreshCw,
   RotateCcw,
-  Search,
   Check,
 } from "lucide-react"
 import { cn, formatCurrency } from "@/lib/utils"
@@ -778,17 +777,6 @@ export default function APM300CPage() {
 
         {/* ขวา: ปุ่มคีย์ลัด Function Keys มาตรฐาน */}
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setVendorModalOpen(true)}
-            className="h-7 text-xs gap-1"
-          >
-            <Search className="w-3.5 h-3.5 text-emerald-600" />
-            ค้นหาเจ้าหนี้ (F2)
-          </Button>
-
           <Button
             type="button"
             variant="outline"
