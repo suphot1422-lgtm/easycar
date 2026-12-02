@@ -3129,8 +3129,11 @@ def _upsert_pv1_and_ym3(
     db.execute(text("""
         DELETE FROM iszdta."BIKPV1"
         WHERE TRIM("CMPPV1") = :cmp
+          AND TRIM("BRNPV1") = :brn
+          AND "YARPV1" = :yar
+          AND TRIM(COALESCE("RDCPV1", '')) = :gl_dcd
           AND ("RDNPV1" = :dno OR (TRIM("VNOPV1") = :vno AND TRIM("RNOPV1") = :rno AND COALESCE(TRIM("STSPV1"), 'A') = 'I'))
-    """), {"cmp": cmp_val, "dno": rv_num, "vno": vno_val, "rno": rno_val})
+    """), {"cmp": cmp_val, "brn": brn_val, "yar": year_val, "gl_dcd": gl_dcd, "dno": rv_num, "vno": vno_val, "rno": rno_val})
 
     vm1_info = db.execute(text("""
         SELECT TRIM(COALESCE("TNMVM1", '')) AS tnm,
@@ -4790,20 +4793,24 @@ def cancel_apm130_receipt(
     """), {"cmp": company_code.strip()[:2], "vno": vno_val, "rno": rno_val, "dno_str": str(receipt_no)})
 
     # Delete / Clear BIKPV1 (AS/400 RTNPV1 line 2047: DELETE RPV1)
+    gl_dcd = "405" if dcd_val == "611" else "404"
     db.execute(text("""
         DELETE FROM iszdta."BIKPV1"
         WHERE TRIM("CMPPV1") = :cmp
+          AND TRIM(COALESCE("RDCPV1", '')) = :gl_dcd
           AND ("RDNPV1" = :dno OR (TRIM("VNOPV1") = :vno AND TRIM("RNOPV1") = :rno))
-    """), {"cmp": company_code.strip()[:2], "dno": receipt_no, "vno": vno_val, "rno": rno_val})
+    """), {"cmp": company_code.strip()[:2], "gl_dcd": gl_dcd, "dno": receipt_no, "vno": vno_val, "rno": rno_val})
 
     # Set GSKGT1 & GSKGMM status = 'I'
     db.execute(text("""
         UPDATE iszdta."GSKGT1"
         SET "STSGT1" = 'I'
         WHERE TRIM("CMPGT1") = :cmp
+          AND TRIM("DCDGT1") = :gl_dcd
           AND "DNOGT1" = :dno
     """), {
         "cmp": company_code.strip()[:2],
+        "gl_dcd": gl_dcd,
         "dno": receipt_no,
     })
 
@@ -4811,9 +4818,11 @@ def cancel_apm130_receipt(
         UPDATE iszdta."GSKGMM"
         SET "STSGMM" = 'I'
         WHERE TRIM("CMPGMM") = :cmp
+          AND TRIM("DCDGMM") = :gl_dcd
           AND "DNOGMM" = :dno
     """), {
         "cmp": company_code.strip()[:2],
+        "gl_dcd": gl_dcd,
         "dno": receipt_no,
     })
 
@@ -9137,13 +9146,15 @@ def cancel_apm140_receipt(
     """), {"cmp": cmp_val, "vno": vno_val, "rno": rno_val, "dno_str": dno_str, "dno_pad": dno_pad})
 
     # Delete / Clear BIKPV1 (AS/400 line 9065: DELETE RPV1)
+    gl_dcd = "405" if dcd_val == "611" else "404"
     db.execute(text("""
         DELETE FROM iszdta."BIKPV1"
-        WHERE TRIM("CMPPV1") = :cmp AND ("RDNPV1" = :dno OR (:rno != '' AND TRIM("VNOPV1") = :vno AND TRIM("RNOPV1") = :rno))
-    """), {"cmp": cmp_val, "dno": receipt_no, "vno": vno_val, "rno": rno_val})
+        WHERE TRIM("CMPPV1") = :cmp
+          AND TRIM(COALESCE("RDCPV1", '')) = :gl_dcd
+          AND ("RDNPV1" = :dno OR (:rno != '' AND TRIM("VNOPV1") = :vno AND TRIM("RNOPV1") = :rno))
+    """), {"cmp": cmp_val, "gl_dcd": gl_dcd, "dno": receipt_no, "vno": vno_val, "rno": rno_val})
 
     # 4. Cancel GSKGT1 & GSKGMM
-    gl_dcd = "405" if dcd_val == "611" else "404"
     db.execute(text("""
         UPDATE iszdta."GSKGT1"
         SET "STSGT1" = 'I'
@@ -10533,8 +10544,11 @@ def _sync_apm136_all_tables(
     db.execute(text("""
         DELETE FROM iszdta."BIKPV1"
         WHERE TRIM("CMPPV1") = :cmp
+          AND TRIM("BRNPV1") = :brn
+          AND "YARPV1" = :yar
+          AND TRIM(COALESCE("RDCPV1", '')) = '404'
           AND ("RDNPV1" = :dno OR (TRIM("VNOPV1") = :vno AND TRIM("RNOPV1") = :rno AND COALESCE(TRIM("STSPV1"), 'A') = 'I'))
-    """), {"cmp": cmp_val, "dno": rv_num, "vno": vno_val, "rno": rno_val})
+    """), {"cmp": cmp_val, "brn": brn_val, "yar": rec_year, "dno": rv_num, "vno": vno_val, "rno": rno_val})
 
     vm1_info = db.execute(text("""
         SELECT TRIM(COALESCE("TNMVM1", '')) AS tnm,
