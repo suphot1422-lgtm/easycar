@@ -541,7 +541,7 @@ export default function APM110Page() {
         setCompanyCode(h.company_code || "99")
         setBranchCode(h.branch_code || "00")
         setDeptCode(h.dept_code || "01")
-        setWarehouse(h.warehouse_code || "W00")
+        setWarehouse(h.warehouse_code || (h.doc_code === "501" ? "GD1" : "W00"))
         const term = Number(h.credit_term || 30)
         setCreditTerm(term)
         setDeliveryDueDate(calculateDueDate(dtStr, term))
@@ -617,7 +617,7 @@ export default function APM110Page() {
           branch_name: branchObj ? `${branchObj.code} — ${branchObj.name}` : "00 — สำนักงานใหญ่",
           dept_code: h.dept_code || "01",
           dept_name: deptObj ? `${deptObj.code} — ${deptObj.name}` : (h.dept_name || `แผนก ${h.dept_code || "01"}`),
-          warehouse_code: h.warehouse_code || "W00",
+          warehouse_code: h.warehouse_code || (isCar ? "GD1" : "W00"),
           delivery_date: h.delivery_date_formatted || "-",
           credit_term: term,
           vat_flag: (h.vat_flag || "E").toUpperCase(),
@@ -730,7 +730,8 @@ export default function APM110Page() {
     setOrderType("P")
     setReqNo("")
     setShipToBranch("00")
-    setWarehouse("W00")
+    // ดีฟอลต์คลังสินค้า: 501 รถยนต์ = GD1, 502 ทั่วไป = W00
+    setWarehouse(isCarDoc ? "GD1" : "W00")
 
     // ล้างข้อมูลผู้แทนจำหน่ายและรายการสินค้าให้เป็นช่องว่างสะอาด 100% รอผู้ใช้กรอกใหม่
     setVendorCode("")
@@ -1724,6 +1725,7 @@ export default function APM110Page() {
                       const newType = e.target.value as "N" | "Y"
                       setPoType(newType)
                       setVatType(newType === "Y" ? "I" : "E")
+                      setWarehouse(newType === "Y" ? "GD1" : "W00")
                       if (!isEditMode) {
                         const newDoc = newType === "Y" ? "501" : "502"
                         try {
