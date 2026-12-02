@@ -65,8 +65,8 @@ export default function Icm270CarrierReceiptPage() {
 
   // ตัวกรองหน้ารายการ
   const [filterCompany, setFilterCompany] = useState("99")
-  const [filterBranch, setFilterBranch] = useState("ALL")
-  const [filterToWarehouse, setFilterToWarehouse] = useState("ALL")
+  const [filterBranch, setFilterBranch] = useState("00")
+  const [filterToWarehouse, setFilterToWarehouse] = useState("W00")
   const [dateFrom, setDateFrom] = useState(() => getCurrentMonthStartDmy())
   const [dateTo, setDateTo] = useState(() => getTodayDmy())
   const [statusFilter, setStatusFilter] = useState<"ALL" | "A" | "I">("ALL")
@@ -601,8 +601,8 @@ export default function Icm270CarrierReceiptPage() {
               }}
               onResetDefaults={() => {
                 setFilterCompany("99")
-                setFilterBranch("ALL")
-                setFilterToWarehouse("ALL")
+                setFilterBranch("00")
+                setFilterToWarehouse("W00")
                 setDateFrom(getCurrentMonthStartDmy())
                 setDateTo(getTodayDmy())
                 setStatusFilter("ALL")

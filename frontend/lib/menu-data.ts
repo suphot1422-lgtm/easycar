@@ -766,8 +766,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "inventory-cat-1-item-4",
-            "label": "รับจากขนส่ง",
-            "fullLabel": "ขั้นตอนรับรถจากขนส่ง ลงโกดังบริษัท (ICM270C)",
+            "label": "รับจากบริษัทขนส่ง",
+            "fullLabel": "ขั้นตอนรับรถจากบริษัทขนส่ง ลงโกดังบริษัท (ICM270C)",
             "code": "ICM270C",
             "href": "/inventory/icm270c"
           },
