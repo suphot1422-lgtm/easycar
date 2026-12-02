@@ -22,6 +22,15 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.database import get_db
+from app.api.apm300_service import (
+    Apm300ValidationError,
+    commit_apm300_convert,
+    commit_apm300_restore,
+    get_apm300_deliveries,
+    get_apm300_meta,
+    search_apm300_vendors,
+    validate_and_preview_apm300,
+)
 
 router = APIRouter()
 
@@ -1162,3 +1171,93 @@ def update_withholding_cert(
             "cert_date": req.cert_date,
         },
     }
+
+
+# ─── APM300C Real AS/400 Workflow Endpoints ──────────────────────────────────
+class Apm300PreviewRequest(BaseModel):
+    company_code: str = "99"
+    branch_code: str = "00"
+    vendor_code: str
+    process_date: str
+    selected_keys: List[str]
+    invoice_no: str
+    invoice_date: str
+    actual_vat: Optional[float] = None
+    post_branch_code: Optional[str] = None
+    post_department_code: Optional[str] = None
+    to_vendor_code: Optional[str] = None
+
+
+class Apm300ConvertRequest(Apm300PreviewRequest):
+    pass
+
+
+class Apm300RestoreRequest(BaseModel):
+    company_code: str = "99"
+    branch_code: str = "00"
+    vendor_code: str
+    selected_keys: List[str]
+
+
+@router.get("/apm300c/meta", summary="ข้อมูลตั้งต้นระบบเปลี่ยนใบแจ้งหนี้เป็นใบกำกับภาษี (APM300C)")
+def apm300c_meta(company_code: str = Query("99"), db: Session = Depends(get_db)):
+    return get_apm300_meta(db, company_code=company_code)
+
+
+@router.get("/apm300c/vendors", summary="ค้นหาผู้จำหน่าย/เจ้าหนี้พร้อมยอดรอเปลี่ยน (APM300C)")
+def apm300c_vendors(
+    company_code: str = Query("99"),
+    branch_code: str = Query("00"),
+    search: str = Query(""),
+    only_pending: bool = Query(False),
+    mode: str = Query("NEW"),
+    year: Optional[int] = Query(None),
+    limit: int = Query(200, ge=1, le=500),
+    db: Session = Depends(get_db),
+):
+    return search_apm300_vendors(
+        db, company_code=company_code, branch_code=branch_code,
+        search=search, only_pending=only_pending, mode=mode, year=year, limit=limit,
+    )
+
+
+@router.get("/apm300c/deliveries", summary="รายการใบส่งของรอเปลี่ยน/คืนสถานะ (APM300C)")
+def apm300c_deliveries(
+    company_code: str = Query("99"),
+    branch_code: str = Query("00"),
+    vendor_code: str = Query(""),
+    mode: str = Query("NEW"),
+    year: Optional[int] = Query(None),
+    db: Session = Depends(get_db),
+):
+    try:
+        return get_apm300_deliveries(
+            db, company_code=company_code, branch_code=branch_code,
+            vendor_code=vendor_code, mode=mode, year=year,
+        )
+    except Apm300ValidationError as e:
+        raise HTTPException(status_code=400, detail={"field": e.field, "message": e.message})
+
+
+@router.post("/apm300c/preview", summary="ตรวจสอบและแสดงตัวอย่างลงบัญชี (APM300C)")
+def apm300c_preview(req: Apm300PreviewRequest, db: Session = Depends(get_db)):
+    try:
+        return validate_and_preview_apm300(db, req.model_dump(), lock_nb1=False)
+    except Apm300ValidationError as e:
+        raise HTTPException(status_code=400, detail={"field": e.field, "message": e.message})
+
+
+@router.post("/apm300c/convert", summary="บันทึกเปลี่ยนใบส่งของเป็นใบกำกับภาษีจริง (APM300C)")
+def apm300c_convert(req: Apm300ConvertRequest, db: Session = Depends(get_db)):
+    try:
+        return commit_apm300_convert(db, req.model_dump())
+    except Apm300ValidationError as e:
+        raise HTTPException(status_code=400, detail={"field": e.field, "message": e.message})
+
+
+@router.post("/apm300c/restore", summary="คืนสถานะใบแจ้งหนี้และยกเลิกใบกำกับ/GL (APM300C F5)")
+def apm300c_restore(req: Apm300RestoreRequest, db: Session = Depends(get_db)):
+    try:
+        return commit_apm300_restore(db, req.model_dump())
+    except Apm300ValidationError as e:
+        raise HTTPException(status_code=400, detail={"field": e.field, "message": e.message})
