@@ -2039,8 +2039,8 @@ export default function APM140Page() {
               </div>
 
               {/* Row 2: ผู้จำหน่าย/เจ้าหนี้ | ชำระ | ผู้ติดต่อ | เครดิต | ครบกำหนด | ภาษี */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-2.5 gap-y-1.5 items-center">
-                <div className="md:col-span-4 flex items-center gap-1.5">
+              <div className="grid grid-cols-1 md:grid-cols-[8fr_3fr_2fr_4fr_7fr] gap-x-2.5 gap-y-1.5 items-center">
+                <div className="flex items-center gap-1.5 min-w-0">
                   <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
                     ผู้จำหน่าย <span className="text-rose-500">*</span>
                   </label>
@@ -2087,7 +2087,7 @@ export default function APM140Page() {
                   )}
                 </div>
 
-                <div className="md:col-span-2 flex items-center gap-1">
+                <div className="flex items-center gap-1 min-w-0">
                   <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
                     ชำระ
                   </label>
@@ -2112,7 +2112,7 @@ export default function APM140Page() {
                   </select>
                 </div>
 
-                <div className="md:col-span-1 flex items-center gap-1">
+                <div className="flex items-center gap-1 min-w-0">
                   <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
                     เครดิต
                   </label>
@@ -2130,7 +2130,7 @@ export default function APM140Page() {
                   />
                 </div>
 
-                <div className="md:col-span-2 flex items-center gap-1">
+                <div className="flex items-center gap-1 min-w-0">
                   <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
                     ครบกำหนด
                   </label>
@@ -2143,7 +2143,7 @@ export default function APM140Page() {
                   </div>
                 </div>
 
-                <div className="md:col-span-3 flex items-center gap-1">
+                <div className="flex items-center gap-1 min-w-0">
                   <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
                     ภาษี
                   </label>
@@ -2162,7 +2162,7 @@ export default function APM140Page() {
                         setFormVatRate(7.0)
                       }
                     }}
-                    className="flex-1 min-w-0 h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500"
+                    className="flex-[45_1_0%] min-w-0 h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500"
                   >
                     <option value="E">แยก VAT 7%</option>
                     <option value="I">รวม VAT 7%</option>
@@ -2174,10 +2174,10 @@ export default function APM140Page() {
                       value={formVatType}
                       onChange={(e) => setFormVatType(e.target.value)}
                       title="ประเภทภาษี: 1-ปกติ, 2-ไม่ถึงกำหนด, 3-ต้องห้าม"
-                      className="w-16 shrink-0 h-7 px-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+                      className="flex-[55_1_0%] min-w-0 h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500"
                     >
                       <option value="1">1-ปกติ</option>
-                      <option value="2">2-ไม่ถึง</option>
+                      <option value="2">2-ไม่ถึงกำหนด</option>
                       <option value="3">3-ต้องห้าม</option>
                     </select>
                   )}
