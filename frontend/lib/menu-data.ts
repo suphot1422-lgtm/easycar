@@ -745,56 +745,56 @@ export const MENU_SYSTEMS: SystemSection[] = [
         "items": [
           {
             "id": "inventory-cat-1-item-1",
-            "label": "บันทึก/แก้ไข รับรถเข้าอู่ต่อเติม",
+            "label": "รับเข้าอู่ต่อเติม",
             "fullLabel": "บันทึก/แก้ไข รับรถเข้าอู่ต่อเติม (ICM210C)",
             "code": "ICM210C",
             "href": "/inventory/icm210c"
           },
           {
             "id": "inventory-cat-1-item-2",
-            "label": "บันทึก/แก้ไข โอนรถออกจากอู่ต่อเติม",
+            "label": "โอนออกอู่ต่อเติม",
             "fullLabel": "บันทึก/แก้ไข โอนรถออกจากอู่ต่อเติม (ICM220C)",
             "code": "ICM220C",
             "href": "/inventory/icm220c"
           },
           {
             "id": "inventory-cat-1-item-3",
-            "label": "บันทึก/แก้ไข รับรถจากอู่ต่อเติม",
+            "label": "รับจากอู่ต่อเติม",
             "fullLabel": "บันทึก/แก้ไข รับรถจากอู่ต่อเติม (ICM230C)",
             "code": "ICM230C",
             "href": "/inventory/icm230c"
           },
           {
             "id": "inventory-cat-1-item-4",
-            "label": "ขั้นตอนรับรถจากขนส่ง ลงโกดังบริษัท",
+            "label": "รับจากขนส่ง",
             "fullLabel": "ขั้นตอนรับรถจากขนส่ง ลงโกดังบริษัท (ICM270C)",
             "code": "ICM270C",
             "href": "/inventory/icm270c"
           },
           {
             "id": "inventory-cat-1-item-5",
-            "label": "ขั้นตอนการโอนออกสินค้า ระหว่างสาขา",
+            "label": "โอนออกระหว่างสาขา",
             "fullLabel": "ขั้นตอนการโอนออกสินค้า ระหว่างสาขา (ICM250C)",
             "code": "ICM250C",
             "href": "/inventory/icm250c"
           },
           {
             "id": "inventory-cat-1-item-6",
-            "label": "ขั้นตอนการโอนรับสินค้า ระหว่างสาขา",
+            "label": "โอนรับระหว่างสาขา",
             "fullLabel": "ขั้นตอนการโอนรับสินค้า ระหว่างสาขา (ICM260C)",
             "code": "ICM260C",
             "href": "/inventory/icm260c"
           },
           {
             "id": "inventory-cat-1-item-7",
-            "label": "ขั้นตอนการรับ/เบิก/โอน สินค้าเข้าคลัง",
+            "label": "รับ/เบิก/โอน เข้าคลัง",
             "fullLabel": "ขั้นตอนการรับ/เบิก/โอน สินค้าเข้าคลัง (ICM110C)",
             "code": "ICM110C",
             "href": "/inventory/icm110c"
           },
           {
             "id": "inventory-cat-1-item-8",
-            "label": "พิมพ์แบบฟอร์ม รับ เบิก โอนสินค้า",
+            "label": "พิมพ์แบบฟอร์มเอกสาร",
             "fullLabel": "พิมพ์แบบฟอร์ม รับ เบิก โอนสินค้า (ICR110C)",
             "code": "ICR110C",
             "href": "/inventory/icr110c"
@@ -807,14 +807,14 @@ export const MENU_SYSTEMS: SystemSection[] = [
         "items": [
           {
             "id": "inventory-cat-2-item-1",
-            "label": "ตรวจสอบการเคลื่อนไหวประจำวันระบบสินค้า",
+            "label": "การเคลื่อนไหวประจำวัน",
             "fullLabel": "รายงาน ตรวจสอบการเคลื่อนไหวประจำวันระบบสินค้า (ICR130C)",
             "code": "ICR130C",
             "href": "/inventory/icr130c"
           },
           {
             "id": "inventory-cat-2-item-2",
-            "label": "ค่าเปรียบเทียบระหว่างแฟ้มต่างๆในระบบสินค้า",
+            "label": "เปรียบเทียบแฟ้มต่างๆ",
             "fullLabel": "รายงาน ค่าเปรียบเทียบระหว่างแฟ้มต่างๆในระบบสินค้า (ICR120C)",
             "code": "ICR120C",
             "href": "/inventory/icr120c"
@@ -842,7 +842,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "inventory-cat-3-item-2",
-            "label": "ความเคลื่อนไหวสินค้าประจำเดือน",
+            "label": "เคลื่อนไหวประจำเดือน",
             "fullLabel": "รายงานความเคลื่อนไหวสินค้าประจำเดือน (ICR230C)",
             "code": "ICR230C",
             "href": "/inventory/icr230c",
@@ -853,7 +853,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "inventory-cat-3-item-3",
-            "label": "สรุปความเคลื่อนไหวสินค้าประจำเดือน",
+            "label": "สรุปเคลื่อนไหวประจำเดือน",
             "fullLabel": "รายงานสรุปความเคลื่อนไหวสินค้าประจำเดือน (ICR220C)",
             "code": "ICR220C",
             "href": "/inventory/icr220c",
@@ -864,14 +864,14 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "inventory-cat-3-item-4",
-            "label": "การเบิกใช้วัตถุดิบภายใต้รหัสงาน",
+            "label": "เบิกวัตถุดิบ/ตัวถัง",
             "fullLabel": "รายงานการเบิกใช้วัตถุดิบภายใต้รหัสงาน (ICR240C)",
             "code": "ICR240C",
             "href": "/inventory/icr240c"
           },
           {
             "id": "inventory-cat-3-item-5",
-            "label": "วิเคราะห์อายุสินค้าคงคลัง",
+            "label": "วิเคราะห์อายุสินค้า",
             "fullLabel": "รายงานวิเคราะห์อายุสินค้าคงคลัง (ICR250C)",
             "code": "ICR250C",
             "href": "/inventory/icr250c",
@@ -882,14 +882,14 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "inventory-cat-3-item-6",
-            "label": "สินค้าคงเหลือปลายงวดต่อปี",
+            "label": "คงเหลือปลายงวดต่อปี",
             "fullLabel": "รายงานสินค้าคงเหลือปลายงวดต่อปี (ICR260C)",
             "code": "ICR260C",
             "href": "/inventory/icr260c"
           },
           {
             "id": "inventory-cat-3-item-7",
-            "label": "ยอดรับและเบิกวัตถุดิบประจำเดือน",
+            "label": "ยอดรับและเบิกประจำปี",
             "fullLabel": "รายงานยอดรับและเบิกวัตถุดิบประจำเดือน (ICR270C)",
             "code": "ICR270C",
             "href": "/inventory/icr270c"
