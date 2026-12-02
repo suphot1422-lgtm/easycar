@@ -109,8 +109,11 @@ export interface GlEntryLine {
   status: string
   seq_no: number
   account_code: string
+  account_name?: string
   dcr: string
   amount: number
+  debit?: number
+  credit?: number
   narration: string
   prefix_code: string
 }

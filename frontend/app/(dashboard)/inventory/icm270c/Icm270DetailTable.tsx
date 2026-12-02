@@ -45,6 +45,57 @@ export function Icm270DetailTable(p: Icm270DetailTableProps) {
     )
   }, [p.pendingVehicles, p.pendingSearch])
 
+  const normalizedGlEntries = React.useMemo(() => {
+    return p.glEntries.map((gl) => {
+      const rawPfx = (gl.prefix_code || "").trim()
+      const prefix =
+        rawPfx.includes("-")
+          ? rawPfx
+          : rawPfx.length >= 4
+            ? `${rawPfx.slice(0, 2)}-${rawPfx.slice(2)}`
+            : rawPfx || "-"
+      const rawAcc = (gl.account_code || "").trim()
+      const accountCode =
+        rawAcc.includes("-")
+          ? rawAcc
+          : rawAcc.length >= 6
+            ? `${rawAcc.slice(0, 1)}-${rawAcc.slice(1, 2)}-${rawAcc.slice(2, 4)}-${rawAcc.slice(4).padStart(2, "0")}`
+            : rawAcc
+      const amt = Math.abs(Number(gl.amount || 0))
+      const dc = (gl.dcr || "").trim().toUpperCase()
+      const debit =
+        gl.debit !== undefined && gl.debit !== null
+          ? Number(gl.debit)
+          : dc === "D"
+            ? amt
+            : 0
+      const credit =
+        gl.credit !== undefined && gl.credit !== null
+          ? Number(gl.credit)
+          : dc === "C"
+            ? amt
+            : 0
+      return {
+        ...gl,
+        prefix,
+        accountCode,
+        accountName: (gl.account_name || "").trim() || (gl.narration || "").trim() || "-",
+        debit,
+        credit,
+      }
+    })
+  }, [p.glEntries])
+
+  const totalGlDebit = React.useMemo(
+    () => normalizedGlEntries.filter((g) => g.status !== "I").reduce((sum, g) => sum + g.debit, 0),
+    [normalizedGlEntries]
+  )
+  const totalGlCredit = React.useMemo(
+    () => normalizedGlEntries.filter((g) => g.status !== "I").reduce((sum, g) => sum + g.credit, 0),
+    [normalizedGlEntries]
+  )
+  const isGlBalanced = Math.abs(totalGlDebit - totalGlCredit) < 0.01
+
   if (p.mode === "CREATE") {
     return (
       <div
@@ -204,12 +255,22 @@ export function Icm270DetailTable(p: Icm270DetailTableProps) {
             className={cn(
               "px-3 py-1 rounded font-semibold inline-flex items-center gap-1.5 transition-colors",
               activeTab === "GL"
-                ? "bg-blue-600 text-white"
+                ? "bg-emerald-600 text-white"
                 : "bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100"
             )}
           >
             <BookOpen className="w-3.5 h-3.5" />
-            การลงบัญชีแยกประเภท ({p.glEntries.length})
+            <span>การลงบัญชีแยกประเภท</span>
+            <span
+              className={cn(
+                "ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-mono",
+                activeTab === "GL"
+                  ? "bg-emerald-100 text-emerald-800"
+                  : "bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200"
+              )}
+            >
+              {p.glEntries.length}
+            </span>
           </button>
         </div>
 
@@ -227,8 +288,8 @@ export function Icm270DetailTable(p: Icm270DetailTableProps) {
         )}
       </div>
 
-      <div className="flex-1 min-h-0 overflow-auto">
-        {activeTab === "VEHICLES" ? (
+      {activeTab === "VEHICLES" ? (
+        <div className="flex-1 min-h-0 overflow-auto">
           <Table className="text-xs">
             <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 shadow-xs">
               <TableRow>
@@ -268,55 +329,98 @@ export function Icm270DetailTable(p: Icm270DetailTableProps) {
               ))}
             </TableBody>
           </Table>
-        ) : (
-          <Table className="text-xs">
-            <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 shadow-xs">
-              <TableRow>
-                <TableHead className="w-14 text-center font-bold">ลำดับ</TableHead>
-                <TableHead className="w-24 text-center font-bold">สถานะ</TableHead>
-                <TableHead className="w-28 font-bold">รหัสบัญชี</TableHead>
-                <TableHead className="w-24 text-center font-bold">รหัสนำ</TableHead>
-                <TableHead className="w-24 text-center font-bold">ด้านบัญชี</TableHead>
-                <TableHead className="w-36 text-right font-bold">จำนวนเงิน (บาท)</TableHead>
-                <TableHead className="font-bold">คำอธิบายรายการบัญชี</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {p.glEntries.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
-                    ไม่พบรายการลงบัญชีแยกประเภทของเอกสารนี้
-                  </TableCell>
+        </div>
+      ) : (
+        <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          <div className="shrink-0 p-2 px-4 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Badge
+                variant="outline"
+                className={cn(
+                  "text-[11px]",
+                  isGlBalanced
+                    ? "bg-emerald-50 text-emerald-700 border-emerald-300"
+                    : "bg-rose-50 text-rose-700 border-rose-300"
+                )}
+              >
+                {isGlBalanced ? "✓ ยอดเดบิต/เครดิตสมดุล" : "ยอดเดบิต/เครดิตไม่สมดุล"}
+              </Badge>
+              <span className="text-xs text-slate-500">
+                บันทึกเข้าผังบัญชีอัตโนมัติ (สมุดรายวันโอนสินค้าระหว่างคลัง 422)
+              </span>
+            </div>
+            <div className="flex items-center gap-4 text-xs font-mono">
+              <span className="text-slate-600 dark:text-slate-300">
+                รวมเดบิต: <strong className="text-slate-900 dark:text-slate-100">{formatCurrency(totalGlDebit)}</strong>
+              </span>
+              <span className="text-slate-600 dark:text-slate-300">
+                รวมเครดิต: <strong className="text-slate-900 dark:text-slate-100">{formatCurrency(totalGlCredit)}</strong>
+              </span>
+            </div>
+          </div>
+
+          <div className="flex-1 min-h-0 overflow-auto">
+            <Table>
+              <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 sticky top-0 z-10">
+                <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold divide-x divide-slate-200 dark:divide-slate-700">
+                  <TableHead className="w-14 text-center px-1 py-1.5">ลำดับ</TableHead>
+                  <TableHead className="w-24 text-center px-1.5 py-1.5">สาขา/แผนก</TableHead>
+                  <TableHead className="w-28 text-center px-1.5 py-1.5">รหัสบัญชี</TableHead>
+                  <TableHead className="min-w-[220px] text-left px-2 py-1.5">ชื่อบัญชี / คำอธิบายรายการ</TableHead>
+                  <TableHead className="w-32 text-right px-2 py-1.5 font-bold">เดบิต</TableHead>
+                  <TableHead className="w-32 text-right px-2 py-1.5 font-bold">เครดิต</TableHead>
+                  <TableHead className="w-20 text-center px-1 py-1.5">สถานะ</TableHead>
                 </TableRow>
-              ) : (
-                p.glEntries.map((gl) => (
-                  <TableRow key={gl.seq_no}>
-                    <TableCell className="text-center font-mono text-muted-foreground">{gl.seq_no}</TableCell>
-                    <TableCell className="text-center">
-                      {gl.status === "I" ? (
-                        <Badge variant="destructive" className="text-[10px]">ยกเลิก</Badge>
-                      ) : (
-                        <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100 text-[10px]">ปกติ</Badge>
-                      )}
+              </TableHeader>
+              <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
+                {normalizedGlEntries.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={7} className="text-center py-10 text-slate-400">
+                      ไม่พบรายการลงบัญชีแยกประเภทของเอกสารนี้
                     </TableCell>
-                    <TableCell className="font-mono font-bold">{gl.account_code}</TableCell>
-                    <TableCell className="text-center font-mono">{gl.prefix_code || "-"}</TableCell>
-                    <TableCell className="text-center font-semibold">
-                      {gl.dcr === "D" ? (
-                        <span className="text-blue-700">เดบิต</span>
-                      ) : (
-                        <span className="text-emerald-700">เครดิต</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right font-mono font-semibold">{formatCurrency(gl.amount)}</TableCell>
-                    <TableCell>{gl.narration || "-"}</TableCell>
                   </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        )}
-      </div>
+                ) : (
+                  normalizedGlEntries.map((gl) => (
+                    <TableRow
+                      key={gl.seq_no}
+                      className="divide-x divide-slate-100 dark:divide-slate-800/60 hover:bg-slate-50/70 dark:hover:bg-slate-900/40"
+                    >
+                      <TableCell className="text-center font-mono py-1.5 px-1 text-slate-500">{gl.seq_no}</TableCell>
+                      <TableCell className="text-center font-mono font-semibold py-1.5">{gl.prefix}</TableCell>
+                      <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1.5">
+                        {gl.accountCode}
+                      </TableCell>
+                      <TableCell className="py-1.5 px-2">
+                        <div className="font-medium text-slate-800 dark:text-slate-200">{gl.accountName}</div>
+                        {gl.narration && (
+                          <div className="text-[11px] text-slate-400 font-mono truncate max-w-md">{gl.narration}</div>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100 py-1.5 px-2">
+                        {gl.debit > 0 ? formatCurrency(gl.debit) : ""}
+                      </TableCell>
+                      <TableCell className="text-right font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100 py-1.5 px-2">
+                        {gl.credit > 0 ? formatCurrency(gl.credit) : ""}
+                      </TableCell>
+                      <TableCell className="text-center py-1.5 px-1">
+                        {gl.status === "I" ? (
+                          <span className="inline-block text-[11px] font-medium px-2 py-0.5 rounded-full border bg-rose-50 text-rose-700 border-rose-300">
+                            ยกเลิก
+                          </span>
+                        ) : (
+                          <span className="inline-block text-[11px] font-medium px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-300">
+                            ปกติ
+                          </span>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -793,22 +793,48 @@ def get_icm270c_detail(
 
     can_edit, can_cancel, guard_reason = _evaluate_3layer_guard(db, cmp_val, brn_val, clean_dcd, doc_no, items)
 
-    gl_rows = db.execute(
+    gl_rows_raw = db.execute(
         text("""
-            SELECT COALESCE(NULLIF(TRIM("STSGT1"), ''), 'A') AS status,
-                   "SEQGT1" AS seq_no,
-                   (COALESCE(TRIM("AGPGT1"), '') || COALESCE(TRIM("ASGGT1"), '') || COALESCE(TRIM("ATPGT1"), '') || COALESCE(TRIM("ARNGT1"), '')) AS account_code,
-                   TRIM("DCRGT1") AS dcr,
-                   COALESCE("AMTGT1", 0) AS amount,
-                   TRIM(COALESCE("NARGT1", '')) AS narration,
-                   TRIM(COALESCE("PFXGT1", '')) AS prefix_code
-            FROM iszdta."GSKGT1"
-            WHERE TRIM("CMPGT1") = :cmp AND TRIM("BRNGT1") = :brn
-              AND "YARGT1" = :yar AND "PRDGT1" = :prd AND TRIM("DCDGT1") = '422' AND "DNOGT1" = :dno
-            ORDER BY "SEQGT1" ASC
+            SELECT COALESCE(NULLIF(TRIM(gt."STSGT1"), ''), 'A') AS status,
+                   gt."SEQGT1" AS seq_no,
+                   TRIM(gt."AGPGT1") || '-' || TRIM(gt."ASGGT1") || '-' || LPAD(TRIM(COALESCE(gt."ATPGT1", '00')), 2, '0') || '-' || LPAD(TRIM(COALESCE(gt."ARNGT1", '00')), 2, '0') AS account_code,
+                   COALESCE(NULLIF(TRIM(ac."TNMAC1"), ''), TRIM(COALESCE(gt."NARGT1", ''))) AS account_name,
+                   TRIM(gt."DCRGT1") AS dcr,
+                   COALESCE(gt."AMTGT1", 0) AS amount,
+                   CASE WHEN TRIM(gt."DCRGT1") = 'D' THEN COALESCE(gt."AMTGT1", 0.0) ELSE 0.0 END AS debit,
+                   CASE WHEN TRIM(gt."DCRGT1") = 'C' THEN COALESCE(gt."AMTGT1", 0.0) ELSE 0.0 END AS credit,
+                   TRIM(COALESCE(gt."NARGT1", '')) AS narration,
+                   TRIM(COALESCE(gt."PFXGT1", '')) AS prefix_code
+            FROM iszdta."GSKGT1" gt
+            LEFT JOIN LATERAL (
+                SELECT ac1."TNMAC1"
+                FROM iszdta."GSKAC1" ac1
+                WHERE TRIM(ac1."AGPAC1") = TRIM(gt."AGPGT1")
+                  AND TRIM(ac1."ASGAC1") = TRIM(gt."ASGGT1")
+                  AND LPAD(TRIM(COALESCE(ac1."ATPAC1", '00')), 2, '0') = LPAD(TRIM(COALESCE(gt."ATPGT1", '00')), 2, '0')
+                  AND LPAD(TRIM(COALESCE(ac1."ARNAC1", '00')), 2, '0') = LPAD(TRIM(COALESCE(gt."ARNGT1", '00')), 2, '0')
+                ORDER BY CASE WHEN TRIM(ac1."CMPAC1") = TRIM(gt."CMPGT1") THEN 0 ELSE 1 END
+                LIMIT 1
+            ) ac ON TRUE
+            WHERE TRIM(gt."CMPGT1") = :cmp AND TRIM(gt."BRNGT1") = :brn
+              AND gt."YARGT1" = :yar AND gt."PRDGT1" = :prd AND TRIM(gt."DCDGT1") = '422' AND gt."DNOGT1" = :dno
+            ORDER BY gt."SEQGT1" ASC
         """),
         {"cmp": cmp_val, "brn": brn_val, "yar": yy2, "prd": mm2, "dno": doc_no},
     ).mappings().fetchall()
+
+    gl_entries: List[Dict[str, Any]] = []
+    for g in gl_rows_raw:
+        item = dict(g)
+        raw_pfx = s_trim(item.get("prefix_code"))
+        if len(raw_pfx) >= 4 and "-" not in raw_pfx:
+            item["prefix_code"] = f"{raw_pfx[:2]}-{raw_pfx[2:]}"
+        elif not raw_pfx:
+            item["prefix_code"] = f"{brn_val}-01"
+        item["amount"] = to_float(item.get("amount"))
+        item["debit"] = to_float(item.get("debit"))
+        item["credit"] = to_float(item.get("credit"))
+        gl_entries.append(item)
 
     return {
         "status": s_trim(first["status"]) or "A",
@@ -845,7 +871,7 @@ def get_icm270c_detail(
         "supports_rustproof": any(it["will_create_rustproof_po"] for it in items) or len(rustproof_pos) > 0,
         "rustproof_pos": rustproof_pos,
         "items": items,
-        "gl_entries": [dict(g) for g in gl_rows],
+        "gl_entries": gl_entries,
     }
 
 
