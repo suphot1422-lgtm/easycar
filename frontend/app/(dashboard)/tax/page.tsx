@@ -224,7 +224,7 @@ export default function System17TaxHubPage() {
       </div>
 
       {/* Program Categories (13 Programs) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {system.categories.map((cat) => (
           <Card key={cat.id} className="border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow">
             <CardHeader className="pb-3 bg-slate-50/60 dark:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800">

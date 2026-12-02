@@ -2441,6 +2441,18 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "href": "/tax/apm320c"
           },
           {
+            "id": "tax-cat-3-item-1",
+            "group": "รายงานตรวจสอบประจำวัน",
+            "label": "ตรวจสอบภาษีมูลค่าเพิ่ม",
+            "fullLabel": "รายงานตรวจสอบภาษีมูลค่าเพิ่ม (APR120C)",
+            "code": "APR120C",
+            "href": "/tax/apr120c",
+            "subitems": [
+              "รายงานภาษีซื้อ",
+              "รายงานภาษีขาย"
+            ]
+          },
+          {
             "id": "tax-cat-1-item-4",
             "group": "รายงาน",
             "label": "แบบฟอร์มภาษีซื้อ",
@@ -2521,23 +2533,6 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "fullLabel": "รายงานหนังสือรับรองการหักภาษี ณ ที่จ่าย (ARR430C)",
             "code": "ARR430C",
             "href": "/tax/arr430c"
-          }
-        ]
-      },
-      {
-        "id": "tax-cat-3",
-        "name": "รายงานตรวจสอบประจำวัน",
-        "items": [
-          {
-            "id": "tax-cat-3-item-1",
-            "label": "ตรวจสอบภาษีมูลค่าเพิ่ม",
-            "fullLabel": "รายงานตรวจสอบภาษีมูลค่าเพิ่ม (APR120C)",
-            "code": "APR120C",
-            "href": "/tax/apr120c",
-            "subitems": [
-              "รายงานภาษีซื้อ",
-              "รายงานภาษีขาย"
-            ]
           }
         ]
       }
