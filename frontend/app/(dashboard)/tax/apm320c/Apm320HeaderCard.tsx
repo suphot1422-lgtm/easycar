@@ -3,6 +3,7 @@
 import React from "react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 import {
   AlertCircle,
   CheckCircle2,
@@ -10,6 +11,7 @@ import {
   Eye,
   RotateCcw,
   Search,
+  X,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { Apm320Meta, Apm320Mode, LookupKind } from "./types"
@@ -24,6 +26,8 @@ interface Apm320HeaderCardProps {
   onBranchChange: (val: string) => void
   deptCode: string
   onDeptChange: (val: string) => void
+  startDate: string
+  onStartDateChange: (val: string) => void
   month: string
   onMonthChange: (val: string) => void
   vatPctOpt: string
@@ -51,6 +55,8 @@ export function Apm320HeaderCard({
   onBranchChange,
   deptCode,
   onDeptChange,
+  startDate,
+  onStartDateChange,
   month,
   onMonthChange,
   vatPctOpt,
@@ -227,6 +233,31 @@ export function Apm320HeaderCard({
           >
             <Search className="w-3.5 h-3.5" />
           </Button>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">
+            วันเริ่ม
+          </label>
+          <AS400DatePicker
+            value={startDate}
+            onChange={onStartDateChange}
+            placeholder="วว/ดด/ปป"
+            className="w-28"
+            inputClassName="h-7 text-xs font-mono"
+          />
+          {startDate && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onStartDateChange("")}
+              className="h-7 px-2 text-xs border-slate-300 dark:border-slate-700 text-slate-500 hover:text-slate-800"
+              title="ล้างวันเริ่ม"
+            >
+              <X className="w-3.5 h-3.5" />
+            </Button>
+          )}
         </div>
       </div>
 

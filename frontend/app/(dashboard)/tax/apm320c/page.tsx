@@ -45,6 +45,7 @@ export default function APM320CPage() {
   const [companyCode, setCompanyCode] = useState("99")
   const [branchCode, setBranchCode] = useState("00")
   const [deptCode, setDeptCode] = useState("ALL")
+  const [startDate, setStartDate] = useState("")
   const [month, setMonth] = useState(getCurrentMonthYy)
   const [vatPctOpt, setVatPctOpt] = useState("2")
   const [period, setPeriod] = useState<number>(0)
@@ -106,6 +107,9 @@ export default function APM320CPage() {
         vat_pct_opt: vatPctOpt,
         mode,
       })
+      if (startDate.trim()) {
+        qs.set("start_date", startDate.trim())
+      }
       const res = await fetch(`/api/v1/tax/apm320c/records?${qs.toString()}`)
       const json = await res.json().catch(() => ({}))
       if (!res.ok) {
@@ -125,7 +129,7 @@ export default function APM320CPage() {
     } finally {
       setLoading(false)
     }
-  }, [branchCode, companyCode, deptCode, mode, month, period, vatPctOpt])
+  }, [branchCode, companyCode, deptCode, mode, month, period, startDate, vatPctOpt])
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -381,6 +385,11 @@ export default function APM320CPage() {
         deptCode={deptCode}
         onDeptChange={(val) => {
           setDeptCode(val)
+          setPage(1)
+        }}
+        startDate={startDate}
+        onStartDateChange={(val) => {
+          setStartDate(val)
           setPage(1)
         }}
         month={month}

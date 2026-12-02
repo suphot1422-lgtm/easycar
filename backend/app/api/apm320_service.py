@@ -3,7 +3,7 @@ APM320C Service: เลือกใบกำกับภาษีซื้อท
 100% faithful to AS/400 ISZLIB/PURSRC(APM320 / APM320S / APM320C) on PostgreSQL iszdta.
 Tables: BIKPV1, BIKVM1, BIKVM3, BIKCDE, GSKGT1.
 """
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Tuple
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -84,6 +84,34 @@ def _parse_mmyy(month_str: Optional[str]) -> Tuple[int, int, int, str]:
 
     vpr_int = yy * 100 + mm
     return mm, yy, vpr_int, f"{mm:02d}/{yy:02d}"
+
+
+def _parse_dmy_optional(date_str: Optional[str]) -> Optional[int]:
+    """Parse optional DD/MM/YY, DD/MM/YYYY, or DDMMYY into YYMMDD integer, returning None if incomplete."""
+    raw = (date_str or "").strip().replace("-", "/")
+    if not raw:
+        return None
+    dd = mm = yy = 0
+    if "/" in raw:
+        parts = [p.strip() for p in raw.split("/")]
+        if len(parts) != 3 or not all(p.isdigit() for p in parts):
+            return None
+        dd, mm, y_raw = int(parts[0]), int(parts[1]), int(parts[2])
+        if y_raw > 2400:
+            y_raw -= 543
+        yy = y_raw % 100
+    else:
+        digits = "".join(c for c in raw if c.isdigit())
+        if len(digits) != 6:
+            return None
+        dd, mm, yy = int(digits[:2]), int(digits[2:4]), int(digits[4:6])
+    if not (1 <= mm <= 12) or not (0 <= yy <= 50):
+        return None
+    try:
+        date(2000 + yy, mm, dd)
+    except ValueError:
+        return None
+    return yy * 10000 + mm * 100 + dd
 
 
 def _make_row_key(
@@ -323,6 +351,7 @@ def get_apm320_records(
     vat_pct_opt: str = "2",
     mode: str = "SELECT",
     search: Optional[str] = None,
+    start_date: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Fetch APM320 records for:
@@ -356,6 +385,11 @@ def get_apm320_records(
     if dep_val != "ALL":
         cond.append('TRIM(p1."DEPPV1") = :dep')
         params["dep"] = dep_val
+
+    start_ymd = _parse_dmy_optional(start_date)
+    if start_ymd is not None:
+        cond.append('COALESCE(p1."RDVPV1", 0) >= :start_ymd')
+        params["start_ymd"] = start_ymd
 
     if mode_upper == "SELECT":
         cond.extend([

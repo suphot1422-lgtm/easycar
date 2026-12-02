@@ -1428,12 +1428,14 @@ def apm320c_records(
     vat_pct_opt: str = Query("2"),
     mode: str = Query("SELECT"),
     search: Optional[str] = Query(None),
+    start_date: Optional[str] = Query(None),
     db: Session = Depends(get_db),
 ):
     try:
         return get_apm320_records(
             db, company_code=company_code, branch_code=branch_code, dept_code=dept_code,
             month=month, period=period, vat_pct_opt=vat_pct_opt, mode=mode, search=search,
+            start_date=start_date,
         )
     except Apm320ValidationError as e:
         raise HTTPException(status_code=400, detail={"field": e.field, "message": e.message})
