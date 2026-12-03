@@ -28,6 +28,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { cn, formatCurrency } from "@/lib/utils"
+import { normalizeDualQty } from "@/lib/unit-conversion"
 import {
   Arm150DocumentDetail,
   Arm150DocumentSummary,
@@ -699,10 +700,15 @@ export default function Arm150CreditDebitNotePage() {
           "discount_pct" in patch
         ) {
           const cvt = Math.max(1, next.pack_size || 1)
+          if ("qty_major" in patch || "qty_minor" in patch) {
+            const norm = normalizeDualQty(next.qty_major, next.qty_minor, cvt)
+            next.qty_major = norm.qty1
+            next.qty_minor = norm.qty2
+          }
           if ("unit_price_major" in patch && !("unit_price_minor" in patch) && cvt > 0) {
-            next.unit_price_minor = Math.round(((next.unit_price_major || 0) / cvt) * 1000) / 1000
+            next.unit_price_minor = cvt > 1 ? Math.round(((next.unit_price_major || 0) / cvt) * 1000) / 1000 : 0
           } else if ("unit_price_minor" in patch && !("unit_price_major" in patch) && cvt > 0) {
-            next.unit_price_major = Math.round(((next.unit_price_minor || 0) * cvt) * 100) / 100
+            next.unit_price_major = cvt > 1 ? Math.round(((next.unit_price_minor || 0) * cvt) * 100) / 100 : next.unit_price_major
           }
           const up2 = next.unit_price_minor > 0 ? next.unit_price_minor : cvt > 1 ? next.unit_price_major / cvt : 0
           const gross = (next.qty_major || 0) * (next.unit_price_major || 0) + (next.qty_minor || 0) * up2

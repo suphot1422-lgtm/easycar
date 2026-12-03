@@ -294,19 +294,17 @@ export function normalizeLineUnitsAndPrices(line: OrderLineItem, lostPct: number
     q2 = 0
   }
 
-  let up1 = Math.max(0, Number(line.unit_price) || 0)
-  let up2 = Math.max(0, Number(line.price2) || 0)
+  let up1 = Math.max(0, Math.round((Number(line.unit_price) || 0) * 100) / 100)
+  let up2 = Math.max(0, Math.round((Number(line.price2) || 0) * 1000) / 1000)
   if (cvt > 1) {
-    if (q1 > 0 && up1 === 0 && up2 > 0) {
+    if (up1 === 0 && up2 > 0) {
       up1 = Math.round(up2 * cvt * 100) / 100
-    } else if (q2 > 0 && up2 === 0 && up1 > 0) {
+    } else if (up2 === 0 && up1 > 0) {
       up2 = Math.round((up1 / cvt) * 1000) / 1000
     }
   } else {
     up2 = 0
   }
-  if (q1 === 0) up1 = 0
-  if (q2 === 0) up2 = 0
 
   // Exact allowance formula: QP = INT((QO * LST) / 100) -> 0 when LST = 0
   const lst = Math.max(0, Math.min(99.99, Number(lostPct) || 0))
@@ -324,9 +322,7 @@ export function normalizeLineUnitsAndPrices(line: OrderLineItem, lostPct: number
     unit_price: up1,
     unit_price_str: formatPriceInput(up1),
     price2: up2,
-    price2_str: up2 > 0 && Math.round(up2 * 1000) % 10 !== 0
-      ? up2.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 })
-      : formatPriceInput(up2),
+    price2_str: up2.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 }),
   }
 }
 
@@ -354,7 +350,7 @@ export function makeEmptyLine(seq: number, defaultWhs = "MKS"): OrderLineItem {
     unit_price: 0,
     unit_price_str: "0.00",
     price2: 0,
-    price2_str: "0.00",
+    price2_str: "0.000",
     discount_pct: 0,
     note: "",
     status: "A",

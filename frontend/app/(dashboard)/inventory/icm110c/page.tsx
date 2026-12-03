@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn, formatCurrency, formatDocNo, thaiBahtText } from "@/lib/utils"
 import { useNavigationGuard } from "@/lib/navigation-guard"
+import { normalizeDualQty } from "@/lib/unit-conversion"
 import {
   DCD_MOV_SOH,
   DEFAULT_MOV_BY_DOC,
@@ -381,6 +382,11 @@ export default function Icm110cPage() {
           if (i !== idx) return row
           const next = { ...row, [field]: val }
           const cvt = Math.max(1, next.conv_factor || 1)
+          if (field === "qty" || field === "qty2") {
+            const norm = normalizeDualQty(next.qty, next.qty2, cvt)
+            next.qty = norm.qty1
+            next.qty2 = norm.qty2
+          }
           const totQty = next.qty * cvt + next.qty2
           if (field === "total_amount") {
             next.unit_cost = totQty > 0 ? Math.round(((val * cvt) / totQty) * 100) / 100 : 0

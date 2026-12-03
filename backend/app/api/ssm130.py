@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from app.database import get_db
 from app.models.iszdta_products import IszdtaProduct
 from app.services.setup1 import safe_setattr
+from app.utils.unit_conversion import calc_level2_unit, effective_cvt
 
 router = APIRouter(prefix="/api/v1/ssm130", tags=["SSM130 — Product Master"])
 
@@ -595,6 +596,19 @@ def create_product(data: ProductCreate, db: Session = Depends(get_db)):
     obj = IszdtaProduct(**data.model_dump())
     obj.company = company_cleaned
     obj.item_no = item_no_cleaned
+    cvt = effective_cvt(obj.conv_qty1)
+    obj.conv_qty1 = cvt
+    obj.price1 = round(float(obj.price1 or 0), 2)
+    obj.std_cost1 = round(float(obj.std_cost1 or 0), 2)
+    obj.price2 = round(float(obj.price2 or 0), 3)
+    obj.std_cost2 = round(float(obj.std_cost2 or 0), 3)
+    obj.insurance_amount1 = round(float(obj.insurance_amount1 or 0), 2)
+    obj.insurance_amount2 = round(float(obj.insurance_amount2 or 0), 2)
+    if cvt > 1:
+        if obj.price1 > 0 and obj.price2 == 0:
+            obj.price2 = calc_level2_unit(obj.price1, cvt)
+        if obj.std_cost1 > 0 and obj.std_cost2 == 0:
+            obj.std_cost2 = calc_level2_unit(obj.std_cost1, cvt)
     obj.created_by = "SSM130"
     
     db.add(obj)
@@ -632,7 +646,21 @@ def update_product(company: str, item_no: str, data: ProductUpdate, db: Session 
         
     for k, v in data.model_dump(exclude_unset=True).items():
         safe_setattr(obj, k, v)
-        
+
+    cvt = effective_cvt(obj.conv_qty1)
+    obj.conv_qty1 = cvt
+    obj.price1 = round(float(obj.price1 or 0), 2)
+    obj.std_cost1 = round(float(obj.std_cost1 or 0), 2)
+    obj.price2 = round(float(obj.price2 or 0), 3)
+    obj.std_cost2 = round(float(obj.std_cost2 or 0), 3)
+    obj.insurance_amount1 = round(float(obj.insurance_amount1 or 0), 2)
+    obj.insurance_amount2 = round(float(obj.insurance_amount2 or 0), 2)
+    if cvt > 1:
+        if obj.price1 > 0 and obj.price2 == 0:
+            obj.price2 = calc_level2_unit(obj.price1, cvt)
+        if obj.std_cost1 > 0 and obj.std_cost2 == 0:
+            obj.std_cost2 = calc_level2_unit(obj.std_cost1, cvt)
+
     obj.modified_by = "SSM130"
     sync_to_bikpm1(db, obj)
     db.commit()

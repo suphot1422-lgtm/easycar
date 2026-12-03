@@ -11,6 +11,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
+import { calcLevel2FromLevel1, effectiveCvt, formatDecimal, normalizeDualQty } from "@/lib/unit-conversion"
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 
@@ -21,6 +23,7 @@ interface LookupItem {
   name: string
   unit?: string | null
   unit2?: string | null
+  conv_qty?: number | null
   cost1?: number | null
   cost2?: number | null
   price1?: number | null
@@ -361,12 +364,14 @@ export default function SSM170Page() {
 
   const [unitCost1, setUnitCost1] = useState(0)
   const [unitCost2, setUnitCost2] = useState(0)
+  const [convQty, setConvQty] = useState(1)
 
   const openAdd = () => {
     setEditTarget(null)
     setForm(emptyForm())
     setUnitCost1(0)
     setUnitCost2(0)
+    setConvQty(1)
     setError("")
     setDialogOpen(true)
   }
@@ -402,6 +407,7 @@ export default function SSM170Page() {
     const u2 = q2 > 0 && c2 > 0 ? c2 / q2 : 0
     setUnitCost1(u1)
     setUnitCost2(u2)
+    setConvQty(1)
 
     if (t.item_no) {
       fetch(`${API}/api/v1/setup1/lookup/products?search=${encodeURIComponent(t.item_no.trim())}&limit=5`)
@@ -409,8 +415,12 @@ export default function SSM170Page() {
         .then(data => {
           const match = data.items?.find((p: LookupItem) => p.code.trim().toUpperCase() === t.item_no.trim().toUpperCase())
           if (match) {
-            if (match.cost1) setUnitCost1(match.cost1)
-            if (match.cost2) setUnitCost2(match.cost2)
+            const cvt = effectiveCvt(match.conv_qty)
+            setConvQty(cvt)
+            const c1Val = match.cost1 ? Number(match.cost1) : u1
+            const c2Val = match.cost2 ? Number(match.cost2) : calcLevel2FromLevel1(c1Val, cvt)
+            if (c1Val > 0) setUnitCost1(c1Val)
+            if (c2Val > 0) setUnitCost2(c2Val)
             setForm(prev => ({
               ...prev,
               item_name: prev.item_name || match.name,
@@ -448,43 +458,56 @@ export default function SSM170Page() {
   }
 
   const handleProductSelect = (item: LookupItem) => {
+    const cvt = effectiveCvt(item.conv_qty)
+    const c1 = item.cost1 || 0
+    const c2 = (item.cost2 && item.cost2 > 0) ? item.cost2 : calcLevel2FromLevel1(c1, cvt)
+    setConvQty(cvt)
+    setUnitCost1(c1)
+    setUnitCost2(c2)
     setForm(prev => {
+      const norm = normalizeDualQty(prev.qty1, prev.qty2, cvt)
       const updated: Partial<OpeningInventory> = {
         ...prev,
         item_no: item.code,
         item_name: item.name || prev.item_name || "",
         unit: item.unit || prev.unit || "",
         unit2: item.unit2 || prev.unit2 || "",
+        qty1: norm.qty1,
+        qty2: norm.qty2,
       }
-      const c1 = item.cost1 || 0
-      const c2 = item.cost2 || 0
-      setUnitCost1(c1)
-      setUnitCost2(c2)
-      if (c1 > 0 && (updated.qty1 ?? 0) > 0) {
-        updated.cost1 = Number(((updated.qty1 ?? 0) * c1).toFixed(2))
+      if (c1 > 0 && norm.qty1 > 0) {
+        updated.cost1 = Number((norm.qty1 * c1).toFixed(2))
       }
-      if (c2 > 0 && (updated.qty2 ?? 0) > 0) {
-        updated.cost2 = Number(((updated.qty2 ?? 0) * c2).toFixed(2))
+      if (cvt > 1 && c2 > 0 && norm.qty2 > 0) {
+        updated.cost2 = Number((norm.qty2 * c2).toFixed(2))
+      } else if (cvt <= 1) {
+        updated.cost2 = 0
       }
       return updated
     })
   }
 
   const handleQty1Change = (val: number) => {
+    const q1 = Math.max(0, Math.round(val || 0))
     setForm(prev => {
-      const updated = { ...prev, qty1: val }
+      const updated = { ...prev, qty1: q1 }
       if (unitCost1 > 0) {
-        updated.cost1 = Number((val * unitCost1).toFixed(2))
+        updated.cost1 = Number((q1 * unitCost1).toFixed(2))
       }
       return updated
     })
   }
 
   const handleQty2Change = (val: number) => {
+    const cvt = effectiveCvt(convQty)
     setForm(prev => {
-      const updated = { ...prev, qty2: val }
+      const norm = normalizeDualQty(prev.qty1, val, cvt)
+      const updated = { ...prev, qty1: norm.qty1, qty2: norm.qty2 }
+      if (unitCost1 > 0) {
+        updated.cost1 = Number((norm.qty1 * unitCost1).toFixed(2))
+      }
       if (unitCost2 > 0) {
-        updated.cost2 = Number((val * unitCost2).toFixed(2))
+        updated.cost2 = Number((norm.qty2 * unitCost2).toFixed(2))
       }
       return updated
     })
@@ -855,19 +878,20 @@ export default function SSM170Page() {
                 </div>
                 <div className="space-y-1">
                   <Label className="text-[10px] font-semibold text-muted-foreground">จำนวนระดับ 1</Label>
-                  <Input
+                  <AS400AmountInput
+                    decimals={0}
                     className="h-7 text-xs text-right font-mono"
-                    type="number"
                     value={form.qty1 ?? 0}
-                    onFocus={e => e.target.select()}
-                    onChange={e => handleQty1Change(Number(e.target.value) || 0)}
+                    onChange={val => handleQty1Change(val)}
                   />
                 </div>
                 <div className="space-y-1">
                   <Label className="text-[10px] font-semibold text-muted-foreground">ต้นทุนรวมระดับ 1</Label>
-                  <FormattedNumberInput
-                    value={form.cost1}
-                    onChange={val => setF("cost1", val)}
+                  <AS400AmountInput
+                    decimals={2}
+                    className="h-7 text-xs text-right font-mono"
+                    value={form.cost1 ?? 0}
+                    onChange={val => setF("cost1", Math.max(0, Math.round(val * 100) / 100))}
                   />
                 </div>
               </div>
@@ -875,10 +899,12 @@ export default function SSM170Page() {
               {/* Level 2 Quantities & Costs */}
               <div className="col-span-4 grid grid-cols-3 gap-3 p-3 bg-slate-50 dark:bg-slate-900/50 rounded-lg border">
                 <div className="col-span-3 flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">ระดับ 2 (Level-2 Units & Stock)</span>
-                  {unitCost2 > 0 && (
+                  <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                    ระดับ 2 (Level-2 Units & Stock){convQty > 1 ? ` · อัตราแปลง 1:${convQty}` : ""}
+                  </span>
+                  {unitCost2 > 0 && convQty > 1 && (
                     <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
-                      ต้นทุนต่อหน่วย: {fmtAmt(unitCost2)} บาท
+                      ต้นทุนต่อหน่วย: {formatDecimal(unitCost2, 3)} บาท
                     </span>
                   )}
                 </div>
@@ -886,6 +912,7 @@ export default function SSM170Page() {
                   <Label className="text-[10px] font-semibold text-muted-foreground">หน่วยนับระดับ 2</Label>
                   <Input
                     className="h-7 text-xs"
+                    disabled={convQty <= 1}
                     value={form.unit2 || ""}
                     onChange={e => setF("unit2", e.target.value)}
                     maxLength={10}
@@ -893,19 +920,22 @@ export default function SSM170Page() {
                 </div>
                 <div className="space-y-1">
                   <Label className="text-[10px] font-semibold text-muted-foreground">จำนวนระดับ 2</Label>
-                  <Input
-                    className="h-7 text-xs text-right font-mono"
-                    type="number"
+                  <AS400AmountInput
+                    decimals={0}
+                    disabled={convQty <= 1}
+                    className={cn("h-7 text-xs text-right font-mono", convQty <= 1 && "bg-slate-100 dark:bg-slate-800 text-slate-400")}
                     value={form.qty2 ?? 0}
-                    onFocus={e => e.target.select()}
-                    onChange={e => handleQty2Change(Number(e.target.value) || 0)}
+                    onChange={val => handleQty2Change(val)}
                   />
                 </div>
                 <div className="space-y-1">
                   <Label className="text-[10px] font-semibold text-muted-foreground">ต้นทุนรวมระดับ 2</Label>
-                  <FormattedNumberInput
-                    value={form.cost2}
-                    onChange={val => setF("cost2", val)}
+                  <AS400AmountInput
+                    decimals={2}
+                    disabled={convQty <= 1}
+                    className={cn("h-7 text-xs text-right font-mono", convQty <= 1 && "bg-slate-100 dark:bg-slate-800 text-slate-400")}
+                    value={form.cost2 ?? 0}
+                    onChange={val => setF("cost2", Math.max(0, Math.round(val * 100) / 100))}
                   />
                 </div>
               </div>

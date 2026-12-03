@@ -14,6 +14,8 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { cn, formatCurrency, formatDocNo } from "@/lib/utils"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
+import { formatDecimal } from "@/lib/unit-conversion"
 import {
   DeliveryLineItem,
   ERROR_INPUT_CLS,
@@ -337,15 +339,11 @@ export function Arm130DetailTabs({
                         {(it.max_qty2 || 0).toLocaleString()} {hasDualUnit && it.unit2_name ? it.unit2_name : ""}
                       </TableCell>
                       <TableCell className="px-1 py-1.5">
-                        <Input
-                          type="number"
-                          min={0}
-                          step="any"
+                        <AS400AmountInput
+                          decimals={0}
                           disabled={isReadOnly}
                           value={it.shipped_qty}
-                          onFocus={(e) => e.target.select()}
-                          onChange={(e) => onUpdateItem(idx, "shipped_qty", Number(e.target.value) || 0)}
-                          onBlur={() => onNormalizeQtyBlur?.(idx)}
+                          onChange={(v) => onUpdateItem(idx, "shipped_qty", Math.max(0, Math.round(v)))}
                           className={cn(
                             "h-7 px-1.5 text-right text-xs font-mono font-bold",
                             isReadOnly && LOCKED_INPUT_CLS,
@@ -354,15 +352,11 @@ export function Arm130DetailTabs({
                         />
                       </TableCell>
                       <TableCell className="px-1 py-1.5">
-                        <Input
-                          type="number"
-                          min={0}
-                          step="any"
+                        <AS400AmountInput
+                          decimals={0}
                           disabled={isReadOnly || !hasDualUnit}
                           value={it.shipped_qty2}
-                          onFocus={(e) => e.target.select()}
-                          onChange={(e) => onUpdateItem(idx, "shipped_qty2", Number(e.target.value) || 0)}
-                          onBlur={() => onNormalizeQtyBlur?.(idx)}
+                          onChange={(v) => onUpdateItem(idx, "shipped_qty2", Math.max(0, Math.round(v)))}
                           className={cn(
                             "h-7 px-1.5 text-right text-xs font-mono",
                             (isReadOnly || !hasDualUnit) && LOCKED_INPUT_CLS,
@@ -373,8 +367,12 @@ export function Arm130DetailTabs({
                       <TableCell className="px-1 py-1.5">
                         <Input
                           disabled
-                          value={formatCurrency(it.unit_price)}
-                          title={formatCurrency(it.unit_price)}
+                          value={hasDualUnit && it.unit_price2 > 0
+                            ? `${formatCurrency(it.unit_price)} / ${formatDecimal(it.unit_price2, 3)}`
+                            : formatCurrency(it.unit_price)}
+                          title={hasDualUnit && it.unit_price2 > 0
+                            ? `${formatCurrency(it.unit_price)} / ${formatDecimal(it.unit_price2, 3)}`
+                            : formatCurrency(it.unit_price)}
                           className={cn(
                             "h-7 px-1.5 text-right text-xs font-mono",
                             LOCKED_INPUT_CLS

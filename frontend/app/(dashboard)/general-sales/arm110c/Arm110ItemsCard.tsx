@@ -14,6 +14,8 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { cn, formatCurrency, thaiBahtText } from "@/lib/utils"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
+import { formatDecimal } from "@/lib/unit-conversion"
 import {
   OrderLineItem,
   OrderDeliveryRow,
@@ -342,19 +344,15 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                       />
                     </TableCell>
                     <TableCell className="p-0.5">
-                      <Input
-                        type="number"
-                        min="0"
-                        step="1"
+                      <AS400AmountInput
+                        decimals={0}
                         disabled={isRowLocked}
                         value={item.order_qty}
-                        onFocus={(e) => e.target.select()}
-                        onChange={(e) =>
-                          onUpdateItemLine(item.id, "order_qty", Math.max(0, parseInt(e.target.value) || 0))
+                        onChange={(val) =>
+                          onUpdateItemLine(item.id, "order_qty", Math.max(0, Math.round(val)))
                         }
-                        onBlur={() => onNormalizeLine(item.id)}
                         className={cn(
-                          "h-7 text-xs font-mono font-bold text-right px-1.5 bg-white dark:bg-slate-800 disabled:opacity-100 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none",
+                          "h-7 text-xs font-mono font-bold text-right px-1.5 bg-white dark:bg-slate-800 disabled:opacity-100",
                           isRowLocked && "text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]",
                           qtyErr && ERR_CLS
                         )}
@@ -362,19 +360,15 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                     </TableCell>
 
                     <TableCell className="p-0.5">
-                      <Input
-                        type="number"
-                        min="0"
-                        step="1"
+                      <AS400AmountInput
+                        decimals={0}
                         disabled={isRowLocked || !hasUnit2}
                         value={item.qty2}
-                        onFocus={(e) => e.target.select()}
-                        onChange={(e) =>
-                          onUpdateItemLine(item.id, "qty2", Math.max(0, parseInt(e.target.value) || 0))
+                        onChange={(val) =>
+                          onUpdateItemLine(item.id, "qty2", Math.max(0, Math.round(val)))
                         }
-                        onBlur={() => onNormalizeLine(item.id)}
                         className={cn(
-                          "h-7 text-xs font-mono text-right px-1.5 bg-white dark:bg-slate-800 disabled:opacity-100 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none",
+                          "h-7 text-xs font-mono text-right px-1.5 bg-white dark:bg-slate-800 disabled:opacity-100",
                           (isRowLocked || !hasUnit2) &&
                             "text-red-700 dark:text-red-400 font-bold bg-slate-50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                         )}
@@ -382,17 +376,11 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                     </TableCell>
 
                     <TableCell className="p-0.5">
-                      <Input
-                        type="text"
+                      <AS400AmountInput
+                        decimals={2}
                         disabled={isRowLocked}
-                        value={item.unit_price_str ?? formatPriceInput(item.unit_price)}
-                        onFocus={(e) => e.target.select()}
-                        onChange={(e) => {
-                          const raw = e.target.value
-                          const num = parseFloat(raw.replace(/,/g, "")) || 0
-                          onUpdateItemLine(item.id, "unit_price", num, raw)
-                        }}
-                        onBlur={() => onNormalizeLine(item.id)}
+                        value={item.unit_price}
+                        onChange={(num) => onUpdateItemLine(item.id, "unit_price", Math.max(0, num))}
                         className={cn(
                           "h-7 text-xs font-mono font-bold text-right px-1.5 bg-white dark:bg-slate-800 disabled:opacity-100",
                           isRowLocked && "text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]",
@@ -402,17 +390,11 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                     </TableCell>
 
                     <TableCell className="p-0.5">
-                      <Input
-                        type="text"
+                      <AS400AmountInput
+                        decimals={3}
                         disabled={isRowLocked || !hasUnit2}
-                        value={item.price2_str ?? formatPriceInput(item.price2)}
-                        onFocus={(e) => e.target.select()}
-                        onChange={(e) => {
-                          const raw = e.target.value
-                          const num = parseFloat(raw.replace(/,/g, "")) || 0
-                          onUpdateItemLine(item.id, "price2", num, raw)
-                        }}
-                        onBlur={() => onNormalizeLine(item.id)}
+                        value={item.price2}
+                        onChange={(num) => onUpdateItemLine(item.id, "price2", Math.max(0, num))}
                         className={cn(
                           "h-7 text-xs font-mono text-right px-1.5 bg-white dark:bg-slate-800 disabled:opacity-100",
                           (isRowLocked || !hasUnit2) &&

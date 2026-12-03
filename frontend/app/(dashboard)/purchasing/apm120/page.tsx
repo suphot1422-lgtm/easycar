@@ -19,6 +19,7 @@ import {
 import { AS400DatePicker, parseAS400Date } from "@/components/ui/as400-date-picker"
 import { cn, formatCurrency, formatDocNo, thaiBahtText } from "@/lib/utils"
 import { printElement } from "@/lib/print-utils"
+import { formatDecimal } from "@/lib/unit-conversion"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://opensoft.aimar.cloud"
 
@@ -327,7 +328,7 @@ export default function APM120Page() {
             unit_cost1: u1,
             unit_cost1_str: formatCost(u1),
             unit_cost2: u2,
-            unit_cost2_str: formatCost(u2),
+            unit_cost2_str: formatDecimal(u2, 3),
             note: noteVal,
             amount: amt,
             status: l.status || "A",
@@ -1394,8 +1395,8 @@ export default function APM120Page() {
                           {/* 7. จำนวนสั่งซื้อ (#1) */}
                           <TableCell className="text-right px-0.5 py-1">
                             <Input
-                              type="number"
-                              value={item.qty1}
+                              type="text"
+                              value={formatDecimal(item.qty1, 0)}
                               disabled
                               className="h-7 text-xs text-right font-mono font-bold px-1 w-full bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                             />
@@ -1404,8 +1405,8 @@ export default function APM120Page() {
                           {/* 8. จำนวนสั่งซื้อ (#2) */}
                           <TableCell className="text-right px-0.5 py-1">
                             <Input
-                              type="number"
-                              value={item.qty2 || 0}
+                              type="text"
+                              value={formatDecimal(item.qty2 || 0, 0)}
                               disabled
                               className="h-7 text-xs text-right font-mono font-bold px-1 w-full bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                             />
@@ -1425,7 +1426,7 @@ export default function APM120Page() {
                           <TableCell className="text-right px-0.5 py-1">
                             <Input
                               type="text"
-                              value={item.unit_cost2_str ?? formatCost(item.unit_cost2 || 0)}
+                              value={formatDecimal(item.unit_cost2 || 0, 3)}
                               disabled
                               className="h-7 text-xs text-right font-mono font-bold px-1 w-full bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                             />
@@ -1712,10 +1713,10 @@ export default function APM120Page() {
                           <td className="py-1.5 px-1 text-center font-mono border-r border-slate-200">{it.color_code || "-"}</td>
                           <td className="py-1.5 px-2 text-center font-mono border-r border-slate-200">{displayChassis}</td>
                           <td className="py-1.5 px-2 text-center font-mono border-r border-slate-200">{displayEngine}</td>
-                          <td className="py-1.5 px-1.5 text-right font-mono font-bold border-r border-slate-200">{Number(it.qty1 ?? 0)}</td>
-                          <td className="py-1.5 px-1.5 text-right font-mono border-r border-slate-200">{Number(it.qty2 ?? 0)}</td>
+                          <td className="py-1.5 px-1.5 text-right font-mono font-bold border-r border-slate-200">{formatDecimal(it.qty1 ?? 0, 0)}</td>
+                          <td className="py-1.5 px-1.5 text-right font-mono border-r border-slate-200">{formatDecimal(it.qty2 ?? 0, 0)}</td>
                           <td className="py-1.5 px-2 text-right font-mono font-bold border-r border-slate-200">{formatCurrency(it.unit_cost1 ?? 0)}</td>
-                          <td className="py-1.5 px-2 text-right font-mono border-r border-slate-200">{formatCurrency(it.unit_cost2 ?? 0)}</td>
+                          <td className="py-1.5 px-2 text-right font-mono border-r border-slate-200">{formatDecimal(it.unit_cost2 ?? 0, 3)}</td>
                           <td className="py-1.5 px-2 text-right font-mono font-bold text-slate-900">{formatCurrency(it.amount ?? 0)}</td>
                         </tr>
                       )

@@ -21,6 +21,8 @@ import { cn, formatCurrency, formatDocNo, thaiBahtText } from "@/lib/utils"
 import { printElement } from "@/lib/print-utils"
 import { ColorLookupModal, ColorOption } from "@/components/lookups/ColorLookupModal"
 import { ChassisLookupModal, lookupExactChassis } from "@/components/lookups/ChassisLookupModal"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
+import { calcLevel1FromLevel2, calcLevel2FromLevel1, effectiveCvt, formatDecimal, normalizeDualQty } from "@/lib/unit-conversion"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || ""
 
@@ -67,6 +69,9 @@ interface POLineItem {
   qty2?: number
   qr1?: number
   qr2?: number
+  conv_qty?: number
+  unit1?: string
+  unit2?: string
   is_locked?: boolean
   unit_cost1: number
   unit_cost1_str?: string
@@ -101,7 +106,10 @@ interface ProductItem {
   item_type?: string
   item_type_name?: string
   unit1?: string
+  unit2?: string
+  conv_qty?: number
   cost1: number
+  cost2?: number
   price1: number
 }
 
@@ -508,6 +516,9 @@ export default function APM110Page() {
             qty2: q2,
             qr1: qr1,
             qr2: qr2,
+            conv_qty: effectiveCvt(l.conv_qty),
+            unit1: (l.unit1 || "").trim(),
+            unit2: (l.unit2 || "").trim(),
             is_locked: isLineLocked,
             unit_cost1: u1,
             unit_cost1_str: formatCost(u1),
@@ -798,18 +809,35 @@ export default function APM110Page() {
   // ── Add Item to Subfile (AS/400 BIKPM1) ──
   const handleAddItem = (prod: ProductItem) => {
     setFormError(null)
-    const cost = prod.cost1 || 0
+    const cvt = effectiveCvt(prod.conv_qty)
+    const cost = Math.round((prod.cost1 || 0) * 100) / 100
+    const cost2Default = cvt > 1
+      ? ((prod.cost2 && prod.cost2 > 0) ? Math.round(prod.cost2 * 1000) / 1000 : calcLevel2FromLevel1(cost, cvt))
+      : 0
     if (activeLineIndex !== null && activeLineIndex >= 0 && activeLineIndex < lineItems.length) {
       const updated = [...lineItems]
       const cur = updated[activeLineIndex]
       const finalCost = cur.unit_cost1 > 0 ? cur.unit_cost1 : cost
+      const finalCost2 = cvt > 1
+        ? ((cur.unit_cost2 && cur.unit_cost2 > 0) ? cur.unit_cost2 : calcLevel2FromLevel1(finalCost, cvt))
+        : 0
+      const norm = normalizeDualQty(cur.qty1 || 1, cur.qty2 || 0, cvt)
       updated[activeLineIndex] = {
         ...cur,
         item_code: prod.product_code,
         item_name: prod.name_th || prod.name_en || prod.product_code,
+        conv_qty: cvt,
+        unit1: prod.unit1 || "",
+        unit2: prod.unit2 || "",
+        qty1: norm.qty1,
+        qty2: norm.qty2,
+        qr1: norm.qty1,
+        qr2: norm.qty2,
         unit_cost1: finalCost,
         unit_cost1_str: formatCost(finalCost),
-        amount: Math.round(((cur.qty1 || 1) * finalCost) * 100) / 100,
+        unit_cost2: finalCost2,
+        unit_cost2_str: formatDecimal(finalCost2, 3),
+        amount: Math.round(((norm.qty1 * finalCost) + (norm.qty2 * finalCost2)) * 100) / 100,
       }
       setLineItems(updated)
       setActiveLineIndex(null)
@@ -821,12 +849,15 @@ export default function APM110Page() {
         color_code: "",
         chassis_no: "",
         engine_no: "",
+        conv_qty: cvt,
+        unit1: prod.unit1 || "",
+        unit2: prod.unit2 || "",
         qty1: 1,
         qty2: 0,
         unit_cost1: cost,
         unit_cost1_str: formatCost(cost),
-        unit_cost2: 0,
-        unit_cost2_str: formatCost(0),
+        unit_cost2: cost2Default,
+        unit_cost2_str: formatDecimal(cost2Default, 3),
         note: "",
         amount: cost,
         status: "A"
@@ -861,14 +892,28 @@ export default function APM110Page() {
           const updated = [...lineItems]
           const cur = updated[index]
           if (cur) {
-            const cost = cur.unit_cost1 > 0 ? cur.unit_cost1 : (exact.cost1 || 0)
+            const cvt = effectiveCvt(exact.conv_qty)
+            const cost = cur.unit_cost1 > 0 ? cur.unit_cost1 : Math.round((exact.cost1 || 0) * 100) / 100
+            const cost2 = cvt > 1
+              ? ((cur.unit_cost2 && cur.unit_cost2 > 0) ? cur.unit_cost2 : ((exact.cost2 && exact.cost2 > 0) ? Math.round(exact.cost2 * 1000) / 1000 : calcLevel2FromLevel1(cost, cvt)))
+              : 0
+            const norm = normalizeDualQty(cur.qty1 || 1, cur.qty2 || 0, cvt)
             updated[index] = {
               ...cur,
               item_code: exact.product_code,
               item_name: exact.name_th || exact.name_en || exact.product_code,
+              conv_qty: cvt,
+              unit1: exact.unit1 || "",
+              unit2: exact.unit2 || "",
+              qty1: norm.qty1,
+              qty2: norm.qty2,
+              qr1: norm.qty1,
+              qr2: norm.qty2,
               unit_cost1: cost,
               unit_cost1_str: formatCost(cost),
-              amount: Math.round(((cur.qty1 || 1) * cost) * 100) / 100
+              unit_cost2: cost2,
+              unit_cost2_str: formatDecimal(cost2, 3),
+              amount: Math.round(((norm.qty1 * cost) + (norm.qty2 * cost2)) * 100) / 100
             }
             setLineItems(updated)
           }
@@ -897,16 +942,31 @@ export default function APM110Page() {
       if (prev[index]?.is_locked) return prev
       const updated = [...prev]
       const item = { ...updated[index], [field]: value }
-      // Keep QR1/QR2 in sync with QO1/QO2 on editable (unlocked) lines per AS/400 APM110
-      if (field === "qty1") {
-        item.qr1 = Number(value || 0)
-      } else if (field === "qty2") {
-        item.qr2 = Number(value || 0)
+      const cvt = effectiveCvt(item.conv_qty)
+      // Normalize qty1/qty2 carry-over and keep QR1/QR2 synced per AS/400 APM110
+      if (field === "qty1" || field === "qty2") {
+        const norm = normalizeDualQty(item.qty1, item.qty2, cvt)
+        item.qty1 = norm.qty1
+        item.qty2 = norm.qty2
+        item.qr1 = norm.qty1
+        item.qr2 = norm.qty2
       }
-      if (field === "unit_cost1" && displayStr !== undefined) {
-        item.unit_cost1_str = displayStr
-      } else if (field === "unit_cost2" && displayStr !== undefined) {
-        item.unit_cost2_str = displayStr
+      if (field === "unit_cost1") {
+        const u1 = Math.max(0, Math.round((Number(value) || 0) * 100) / 100)
+        item.unit_cost1 = u1
+        item.unit_cost1_str = displayStr ?? formatCost(u1)
+        const u2 = calcLevel2FromLevel1(u1, cvt)
+        item.unit_cost2 = u2
+        item.unit_cost2_str = formatDecimal(u2, 3)
+      } else if (field === "unit_cost2") {
+        const u2 = cvt > 1 ? Math.max(0, Math.round((Number(value) || 0) * 1000) / 1000) : 0
+        item.unit_cost2 = u2
+        item.unit_cost2_str = displayStr ?? formatDecimal(u2, 3)
+        if (cvt > 1) {
+          const u1 = calcLevel1FromLevel2(u2, cvt)
+          item.unit_cost1 = u1
+          item.unit_cost1_str = formatCost(u1)
+        }
       }
       const q1 = Number(item.qty1 || 0)
       const q2 = Number(item.qty2 || 0)
@@ -2331,14 +2391,13 @@ export default function APM110Page() {
 
                             {/* 7. จำนวนสั่งซื้อ (#1 - QTY1#) */}
                             <TableCell className="text-right px-0.5 py-1">
-                              <Input
-                                type="number"
+                              <AS400AmountInput
+                                decimals={0}
                                 value={item.qty1}
                                 disabled={isRowLocked}
-                                onChange={(e) => handleUpdateItemField(targetIndex, "qty1", Number(e.target.value) || 0)}
-                                onFocus={(e) => e.target.select()}
+                                onChange={(val) => handleUpdateItemField(targetIndex, "qty1", Math.max(0, Math.round(val)))}
                                 className={cn(
-                                  "h-7 text-xs text-right font-mono font-bold px-1 w-full bg-white dark:bg-slate-800 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none",
+                                  "h-7 text-xs text-right font-mono font-bold px-1 w-full bg-white dark:bg-slate-800",
                                   isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                                 )}
                               />
@@ -2346,35 +2405,25 @@ export default function APM110Page() {
 
                             {/* 8. จำนวนสั่งซื้อ (#2 - QTY2#) */}
                             <TableCell className="text-right px-0.5 py-1">
-                              <Input
-                                type="number"
+                              <AS400AmountInput
+                                decimals={0}
                                 value={item.qty2 || 0}
-                                disabled={isRowLocked}
-                                onChange={(e) => handleUpdateItemField(targetIndex, "qty2", Number(e.target.value) || 0)}
-                                onFocus={(e) => e.target.select()}
+                                disabled={isRowLocked || effectiveCvt(item.conv_qty) <= 1}
+                                onChange={(val) => handleUpdateItemField(targetIndex, "qty2", Math.max(0, Math.round(val)))}
                                 className={cn(
-                                  "h-7 text-xs text-right font-mono px-1 w-full bg-white dark:bg-slate-800 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none",
-                                  isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                  "h-7 text-xs text-right font-mono px-1 w-full bg-white dark:bg-slate-800",
+                                  (isRowLocked || effectiveCvt(item.conv_qty) <= 1) && "bg-slate-100 dark:bg-slate-800 cursor-not-allowed text-slate-400"
                                 )}
                               />
                             </TableCell>
 
                             {/* 9. ราคาต่อหน่วย (#1 - UNTC1#) - Edit Code มี comma และทศนิยม 2 ตำแหน่ง */}
                             <TableCell className="text-right px-1 py-1">
-                              <Input
-                                type="text"
-                                value={item.unit_cost1_str ?? formatCost(item.unit_cost1)}
+                              <AS400AmountInput
+                                decimals={2}
+                                value={item.unit_cost1}
                                 disabled={isRowLocked}
-                                onChange={(e) => {
-                                  const raw = e.target.value
-                                  const num = parseFloat(raw.replace(/,/g, "")) || 0
-                                  handleUpdateItemField(targetIndex, "unit_cost1", num, raw)
-                                }}
-                                onBlur={() => {
-                                  const num = Number(item.unit_cost1 || 0)
-                                  handleUpdateItemField(targetIndex, "unit_cost1", num, formatCost(num))
-                                }}
-                                onFocus={(e) => e.target.select()}
+                                onChange={(val) => handleUpdateItemField(targetIndex, "unit_cost1", val)}
                                 className={cn(
                                   "h-7 text-xs text-right font-mono font-bold px-1.5 w-full bg-white dark:bg-slate-800",
                                   isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
@@ -2382,25 +2431,16 @@ export default function APM110Page() {
                               />
                             </TableCell>
 
-                            {/* 10. ราคาต่อหน่วย (#2 - UNTC2#) */}
+                            {/* 10. ราคาต่อหน่วย (#2 - UNTC2#) - 3 ตำแหน่งตาม AS/400 */}
                             <TableCell className="text-right px-0.5 py-1">
-                              <Input
-                                type="text"
-                                value={item.unit_cost2_str ?? formatCost(item.unit_cost2 || 0)}
-                                disabled={isRowLocked}
-                                onChange={(e) => {
-                                  const raw = e.target.value
-                                  const num = parseFloat(raw.replace(/,/g, "")) || 0
-                                  handleUpdateItemField(targetIndex, "unit_cost2", num, raw)
-                                }}
-                                onBlur={() => {
-                                  const num = Number(item.unit_cost2 || 0)
-                                  handleUpdateItemField(targetIndex, "unit_cost2", num, formatCost(num))
-                                }}
-                                onFocus={(e) => e.target.select()}
+                              <AS400AmountInput
+                                decimals={3}
+                                value={item.unit_cost2 || 0}
+                                disabled={isRowLocked || effectiveCvt(item.conv_qty) <= 1}
+                                onChange={(val) => handleUpdateItemField(targetIndex, "unit_cost2", val)}
                                 className={cn(
                                   "h-7 text-xs text-right font-mono px-1 w-full bg-white dark:bg-slate-800",
-                                  isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                  (isRowLocked || effectiveCvt(item.conv_qty) <= 1) && "bg-slate-100 dark:bg-slate-800 cursor-not-allowed text-slate-400"
                                 )}
                               />
                             </TableCell>
@@ -3049,10 +3089,10 @@ export default function APM110Page() {
                                     <td className="py-1.5 px-1 text-center font-mono border-r border-slate-200 dark:border-slate-800">{it.color_code || "-"}</td>
                                     <td className="py-1.5 px-2 text-center font-mono border-r border-slate-200 dark:border-slate-800">{displayChassis}</td>
                                     <td className="py-1.5 px-2 text-center font-mono border-r border-slate-200 dark:border-slate-800">{displayEngine}</td>
-                                    <td className="py-1.5 px-1.5 text-right font-mono font-bold border-r border-slate-200 dark:border-slate-800">{Number(it.qty1 ?? 0)}</td>
-                                    <td className="py-1.5 px-1.5 text-right font-mono border-r border-slate-200 dark:border-slate-800">{Number(it.qty2 ?? 0)}</td>
+                                    <td className="py-1.5 px-1.5 text-right font-mono font-bold border-r border-slate-200 dark:border-slate-800">{formatDecimal(it.qty1 ?? 0, 0)}</td>
+                                    <td className="py-1.5 px-1.5 text-right font-mono border-r border-slate-200 dark:border-slate-800">{formatDecimal(it.qty2 ?? 0, 0)}</td>
                                     <td className="py-1.5 px-2 text-right font-mono font-bold border-r border-slate-200 dark:border-slate-800">{formatCurrency(it.unit_cost1 ?? 0)}</td>
-                                    <td className="py-1.5 px-2 text-right font-mono border-r border-slate-200 dark:border-slate-800">{formatCurrency(it.unit_cost2 ?? 0)}</td>
+                                    <td className="py-1.5 px-2 text-right font-mono border-r border-slate-200 dark:border-slate-800">{formatDecimal(it.unit_cost2 ?? 0, 3)}</td>
                                     <td className="py-1.5 px-2 text-right font-mono font-bold text-slate-900 dark:text-slate-100">{formatCurrency(it.amount ?? 0)}</td>
                                   </tr>
                                 )
@@ -3172,10 +3212,10 @@ export default function APM110Page() {
                               <td className="py-1.5 px-1 text-center font-mono border-r border-slate-200">{it.color_code || "-"}</td>
                               <td className="py-1.5 px-2 text-center font-mono border-r border-slate-200">{displayChassis}</td>
                               <td className="py-1.5 px-2 text-center font-mono border-r border-slate-200">{displayEngine}</td>
-                              <td className="py-1.5 px-1.5 text-right font-mono font-bold border-r border-slate-200">{Number(it.qty1 ?? 0)}</td>
-                              <td className="py-1.5 px-1.5 text-right font-mono border-r border-slate-200">{Number(it.qty2 ?? 0)}</td>
+                              <td className="py-1.5 px-1.5 text-right font-mono font-bold border-r border-slate-200">{formatDecimal(it.qty1 ?? 0, 0)}</td>
+                              <td className="py-1.5 px-1.5 text-right font-mono border-r border-slate-200">{formatDecimal(it.qty2 ?? 0, 0)}</td>
                               <td className="py-1.5 px-2 text-right font-mono font-bold border-r border-slate-200">{formatCurrency(it.unit_cost1 ?? 0)}</td>
-                              <td className="py-1.5 px-2 text-right font-mono border-r border-slate-200">{formatCurrency(it.unit_cost2 ?? 0)}</td>
+                              <td className="py-1.5 px-2 text-right font-mono border-r border-slate-200">{formatDecimal(it.unit_cost2 ?? 0, 3)}</td>
                               <td className="py-1.5 px-2 text-right font-mono font-bold text-slate-900">{formatCurrency(it.amount ?? 0)}</td>
                             </tr>
                           )

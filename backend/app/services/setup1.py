@@ -201,6 +201,7 @@ def get_all_customer_sales_targets(
 
 def lookup_products(db: Session, search: str | None = None, limit: int = 30) -> list[dict]:
     """Fast autocomplete search for products from BIKPM1 (Item No + Thai Name + Units + Costs) with relevance priority."""
+    from app.utils.unit_conversion import calc_level2_unit, effective_cvt
     query_sql = '''
         SELECT 
             TRIM("ITNPM1") AS code, 
@@ -212,7 +213,8 @@ def lookup_products(db: Session, search: str | None = None, limit: int = 30) -> 
             COALESCE("AC1PM1", 0) AS ac1,
             COALESCE("AC2PM1", 0) AS ac2,
             COALESCE("UP1PM1", 0) AS up1,
-            COALESCE("UP2PM1", 0) AS up2
+            COALESCE("UP2PM1", 0) AS up2,
+            GREATEST(1, COALESCE("CVTPM1", 1)) AS cvt
         FROM iszdta."BIKPM1"
     '''
     params: dict = {}
@@ -245,17 +247,25 @@ def lookup_products(db: Session, search: str | None = None, limit: int = 30) -> 
     rows = db.execute(text(query_sql), params).fetchall()
     results = []
     for r in rows:
-        c1 = float(r[4]) if float(r[4]) > 0 else float(r[6])
-        c2 = float(r[5]) if float(r[5]) > 0 else float(r[7])
+        cvt = effective_cvt(r[10])
+        c1 = round(float(r[4]) if float(r[4]) > 0 else float(r[6]), 2)
+        c2 = round(float(r[5]) if float(r[5]) > 0 else float(r[7]), 3)
+        if cvt > 1 and c1 > 0 and c2 == 0:
+            c2 = calc_level2_unit(c1, cvt)
+        p1 = round(float(r[8]), 2)
+        p2 = round(float(r[9]), 3)
+        if cvt > 1 and p1 > 0 and p2 == 0:
+            p2 = calc_level2_unit(p1, cvt)
         results.append({
             "code": r[0],
             "name": r[1],
             "unit": r[2],
             "unit2": r[3],
+            "conv_qty": cvt,
             "cost1": c1,
             "cost2": c2,
-            "price1": float(r[8]),
-            "price2": float(r[9]),
+            "price1": p1,
+            "price2": p2,
         })
     return results
 
@@ -590,8 +600,15 @@ def get_opening_inventory(
 
 
 def create_opening_inventory(db: Session, data: SetupOpeningInventoryCreate, user: str = "SYSTEM") -> SetupOpeningInventory:
-    qty1_val = data.qty1 if (data.qty1 and data.qty1 > 0) else data.qty
-    cost1_val = data.cost1 if (data.cost1 and data.cost1 > 0) else (data.total_amt or (data.unit_cost * qty1_val))
+    from app.utils.unit_conversion import add_dual_qty, effective_cvt
+    cvt_val = db.execute(
+        text('SELECT GREATEST(1, COALESCE("CVTPM1", 1)) FROM iszdta."BIKPM1" WHERE TRIM("ITNPM1") = :itn LIMIT 1'),
+        {"itn": (data.item_no or "").strip()},
+    ).scalar()
+    cvt = effective_cvt(cvt_val)
+    raw_q1 = data.qty1 if (data.qty1 and data.qty1 > 0) else data.qty
+    qty1_val, qty2_val = add_dual_qty(0, 0, raw_q1, data.qty2 or 0, cvt)
+    cost1_val = round(float(data.cost1 if (data.cost1 and data.cost1 > 0) else (data.total_amt or (data.unit_cost * qty1_val))), 2)
     obj = SetupOpeningInventory(
         company=data.company,
         whs_code=data.whs_code,
@@ -600,9 +617,9 @@ def create_opening_inventory(db: Session, data: SetupOpeningInventoryCreate, use
         frame_no=data.frame_no or "",
         status=data.status or "A",
         qty1=qty1_val,
-        qty2=data.qty2 or 0,
+        qty2=qty2_val,
         cost1=cost1_val,
-        cost2=data.cost2 or 0,
+        cost2=round(float(data.cost2 or 0), 2) if cvt > 1 else 0.0,
     )
     db.add(obj)
     db.commit()
@@ -614,26 +631,31 @@ def update_opening_inventory(
     db: Session, company: str, branch: str, year: int, whs_code: str, item_no: str,
     data: SetupOpeningInventoryUpdate, user: str = "SYSTEM"
 ) -> SetupOpeningInventory | None:
+    from app.utils.unit_conversion import add_dual_qty, effective_cvt
     obj = get_opening_inventory(db, company, branch, year, whs_code, item_no)
     if not obj:
         return None
+    cvt_val = db.execute(
+        text('SELECT GREATEST(1, COALESCE("CVTPM1", 1)) FROM iszdta."BIKPM1" WHERE TRIM("ITNPM1") = :itn LIMIT 1'),
+        {"itn": (item_no or "").strip()},
+    ).scalar()
+    cvt = effective_cvt(cvt_val)
     d = data.model_dump(exclude_unset=True)
     if "status" in d and d["status"]:
         obj.status = d["status"]
-    if "qty1" in d and d["qty1"] is not None:
-        obj.qty1 = d["qty1"]
-    elif "qty" in d and d["qty"] is not None:
-        obj.qty1 = d["qty"]
-    if "qty2" in d and d["qty2"] is not None:
-        obj.qty2 = d["qty2"]
+    q1_new = d.get("qty1") if d.get("qty1") is not None else d.get("qty", obj.qty1)
+    q2_new = d.get("qty2") if d.get("qty2") is not None else obj.qty2
+    nq1, nq2 = add_dual_qty(0, 0, q1_new, q2_new, cvt)
+    obj.qty1 = nq1
+    obj.qty2 = nq2
     if "cost1" in d and d["cost1"] is not None:
-        obj.cost1 = d["cost1"]
+        obj.cost1 = round(float(d["cost1"]), 2)
     elif "total_amt" in d and d["total_amt"] is not None:
-        obj.cost1 = d["total_amt"]
+        obj.cost1 = round(float(d["total_amt"]), 2)
     elif "unit_cost" in d and d["unit_cost"] is not None:
-        obj.cost1 = float(d["unit_cost"]) * float(obj.qty1 or 1)
+        obj.cost1 = round(float(d["unit_cost"]) * float(obj.qty1 or 1), 2)
     if "cost2" in d and d["cost2"] is not None:
-        obj.cost2 = d["cost2"]
+        obj.cost2 = round(float(d["cost2"]), 2) if cvt > 1 else 0.0
     db.commit()
     db.refresh(obj)
     return obj

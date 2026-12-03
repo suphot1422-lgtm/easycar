@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/table"
 import { ChassisLookupModal, ChassisLookupItem } from "@/components/lookups/ChassisLookupModal"
 import { cn, formatCurrency, formatDocNo, thaiBahtText } from "@/lib/utils"
+import { effectiveCvt, normalizeDualQty } from "@/lib/unit-conversion"
 import {
   CurrencyOption,
   CustomerMasterItem,
@@ -1655,7 +1656,19 @@ export default function Arm130SoDeliveryPage() {
               warehouses={warehouses}
               onUpdateItem={(idx, key, val) => {
                 clearFieldError("items")
-                setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, [key]: val } : it)))
+                setItems((prev) =>
+                  prev.map((it, i) => {
+                    if (i !== idx) return it
+                    const next = { ...it, [key]: val }
+                    const cvt = effectiveCvt(next.conv_factor)
+                    if (key === "shipped_qty" || key === "shipped_qty2") {
+                      const norm = normalizeDualQty(next.shipped_qty, next.shipped_qty2, cvt)
+                      next.shipped_qty = norm.qty1
+                      next.shipped_qty2 = norm.qty2
+                    }
+                    return next
+                  })
+                )
                 if (
                   key === "shipped_qty" ||
                   key === "shipped_qty2" ||

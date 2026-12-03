@@ -24,6 +24,8 @@ import { formatCurrency, thaiBahtText, cn } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
 import { printElement } from "@/lib/print-utils"
 import { StandardGlPrintView } from "@/components/StandardGlPrintView"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
+import { calcLevel1FromLevel2, calcLevel2FromLevel1, effectiveCvt, normalizeDualQty } from "@/lib/unit-conversion"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || ""
 
@@ -70,6 +72,9 @@ interface WorkflowItem {
   qty2: number
   unit_cost1: number
   unit_cost2: number
+  conv_qty?: number
+  unit1?: string
+  unit2?: string
   amount: number
   notes?: string
   status: string
@@ -135,6 +140,9 @@ const createDefaultBlankLine = (): WorkflowItem => ({
   qty2: 0,
   unit_cost1: 0,
   unit_cost2: 0,
+  conv_qty: 1,
+  unit1: "",
+  unit2: "",
   amount: 0,
   notes: "",
   status: "A"
@@ -986,20 +994,29 @@ export default function APM150Page() {
       targetIdx = emptyIdx >= 0 ? emptyIdx : items.length
     }
 
-    const cost = Number(prod.cost1_before_vat ?? prod.cost1) || 0
+    const cvt = effectiveCvt(prod.conv_qty)
+    const cost = Math.round((Number(prod.cost1_before_vat ?? prod.cost1) || 0) * 100) / 100
+    const cost2Default = cvt > 1
+      ? ((prod.cost2 && Number(prod.cost2) > 0) ? Math.round(Number(prod.cost2) * 1000) / 1000 : calcLevel2FromLevel1(cost, cvt))
+      : 0
     if (targetIdx < items.length) {
       const updated = [...items]
       const current = updated[targetIdx]
-      const qty1 = current.qty1 || 1
-      const qty2 = current.qty2 || 0
+      const norm = normalizeDualQty(current.qty1 || 1, current.qty2 || 0, cvt)
       const unit_cost1 = cost > 0 ? cost : (current.unit_cost1 || 0)
-      const unit_cost2 = current.unit_cost2 || 0
+      const unit_cost2 = cvt > 1 ? ((current.unit_cost2 > 0 && cost === 0) ? current.unit_cost2 : calcLevel2FromLevel1(unit_cost1, cvt)) : 0
       updated[targetIdx] = {
         ...current,
         product_code: prod.product_code || "",
         product_name: prod.name_th || prod.name_en || prod.product_code || "",
+        conv_qty: cvt,
+        unit1: prod.unit1 || "",
+        unit2: prod.unit2 || "",
+        qty1: norm.qty1,
+        qty2: norm.qty2,
         unit_cost1: unit_cost1,
-        amount: Math.round(((qty1 * unit_cost1) + (qty2 * unit_cost2)) * 100) / 100,
+        unit_cost2: unit_cost2,
+        amount: Math.round(((norm.qty1 * unit_cost1) + (norm.qty2 * unit_cost2)) * 100) / 100,
       }
       setItems(updated)
     } else {
@@ -1012,10 +1029,13 @@ export default function APM150Page() {
           color_code: "",
           chassis_no: "",
           engine_no: "",
+          conv_qty: cvt,
+          unit1: prod.unit1 || "",
+          unit2: prod.unit2 || "",
           qty1: 1,
           qty2: 0,
           unit_cost1: cost,
-          unit_cost2: 0,
+          unit_cost2: cost2Default,
           amount: cost,
           notes: "",
           status: "A",
@@ -1045,11 +1065,27 @@ export default function APM150Page() {
     setItems((prev) => {
       const updated = [...prev]
       const row = { ...updated[index], [field]: value }
+      const cvt = effectiveCvt(row.conv_qty)
+      if (field === "qty1" || field === "qty2") {
+        const norm = normalizeDualQty(row.qty1, row.qty2, cvt)
+        row.qty1 = norm.qty1
+        row.qty2 = norm.qty2
+      } else if (field === "unit_cost1") {
+        const c1 = Math.max(0, Math.round((Number(value) || 0) * 100) / 100)
+        row.unit_cost1 = c1
+        row.unit_cost2 = calcLevel2FromLevel1(c1, cvt)
+      } else if (field === "unit_cost2") {
+        const c2 = cvt > 1 ? Math.max(0, Math.round((Number(value) || 0) * 1000) / 1000) : 0
+        row.unit_cost2 = c2
+        if (cvt > 1) {
+          row.unit_cost1 = calcLevel1FromLevel2(c2, cvt)
+        }
+      }
       if (field === "qty1" || field === "qty2" || field === "unit_cost1" || field === "unit_cost2") {
-        const q1 = Number(field === "qty1" ? value : row.qty1) || 0
-        const q2 = Number(field === "qty2" ? value : row.qty2) || 0
-        const c1 = Number(field === "unit_cost1" ? value : row.unit_cost1) || 0
-        const c2 = Number(field === "unit_cost2" ? value : row.unit_cost2) || 0
+        const q1 = Number(row.qty1) || 0
+        const q2 = Number(row.qty2) || 0
+        const c1 = Number(row.unit_cost1) || 0
+        const c2 = Number(row.unit_cost2) || 0
         row.amount = Math.round(((q1 * c1) + (q2 * c2)) * 100) / 100
       }
       updated[index] = row
@@ -1066,12 +1102,27 @@ export default function APM150Page() {
         const data = await res.json()
         const found = data?.find((p: any) => p.product_code?.toUpperCase() === code.toUpperCase()) || data?.[0]
         if (found) {
-          const preVatCost = Number(found.cost1_before_vat ?? found.cost1) || 0
-          handleLineChange(index, "product_code", found.product_code)
-          handleLineChange(index, "product_name", found.name_th || found.name_en || found.product_code)
-          if (preVatCost > 0) {
-            handleLineChange(index, "unit_cost1", preVatCost)
-          }
+          const cvt = effectiveCvt(found.conv_qty)
+          const preVatCost = Math.round((Number(found.cost1_before_vat ?? found.cost1) || 0) * 100) / 100
+          setItems((prev) => prev.map((row, idx) => {
+            if (idx !== index) return row
+            const norm = normalizeDualQty(row.qty1 || 1, row.qty2 || 0, cvt)
+            const c1 = preVatCost > 0 ? preVatCost : (row.unit_cost1 || 0)
+            const c2 = calcLevel2FromLevel1(c1, cvt)
+            return {
+              ...row,
+              product_code: found.product_code,
+              product_name: found.name_th || found.name_en || found.product_code,
+              conv_qty: cvt,
+              unit1: found.unit1 || "",
+              unit2: found.unit2 || "",
+              qty1: norm.qty1,
+              qty2: norm.qty2,
+              unit_cost1: c1,
+              unit_cost2: c2,
+              amount: Math.round(((norm.qty1 * c1) + (norm.qty2 * c2)) * 100) / 100,
+            }
+          }))
         }
       }
     } catch (e) {
@@ -3031,12 +3082,10 @@ export default function APM150Page() {
 
                                 {/* 7. จำนวน (#1) */}
                                 <TableCell className="text-right px-0.5 py-1">
-                                  <Input
-                                    type="number"
-                                    min={1}
+                                  <AS400AmountInput
+                                    decimals={0}
                                     value={item.qty1}
-                                    onChange={(e) => handleLineChange(originalIndex, "qty1", Number(e.target.value) || 0)}
-                                    onFocus={(e) => e.target.select()}
+                                    onChange={(val) => handleLineChange(originalIndex, "qty1", Math.max(0, Math.round(val)))}
                                     className={cn(
                                       "h-7 text-xs font-mono text-right px-1 w-full bg-white dark:bg-slate-800",
                                       errorRow?.index === originalIndex && errorRow?.field === "qty1" &&
@@ -3047,39 +3096,39 @@ export default function APM150Page() {
 
                                 {/* 8. จำนวน (#2) */}
                                 <TableCell className="text-right px-0.5 py-1">
-                                  <Input
-                                    type="number"
-                                    min={0}
+                                  <AS400AmountInput
+                                    decimals={0}
+                                    disabled={effectiveCvt(item.conv_qty) <= 1}
                                     value={item.qty2 || 0}
-                                    onChange={(e) => handleLineChange(originalIndex, "qty2", Number(e.target.value) || 0)}
-                                    onFocus={(e) => e.target.select()}
-                                    className="h-7 text-xs font-mono text-right px-1 w-full bg-white dark:bg-slate-800"
+                                    onChange={(val) => handleLineChange(originalIndex, "qty2", Math.max(0, Math.round(val)))}
+                                    className={cn(
+                                      "h-7 text-xs font-mono text-right px-1 w-full bg-white dark:bg-slate-800",
+                                      effectiveCvt(item.conv_qty) <= 1 && "bg-slate-100 dark:bg-slate-800 cursor-not-allowed text-slate-400"
+                                    )}
                                   />
                                 </TableCell>
 
                                 {/* 9. ราคา/หน่วย (#1) */}
                                 <TableCell className="text-right px-1 py-1">
-                                  <Input
-                                    type="number"
-                                    step="0.01"
-                                    min={0}
+                                  <AS400AmountInput
+                                    decimals={2}
                                     value={item.unit_cost1}
-                                    onChange={(e) => handleLineChange(originalIndex, "unit_cost1", Number(e.target.value) || 0)}
-                                    onFocus={(e) => e.target.select()}
+                                    onChange={(val) => handleLineChange(originalIndex, "unit_cost1", Math.max(0, val))}
                                     className="h-7 text-xs font-mono text-right px-1 w-full bg-white dark:bg-slate-800"
                                   />
                                 </TableCell>
 
-                                {/* 10. ราคา (#2) */}
+                                {/* 10. ราคา (#2) - 3 ตำแหน่งตาม AS/400 */}
                                 <TableCell className="text-right px-0.5 py-1">
-                                  <Input
-                                    type="number"
-                                    step="0.01"
-                                    min={0}
+                                  <AS400AmountInput
+                                    decimals={3}
+                                    disabled={effectiveCvt(item.conv_qty) <= 1}
                                     value={item.unit_cost2 || 0}
-                                    onChange={(e) => handleLineChange(originalIndex, "unit_cost2", Number(e.target.value) || 0)}
-                                    onFocus={(e) => e.target.select()}
-                                    className="h-7 text-xs font-mono text-right px-1 w-full bg-white dark:bg-slate-800"
+                                    onChange={(val) => handleLineChange(originalIndex, "unit_cost2", Math.max(0, val))}
+                                    className={cn(
+                                      "h-7 text-xs font-mono text-right px-1 w-full bg-white dark:bg-slate-800",
+                                      effectiveCvt(item.conv_qty) <= 1 && "bg-slate-100 dark:bg-slate-800 cursor-not-allowed text-slate-400"
+                                    )}
                                   />
                                 </TableCell>
 

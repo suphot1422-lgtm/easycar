@@ -29,6 +29,7 @@ import {
 import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { cn, formatCurrency, formatDocNo, thaiBahtText } from "@/lib/utils"
 import { useNavigationGuard } from "@/lib/navigation-guard"
+import { calcLevel1FromLevel2, calcLevel2FromLevel1, effectiveCvt, normalizeDualQty } from "@/lib/unit-conversion"
 import {
   Arm140InvoiceRecord,
   Arm140LineItem,
@@ -1557,7 +1558,29 @@ export default function Arm140DirectDeliveryPage() {
               }}
               onUpdateItem={(idx, key, val) => {
                 clearFieldError("items")
-                setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, [key]: val } : it)))
+                setItems((prev) =>
+                  prev.map((it, i) => {
+                    if (i !== idx) return it
+                    const next = { ...it, [key]: val }
+                    const cvt = effectiveCvt(next.conv_factor)
+                    if (key === "shipped_qty" || key === "shipped_qty2") {
+                      const norm = normalizeDualQty(next.shipped_qty, next.shipped_qty2, cvt)
+                      next.shipped_qty = norm.qty1
+                      next.shipped_qty2 = norm.qty2
+                    } else if (key === "unit_price") {
+                      const p1 = Math.max(0, Math.round((Number(val) || 0) * 100) / 100)
+                      next.unit_price = p1
+                      next.unit_price2 = calcLevel2FromLevel1(p1, cvt)
+                    } else if (key === "unit_price2") {
+                      const p2 = cvt > 1 ? Math.max(0, Math.round((Number(val) || 0) * 1000) / 1000) : 0
+                      next.unit_price2 = p2
+                      if (cvt > 1) {
+                        next.unit_price = calcLevel1FromLevel2(p2, cvt)
+                      }
+                    }
+                    return next
+                  })
+                )
                 if (
                   key === "shipped_qty" ||
                   key === "shipped_qty2" ||

@@ -501,7 +501,12 @@ def get_icm110_serials(
             COALESCE(i."QT2IM1", 0) AS on_hand_qty2,
             COALESCE(i."CT1IM1", 0) + COALESCE(i."CT2IM1", 0) AS total_cost,
             CASE
-                WHEN COALESCE(i."QT1IM1", 0) > 0 THEN ROUND((COALESCE(i."CT1IM1", 0) + COALESCE(i."CT2IM1", 0)) / NULLIF(i."QT1IM1", 0), 2)
+                WHEN (COALESCE(i."QT1IM1", 0) * GREATEST(1, COALESCE(p."CVTPM1", 1)) + COALESCE(i."QT2IM1", 0)) > 0
+                THEN ROUND(
+                    (COALESCE(i."CT1IM1", 0) + COALESCE(i."CT2IM1", 0))
+                    / NULLIF(((COALESCE(i."QT1IM1", 0) * GREATEST(1, COALESCE(p."CVTPM1", 1)) + COALESCE(i."QT2IM1", 0))::numeric / GREATEST(1, COALESCE(p."CVTPM1", 1))), 0),
+                    2
+                )
                 ELSE COALESCE(p."UC1PM1", 0)
             END AS unit_cost
         FROM iszdta."BIKSTY" s

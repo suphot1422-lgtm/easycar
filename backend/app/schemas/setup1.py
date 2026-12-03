@@ -141,6 +141,7 @@ class SetupLookupItem(BaseModel):
     name: str
     unit: str | None = None
     unit2: str | None = None
+    conv_qty: int | None = 1
     cost1: float | None = 0.0
     cost2: float | None = 0.0
     price1: float | None = 0.0

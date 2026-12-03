@@ -23,6 +23,8 @@ import { printElement } from "@/lib/print-utils"
 import { StandardGlPrintView } from "@/components/StandardGlPrintView"
 import { ColorLookupModal, ColorOption } from "@/components/lookups/ColorLookupModal"
 import { ChassisLookupModal, ChassisLookupItem, lookupExactChassis } from "@/components/lookups/ChassisLookupModal"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
+import { calcLevel1FromLevel2, calcLevel2FromLevel1, effectiveCvt, normalizeDualQty } from "@/lib/unit-conversion"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://opensoft.aimar.cloud"
 
@@ -136,6 +138,9 @@ interface FormLineItem {
   received_qty2: number
   unit_cost: number
   unit_cost2: number
+  conv_qty?: number
+  unit1?: string
+  unit2?: string
   warehouse_code: string
   notes: string
   status?: string
@@ -151,6 +156,9 @@ const createDefaultBlankLine = (warehouse: string = "W00"): FormLineItem => ({
   received_qty2: 0,
   unit_cost: 0,
   unit_cost2: 0,
+  conv_qty: 1,
+  unit1: "",
+  unit2: "",
   warehouse_code: warehouse || "W00",
   notes: "",
   status: "A",
@@ -623,6 +631,9 @@ export default function APM140Page() {
               received_qty2: Number(it.received_qty2) || 0,
               unit_cost: Number(it.unit_cost) || 0,
               unit_cost2: Number(it.unit_cost2) || 0,
+              conv_qty: effectiveCvt(it.conv_qty),
+              unit1: it.unit1 || "",
+              unit2: it.unit2 || "",
               warehouse_code: it.warehouse_code || rec.warehouse_code || "W00",
               notes: it.notes || "",
               status: it.status === "I" ? "I" : "A",
@@ -687,7 +698,24 @@ export default function APM140Page() {
     setHasLoadedGlFromDb(false)
     setFormLines(prev => {
       const updated = [...prev]
-      updated[index] = { ...updated[index], [field]: val }
+      const next = { ...updated[index], [field]: val }
+      const cvt = effectiveCvt(next.conv_qty)
+      if (field === "received_qty" || field === "received_qty2") {
+        const norm = normalizeDualQty(next.received_qty, next.received_qty2, cvt)
+        next.received_qty = norm.qty1
+        next.received_qty2 = norm.qty2
+      } else if (field === "unit_cost") {
+        const u1 = Math.max(0, Math.round((Number(val) || 0) * 100) / 100)
+        next.unit_cost = u1
+        next.unit_cost2 = calcLevel2FromLevel1(u1, cvt)
+      } else if (field === "unit_cost2") {
+        const u2 = cvt > 1 ? Math.max(0, Math.round((Number(val) || 0) * 1000) / 1000) : 0
+        next.unit_cost2 = u2
+        if (cvt > 1) {
+          next.unit_cost = calcLevel1FromLevel2(u2, cvt)
+        }
+      }
+      updated[index] = next
       return updated
     })
   }
@@ -868,15 +896,32 @@ export default function APM140Page() {
       targetIdx = emptyIdx >= 0 ? emptyIdx : formLines.length
     }
 
+    const cvt = effectiveCvt(item.conv_qty)
+    const c1 = Math.round((Number(item.cost1) || 0) * 100) / 100
+    const c2 = cvt > 1
+      ? ((item.cost2 && Number(item.cost2) > 0) ? Math.round(Number(item.cost2) * 1000) / 1000 : calcLevel2FromLevel1(c1, cvt))
+      : 0
+
     if (targetIdx < formLines.length) {
-      handleLineChange(targetIdx, "item_code", item.product_code || "")
-      handleLineChange(targetIdx, "item_name", item.name_th || item.name_en || item.product_code || "")
-      if (item.cost1 && formLines[targetIdx].unit_cost === 0) {
-        handleLineChange(targetIdx, "unit_cost", item.cost1)
-      }
-      if (item.default_warehouse) {
-        handleLineChange(targetIdx, "warehouse_code", item.default_warehouse)
-      }
+      setFormLines(prev => prev.map((ln, idx) => {
+        if (idx !== targetIdx) return ln
+        const u1 = ln.unit_cost > 0 ? ln.unit_cost : c1
+        const u2 = cvt > 1 ? ((ln.unit_cost2 > 0 && ln.unit_cost > 0) ? ln.unit_cost2 : calcLevel2FromLevel1(u1, cvt)) : 0
+        const norm = normalizeDualQty(ln.received_qty, ln.received_qty2, cvt)
+        return {
+          ...ln,
+          item_code: item.product_code || "",
+          item_name: item.name_th || item.name_en || item.product_code || "",
+          conv_qty: cvt,
+          unit1: item.unit1 || "",
+          unit2: item.unit2 || "",
+          received_qty: norm.qty1,
+          received_qty2: norm.qty2,
+          unit_cost: u1,
+          unit_cost2: u2,
+          warehouse_code: item.default_warehouse || ln.warehouse_code,
+        }
+      }))
     } else {
       setFormLines(prev => [
         ...prev,
@@ -886,10 +931,13 @@ export default function APM140Page() {
           color_code: "",
           chassis_no: "",
           engine_no: "",
+          conv_qty: cvt,
+          unit1: item.unit1 || "",
+          unit2: item.unit2 || "",
           received_qty: 1,
           received_qty2: 0,
-          unit_cost: item.cost1 || 0,
-          unit_cost2: 0,
+          unit_cost: c1,
+          unit_cost2: c2,
           warehouse_code: item.default_warehouse || formWarehouse || "W00",
           notes: "",
           status: "A",
@@ -913,13 +961,26 @@ export default function APM140Page() {
         const items = await res.json()
         const found = items?.find((i: any) => i.product_code?.trim().toLowerCase() === code.toLowerCase()) || items?.[0]
         if (found) {
-          handleLineChange(index, "item_name", found.name_th || found.product_code)
-          if (found.cost1 && formLines[index].unit_cost === 0) {
-            handleLineChange(index, "unit_cost", found.cost1)
-          }
-          if (found.default_warehouse && !formLines[index].warehouse_code) {
-            handleLineChange(index, "warehouse_code", found.default_warehouse)
-          }
+          const cvt = effectiveCvt(found.conv_qty)
+          const c1 = Math.round((Number(found.cost1) || 0) * 100) / 100
+          setFormLines(prev => prev.map((ln, idx) => {
+            if (idx !== index) return ln
+            const u1 = ln.unit_cost > 0 ? ln.unit_cost : c1
+            const u2 = cvt > 1 ? ((ln.unit_cost2 > 0 && ln.unit_cost > 0) ? ln.unit_cost2 : calcLevel2FromLevel1(u1, cvt)) : 0
+            const norm = normalizeDualQty(ln.received_qty, ln.received_qty2, cvt)
+            return {
+              ...ln,
+              item_name: found.name_th || found.product_code,
+              conv_qty: cvt,
+              unit1: found.unit1 || "",
+              unit2: found.unit2 || "",
+              received_qty: norm.qty1,
+              received_qty2: norm.qty2,
+              unit_cost: u1,
+              unit_cost2: u2,
+              warehouse_code: (!ln.warehouse_code && found.default_warehouse) ? found.default_warehouse : ln.warehouse_code,
+            }
+          }))
         }
       }
     } catch {
@@ -2039,7 +2100,7 @@ export default function APM140Page() {
               </div>
 
               {/* Row 2: ผู้จำหน่าย/เจ้าหนี้ | ชำระ | ผู้ติดต่อ | เครดิต | ครบกำหนด | ภาษี */}
-              <div className="grid grid-cols-1 md:grid-cols-[8fr_3fr_2fr_4fr_7fr] gap-x-2.5 gap-y-1.5 items-center">
+              <div className="grid grid-cols-1 md:grid-cols-[7.8fr_2.7fr_1.9fr_3.8fr_7.8fr] gap-x-2 gap-y-1.5 items-center">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
                     ผู้จำหน่าย <span className="text-rose-500">*</span>
@@ -2169,17 +2230,22 @@ export default function APM140Page() {
                     <option value="N">ไม่คิด VAT</option>
                   </select>
                   {formVatIncluded !== "N" && (
-                    <select
-                      disabled={!canEditFields}
-                      value={formVatType}
-                      onChange={(e) => setFormVatType(e.target.value)}
-                      title="ประเภทภาษี: 1-ปกติ, 2-ไม่ถึงกำหนด, 3-ต้องห้าม"
-                      className="flex-[55_1_0%] min-w-0 h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500"
-                    >
-                      <option value="1">1-ปกติ</option>
-                      <option value="2">2-ไม่ถึงกำหนด</option>
-                      <option value="3">3-ต้องห้าม</option>
-                    </select>
+                    <>
+                      <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap ml-0.5">
+                        ประเภท
+                      </label>
+                      <select
+                        disabled={!canEditFields}
+                        value={formVatType}
+                        onChange={(e) => setFormVatType(e.target.value)}
+                        title="ประเภทภาษี: 1-ปกติ, 2-ไม่ถึงกำหนด, 3-ต้องห้าม"
+                        className="flex-[55_1_0%] min-w-0 h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500"
+                      >
+                        <option value="1">1-ปกติ</option>
+                        <option value="2">2-ไม่ถึงกำหนด</option>
+                        <option value="3">3-ต้องห้าม</option>
+                      </select>
+                    </>
                   )}
                 </div>
               </div>
@@ -2568,13 +2634,11 @@ export default function APM140Page() {
 
                               {/* 7. จำนวน (#1) */}
                               <TableCell className="text-right px-1 py-1">
-                                <Input
-                                  type="number"
+                                <AS400AmountInput
+                                  decimals={0}
                                   disabled={isRowLocked}
-                                  min={1}
                                   value={line.received_qty}
-                                  onChange={(e) => handleLineChange(originalIndex, "received_qty", Number(e.target.value) || 0)}
-                                  onFocus={(e) => e.target.select()}
+                                  onChange={(val) => handleLineChange(originalIndex, "received_qty", Math.max(0, Math.round(val)))}
                                   className={cn(
                                     "h-7 text-xs font-mono text-right px-1 w-full bg-white dark:bg-slate-800",
                                     isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
@@ -2584,30 +2648,25 @@ export default function APM140Page() {
 
                               {/* 8. จำนวน (#2) */}
                               <TableCell className="text-right px-1 py-1">
-                                <Input
-                                  type="number"
-                                  disabled={isRowLocked}
-                                  min={0}
+                                <AS400AmountInput
+                                  decimals={0}
+                                  disabled={isRowLocked || effectiveCvt(line.conv_qty) <= 1}
                                   value={line.received_qty2 || 0}
-                                  onChange={(e) => handleLineChange(originalIndex, "received_qty2", Number(e.target.value) || 0)}
-                                  onFocus={(e) => e.target.select()}
+                                  onChange={(val) => handleLineChange(originalIndex, "received_qty2", Math.max(0, Math.round(val)))}
                                   className={cn(
                                     "h-7 text-xs font-mono text-right px-1 w-full bg-white dark:bg-slate-800",
-                                    isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                    (isRowLocked || effectiveCvt(line.conv_qty) <= 1) && "bg-slate-100 dark:bg-slate-800 cursor-not-allowed text-slate-400"
                                   )}
                                 />
                               </TableCell>
 
                               {/* 9. ราคา/หน่วย (#1) */}
                               <TableCell className="text-right px-1 py-1">
-                                <Input
-                                  type="number"
+                                <AS400AmountInput
+                                  decimals={2}
                                   disabled={isRowLocked}
-                                  step="0.01"
-                                  min={0}
                                   value={line.unit_cost}
-                                  onChange={(e) => handleLineChange(originalIndex, "unit_cost", Number(e.target.value) || 0)}
-                                  onFocus={(e) => e.target.select()}
+                                  onChange={(val) => handleLineChange(originalIndex, "unit_cost", Math.max(0, val))}
                                   className={cn(
                                     "h-7 text-xs font-mono text-right px-1 w-full bg-white dark:bg-slate-800",
                                     isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
@@ -2615,19 +2674,16 @@ export default function APM140Page() {
                                 />
                               </TableCell>
 
-                              {/* 10. ราคา (#2) */}
+                              {/* 10. ราคา (#2) - 3 ตำแหน่งตาม AS/400 */}
                               <TableCell className="text-right px-1 py-1">
-                                <Input
-                                  type="number"
-                                  disabled={isRowLocked}
-                                  step="0.01"
-                                  min={0}
+                                <AS400AmountInput
+                                  decimals={3}
+                                  disabled={isRowLocked || effectiveCvt(line.conv_qty) <= 1}
                                   value={line.unit_cost2 || 0}
-                                  onChange={(e) => handleLineChange(originalIndex, "unit_cost2", Number(e.target.value) || 0)}
-                                  onFocus={(e) => e.target.select()}
+                                  onChange={(val) => handleLineChange(originalIndex, "unit_cost2", Math.max(0, val))}
                                   className={cn(
                                     "h-7 text-xs font-mono text-right px-1 w-full bg-white dark:bg-slate-800",
-                                    isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                    (isRowLocked || effectiveCvt(line.conv_qty) <= 1) && "bg-slate-100 dark:bg-slate-800 cursor-not-allowed text-slate-400"
                                   )}
                                 />
                               </TableCell>
@@ -2933,104 +2989,104 @@ export default function APM140Page() {
               lines={glLines}
             />
           ) : (
-          <div
-            id="printable-area"
-            className="p-6 bg-white text-slate-900 border rounded-lg shadow-sm text-xs font-sans space-y-4"
-          >
-            <div className="border-b pb-3 flex justify-between items-start">
-              <div>
-                <h2 className="text-base font-bold text-slate-900">บริษัท ระยองอีซูซุเซลส์ จำกัด</h2>
-                <p className="text-slate-600 text-[11px]">
-                  สำนักงานใหญ่ (00) · ระบบรับสินค้าทั่วไปไม่อ้างอิงใบสั่งซื้อ (APM140)
-                </p>
-              </div>
-              <div className="text-right">
-                <div className="inline-block bg-slate-900 text-white font-mono text-sm font-bold px-3 py-1 rounded">
-                  ใบรับสินค้า (RECEIPT VOUCHER)
-                </div>
-                <div className="mt-1 font-mono text-xs text-slate-700">
-                  ประเภท: <strong>{formDocCode || selectedReceiptItem?.doc_code}</strong> (Non-PO)
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4 bg-slate-50 p-3 rounded border text-xs">
-              <div className="space-y-1">
+            <div
+              id="printable-area"
+              className="p-6 bg-white text-slate-900 border rounded-lg shadow-sm text-xs font-sans space-y-4"
+            >
+              <div className="border-b pb-3 flex justify-between items-start">
                 <div>
-                  <span className="text-slate-500">เลขที่ใบรับของ:</span>{" "}
-                  <strong className="font-mono text-blue-700 text-sm">
-                    {formatDocNo(formReceiptNo || selectedReceiptItem?.receipt_no)}
-                  </strong>
+                  <h2 className="text-base font-bold text-slate-900">บริษัท ระยองอีซูซุเซลส์ จำกัด</h2>
+                  <p className="text-slate-600 text-[11px]">
+                    สำนักงานใหญ่ (00) · ระบบรับสินค้าทั่วไปไม่อ้างอิงใบสั่งซื้อ (APM140)
+                  </p>
                 </div>
-                <div>
-                  <span className="text-slate-500">วันที่รับของ:</span>{" "}
-                  <strong className="font-mono">{formReceiptDate || selectedReceiptItem?.receipt_date_formatted}</strong>
-                </div>
-                <div>
-                  <span className="text-slate-500">ผู้จำหน่าย:</span>{" "}
-                  <strong>{formVendorCode || selectedReceiptItem?.vendor_code}</strong> —{" "}
-                  {formVendorName || selectedReceiptItem?.vendor_name}
+                <div className="text-right">
+                  <div className="inline-block bg-slate-900 text-white font-mono text-sm font-bold px-3 py-1 rounded">
+                    ใบรับสินค้า (RECEIPT VOUCHER)
+                  </div>
+                  <div className="mt-1 font-mono text-xs text-slate-700">
+                    ประเภท: <strong>{formDocCode || selectedReceiptItem?.doc_code}</strong> (Non-PO)
+                  </div>
                 </div>
               </div>
 
-              <div className="space-y-1">
-                <div>
-                  <span className="text-slate-500">เลขที่ใบกำกับภาษี:</span>{" "}
-                  <strong className="font-mono">{formTaxInvoiceNo || selectedReceiptItem?.tax_invoice_no || "-"}</strong>
+              <div className="grid grid-cols-2 gap-4 bg-slate-50 p-3 rounded border text-xs">
+                <div className="space-y-1">
+                  <div>
+                    <span className="text-slate-500">เลขที่ใบรับของ:</span>{" "}
+                    <strong className="font-mono text-blue-700 text-sm">
+                      {formatDocNo(formReceiptNo || selectedReceiptItem?.receipt_no)}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">วันที่รับของ:</span>{" "}
+                    <strong className="font-mono">{formReceiptDate || selectedReceiptItem?.receipt_date_formatted}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">ผู้จำหน่าย:</span>{" "}
+                    <strong>{formVendorCode || selectedReceiptItem?.vendor_code}</strong> —{" "}
+                    {formVendorName || selectedReceiptItem?.vendor_name}
+                  </div>
                 </div>
-                <div>
-                  <span className="text-slate-500">วันที่ใบกำกับภาษี:</span>{" "}
-                  <strong className="font-mono">
-                    {formTaxInvoiceDate || selectedReceiptItem?.tax_invoice_date_formatted || "-"}
-                  </strong>
-                </div>
-                <div>
-                  <span className="text-slate-500">คลังรับสินค้า:</span>{" "}
-                  <strong className="font-mono">{formWarehouse || selectedReceiptItem?.warehouse_code}</strong>
+
+                <div className="space-y-1">
+                  <div>
+                    <span className="text-slate-500">เลขที่ใบกำกับภาษี:</span>{" "}
+                    <strong className="font-mono">{formTaxInvoiceNo || selectedReceiptItem?.tax_invoice_no || "-"}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">วันที่ใบกำกับภาษี:</span>{" "}
+                    <strong className="font-mono">
+                      {formTaxInvoiceDate || selectedReceiptItem?.tax_invoice_date_formatted || "-"}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">คลังรับสินค้า:</span>{" "}
+                    <strong className="font-mono">{formWarehouse || selectedReceiptItem?.warehouse_code}</strong>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <Table className="text-xs border">
-              <TableHeader className="bg-slate-100">
-                <TableRow>
-                  <TableHead className="w-10 text-center">ลำดับ</TableHead>
-                  <TableHead className="w-32">รหัสสินค้า</TableHead>
-                  <TableHead>รายละเอียดสินค้า</TableHead>
-                  <TableHead className="w-32">เลขตัวถัง / แชสซี</TableHead>
-                  <TableHead className="w-16 text-right">จำนวน</TableHead>
-                  <TableHead className="w-24 text-right">ราคา/หน่วย</TableHead>
-                  <TableHead className="w-28 text-right">จำนวนเงิน (บาท)</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {formLines.map((line, idx) => (
-                  <TableRow key={`prn-${idx}`}>
-                    <TableCell className="text-center font-mono py-1.5">{idx + 1}</TableCell>
-                    <TableCell className="font-mono font-bold py-1.5">{line.item_code}</TableCell>
-                    <TableCell className="py-1.5">{line.item_name || line.item_code}</TableCell>
-                    <TableCell className="font-mono text-[11px] py-1.5">{line.chassis_no || "-"}</TableCell>
-                    <TableCell className="text-right font-mono py-1.5">{line.received_qty}</TableCell>
-                    <TableCell className="text-right font-mono py-1.5">{formatCurrency(line.unit_cost)}</TableCell>
-                    <TableCell className="text-right font-mono font-bold py-1.5">
-                      {formatCurrency(line.received_qty * line.unit_cost)}
-                    </TableCell>
+              <Table className="text-xs border">
+                <TableHeader className="bg-slate-100">
+                  <TableRow>
+                    <TableHead className="w-10 text-center">ลำดับ</TableHead>
+                    <TableHead className="w-32">รหัสสินค้า</TableHead>
+                    <TableHead>รายละเอียดสินค้า</TableHead>
+                    <TableHead className="w-32">เลขตัวถัง / แชสซี</TableHead>
+                    <TableHead className="w-16 text-right">จำนวน</TableHead>
+                    <TableHead className="w-24 text-right">ราคา/หน่วย</TableHead>
+                    <TableHead className="w-28 text-right">จำนวนเงิน (บาท)</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {formLines.map((line, idx) => (
+                    <TableRow key={`prn-${idx}`}>
+                      <TableCell className="text-center font-mono py-1.5">{idx + 1}</TableCell>
+                      <TableCell className="font-mono font-bold py-1.5">{line.item_code}</TableCell>
+                      <TableCell className="py-1.5">{line.item_name || line.item_code}</TableCell>
+                      <TableCell className="font-mono text-[11px] py-1.5">{line.chassis_no || "-"}</TableCell>
+                      <TableCell className="text-right font-mono py-1.5">{line.received_qty}</TableCell>
+                      <TableCell className="text-right font-mono py-1.5">{formatCurrency(line.unit_cost)}</TableCell>
+                      <TableCell className="text-right font-mono font-bold py-1.5">
+                        {formatCurrency(line.received_qty * line.unit_cost)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
 
-            <div className="flex justify-between items-start pt-2">
-              <div className="text-xs text-slate-600">
-                จำนวนเงินตัวอักษร: <strong>( {thaiBahtText(calculatedNetAmount)} )</strong>
-              </div>
-              <div className="text-right space-y-1 font-mono text-xs">
-                <div>มูลค่าก่อนภาษี: {formatCurrency(calculatedBeforeVat)} บาท</div>
-                <div>ภาษีมูลค่าเพิ่ม (7%): {formatCurrency(calculatedVatAmount)} บาท</div>
-                <div className="text-sm font-bold">ยอดรวมสุทธิ: {formatCurrency(calculatedNetAmount)} บาท</div>
+              <div className="flex justify-between items-start pt-2">
+                <div className="text-xs text-slate-600">
+                  จำนวนเงินตัวอักษร: <strong>( {thaiBahtText(calculatedNetAmount)} )</strong>
+                </div>
+                <div className="text-right space-y-1 font-mono text-xs">
+                  <div>มูลค่าก่อนภาษี: {formatCurrency(calculatedBeforeVat)} บาท</div>
+                  <div>ภาษีมูลค่าเพิ่ม (7%): {formatCurrency(calculatedVatAmount)} บาท</div>
+                  <div className="text-sm font-bold">ยอดรวมสุทธิ: {formatCurrency(calculatedNetAmount)} บาท</div>
+                </div>
               </div>
             </div>
-          </div>
           )}
 
           <DialogFooter className="p-3 border-t bg-slate-50 flex justify-between items-center">
@@ -3044,13 +3100,13 @@ export default function APM140Page() {
                 onClick={() =>
                   printTab === "gl"
                     ? printElement(
-                        "apm140-print-gl",
-                        `รายการลงบัญชี #${formatDocNo(formReceiptNo || selectedReceiptItem?.receipt_no)}`
-                      )
+                      "apm140-print-gl",
+                      `รายการลงบัญชี #${formatDocNo(formReceiptNo || selectedReceiptItem?.receipt_no)}`
+                    )
                     : printElement(
-                        "printable-area",
-                        `ใบรับสินค้าทั่วไป #${formatDocNo(formReceiptNo || selectedReceiptItem?.receipt_no)}`
-                      )
+                      "printable-area",
+                      `ใบรับสินค้าทั่วไป #${formatDocNo(formReceiptNo || selectedReceiptItem?.receipt_no)}`
+                    )
                 }
                 className="bg-blue-600 hover:bg-blue-700 text-white gap-1.5 text-xs"
               >

@@ -22,6 +22,8 @@ import { cn, formatCurrency, thaiBahtText } from "@/lib/utils"
 import { printElement } from "@/lib/print-utils"
 import { StandardGlPrintView } from "@/components/StandardGlPrintView"
 import { ChassisLookupModal, ChassisLookupItem, lookupExactChassis } from "@/components/lookups/ChassisLookupModal"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
+import { calcLevel2FromLevel1, effectiveCvt, formatDecimal, normalizeDualQty } from "@/lib/unit-conversion"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://opensoft.aimar.cloud"
 
@@ -106,6 +108,9 @@ interface PendingPOItem {
   order_qty: number
   order_qty1?: number
   order_qty2?: number
+  conv_qty?: number
+  unit1?: string
+  unit2?: string
   received_qty: number
   received_qty1?: number
   received_qty2?: number
@@ -134,6 +139,9 @@ interface ReceiveLineInput {
   already_received_qty: number
   already_received_qty1?: number
   already_received_qty2?: number
+  conv_qty?: number
+  unit1?: string
+  unit2?: string
   balance_qty: number
   balance_qty1?: number
   balance_qty2?: number
@@ -716,8 +724,10 @@ export default function APM130Page() {
         setFormVatType(data.vat_type || data.items?.[0]?.vat_type || target.vat_type || "1")
 
         const lines: ReceiveLineInput[] = (data.items || []).map((it: any) => {
+          const cvt = effectiveCvt(it.conv_qty)
           const u1 = Number(it.unit_cost1 ?? it.unit_cost ?? 0)
-          const u2 = Number(it.unit_cost2 ?? 0)
+          const rawU2 = Number(it.unit_cost2 ?? 0)
+          const u2 = cvt > 1 ? (rawU2 > 0 ? rawU2 : calcLevel2FromLevel1(u1, cvt)) : 0
           return {
             po_no: it.po_no,
             po_seq_no: it.po_seq_no || it.seq_no || 1,
@@ -726,6 +736,9 @@ export default function APM130Page() {
             chassis_no: it.chassis_no || "",
             engine_no: it.engine_no || "",
             color_code: it.color_code || "",
+            conv_qty: cvt,
+            unit1: (it.unit1 || "").trim(),
+            unit2: (it.unit2 || "").trim(),
             order_qty: Number(it.order_qty || 1),
             order_qty1: Number(it.order_qty1 ?? it.order_qty ?? 1),
             order_qty2: Number(it.order_qty2 ?? 0),
@@ -742,7 +755,7 @@ export default function APM130Page() {
             unit_cost1: u1,
             unit_cost1_str: formatCost(u1),
             unit_cost2: u2,
-            unit_cost2_str: formatCost(u2),
+            unit_cost2_str: formatDecimal(u2, 3),
             discount_pct: 0,
             adjusted_amount: Number(it.received_amount || 0),
             warehouse_code: it.warehouse_code || "GD1",
@@ -812,12 +825,14 @@ export default function APM130Page() {
       }
     }
 
+    const cvt = effectiveCvt(po.conv_qty)
     const q1 = po.balance_qty1 !== undefined ? po.balance_qty1 : po.balance_qty
-    const q2 = po.balance_qty2 !== undefined ? po.balance_qty2 : 0
-    const rec1 = q1 > 0 ? q1 : 1
+    const q2 = cvt > 1 && po.balance_qty2 !== undefined ? po.balance_qty2 : 0
+    const rec1 = q1 > 0 ? q1 : (q2 > 0 ? 0 : 1)
     const rec2 = q2 > 0 ? q2 : 0
     const u1 = po.unit_cost1 !== undefined ? po.unit_cost1 : po.unit_cost
-    const u2 = po.unit_cost2 !== undefined ? po.unit_cost2 : 0
+    const rawU2 = po.unit_cost2 !== undefined ? po.unit_cost2 : 0
+    const u2 = cvt > 1 ? (rawU2 > 0 ? rawU2 : calcLevel2FromLevel1(u1, cvt)) : 0
 
     const newLine: ReceiveLineInput = {
       po_no: po.po_no,
@@ -827,6 +842,9 @@ export default function APM130Page() {
       chassis_no: po.chassis_no || "",
       engine_no: po.engine_no || "",
       color_code: po.color_code || "",
+      conv_qty: cvt,
+      unit1: po.unit1 || "",
+      unit2: po.unit2 || "",
       order_qty: po.order_qty,
       order_qty1: po.order_qty1 !== undefined ? po.order_qty1 : po.order_qty,
       order_qty2: po.order_qty2 !== undefined ? po.order_qty2 : 0,
@@ -843,7 +861,7 @@ export default function APM130Page() {
       unit_cost1: u1,
       unit_cost1_str: formatCost(u1),
       unit_cost2: u2,
-      unit_cost2_str: formatCost(u2),
+      unit_cost2_str: formatDecimal(u2, 3),
       discount_pct: 0,
       adjusted_amount: Math.round((rec1 * u1 + rec2 * u2) * 100) / 100,
       warehouse_code: po.warehouse_code || formWarehouse,
@@ -2535,31 +2553,33 @@ export default function APM130Page() {
 
                                 {/* 9. จำนวนรับ (#1) */}
                                 <TableCell className="text-right px-0.5 py-1">
-                                  <Input
-                                    type="number"
-                                    min={1}
-                                    max={line.balance_qty1 ?? line.balance_qty}
+                                  <AS400AmountInput
+                                    decimals={0}
                                     value={line.received_qty1 ?? line.received_qty}
                                     disabled={isRowLocked}
-                                    onFocus={(e) => e.target.select()}
-                                    onChange={(e) => {
-                                      const maxBal = line.balance_qty1 ?? line.balance_qty ?? 1
-                                      const val = Math.min(maxBal, Math.max(1, parseInt(e.target.value, 10) || 0))
+                                    onChange={(rawVal) => {
                                       setReceiveLines(prev => prev.map((l, i) => {
                                         if (i !== targetIdx) return l
+                                        const cvt = effectiveCvt(l.conv_qty)
+                                        const maxMinor = (l.balance_qty1 ?? l.balance_qty ?? 0) * cvt + (l.balance_qty2 ?? 0)
                                         const r2 = l.received_qty2 ?? 0
+                                        let r1 = Math.max(0, Math.round(rawVal))
+                                        if (maxMinor > 0 && r1 * cvt + r2 > maxMinor) {
+                                          r1 = Math.max(0, Math.floor((maxMinor - r2) / cvt))
+                                        }
                                         const u1 = l.unit_cost1 ?? l.unit_cost
-                                        const u2 = l.unit_cost2 ?? 0
+                                        const u2 = cvt > 1 ? ((l.unit_cost2 ?? 0) > 0 ? (l.unit_cost2 ?? 0) : calcLevel2FromLevel1(u1, cvt)) : 0
                                         return {
                                           ...l,
-                                          received_qty: val,
-                                          received_qty1: val,
-                                          adjusted_amount: Math.round((val * u1 + r2 * u2) * 100) / 100,
+                                          received_qty: r1,
+                                          received_qty1: r1,
+                                          unit_cost2: u2,
+                                          adjusted_amount: Math.round((r1 * u1 + r2 * u2) * 100) / 100,
                                         }
                                       }))
                                     }}
                                     className={cn(
-                                      "h-7 text-xs text-right font-mono font-bold px-1 w-full bg-white dark:bg-slate-800 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none",
+                                      "h-7 text-xs text-right font-mono font-bold px-1 w-full bg-white dark:bg-slate-800",
                                       isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                                     )}
                                   />
@@ -2567,62 +2587,64 @@ export default function APM130Page() {
 
                                 {/* 10. จำนวนรับ (#2) */}
                                 <TableCell className="text-right px-0.5 py-1">
-                                  <Input
-                                    type="number"
-                                    min={0}
+                                  <AS400AmountInput
+                                    decimals={0}
                                     value={line.received_qty2 ?? 0}
-                                    disabled={isRowLocked}
-                                    onFocus={(e) => e.target.select()}
-                                    onChange={(e) => {
-                                      const val = Math.max(0, parseInt(e.target.value, 10) || 0)
+                                    disabled={isRowLocked || effectiveCvt(line.conv_qty) <= 1}
+                                    onChange={(rawVal) => {
                                       setReceiveLines(prev => prev.map((l, i) => {
                                         if (i !== targetIdx) return l
-                                        const r1 = l.received_qty1 ?? l.received_qty
+                                        const cvt = effectiveCvt(l.conv_qty)
+                                        const maxMinor = (l.balance_qty1 ?? l.balance_qty ?? 0) * cvt + (l.balance_qty2 ?? 0)
+                                        const norm = normalizeDualQty(l.received_qty1 ?? l.received_qty, rawVal, cvt)
+                                        let r1 = norm.qty1
+                                        let r2 = norm.qty2
+                                        if (maxMinor > 0 && r1 * cvt + r2 > maxMinor) {
+                                          r1 = Math.floor(maxMinor / cvt)
+                                          r2 = maxMinor % cvt
+                                        }
                                         const u1 = l.unit_cost1 ?? l.unit_cost
-                                        const u2 = l.unit_cost2 ?? 0
+                                        const u2 = cvt > 1 ? ((l.unit_cost2 ?? 0) > 0 ? (l.unit_cost2 ?? 0) : calcLevel2FromLevel1(u1, cvt)) : 0
                                         return {
                                           ...l,
-                                          received_qty2: val,
-                                          adjusted_amount: Math.round((r1 * u1 + val * u2) * 100) / 100,
+                                          received_qty: r1,
+                                          received_qty1: r1,
+                                          received_qty2: r2,
+                                          unit_cost2: u2,
+                                          adjusted_amount: Math.round((r1 * u1 + r2 * u2) * 100) / 100,
                                         }
                                       }))
                                     }}
                                     className={cn(
-                                      "h-7 text-xs text-right font-mono px-1 w-full bg-white dark:bg-slate-800 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none",
-                                      isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                      "h-7 text-xs text-right font-mono px-1 w-full bg-white dark:bg-slate-800",
+                                      (isRowLocked || effectiveCvt(line.conv_qty) <= 1) && "bg-slate-100 dark:bg-slate-800 cursor-not-allowed text-slate-400"
                                     )}
                                   />
                                 </TableCell>
 
                                 {/* 11. ราคาต่อหน่วย (#1) */}
                                 <TableCell className="text-right px-1 py-1">
-                                  <Input
-                                    type="text"
-                                    value={line.unit_cost1_str ?? formatCost(line.unit_cost1 ?? line.unit_cost)}
+                                  <AS400AmountInput
+                                    decimals={2}
+                                    value={line.unit_cost1 ?? line.unit_cost}
                                     disabled={isRowLocked}
-                                    onFocus={(e) => e.target.select()}
-                                    onChange={(e) => {
-                                      const raw = e.target.value
-                                      const num = parseFloat(raw.replace(/,/g, "")) || 0
+                                    onChange={(rawNum) => {
                                       setReceiveLines(prev => prev.map((l, i) => {
                                         if (i !== targetIdx) return l
+                                        const cvt = effectiveCvt(l.conv_qty)
+                                        const u1 = Math.max(0, Math.round(rawNum * 100) / 100)
+                                        const u2 = calcLevel2FromLevel1(u1, cvt)
                                         const r1 = l.received_qty1 ?? l.received_qty
                                         const r2 = l.received_qty2 ?? 0
-                                        const u2 = l.unit_cost2 ?? 0
                                         return {
                                           ...l,
-                                          unit_cost: num,
-                                          unit_cost1: num,
-                                          unit_cost1_str: raw,
-                                          adjusted_amount: Math.round((r1 * num + r2 * u2) * 100) / 100,
+                                          unit_cost: u1,
+                                          unit_cost1: u1,
+                                          unit_cost1_str: formatCost(u1),
+                                          unit_cost2: u2,
+                                          unit_cost2_str: formatDecimal(u2, 3),
+                                          adjusted_amount: Math.round((r1 * u1 + r2 * u2) * 100) / 100,
                                         }
-                                      }))
-                                    }}
-                                    onBlur={() => {
-                                      setReceiveLines(prev => prev.map((l, i) => {
-                                        if (i !== targetIdx) return l
-                                        const num = Number(l.unit_cost1 ?? l.unit_cost ?? 0)
-                                        return { ...l, unit_cost1_str: formatCost(num) }
                                       }))
                                     }}
                                     className={cn(
@@ -2994,10 +3016,10 @@ export default function APM130Page() {
                         )}
                       </TableCell>
                       <TableCell className="font-mono font-medium py-2">{po.item_code}</TableCell>
-                      <TableCell className="text-right font-mono py-2">{po.order_qty1 !== undefined ? po.order_qty1 : po.order_qty}</TableCell>
-                      <TableCell className="text-right font-mono text-slate-500 py-2">{po.order_qty2 ?? 0}</TableCell>
-                      <TableCell className="text-right font-mono font-bold text-amber-600 py-2">{po.balance_qty1 !== undefined ? po.balance_qty1 : po.balance_qty}</TableCell>
-                      <TableCell className="text-right font-mono font-bold text-amber-600 py-2">{po.balance_qty2 ?? 0}</TableCell>
+                      <TableCell className="text-right font-mono py-2">{formatDecimal(po.order_qty1 !== undefined ? po.order_qty1 : po.order_qty, 0)}</TableCell>
+                      <TableCell className="text-right font-mono text-slate-500 py-2">{formatDecimal(po.order_qty2 ?? 0, 0)}</TableCell>
+                      <TableCell className="text-right font-mono font-bold text-amber-600 py-2">{formatDecimal(po.balance_qty1 !== undefined ? po.balance_qty1 : po.balance_qty, 0)}</TableCell>
+                      <TableCell className="text-right font-mono font-bold text-amber-600 py-2">{formatDecimal(po.balance_qty2 ?? 0, 0)}</TableCell>
                       <TableCell className="text-right font-mono py-2">{formatCurrency(po.unit_cost1 !== undefined ? po.unit_cost1 : po.unit_cost)}</TableCell>
                       <TableCell className="text-center py-2">
                         <Button

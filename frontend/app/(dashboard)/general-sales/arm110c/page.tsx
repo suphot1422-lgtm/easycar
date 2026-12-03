@@ -434,7 +434,7 @@ export default function Arm110CustomerSalesOrderPage() {
             unit_price: Number(it.unit_price || 0),
             unit_price_str: formatPriceInput(Number(it.unit_price || 0)),
             price2: Number(it.price2 || 0),
-            price2_str: formatPriceInput(Number(it.price2 || 0)),
+            price2_str: Number(it.price2 || 0).toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 }),
             discount_pct: Number(it.discount_pct || 0),
             note: (it.ref_note1 || "").trim(),
             status: (it.status || "A").trim(),
@@ -576,11 +576,35 @@ export default function Arm110CustomerSalesOrderPage() {
         prev.map((it) => {
           if (it.id !== id || it.is_locked) return it
           const merged: OrderLineItem = { ...it, ...patch }
-          if (patch.order_qty !== undefined && patch.balance_qty === undefined) {
-            merged.balance_qty = Number(patch.order_qty) || 0
+          const cvt = Math.max(1, Math.round(Number(merged.cvt_qty) || 1))
+          if (patch.order_qty !== undefined || patch.qty2 !== undefined) {
+            let q1 = Math.max(0, Math.round(Number(merged.order_qty) || 0))
+            let q2 = cvt > 1 ? Math.max(0, Math.round(Number(merged.qty2) || 0)) : 0
+            if (cvt > 1 && q2 >= cvt) {
+              q1 += Math.floor(q2 / cvt)
+              q2 = q2 % cvt
+            }
+            merged.order_qty = q1
+            merged.qty2 = q2
+            merged.balance_qty = q1
+            merged.balance_qty2 = q2
           }
-          if (patch.qty2 !== undefined && patch.balance_qty2 === undefined) {
-            merged.balance_qty2 = Number(patch.qty2) || 0
+          if (patch.unit_price !== undefined && patch.price2 === undefined) {
+            const p1 = Math.max(0, Math.round((Number(patch.unit_price) || 0) * 100) / 100)
+            merged.unit_price = p1
+            merged.unit_price_str = formatPriceInput(p1)
+            const p2 = cvt > 1 ? Math.round((p1 / cvt) * 1000) / 1000 : 0
+            merged.price2 = p2
+            merged.price2_str = p2.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 })
+          } else if (patch.price2 !== undefined && patch.unit_price === undefined) {
+            const p2 = cvt > 1 ? Math.max(0, Math.round((Number(patch.price2) || 0) * 1000) / 1000) : 0
+            merged.price2 = p2
+            merged.price2_str = p2.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 })
+            if (cvt > 1) {
+              const p1 = Math.round(p2 * cvt * 100) / 100
+              merged.unit_price = p1
+              merged.unit_price_str = formatPriceInput(p1)
+            }
           }
           return shouldNormalize ? normalizeLineUnitsAndPrices(merged, formProductLostPct) : merged
         })
@@ -731,8 +755,10 @@ export default function Arm110CustomerSalesOrderPage() {
               "MKS",
             unit_price: Number(p.unit_price || 0),
             unit_price_str: formatPriceInput(Number(p.unit_price || 0)),
-            price2: Number(p.price2 || 0),
-            price2_str: formatPriceInput(Number(p.price2 || 0)),
+            price2: (Number(p.cvt_qty || 0) > 1 && Number(p.price2 || 0) === 0 && Number(p.unit_price || 0) > 0)
+              ? Math.round((Number(p.unit_price || 0) / Number(p.cvt_qty || 1)) * 1000) / 1000
+              : Number(p.price2 || 0),
+            price2_str: Number(p.price2 || 0).toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 }),
             discount_pct: Number(p.discount_pct || 0),
           }
           return normalizeLineUnitsAndPrices(next, formProductLostPct)

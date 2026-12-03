@@ -302,33 +302,30 @@ export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
 
                     {/* 7. จำนวน (#1) */}
                     <TableCell className="text-right px-0.5 py-1">
-                      <Input
-                        type="number"
-                        step="1"
+                      <AS400AmountInput
+                        decimals={0}
                         value={ln.qty_major}
                         disabled={isReadOnly}
-                        onFocus={(e) => e.target.select()}
-                        onChange={(e) => onUpdateLine(idx, { qty_major: parseFloat(e.target.value) || 0 })}
+                        onChange={(val) => onUpdateLine(idx, { qty_major: Math.max(0, Math.round(val)) })}
                         className={cn("h-7 text-xs text-right font-mono px-1 w-full bg-white dark:bg-slate-800", isReadOnly && LOCKED_INPUT_CLS)}
                       />
                     </TableCell>
 
                     {/* 8. จำนวน (#2) */}
                     <TableCell className="text-right px-0.5 py-1">
-                      <Input
-                        type="number"
-                        step="1"
+                      <AS400AmountInput
+                        decimals={0}
                         value={ln.qty_minor}
-                        disabled={isReadOnly}
-                        onFocus={(e) => e.target.select()}
-                        onChange={(e) => onUpdateLine(idx, { qty_minor: parseFloat(e.target.value) || 0 })}
-                        className={cn("h-7 text-xs text-right font-mono px-1 w-full bg-white dark:bg-slate-800", isReadOnly && LOCKED_INPUT_CLS)}
+                        disabled={isReadOnly || (ln.pack_size || 1) <= 1}
+                        onChange={(val) => onUpdateLine(idx, { qty_minor: Math.max(0, Math.round(val)) })}
+                        className={cn("h-7 text-xs text-right font-mono px-1 w-full bg-white dark:bg-slate-800", (isReadOnly || (ln.pack_size || 1) <= 1) && LOCKED_INPUT_CLS)}
                       />
                     </TableCell>
 
                     {/* 9. ราคา/หน่วย (#1) */}
                     <TableCell className="text-right px-1 py-1">
                       <AS400AmountInput
+                        decimals={2}
                         value={ln.unit_price_major}
                         disabled={isReadOnly}
                         onChange={(val) => onUpdateLine(idx, { unit_price_major: val })}
@@ -336,13 +333,14 @@ export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
                       />
                     </TableCell>
 
-                    {/* 10. ราคา (#2) */}
+                    {/* 10. ราคา (#2) - 3 ตำแหน่งตาม AS/400 */}
                     <TableCell className="text-right px-0.5 py-1">
                       <AS400AmountInput
+                        decimals={3}
                         value={ln.unit_price_minor}
-                        disabled={isReadOnly}
+                        disabled={isReadOnly || (ln.pack_size || 1) <= 1}
                         onChange={(val) => onUpdateLine(idx, { unit_price_minor: val })}
-                        className={cn("h-7 text-xs px-1 w-full", isReadOnly && LOCKED_INPUT_CLS)}
+                        className={cn("h-7 text-xs px-1 w-full", (isReadOnly || (ln.pack_size || 1) <= 1) && LOCKED_INPUT_CLS)}
                       />
                     </TableCell>
 

@@ -19,6 +19,8 @@ import {
   TableHeader, TableRow,
 } from "@/components/ui/table"
 import { cn, as400SortCompare } from "@/lib/utils"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
+import { calcLevel1FromLevel2, calcLevel2FromLevel1, effectiveCvt, formatDecimal } from "@/lib/unit-conversion"
 
 // ─────────────────────────────────────────────────
 // Types (ตรงตาม AS/400 SCRN03 / BIKPM1 100%)
@@ -666,23 +668,20 @@ function SSM130Dialog({
                           </span>
                         )}
                       </div>
-                      <Input
-                        type="number"
-                        min={1}
-                        step={1}
+                      <AS400AmountInput
+                        decimals={0}
                         disabled={Boolean(isEdit && form.has_transactions)}
                         value={form.conv_qty1}
-                        onChange={(e) => {
-                          const val = parseFloat(e.target.value)
-                          setForm({ ...form, conv_qty1: isNaN(val) ? 1 : val })
+                        onChange={(val) => {
+                          const cvt = Math.max(1, Math.round(val || 1))
+                          const hasU2 = Boolean((form.unit_name_th2 || "").trim() || (form.unit_name_en2 || "").trim())
+                          setForm({
+                            ...form,
+                            conv_qty1: cvt,
+                            price2: calcLevel2FromLevel1(form.price1, cvt, hasU2),
+                            std_cost2: calcLevel2FromLevel1(form.std_cost1, cvt, hasU2),
+                          })
                         }}
-                        onBlur={(e) => {
-                          const val = parseFloat(e.target.value)
-                          if (isNaN(val) || val < 1) {
-                            setForm({ ...form, conv_qty1: 1 })
-                          }
-                        }}
-                        onFocus={(e) => e.target.select()}
                         className={cn(
                           "h-8 text-xs font-mono text-right",
                           isEdit && form.has_transactions && "text-red-700 dark:text-red-400 font-bold bg-slate-100 dark:bg-slate-800"
@@ -739,47 +738,45 @@ function SSM130Dialog({
                       <div className="grid grid-cols-2 gap-2">
                         <div>
                           <label className="text-[10px] text-slate-500 block mb-1">Level-1 (2D)</label>
-                          <Input
-                            type="number"
-                            step="0.01"
+                          <AS400AmountInput
+                            decimals={2}
                             value={form.price1}
-                            onChange={(e) => setForm({ ...form, price1: parseFloat(e.target.value) || 0 })}
-                            onFocus={(e) => e.target.select()}
+                            onChange={(val) => {
+                              const p1 = Math.max(0, Math.round(val * 100) / 100)
+                              const cvt = effectiveCvt(form.conv_qty1)
+                              const hasU2 = Boolean((form.unit_name_th2 || "").trim() || (form.unit_name_en2 || "").trim())
+                              setForm({
+                                ...form,
+                                price1: p1,
+                                price2: calcLevel2FromLevel1(p1, cvt, hasU2),
+                              })
+                            }}
                             className="h-8 text-xs font-mono text-right"
                           />
                         </div>
                         <div>
                           <label className="text-[10px] text-slate-500 block mb-1">Level-2 (3D)</label>
-                          <Input
-                            type="number"
-                            step="0.001"
+                          <AS400AmountInput
+                            decimals={3}
                             value={form.price2}
-                            onChange={(e) => setForm({ ...form, price2: parseFloat(e.target.value) || 0 })}
-                            onFocus={(e) => e.target.select()}
+                            onChange={(val) => {
+                              const p2 = Math.max(0, Math.round(val * 1000) / 1000)
+                              const cvt = effectiveCvt(form.conv_qty1)
+                              setForm({
+                                ...form,
+                                price2: p2,
+                                price1: cvt > 1 ? calcLevel1FromLevel2(p2, cvt) : p2 > 0 ? Math.round(p2 * 100) / 100 : form.price1,
+                              })
+                            }}
                             className="h-8 text-xs font-mono text-right"
                           />
                         </div>
                       </div>
-                      {form.conv_qty1 > 1 ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const p2 = Math.round((form.price1 / form.conv_qty1) * 1000) / 1000
-                            setForm({ ...form, price2: p2 })
-                          }}
-                          className="text-[10px] text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer block mt-1"
-                        >
-                          คำนวณราคา Level-2 อัตโนมัติ ({form.price1} ÷ {form.conv_qty1} = {(form.price1 / form.conv_qty1).toFixed(3)})
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setForm({ ...form, price2: form.price1 })}
-                          className="text-[10px] text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer block mt-1"
-                        >
-                          ตั้งราคา Level-2 เท่ากับ Level-1 (1:1)
-                        </button>
-                      )}
+                      <p className="text-[10px] text-indigo-600 dark:text-indigo-400 mt-1 font-mono">
+                        {effectiveCvt(form.conv_qty1) > 1
+                          ? `แปลงอัตโนมัติ: ${formatDecimal(form.price1, 2)} ÷ ${effectiveCvt(form.conv_qty1)} = ${formatDecimal(form.price2, 3)}`
+                          : "อัตราแปลง 1:1 (กรอก Level-1 จะซิงก์เมื่อมีหน่วย Level-2)"}
+                      </p>
                     </div>
 
                     {/* Cost Level 1 & 2 */}
@@ -790,47 +787,45 @@ function SSM130Dialog({
                       <div className="grid grid-cols-2 gap-2">
                         <div>
                           <label className="text-[10px] text-slate-500 block mb-1">Level-1 (2D)</label>
-                          <Input
-                            type="number"
-                            step="0.01"
+                          <AS400AmountInput
+                            decimals={2}
                             value={form.std_cost1}
-                            onChange={(e) => setForm({ ...form, std_cost1: parseFloat(e.target.value) || 0 })}
-                            onFocus={(e) => e.target.select()}
+                            onChange={(val) => {
+                              const c1 = Math.max(0, Math.round(val * 100) / 100)
+                              const cvt = effectiveCvt(form.conv_qty1)
+                              const hasU2 = Boolean((form.unit_name_th2 || "").trim() || (form.unit_name_en2 || "").trim())
+                              setForm({
+                                ...form,
+                                std_cost1: c1,
+                                std_cost2: calcLevel2FromLevel1(c1, cvt, hasU2),
+                              })
+                            }}
                             className="h-8 text-xs font-mono text-right"
                           />
                         </div>
                         <div>
                           <label className="text-[10px] text-slate-500 block mb-1">Level-2 (3D)</label>
-                          <Input
-                            type="number"
-                            step="0.001"
+                          <AS400AmountInput
+                            decimals={3}
                             value={form.std_cost2}
-                            onChange={(e) => setForm({ ...form, std_cost2: parseFloat(e.target.value) || 0 })}
-                            onFocus={(e) => e.target.select()}
+                            onChange={(val) => {
+                              const c2 = Math.max(0, Math.round(val * 1000) / 1000)
+                              const cvt = effectiveCvt(form.conv_qty1)
+                              setForm({
+                                ...form,
+                                std_cost2: c2,
+                                std_cost1: cvt > 1 ? calcLevel1FromLevel2(c2, cvt) : c2 > 0 ? Math.round(c2 * 100) / 100 : form.std_cost1,
+                              })
+                            }}
                             className="h-8 text-xs font-mono text-right"
                           />
                         </div>
                       </div>
-                      {form.conv_qty1 > 1 ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const c2 = Math.round((form.std_cost1 / form.conv_qty1) * 1000) / 1000
-                            setForm({ ...form, std_cost2: c2 })
-                          }}
-                          className="text-[10px] text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer block mt-1"
-                        >
-                          คำนวณต้นทุน Level-2 อัตโนมัติ ({form.std_cost1} ÷ {form.conv_qty1} = {(form.std_cost1 / form.conv_qty1).toFixed(3)})
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setForm({ ...form, std_cost2: form.std_cost1 })}
-                          className="text-[10px] text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer block mt-1"
-                        >
-                          ตั้งต้นทุน Level-2 เท่ากับ Level-1 (1:1)
-                        </button>
-                      )}
+                      <p className="text-[10px] text-indigo-600 dark:text-indigo-400 mt-1 font-mono">
+                        {effectiveCvt(form.conv_qty1) > 1
+                          ? `แปลงอัตโนมัติ: ${formatDecimal(form.std_cost1, 2)} ÷ ${effectiveCvt(form.conv_qty1)} = ${formatDecimal(form.std_cost2, 3)}`
+                          : "อัตราแปลง 1:1 (กรอก Level-1 จะซิงก์เมื่อมีหน่วย Level-2)"}
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -869,12 +864,10 @@ function SSM130Dialog({
                       <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
                         เบี้ยประกันภัยชั้นหนึ่ง/พรบ. Level-1 (2D)
                       </label>
-                      <Input
-                        type="number"
-                        step="0.01"
+                      <AS400AmountInput
+                        decimals={2}
                         value={form.insurance_amount1}
-                        onChange={(e) => setForm({ ...form, insurance_amount1: parseFloat(e.target.value) || 0 })}
-                        onFocus={(e) => e.target.select()}
+                        onChange={(val) => setForm({ ...form, insurance_amount1: Math.max(0, Math.round(val * 100) / 100) })}
                         className="h-8 text-xs font-mono text-right"
                       />
                     </div>
@@ -882,12 +875,10 @@ function SSM130Dialog({
                       <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
                         เบี้ยประกันภัยชั้นหนึ่ง/พรบ. Level-2 (2D)
                       </label>
-                      <Input
-                        type="number"
-                        step="0.01"
+                      <AS400AmountInput
+                        decimals={2}
                         value={form.insurance_amount2}
-                        onChange={(e) => setForm({ ...form, insurance_amount2: parseFloat(e.target.value) || 0 })}
-                        onFocus={(e) => e.target.select()}
+                        onChange={(val) => setForm({ ...form, insurance_amount2: Math.max(0, Math.round(val * 100) / 100) })}
                         className="h-8 text-xs font-mono text-right"
                       />
                     </div>
@@ -969,11 +960,10 @@ function SSM130Dialog({
                     <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
                       กระบอกสูบ (ซีซี) (Cylinder Capacity)
                     </label>
-                    <Input
-                      type="number"
+                    <AS400AmountInput
+                      decimals={0}
                       value={form.cylinder_capacity}
-                      onChange={(e) => setForm({ ...form, cylinder_capacity: parseInt(e.target.value, 10) || 0 })}
-                      onFocus={(e) => e.target.select()}
+                      onChange={(val) => setForm({ ...form, cylinder_capacity: Math.max(0, Math.round(val)) })}
                       className="h-8 text-xs font-mono text-right"
                     />
                   </div>
@@ -1447,10 +1437,10 @@ export default function SSM130Page() {
                       {r.unit_name_th1 || r.unit_name_en1 || "—"}
                     </TableCell>
                     <TableCell className={cn("font-mono text-right font-semibold py-1.5", isSelected ? "text-primary-foreground" : "text-slate-900 dark:text-slate-100")}>
-                      {r.price1.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      {formatDecimal(r.price1, 2)}
                     </TableCell>
                     <TableCell className={cn("font-mono text-right py-1.5", isSelected ? "text-primary-foreground/90" : "text-slate-600 dark:text-slate-300")}>
-                      {r.std_cost1.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      {formatDecimal(r.std_cost1, 2)}
                     </TableCell>
                   </TableRow>
                 )

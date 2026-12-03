@@ -10,8 +10,26 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.database import get_db
+from app.utils.unit_conversion import (
+    effective_cvt,
+    to_minor_qty,
+    add_dual_qty,
+    split_dual_cost,
+    calc_level2_unit,
+)
 
 router = APIRouter()
+
+
+def _get_item_cvt(db: Session, item_code: str) -> int:
+    clean = (item_code or "").strip()
+    if not clean:
+        return 1
+    val = db.execute(
+        text('SELECT GREATEST(1, COALESCE("CVTPM1", 1)) FROM iszdta."BIKPM1" WHERE UPPER(TRIM("ITNPM1")) = UPPER(:itn) LIMIT 1'),
+        {"itn": clean},
+    ).scalar()
+    return effective_cvt(val)
 
 
 def format_as400_date(num_date: Optional[int]) -> str:
@@ -756,6 +774,7 @@ def search_apm110_products(
                 COALESCE(TRIM(itc."TNMCDE"), '') AS item_type_name,
                 TRIM(p."UT1PM1") AS unit1,
                 TRIM(p."UT2PM1") AS unit2,
+                GREATEST(1, COALESCE(p."CVTPM1", 1)) AS conv_qty,
                 COALESCE(p."UC1PM1", 0) AS cost1,
                 COALESCE(
                     (SELECT ROUND(im."CT1IM1" / COALESCE(NULLIF(im."QT1IM1", 0), NULLIF(im."AQ1IM1", 0), 1), 2)
@@ -814,6 +833,7 @@ def search_apm110_products(
                 'ค่าใช้จ่าย/บัญชี' AS item_type_name,
                 'รายการ' AS unit1,
                 '' AS unit2,
+                1 AS conv_qty,
                 0 AS cost1,
                 0 AS cost1_before_vat,
                 0 AS cost2,
@@ -844,8 +864,23 @@ def search_apm110_products(
     result = []
     for r in rows:
         d = dict(r)
-        d["cost1"] = float(d["cost1_before_vat"]) if is_pre_vat else float(d["cost1"])
+        cvt = effective_cvt(d.get("conv_qty"))
+        d["conv_qty"] = cvt
+        c1 = round(float(d["cost1_before_vat"]) if is_pre_vat else float(d["cost1"]), 2)
+        c2 = round(float(d.get("cost2") or 0), 3)
+        if cvt > 1 and c1 > 0 and c2 == 0:
+            c2 = calc_level2_unit(c1, cvt)
+        elif cvt <= 1:
+            c2 = 0.0
+        p1 = round(float(d.get("price1") or 0), 2)
+        p2 = round(float(d.get("price2") or 0), 3)
+        if cvt > 1 and p1 > 0 and p2 == 0:
+            p2 = calc_level2_unit(p1, cvt)
+        d["cost1"] = c1
         d["cost1_before_vat"] = float(d["cost1_before_vat"])
+        d["cost2"] = c2
+        d["price1"] = p1
+        d["price2"] = p2
         result.append(d)
     return result
 
@@ -1248,6 +1283,9 @@ def get_apm110_order_detail(
                 TRIM(om3."PRDOM3") AS item_code,
                 COALESCE(NULLIF(TRIM(om3."NTEOM3"), ''), '') AS note,
                 COALESCE(TRIM(p."TN1PM1"), TRIM(p."EN1PM1"), '') AS item_name,
+                GREATEST(1, COALESCE(p."CVTPM1", 1)) AS conv_qty,
+                TRIM(COALESCE(p."UT1PM1", '')) AS unit1,
+                TRIM(COALESCE(p."UT2PM1", '')) AS unit2,
                 COALESCE(om3."QO1OM3", 1) AS qty1,
                 COALESCE(om3."QO2OM3", 0) AS qty2,
                 COALESCE(om3."QR1OM3", 0) AS qr1,
@@ -1273,6 +1311,9 @@ def get_apm110_order_detail(
                 TRIM(ot3."PRDOT3") AS item_code,
                 COALESCE(NULLIF(TRIM(ot3."NTEOT3"), ''), '') AS note,
                 COALESCE(TRIM(p."TN1PM1"), TRIM(p."EN1PM1"), '') AS item_name,
+                GREATEST(1, COALESCE(p."CVTPM1", 1)) AS conv_qty,
+                TRIM(COALESCE(p."UT1PM1", '')) AS unit1,
+                TRIM(COALESCE(p."UT2PM1", '')) AS unit2,
                 COALESCE(ot3."QO1OT3", 1) AS qty1,
                 COALESCE(ot3."QO2OT3", 0) AS qty2,
                 COALESCE(ot3."QR1OT3", 0) AS qr1,
@@ -1319,6 +1360,9 @@ def get_apm110_order_detail(
             "qty2": q2,
             "qr1": qr1,
             "qr2": qr2,
+            "conv_qty": effective_cvt(item.get("conv_qty")),
+            "unit1": (item.get("unit1") or "").strip(),
+            "unit2": (item.get("unit2") or "").strip(),
             "is_locked": is_locked,
             "unit_cost1": u1,
             "unit_cost2": u2,
@@ -1567,19 +1611,26 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
                 and item.qr1 is not None
                 and item.qr2 is not None
             )
-            qr1_val = float(item.qr1) if is_locked_line else item.qty1
-            qr2_val = float(item.qr2) if is_locked_line else item.qty2
+            prd_code = (item.item_code or "").strip()[:20]
+            cvt = _get_item_cvt(db, prd_code)
+            nq1, nq2 = add_dual_qty(0, 0, item.qty1, item.qty2, cvt)
+            u1_clean = round(float(item.unit_cost1 or 0.0), 2)
+            u2_clean = round(float(item.unit_cost2 or 0.0), 3) if cvt > 1 else 0.0
+            if cvt > 1 and u1_clean > 0 and u2_clean == 0:
+                u2_clean = calc_level2_unit(u1_clean, cvt)
+            qr1_val = float(item.qr1) if is_locked_line else float(nq1)
+            qr2_val = float(item.qr2) if is_locked_line else float(nq2)
             db.execute(sql_ins_om3, {
                 "sts": item_sts,
                 "yar": year_val, "cmp": clean_cmp, "brn": item_brn,
                 "dcd": clean_dcd, "ord": po_num,
                 "seq": item.seq_no if item.seq_no > 0 else idx,
                 "odt": order_date_num, "dep": item_dep, "vno": clean_vno,
-                "crt": req.credit_term, "prc": "P", "prd": (item.item_code or "").strip()[:20],
+                "crt": req.credit_term, "prc": "P", "prd": prd_code,
                 "col": (item.color_code.strip() if item.color_code else "")[:4],
                 "sty": (item.frame_no.strip() if item.frame_no else "")[:20],
                 "ser": (item.engine_no.strip() if item.engine_no else "")[:20],
-                "q1": item.qty1, "qr1": qr1_val, "q2": item.qty2, "qr2": qr2_val, "u1": item.unit_cost1, "u2": item.unit_cost2,
+                "q1": nq1, "qr1": qr1_val, "q2": nq2, "qr2": qr2_val, "u1": u1_clean, "u2": u2_clean,
                 "cur": clean_cur, "exg": req.exchange_rate,
                 "twh": clean_twh, "nte": (item.note or "").strip()[:25], "ort": clean_ort,
                 "are": clean_are, "sub": clean_sub,
@@ -1986,6 +2037,7 @@ def list_apm130_receipts(
                 COALESCE(pt1."QR1PT1", m4."QR1OM4", 0) AS rec_qr1,
                 COALESCE(pt1."QR2PT1", m4."QR2OM4", 0) AS rec_qr2,
                 COALESCE(TRIM(p."STKPM1"), 'N') AS stk_flag,
+                GREATEST(1, COALESCE(p."CVTPM1", 1)) AS cvt_qty,
                 im."ITNIM1" AS im_exists,
                 COALESCE(TRIM(im."STSIM1"), 'A') AS im_status,
                 COALESCE(im."QT1IM1", 0) AS im_qt1,
@@ -2100,8 +2152,8 @@ def list_apm130_receipts(
                     WHEN BOOL_OR(TRIM("STSOM4") = 'I' OR pt1_status = 'I' OR pt1_pup = 'N') THEN FALSE
                     -- เงื่อนไขที่ 1: เบิกอนุมัติจ่าย / ตัดจ่ายแล้วใน BIKYM1 (AMTYM1 ≠ AVBYM1 หรือ AMTYM1 ≠ BALYM1)
                     WHEN MAX(ym_amt) IS NOT NULL AND (ABS(MAX(ym_amt) - MAX(ym_avb)) > 0.01 OR ABS(MAX(ym_amt) - MAX(ym_bal)) > 0.01) THEN FALSE
-                    -- เงื่อนไขที่ 2: สินค้าควบคุมสต็อก (STKPM1 = 'Y') แต่ Stock ไม่พอคืนกลับ (QR1PT1 + QR2PT1 > QT1IM1 + QT2IM1)
-                    WHEN BOOL_OR(stk_flag = 'Y' AND im_exists IS NOT NULL AND (im_status != 'A' OR (rec_qr1 + rec_qr2) > (im_qt1 + im_qt2))) THEN FALSE
+                    -- เงื่อนไขที่ 2: สินค้าควบคุมสต็อก (STKPM1 = 'Y') แต่ Stock ไม่พอคืนกลับ (คิดหน่วยย่อยรวมตาม CVTPM1)
+                    WHEN BOOL_OR(stk_flag = 'Y' AND im_exists IS NOT NULL AND (im_status != 'A' OR (rec_qr1 * cvt_qty + rec_qr2) > (im_qt1 * cvt_qty + im_qt2))) THEN FALSE
                     -- เงื่อนไขที่ 3: ภาษีซื้อถูกยื่นไปแล้วใน BIKPV1 (VUPPV1 = 'Y' หรือ VPRPV1 ≠ 0 หรือ VDNPV1 ≠ 0)
                     WHEN BOOL_OR(pv_vup = 'Y' OR pv_vpr != 0 OR pv_vdn != 0) THEN FALSE
                     ELSE TRUE
@@ -2109,14 +2161,14 @@ def list_apm130_receipts(
                 CASE 
                     WHEN BOOL_OR(TRIM("STSOM4") = 'I' OR pt1_status = 'I' OR pt1_pup = 'N') THEN FALSE
                     WHEN MAX(ym_amt) IS NOT NULL AND (ABS(MAX(ym_amt) - MAX(ym_avb)) > 0.01 OR ABS(MAX(ym_amt) - MAX(ym_bal)) > 0.01) THEN FALSE
-                    WHEN BOOL_OR(stk_flag = 'Y' AND im_exists IS NOT NULL AND (im_status != 'A' OR (rec_qr1 + rec_qr2) > (im_qt1 + im_qt2))) THEN FALSE
+                    WHEN BOOL_OR(stk_flag = 'Y' AND im_exists IS NOT NULL AND (im_status != 'A' OR (rec_qr1 * cvt_qty + rec_qr2) > (im_qt1 * cvt_qty + im_qt2))) THEN FALSE
                     WHEN BOOL_OR(pv_vup = 'Y' OR pv_vpr != 0 OR pv_vdn != 0) THEN FALSE
                     ELSE TRUE
                 END AS is_cancellable,
                 CASE 
                     WHEN BOOL_OR(TRIM("STSOM4") = 'I' OR pt1_status = 'I') THEN 'CANCELLED'
                     WHEN MAX(ym_amt) IS NOT NULL AND (ABS(MAX(ym_amt) - MAX(ym_avb)) > 0.01 OR ABS(MAX(ym_amt) - MAX(ym_bal)) > 0.01) THEN 'SETTLED'
-                    WHEN BOOL_OR(stk_flag = 'Y' AND im_exists IS NOT NULL AND (im_status != 'A' OR (rec_qr1 + rec_qr2) > (im_qt1 + im_qt2))) THEN 'STOCK_LOCKED'
+                    WHEN BOOL_OR(stk_flag = 'Y' AND im_exists IS NOT NULL AND (im_status != 'A' OR (rec_qr1 * cvt_qty + rec_qr2) > (im_qt1 * cvt_qty + im_qt2))) THEN 'STOCK_LOCKED'
                     WHEN BOOL_OR(pv_vup = 'Y' OR pv_vpr != 0 OR pv_vdn != 0) THEN 'TAX_FILED'
                     ELSE 'OPEN'
                 END AS ap_status
@@ -2254,6 +2306,9 @@ def get_apm130_pending_orders(
             COALESCE(o3."CRTOT3", 30) AS credit_term,
             TRIM(m3."PRDOM3") AS item_code,
             COALESCE(TRIM(p."TN1PM1"), TRIM(m3."PRDOM3")) AS item_name,
+            GREATEST(1, COALESCE(p."CVTPM1", 1)) AS conv_qty,
+            TRIM(COALESCE(p."UT1PM1", '')) AS unit1,
+            TRIM(COALESCE(p."UT2PM1", '')) AS unit2,
             TRIM(m3."COLOM3") AS color_code,
             TRIM(COALESCE(m3."SEROM3", o3."SEROT3")) AS chassis_no,
             TRIM(COALESCE(m3."STYOM3", o3."STYOT3")) AS engine_no,
@@ -2304,8 +2359,13 @@ def get_apm130_pending_orders(
         it["balance_qty1"] = int(it.get("balance_qty1") or 0)
         it["balance_qty2"] = int(it.get("balance_qty2") or 0)
         it["balance_qty"] = it["balance_qty1"]
-        it["unit_cost1"] = float(it.get("unit_cost1") or 0.0)
-        it["unit_cost2"] = float(it.get("unit_cost2") or 0.0)
+        it["unit_cost1"] = round(float(it.get("unit_cost1") or 0.0), 2)
+        cvt = effective_cvt(it.get("conv_qty"))
+        it["conv_qty"] = cvt
+        uc2 = round(float(it.get("unit_cost2") or 0.0), 3)
+        if cvt > 1 and it["unit_cost1"] > 0 and uc2 == 0:
+            uc2 = calc_level2_unit(it["unit_cost1"], cvt)
+        it["unit_cost2"] = uc2
         it["unit_cost"] = it["unit_cost1"]
         results.append(it)
 
@@ -2357,6 +2417,9 @@ def get_apm130_receipt_detail(
             m4."RDTOM4" AS po_date,
             TRIM(m4."PRDOM4") AS item_code,
             COALESCE(TRIM(p."TN1PM1"), TRIM(m4."PRDOM4")) AS item_name,
+            GREATEST(1, COALESCE(p."CVTPM1", 1)) AS conv_qty,
+            TRIM(COALESCE(p."UT1PM1", '')) AS unit1,
+            TRIM(COALESCE(p."UT2PM1", '')) AS unit2,
             TRIM(m4."COLOM4") AS color_code,
             TRIM(COALESCE(m4."NTEOM4", m3."NTEOM3", '')) AS note,
             COALESCE(m4."QO1OM4", 0) AS order_qty,
@@ -2419,9 +2482,11 @@ def get_apm130_receipt_detail(
         it["balance_qty"] = int(it["balance_qty"])
         it["balance_qty1"] = int(it["balance_qty1"])
         it["balance_qty2"] = int(it["balance_qty2"])
-        it["unit_cost"] = float(it["unit_cost"])
-        it["unit_cost1"] = float(it["unit_cost1"])
-        it["unit_cost2"] = float(it["unit_cost2"])
+        it["unit_cost"] = round(float(it["unit_cost"]), 2)
+        it["unit_cost1"] = round(float(it["unit_cost1"]), 2)
+        cvt = effective_cvt(it.get("conv_qty"))
+        it["conv_qty"] = cvt
+        it["unit_cost2"] = round(float(it["unit_cost2"]), 3)
         it["received_amount"] = float(it["received_amount"])
 
         ac1 = it["received_amount"]
@@ -2483,11 +2548,12 @@ def get_apm130_receipt_detail(
             ap_status = "SETTLED"
             lock_reason = "ใบรับสินค้านี้ถูกนำไปตั้งเบิกอนุมัติจ่ายหรือตัดจ่ายชำระหนี้แล้ว (BIKYM1: AMTYM1 ≠ AVBYM1)"
 
-    # เงื่อนไขที่ 2: ตรวจสอบ BIKPM1 (STKPM1 = 'Y') -> BIKIM1 (QR1PT1 + QR2PT1 <= QT1IM1 + QT2IM1)
+    # เงื่อนไขที่ 2: ตรวจสอบ BIKPM1 (STKPM1 = 'Y') -> BIKIM1 (คิดหน่วยย่อยรวมตาม CVTPM1)
     if is_editable:
         for it in items:
             sql_im = text("""
                 SELECT COALESCE(TRIM(p."STKPM1"), 'N') AS stk_flag,
+                       GREATEST(1, COALESCE(p."CVTPM1", 1)) AS cvt_qty,
                        im."ITNIM1" AS im_exists,
                        COALESCE(TRIM(im."STSIM1"), 'A') AS im_status,
                        COALESCE(im."QT1IM1", 0) AS qt1,
@@ -2510,12 +2576,13 @@ def get_apm130_receipt_detail(
                 "whs": str(it.get("warehouse_code", "")).strip(),
             }).mappings().first()
             if im_row and im_row["stk_flag"] == "Y" and im_row["im_exists"] is not None:
-                rec_qty_total = float(it.get("received_qty1") or it.get("received_qty") or 0) + float(it.get("received_qty2") or 0)
-                stk_qty_total = float(im_row["qt1"] or 0) + float(im_row["qt2"] or 0)
-                if im_row["im_status"] != "A" or rec_qty_total > stk_qty_total:
+                cvt = effective_cvt(im_row["cvt_qty"])
+                rec_minor = to_minor_qty(it.get("received_qty1") or it.get("received_qty") or 0, it.get("received_qty2") or 0, cvt)
+                stk_minor = to_minor_qty(im_row["qt1"] or 0, im_row["qt2"] or 0, cvt)
+                if im_row["im_status"] != "A" or rec_minor > stk_minor:
                     is_editable = False
                     ap_status = "STOCK_LOCKED"
-                    lock_reason = f"สินค้าควบคุมสต็อก ({it.get('item_code')}) มีสต็อกคงเหลือไม่พอคืนกลับ (รับ {rec_qty_total:g} > คงเหลือ {stk_qty_total:g} ใน BIKIM1)"
+                    lock_reason = f"สินค้าควบคุมสต็อก ({it.get('item_code')}) มีสต็อกคงเหลือไม่พอคืนกลับ (รับ {it.get('received_qty1') or 0}/{it.get('received_qty2') or 0} > คงเหลือ {int(im_row['qt1'] or 0)}/{int(im_row['qt2'] or 0)})"
                     break
 
     # เงื่อนไขที่ 3: ตรวจสอบภาษีซื้อถูกยื่นไปแล้วใน BIKPV1 (VUPPV1 = 'Y' / VPRPV1 != 0 / VDNPV1 != 0)
@@ -2877,23 +2944,6 @@ def _reverse_im1_for_receipt(
               AND COALESCE(TRIM(p."STKPM1"), 'N') = 'Y'
         """), {"cmp": cmp_val, "dcd": dcd_val, "dno": rv_num}).mappings().fetchall()
 
-    sql_rev_im1 = text("""
-        UPDATE iszdta."BIKIM1"
-        SET "QT1IM1" = GREATEST(0, COALESCE("QT1IM1", 0) - :q1),
-            "QT2IM1" = GREATEST(0, COALESCE("QT2IM1", 0) - :q2),
-            "CT1IM1" = GREATEST(0, COALESCE("CT1IM1", 0) - :ct1),
-            "CT2IM1" = GREATEST(0, COALESCE("CT2IM1", 0) - :ct2),
-            "AQ1IM1" = GREATEST(0, COALESCE("QT1IM1", 0) - :q1 - COALESCE("RQ1IM1", 0)),
-            "AQ2IM1" = GREATEST(0, COALESCE("QT2IM1", 0) - :q2 - COALESCE("RQ2IM1", 0)),
-            "AC1IM1" = GREATEST(0, COALESCE("CT1IM1", 0) - :ct1 - COALESCE("RC1IM1", 0)),
-            "AC2IM1" = GREATEST(0, COALESCE("CT2IM1", 0) - :ct2 - COALESCE("RC2IM1", 0))
-        WHERE TRIM("CMPIM1") = :cmp
-          AND TRIM("ITNIM1") = :prd
-          AND TRIM(COALESCE("COLIM1", '')) = :col
-          AND TRIM(COALESCE("SERIM1", '')) = :ser
-          AND TRIM(COALESCE("WHSIM1", '')) = :wh
-    """)
-
     sql_rev_im3 = text("""
         DELETE FROM iszdta."BIKIM3"
         WHERE ctid IN (
@@ -2911,19 +2961,45 @@ def _reverse_im1_for_receipt(
     """)
 
     for r in im2_rows:
-        p_rev = {
-            "cmp": cmp_val,
-            "prd": r["prd"],
-            "col": r["col"],
-            "ser": r["ser"],
-            "wh": r["wh"],
-            "q1": float(r["q1"] or 0.0),
-            "q2": float(r["q2"] or 0.0),
-            "ct1": float(r["ct1"] or 0.0),
-            "ct2": float(r["ct2"] or 0.0),
-        }
-        db.execute(sql_rev_im1, p_rev)
-        db.execute(sql_rev_im3, p_rev)
+        cvt = _get_item_cvt(db, r["prd"])
+        q1_r = float(r["q1"] or 0.0)
+        q2_r = float(r["q2"] or 0.0)
+        ct1_r = float(r["ct1"] or 0.0)
+        ct2_r = float(r["ct2"] or 0.0)
+        cur_im1 = db.execute(text("""
+            SELECT COALESCE("QT1IM1", 0) AS qt1, COALESCE("QT2IM1", 0) AS qt2,
+                   COALESCE("CT1IM1", 0) AS ct1, COALESCE("CT2IM1", 0) AS ct2,
+                   COALESCE("RQ1IM1", 0) AS rq1, COALESCE("RQ2IM1", 0) AS rq2,
+                   COALESCE("RC1IM1", 0) AS rc1, COALESCE("RC2IM1", 0) AS rc2
+            FROM iszdta."BIKIM1"
+            WHERE TRIM("CMPIM1") = :cmp AND TRIM("ITNIM1") = :prd
+              AND TRIM(COALESCE("COLIM1", '')) = :col AND TRIM(COALESCE("SERIM1", '')) = :ser
+              AND TRIM(COALESCE("WHSIM1", '')) = :wh
+            LIMIT 1 FOR UPDATE
+        """), {"cmp": cmp_val, "prd": r["prd"], "col": r["col"], "ser": r["ser"], "wh": r["wh"]}).mappings().first()
+        if cur_im1 is not None:
+            nq1, nq2 = add_dual_qty(cur_im1["qt1"], cur_im1["qt2"], -q1_r, -q2_r, cvt)
+            new_cos = max(0.0, round(float(cur_im1["ct1"] or 0) + float(cur_im1["ct2"] or 0) - ct1_r - ct2_r, 2))
+            nc1, nc2 = split_dual_cost(nq1, nq2, new_cos, cvt)
+            naq1, naq2 = add_dual_qty(nq1, nq2, -float(cur_im1["rq1"] or 0), -float(cur_im1["rq2"] or 0), cvt)
+            nac1 = max(0.0, round(nc1 - float(cur_im1["rc1"] or 0), 2))
+            nac2 = max(0.0, round(nc2 - float(cur_im1["rc2"] or 0), 2))
+            db.execute(text("""
+                UPDATE iszdta."BIKIM1"
+                SET "QT1IM1" = :qt1, "QT2IM1" = :qt2, "CT1IM1" = :ct1, "CT2IM1" = :ct2,
+                    "AQ1IM1" = :aq1, "AQ2IM1" = :aq2, "AC1IM1" = :ac1, "AC2IM1" = :ac2
+                WHERE TRIM("CMPIM1") = :cmp AND TRIM("ITNIM1") = :prd
+                  AND TRIM(COALESCE("COLIM1", '')) = :col AND TRIM(COALESCE("SERIM1", '')) = :ser
+                  AND TRIM(COALESCE("WHSIM1", '')) = :wh
+            """), {
+                "cmp": cmp_val, "prd": r["prd"], "col": r["col"], "ser": r["ser"], "wh": r["wh"],
+                "qt1": nq1, "qt2": nq2, "ct1": nc1, "ct2": nc2,
+                "aq1": naq1, "aq2": naq2, "ac1": nac1, "ac2": nac2,
+            })
+        db.execute(sql_rev_im3, {
+            "cmp": cmp_val, "prd": r["prd"], "col": r["col"], "ser": r["ser"], "wh": r["wh"],
+            "q1": q1_r, "q2": q2_r,
+        })
 
     # Also reverse old MINYM3 on BIKYM3 (AS/400 RTNYM3) before updating/cancelling
     dno_str = str(rv_num)
@@ -3322,27 +3398,25 @@ def _upsert_im1_stock_row(
         LIMIT 1
     """), {"cmp": cmp_val, "prd": prd, "col": col, "ser": ser, "wh": wh}).mappings().first()
 
+    cvt = _get_item_cvt(db, prd)
     if existing_im1 is not None:
         if str(existing_im1["STSIM1"] or "").strip() == "A":
-            new_qt1 = round(float(existing_im1["qt1"]) + q1, 2)
-            new_qt2 = round(float(existing_im1["qt2"]) + q2, 2)
-            new_ct1 = round(float(existing_im1["ct1"]) + wl1_amt, 2)
-            new_ct2 = round(float(existing_im1["ct2"]) + wl2_amt, 2)
+            new_qt1, new_qt2 = add_dual_qty(existing_im1["qt1"], existing_im1["qt2"], q1, q2, cvt)
+            tot_cos = round(float(existing_im1["ct1"]) + float(existing_im1["ct2"]) + float(wl1_amt) + float(wl2_amt), 2)
+            new_ct1, new_ct2 = split_dual_cost(new_qt1, new_qt2, tot_cos, cvt)
             rq1 = float(existing_im1["rq1"])
             rq2 = float(existing_im1["rq2"])
             rc1 = float(existing_im1["rc1"])
             rc2 = float(existing_im1["rc2"])
         else:
-            new_qt1 = round(q1, 2)
-            new_qt2 = round(q2, 2)
-            new_ct1 = round(wl1_amt, 2)
-            new_ct2 = round(wl2_amt, 2)
+            new_qt1, new_qt2 = add_dual_qty(0, 0, q1, q2, cvt)
+            tot_cos = round(float(wl1_amt) + float(wl2_amt), 2)
+            new_ct1, new_ct2 = split_dual_cost(new_qt1, new_qt2, tot_cos, cvt)
             rq1, rq2, rc1, rc2 = 0.0, 0.0, 0.0, 0.0
 
-        new_aq1 = round(new_qt1 - rq1, 2)
-        new_aq2 = round(new_qt2 - rq2, 2)
-        new_ac1 = round(new_ct1 - rc1, 2)
-        new_ac2 = round(new_ct2 - rc2, 2)
+        new_aq1, new_aq2 = add_dual_qty(new_qt1, new_qt2, -rq1, -rq2, cvt)
+        new_ac1 = max(0.0, round(new_ct1 - rc1, 2))
+        new_ac2 = max(0.0, round(new_ct2 - rc2, 2))
 
         db.execute(text("""
             UPDATE iszdta."BIKIM1"
@@ -3533,17 +3607,21 @@ def _sync_pt1_and_ym1(
     """)
 
     for idx, item in enumerate(req.items, start=1):
-        q1 = float(item.received_qty1 if item.received_qty1 is not None else item.received_qty)
-        q2 = float(item.received_qty2 if item.received_qty2 is not None else 0.0)
-        u1 = float(item.unit_cost1 if item.unit_cost1 is not None else item.unit_cost)
-        u2 = float(item.unit_cost2 if item.unit_cost2 is not None else 0.0)
+        prd_str = item.item_code.strip()[:20]
+        cvt = _get_item_cvt(db, prd_str)
+        raw_q1 = float(item.received_qty1 if item.received_qty1 is not None else item.received_qty)
+        raw_q2 = float(item.received_qty2 if item.received_qty2 is not None else 0.0)
+        q1, q2 = add_dual_qty(0, 0, raw_q1, raw_q2, cvt)
+        u1 = round(float(item.unit_cost1 if item.unit_cost1 is not None else item.unit_cost), 2)
+        u2 = round(float(item.unit_cost2 if item.unit_cost2 is not None else 0.0), 3) if cvt > 1 else 0.0
+        if cvt > 1 and u1 > 0 and u2 == 0:
+            u2 = calc_level2_unit(u1, cvt)
         line_amt1 = round(q1 * u1, 2)
         line_amt2 = round(q2 * u2, 2)
         line_amt = round(line_amt1 + line_amt2, 2)
         wl1_amt = round(line_amt1 / 1.07, 2) if is_vat_inc else line_amt1
         wl2_amt = round(line_amt2 / 1.07, 2) if is_vat_inc else line_amt2
         note_str = (item.note or req.remark or "").strip()[:25]
-        prd_str = item.item_code.strip()[:20]
         col_str = (item.color_code or "").strip()[:4]
         ser_str = (item.chassis_no or "").strip()[:20]
         po_str = str(item.po_no or "")[:10]
@@ -5231,6 +5309,9 @@ def get_apm150_note_detail(
             TRIM(it1."STSIT1") AS status,
             TRIM(it1."RDNIT1") AS it1_tax_inv_no,
             TRIM(sty."SNOSTY") AS engine_no,
+            GREATEST(1, COALESCE(pm1."CVTPM1", 1)) AS conv_qty,
+            TRIM(COALESCE(pm1."UT1PM1", '')) AS unit1,
+            TRIM(COALESCE(pm1."UT2PM1", '')) AS unit2,
             COALESCE(NULLIF(TRIM(pm1."TN1PM1"), ''), NULLIF(TRIM(pm1."EN1PM1"), ''), 'รถยนต์ / อุปกรณ์') AS product_name
         FROM iszdta."BIKIT1" it1
         LEFT JOIN iszdta."BIKSTY" sty ON TRIM(it1."SERIT1") = TRIM(sty."SERSTY")
@@ -5251,8 +5332,11 @@ def get_apm150_note_detail(
                 "color_code": it["color_code"] or "",
                 "qty1": float(it["qty1"]),
                 "qty2": float(it["qty2"]),
-                "unit_cost1": float(it["unit_cost1"]),
-                "unit_cost2": float(it["unit_cost2"]),
+                "conv_qty": effective_cvt(it["conv_qty"]),
+                "unit1": (it["unit1"] or "").strip(),
+                "unit2": (it["unit2"] or "").strip(),
+                "unit_cost1": round(float(it["unit_cost1"]), 2),
+                "unit_cost2": round(float(it["unit_cost2"]), 3),
                 "amount": float(it["amount"]),
                 "vat_amount": float(it["vat_amount"]),
                 "net_amount": float(it["amount"]) + float(it["vat_amount"]),
@@ -6011,6 +6095,9 @@ def get_apm150_vehicles(
                 ROUND(COALESCE(om4."UC1OM4", 0.0) / 1.07, 2)
             ) AS unit_cost1,
             COALESCE(om4."UC2OM4", 0.0) AS unit_cost2,
+            GREATEST(1, COALESCE(pm."CVTPM1", 1)) AS conv_qty,
+            TRIM(COALESCE(pm."UT1PM1", '')) AS unit1,
+            TRIM(COALESCE(pm."UT2PM1", '')) AS unit2,
             om4."DNOOM4" AS receipt_doc_no,
             om4."RDTOM4" AS receipt_date
         FROM iszdta."BIKOM4" om4
@@ -6031,8 +6118,11 @@ def get_apm150_vehicles(
             "product_code": r["product_code"],
             "product_name": r["product_name"],
             "color_code": r["color_code"],
-            "unit_cost1": float(r["unit_cost1"]),
-            "unit_cost2": float(r["unit_cost2"]),
+            "unit_cost1": round(float(r["unit_cost1"]), 2),
+            "unit_cost2": round(float(r["unit_cost2"]), 3),
+            "conv_qty": effective_cvt(r["conv_qty"]),
+            "unit1": (r["unit1"] or "").strip(),
+            "unit2": (r["unit2"] or "").strip(),
             "receipt_doc_no": r["receipt_doc_no"],
             "receipt_date": r["receipt_date"],
             "receipt_date_formatted": format_as400_date_2digit(r["receipt_date"]) if r["receipt_date"] else "",
@@ -6167,32 +6257,43 @@ def _revert_apm150_stock(
     """), {"cmp": cmp_val, "dno": doc_no}).mappings().fetchall()
 
     for r in old_it1_rows:
-        db.execute(text("""
-            UPDATE iszdta."BIKIM1"
-            SET "QT1IM1" = COALESCE("QT1IM1", 0) + :q1,
-                "QT2IM1" = COALESCE("QT2IM1", 0) + :q2,
-                "CT1IM1" = COALESCE("CT1IM1", 0) + :ct1,
-                "CT2IM1" = COALESCE("CT2IM1", 0) + :ct2,
-                "AQ1IM1" = COALESCE("QT1IM1", 0) + :q1 - COALESCE("RQ1IM1", 0),
-                "AQ2IM1" = COALESCE("QT2IM1", 0) + :q2 - COALESCE("RQ2IM1", 0),
-                "AC1IM1" = COALESCE("CT1IM1", 0) + :ct1 - COALESCE("RC1IM1", 0),
-                "AC2IM1" = COALESCE("CT2IM1", 0) + :ct2 - COALESCE("RC2IM1", 0)
-            WHERE TRIM("CMPIM1") = :cmp
-              AND UPPER(TRIM("ITNIM1")) = UPPER(:prd)
+        cvt = _get_item_cvt(db, r["prd"])
+        q1_r = float(r["q1"] or 0.0)
+        q2_r = float(r["q2"] or 0.0)
+        ct1_r = float(r["ct1"] or 0.0)
+        ct2_r = float(r["ct2"] or 0.0)
+        im1 = db.execute(text("""
+            SELECT COALESCE("QT1IM1", 0) AS qt1, COALESCE("QT2IM1", 0) AS qt2,
+                   COALESCE("CT1IM1", 0) AS ct1, COALESCE("CT2IM1", 0) AS ct2,
+                   COALESCE("RQ1IM1", 0) AS rq1, COALESCE("RQ2IM1", 0) AS rq2,
+                   COALESCE("RC1IM1", 0) AS rc1, COALESCE("RC2IM1", 0) AS rc2
+            FROM iszdta."BIKIM1"
+            WHERE TRIM("CMPIM1") = :cmp AND UPPER(TRIM("ITNIM1")) = UPPER(:prd)
               AND UPPER(TRIM(COALESCE("COLIM1", ''))) = UPPER(:col)
               AND UPPER(TRIM(COALESCE("SERIM1", ''))) = UPPER(:ser)
               AND UPPER(TRIM(COALESCE("WHSIM1", ''))) = UPPER(:wh)
-        """), {
-            "cmp": cmp_val,
-            "prd": r["prd"],
-            "col": r["col"],
-            "ser": r["ser"],
-            "wh": r["wh"],
-            "q1": float(r["q1"] or 0.0),
-            "q2": float(r["q2"] or 0.0),
-            "ct1": float(r["ct1"] or 0.0),
-            "ct2": float(r["ct2"] or 0.0),
-        })
+            LIMIT 1 FOR UPDATE
+        """), {"cmp": cmp_val, "prd": r["prd"], "col": r["col"], "ser": r["ser"], "wh": r["wh"]}).mappings().first()
+        if im1 is not None:
+            nq1, nq2 = add_dual_qty(im1["qt1"], im1["qt2"], q1_r, q2_r, cvt)
+            tot_cos = round(float(im1["ct1"] or 0) + float(im1["ct2"] or 0) + ct1_r + ct2_r, 2)
+            nc1, nc2 = split_dual_cost(nq1, nq2, tot_cos, cvt)
+            naq1, naq2 = add_dual_qty(nq1, nq2, -float(im1["rq1"] or 0), -float(im1["rq2"] or 0), cvt)
+            nac1 = max(0.0, round(nc1 - float(im1["rc1"] or 0), 2))
+            nac2 = max(0.0, round(nc2 - float(im1["rc2"] or 0), 2))
+            db.execute(text("""
+                UPDATE iszdta."BIKIM1"
+                SET "QT1IM1" = :qt1, "QT2IM1" = :qt2, "CT1IM1" = :ct1, "CT2IM1" = :ct2,
+                    "AQ1IM1" = :aq1, "AQ2IM1" = :aq2, "AC1IM1" = :ac1, "AC2IM1" = :ac2
+                WHERE TRIM("CMPIM1") = :cmp AND UPPER(TRIM("ITNIM1")) = UPPER(:prd)
+                  AND UPPER(TRIM(COALESCE("COLIM1", ''))) = UPPER(:col)
+                  AND UPPER(TRIM(COALESCE("SERIM1", ''))) = UPPER(:ser)
+                  AND UPPER(TRIM(COALESCE("WHSIM1", ''))) = UPPER(:wh)
+            """), {
+                "cmp": cmp_val, "prd": r["prd"], "col": r["col"], "ser": r["ser"], "wh": r["wh"],
+                "qt1": nq1, "qt2": nq2, "ct1": nc1, "ct2": nc2,
+                "aq1": naq1, "aq2": naq2, "ac1": nac1, "ac2": nac2,
+            })
 
     if mark_cancelled:
         db.execute(text("""
@@ -6721,7 +6822,14 @@ def save_apm150_workflow(
 
     # 2. Insert Items into BIKIT1 & BIKPT1 (AS/400 APM150 standard: unit_cost1 & amount are pre-VAT stock cost)
     for idx, item in enumerate(req.items, start=1):
-        item_gross = round(float(item.amount or 0.0), 2)
+        prd_clean = (item.product_code or "").strip()[:20]
+        cvt_it = _get_item_cvt(db, prd_clean)
+        q1_norm, q2_norm = add_dual_qty(0, 0, item.qty1, item.qty2, cvt_it)
+        u1_clean = round(float(item.unit_cost1 or 0.0), 2)
+        u2_clean = round(float(item.unit_cost2 or 0.0), 3) if cvt_it > 1 else 0.0
+        if cvt_it > 1 and u1_clean > 0 and u2_clean == 0:
+            u2_clean = calc_level2_unit(u1_clean, cvt_it)
+        item_gross = round(float(item.amount or (q1_norm * u1_clean + q2_norm * u2_clean)), 2)
         if raw_vat_flag in ("I", "E", "Y") and vat_pct > 0:
             item_at1 = item_gross
             item_vam = round(item_at1 * (vat_pct / 100.0), 2)
@@ -6753,13 +6861,13 @@ def save_apm150_workflow(
             "idt": proc_date_num,
             "sts": item.status[:1] if item.status else "A",
             "dep": req.department_code.strip()[:2],
-            "itn": (item.product_code or "").strip()[:20],
+            "itn": prd_clean,
             "col": (item.color_code or "").strip()[:4],
             "ser": (item.chassis_no or "").strip()[:20],
-            "qt1": item.qty1,
-            "qt2": item.qty2,
-            "uc1": item.unit_cost1,
-            "uc2": item.unit_cost2,
+            "qt1": q1_norm,
+            "qt2": q2_norm,
+            "uc1": u1_clean,
+            "uc2": u2_clean,
             "ct1": item_gross,
             "ct2": 0.0,
             "vno": req.vendor_code.strip()[:5],
@@ -6798,13 +6906,13 @@ def save_apm150_workflow(
             "dep": req.department_code.strip()[:2],
             "vno": req.vendor_code.strip()[:5],
             "rno": (req.tax_inv_no or "").strip()[:15],
-            "prd": (item.product_code or "").strip()[:20],
+            "prd": prd_clean,
             "col": (item.color_code or "").strip()[:4],
             "ser": (item.chassis_no or "").strip()[:20],
-            "qr1": item.qty1,
-            "qr2": item.qty2,
-            "uc1": item.unit_cost1,
-            "uc2": item.unit_cost2,
+            "qr1": q1_norm,
+            "qr2": q2_norm,
+            "uc1": u1_clean,
+            "uc2": u2_clean,
             "at1": item_at1,
             "at2": 0.0,
             "vat": raw_vat_flag if raw_vat_flag in ("I", "E", "N") else "I",
@@ -6829,33 +6937,50 @@ def save_apm150_workflow(
                 wh_clean = (req.warehouse_code or "GD1").strip()[:3]
                 col_clean = (item.color_code or "").strip()[:4]
                 ser_clean = (item.chassis_no or "").strip()[:20]
-                q1_val = float(item.qty1 or 0.0)
-                q2_val = float(item.qty2 or 0.0)
-                amt_val = float(item.amount or 0.0)
-
-                db.execute(text("""
-                    UPDATE iszdta."BIKIM1"
-                    SET "QT1IM1" = GREATEST(0, COALESCE("QT1IM1", 0) - :q1),
-                        "QT2IM1" = GREATEST(0, COALESCE("QT2IM1", 0) - :q2),
-                        "CT1IM1" = GREATEST(0, COALESCE("CT1IM1", 0) - :ct1),
-                        "AQ1IM1" = GREATEST(0, COALESCE("QT1IM1", 0) - :q1 - COALESCE("RQ1IM1", 0)),
-                        "AQ2IM1" = GREATEST(0, COALESCE("QT2IM1", 0) - :q2 - COALESCE("RQ2IM1", 0)),
-                        "AC1IM1" = GREATEST(0, COALESCE("CT1IM1", 0) - :ct1 - COALESCE("RC1IM1", 0))
+                q1_val = float(q1_norm)
+                q2_val = float(q2_norm)
+                amt_val = float(item_gross)
+                cur_im1 = db.execute(text("""
+                    SELECT COALESCE("QT1IM1", 0) AS qt1, COALESCE("QT2IM1", 0) AS qt2,
+                           COALESCE("CT1IM1", 0) AS ct1, COALESCE("CT2IM1", 0) AS ct2,
+                           COALESCE("RQ1IM1", 0) AS rq1, COALESCE("RQ2IM1", 0) AS rq2,
+                           COALESCE("RC1IM1", 0) AS rc1, COALESCE("RC2IM1", 0) AS rc2
+                    FROM iszdta."BIKIM1"
                     WHERE TRIM("CMPIM1") = :cmp
                       AND UPPER(TRIM("ITNIM1")) = UPPER(:prd)
                       AND UPPER(TRIM(COALESCE("COLIM1", ''))) = UPPER(:col)
                       AND UPPER(TRIM(COALESCE("SERIM1", ''))) = UPPER(:ser)
                       AND UPPER(TRIM(COALESCE("WHSIM1", ''))) = UPPER(:wh)
+                    LIMIT 1 FOR UPDATE
                 """), {
                     "cmp": req.company_code.strip()[:2],
                     "prd": prd_clean,
                     "col": col_clean,
                     "ser": ser_clean,
                     "wh": wh_clean,
-                    "q1": q1_val,
-                    "q2": q2_val,
-                    "ct1": amt_val,
-                })
+                }).mappings().first()
+                if cur_im1 is not None:
+                    nq1, nq2 = add_dual_qty(cur_im1["qt1"], cur_im1["qt2"], -q1_val, -q2_val, cvt_it)
+                    new_cos = max(0.0, round(float(cur_im1["ct1"] or 0) + float(cur_im1["ct2"] or 0) - amt_val, 2))
+                    nc1, nc2 = split_dual_cost(nq1, nq2, new_cos, cvt_it)
+                    naq1, naq2 = add_dual_qty(nq1, nq2, -float(cur_im1["rq1"] or 0), -float(cur_im1["rq2"] or 0), cvt_it)
+                    nac1 = max(0.0, round(nc1 - float(cur_im1["rc1"] or 0), 2))
+                    nac2 = max(0.0, round(nc2 - float(cur_im1["rc2"] or 0), 2))
+                    db.execute(text("""
+                        UPDATE iszdta."BIKIM1"
+                        SET "QT1IM1" = :qt1, "QT2IM1" = :qt2, "CT1IM1" = :ct1, "CT2IM1" = :ct2,
+                            "AQ1IM1" = :aq1, "AQ2IM1" = :aq2, "AC1IM1" = :ac1, "AC2IM1" = :ac2
+                        WHERE TRIM("CMPIM1") = :cmp
+                          AND UPPER(TRIM("ITNIM1")) = UPPER(:prd)
+                          AND UPPER(TRIM(COALESCE("COLIM1", ''))) = UPPER(:col)
+                          AND UPPER(TRIM(COALESCE("SERIM1", ''))) = UPPER(:ser)
+                          AND UPPER(TRIM(COALESCE("WHSIM1", ''))) = UPPER(:wh)
+                    """), {
+                        "cmp": req.company_code.strip()[:2], "prd": prd_clean,
+                        "col": col_clean, "ser": ser_clean, "wh": wh_clean,
+                        "qt1": nq1, "qt2": nq2, "ct1": nc1, "ct2": nc2,
+                        "aq1": naq1, "aq2": naq2, "ac1": nac1, "ac2": nac2,
+                    })
 
                 db.execute(text("""
                     INSERT INTO iszdta."BIKIM2" (
@@ -6889,8 +7014,8 @@ def save_apm150_workflow(
                     "q2": q2_val,
                     "ct1": amt_val,
                     "at1": amt_val,
-                    "uc1": float(item.unit_cost1 or 0.0),
-                    "uc2": float(item.unit_cost2 or 0.0),
+                    "uc1": u1_clean,
+                    "uc2": u2_clean,
                     "vno": req.vendor_code.strip()[:5],
                 })
 
@@ -7591,7 +7716,7 @@ def list_apm140_receipts(
                     AND im."ITNIM1" IS NOT NULL
                     AND (
                         COALESCE(TRIM(im."STSIM1"), 'A') != 'A'
-                        OR (COALESCE(pt1."QR1PT1", 0) + COALESCE(pt1."QR2PT1", 0)) > (COALESCE(im."QT1IM1", 0) + COALESCE(im."QT2IM1", 0))
+                        OR (COALESCE(pt1."QR1PT1", 0) * GREATEST(1, COALESCE(p."CVTPM1", 1)) + COALESCE(pt1."QR2PT1", 0)) > (COALESCE(im."QT1IM1", 0) * GREATEST(1, COALESCE(p."CVTPM1", 1)) + COALESCE(im."QT2IM1", 0))
                     )
                 ) AS has_stock_shortage,
                 BOOL_OR(
@@ -7779,8 +7904,11 @@ def list_apm140_receipts(
             "warehouse_code": r["warehouse_code"],
             "received_qty": float(r["received_qty"]),
             "received_qty2": float(r["received_qty2"]),
-            "unit_cost": float(r["unit_cost"]),
-            "unit_cost2": float(r["unit_cost2"]),
+            "conv_qty": effective_cvt(r["conv_qty"]),
+            "unit1": (r["unit1"] or "").strip(),
+            "unit2": (r["unit2"] or "").strip(),
+            "unit_cost": round(float(r["unit_cost"]), 2),
+            "unit_cost2": round(float(r["unit_cost2"]), 3),
             "amount_before_vat": before_vat,
             "amount_after_vat": after_vat,
             "received_amount": after_vat,
@@ -7855,6 +7983,9 @@ def get_apm140_receipt_detail(
             pt1."DDTPT1" AS due_date,
             TRIM(pt1."PRDPT1") AS item_code,
             COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), NULLIF(TRIM(ac."TNMAC1"), ''), TRIM(pt1."PRDPT1")) AS item_name,
+            GREATEST(1, COALESCE(p."CVTPM1", 1)) AS conv_qty,
+            TRIM(COALESCE(p."UT1PM1", '')) AS unit1,
+            TRIM(COALESCE(p."UT2PM1", '')) AS unit2,
             TRIM(pt1."SERPT1") AS chassis_no,
             TRIM(COALESCE(sty."SNOSTY", '')) AS engine_no,
             TRIM(pt1."COLPT1") AS color_code,
@@ -7911,8 +8042,11 @@ def get_apm140_receipt_detail(
             "warehouse_code": r["warehouse_code"],
             "received_qty": float(r["received_qty"]),
             "received_qty2": float(r["received_qty2"]),
-            "unit_cost": float(r["unit_cost"]),
-            "unit_cost2": float(r["unit_cost2"]),
+            "conv_qty": effective_cvt(r["conv_qty"]),
+            "unit1": (r["unit1"] or "").strip(),
+            "unit2": (r["unit2"] or "").strip(),
+            "unit_cost": round(float(r["unit_cost"]), 2),
+            "unit_cost2": round(float(r["unit_cost2"]), 3),
             "received_amount": amt,
             "notes": r["notes"] or "",
             "status": "A" if r["status"] == "A" else "I",
@@ -7994,13 +8128,13 @@ def get_apm140_receipt_detail(
             f"(ยอดตั้งหนี้ {ym_amt:,.2f} บาท / คงเหลือ {ym_bal:,.2f} บาท / พร้อมตั้งเบิก {ym_avb:,.2f} บาท)"
         )
     else:
-        # Condition 2: Stock shortage check (STKPM1 = 'Y' -> QR1PT1 + QR2PT1 <= QT1IM1 + QT2IM1)
+        # Condition 2: Stock shortage check (STKPM1 = 'Y' -> compare total minor units using CVTPM1)
         stk_check = db.execute(text("""
             SELECT
                 TRIM(pt1."PRDPT1") AS item_code,
                 TRIM(COALESCE(pt1."SERPT1", '')) AS ser_no,
-                (COALESCE(pt1."QR1PT1", 0) + COALESCE(pt1."QR2PT1", 0)) AS rec_qty,
-                (COALESCE(im."QT1IM1", 0) + COALESCE(im."QT2IM1", 0)) AS stk_qty
+                (COALESCE(pt1."QR1PT1", 0) * GREATEST(1, COALESCE(p."CVTPM1", 1)) + COALESCE(pt1."QR2PT1", 0)) AS rec_qty,
+                (COALESCE(im."QT1IM1", 0) * GREATEST(1, COALESCE(p."CVTPM1", 1)) + COALESCE(im."QT2IM1", 0)) AS stk_qty
             FROM iszdta."BIKPT1" pt1
             INNER JOIN iszdta."BIKPM1" p ON TRIM(p."ITNPM1") = TRIM(pt1."PRDPT1")
             INNER JOIN iszdta."BIKIM1" im
@@ -8016,7 +8150,7 @@ def get_apm140_receipt_detail(
               AND COALESCE(TRIM(p."STKPM1"), 'N') = 'Y'
               AND (
                   COALESCE(TRIM(im."STSIM1"), 'A') != 'A'
-                  OR (COALESCE(pt1."QR1PT1", 0) + COALESCE(pt1."QR2PT1", 0)) > (COALESCE(im."QT1IM1", 0) + COALESCE(im."QT2IM1", 0))
+                  OR (COALESCE(pt1."QR1PT1", 0) * GREATEST(1, COALESCE(p."CVTPM1", 1)) + COALESCE(pt1."QR2PT1", 0)) > (COALESCE(im."QT1IM1", 0) * GREATEST(1, COALESCE(p."CVTPM1", 1)) + COALESCE(im."QT2IM1", 0))
               )
             LIMIT 1
         """), {
@@ -8211,13 +8345,15 @@ def _sync_apm140_tables(
     raw_lines = []
     sum_lines = 0.0
     for idx, item in enumerate(req.items, start=1):
-        q1 = float(item.received_qty or 0.0)
-        q2 = float(item.received_qty2 or 0.0)
-        u1 = float(item.unit_cost or 0.0)
-        u2 = float(item.unit_cost2 or 0.0)
+        cvt = _get_item_cvt(db, item.item_code)
+        q1, q2 = add_dual_qty(0, 0, float(item.received_qty or 0.0), float(item.received_qty2 or 0.0), cvt)
+        u1 = round(float(item.unit_cost or 0.0), 2)
+        u2 = round(float(item.unit_cost2 or 0.0), 3) if cvt > 1 else 0.0
+        if cvt > 1 and u1 > 0 and u2 == 0:
+            u2 = calc_level2_unit(u1, cvt)
         line_amt = round(item.received_amount if item.received_amount is not None and item.received_amount > 0 else (q1 * u1 + q2 * u2), 2)
         sum_lines = round(sum_lines + line_amt, 2)
-        raw_lines.append((idx, item, q1, q2, u1, u2, line_amt))
+        raw_lines.append((idx, item, float(q1), float(q2), u1, u2, line_amt))
 
     if not is_vat:
         before_vat = sum_lines
@@ -8875,7 +9011,7 @@ def update_apm140_receipt(
           AND COALESCE(TRIM(p."STKPM1"), 'N') = 'Y'
           AND (
               COALESCE(TRIM(im."STSIM1"), 'A') != 'A'
-              OR (COALESCE(pt1."QR1PT1", 0) + COALESCE(pt1."QR2PT1", 0)) > (COALESCE(im."QT1IM1", 0) + COALESCE(im."QT2IM1", 0))
+              OR (COALESCE(pt1."QR1PT1", 0) * GREATEST(1, COALESCE(p."CVTPM1", 1)) + COALESCE(pt1."QR2PT1", 0)) > (COALESCE(im."QT1IM1", 0) * GREATEST(1, COALESCE(p."CVTPM1", 1)) + COALESCE(im."QT2IM1", 0))
           )
         LIMIT 1
     """), {"cmp": cmp_code, "dcd": dcd_code, "dno": receipt_no}).mappings().first()
@@ -9041,7 +9177,7 @@ def cancel_apm140_receipt(
           AND COALESCE(TRIM(p."STKPM1"), 'N') = 'Y'
           AND (
               COALESCE(TRIM(im."STSIM1"), 'A') != 'A'
-              OR (COALESCE(pt1."QR1PT1", 0) + COALESCE(pt1."QR2PT1", 0)) > (COALESCE(im."QT1IM1", 0) + COALESCE(im."QT2IM1", 0))
+              OR (COALESCE(pt1."QR1PT1", 0) * GREATEST(1, COALESCE(p."CVTPM1", 1)) + COALESCE(pt1."QR2PT1", 0)) > (COALESCE(im."QT1IM1", 0) * GREATEST(1, COALESCE(p."CVTPM1", 1)) + COALESCE(im."QT2IM1", 0))
           )
         LIMIT 1
     """), {"cmp": cmp_val, "dcd": dcd_val, "dno": receipt_no}).mappings().first()
@@ -12371,8 +12507,9 @@ def _rebuild_app110c_summaries_and_rankings(
             qty1 = float(r["qty1"] or 0)
             qty2 = float(r["qty2"] or 0)
             cvtpm1 = float(r["cvtpm1"] or 0)
-            if cvtpm1 > 0 and qty2 > cvtpm1:
+            if cvtpm1 > 1 and qty2 >= cvtpm1:
                 qty1 += int(qty2 // cvtpm1)
+                qty2 = qty2 % cvtpm1
                 qty2 = qty2 % cvtpm1
             cost_amt = float(r["cost_amt"] or 0)
             is_return = dcd.startswith("25")

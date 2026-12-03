@@ -452,7 +452,7 @@ export function Arm140DetailTabs(p: Arm140DetailTabsProps) {
                     </TableCell>
                     <TableCell className="px-0.5 py-1.5">
                       <AS400AmountInput
-                        decimals={2}
+                        decimals={0}
                         disabled={p.isReadOnly || it.is_asset}
                         value={it.shipped_qty}
                         onChange={(v) => p.onUpdateItem(idx, "shipped_qty", v)}
@@ -461,7 +461,7 @@ export function Arm140DetailTabs(p: Arm140DetailTabsProps) {
                     </TableCell>
                     <TableCell className="px-0.5 py-1.5">
                       <AS400AmountInput
-                        decimals={2}
+                        decimals={0}
                         disabled={p.isReadOnly || !hasDualUnit}
                         value={it.shipped_qty2}
                         onChange={(v) => p.onUpdateItem(idx, "shipped_qty2", v)}
@@ -479,7 +479,7 @@ export function Arm140DetailTabs(p: Arm140DetailTabsProps) {
                     </TableCell>
                     <TableCell className="px-0.5 py-1.5">
                       <AS400AmountInput
-                        decimals={2}
+                        decimals={3}
                         disabled={p.isReadOnly || !hasDualUnit}
                         value={it.unit_price2}
                         onChange={(v) => p.onUpdateItem(idx, "unit_price2", v)}
@@ -597,7 +597,7 @@ export function Arm140DetailTabs(p: Arm140DetailTabsProps) {
                   </TableCell>
                   <TableCell>
                     <AS400AmountInput
-                      decimals={2}
+                      decimals={0}
                       disabled={p.isReadOnly}
                       value={it.pack_qty1}
                       onChange={(v) => p.onUpdateItem(idx, "pack_qty1", Math.max(0, v))}
@@ -606,7 +606,7 @@ export function Arm140DetailTabs(p: Arm140DetailTabsProps) {
                   </TableCell>
                   <TableCell>
                     <AS400AmountInput
-                      decimals={2}
+                      decimals={0}
                       disabled={p.isReadOnly}
                       value={it.pack_qty2}
                       onChange={(v) => p.onUpdateItem(idx, "pack_qty2", Math.max(0, v))}
