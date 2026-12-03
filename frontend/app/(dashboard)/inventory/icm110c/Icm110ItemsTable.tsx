@@ -84,11 +84,11 @@ export function Icm110ItemsTable(p: Icm110ItemsTableProps) {
               </TableHead>
               <TableHead className="w-28 h-auto py-1 px-1.5 font-bold border-l border-slate-200 dark:border-slate-700">สี</TableHead>
               <TableHead className="min-w-[165px] h-auto py-1 px-1.5 font-bold border-l border-slate-200 dark:border-slate-700">
-                {is222 ? "เลขคัสซีต้นทาง *" : "เลขคัสซี / ตัวถัง"}
+                {is222 ? "เลขคัสซีต้นทาง" : "เลขคัสซี / ตัวถัง"}
               </TableHead>
               {is222 && (
                 <TableHead className="min-w-[165px] h-auto py-1 px-1.5 font-bold border-l border-slate-200 dark:border-slate-700">
-                  เลขคัสซีปลายทาง <span className="text-rose-500">*</span>
+                  เลขคัสซีปลายทาง
                 </TableHead>
               )}
               <TableHead className="w-24 h-auto py-1 px-1 text-right font-bold border-l border-slate-200 dark:border-slate-700">

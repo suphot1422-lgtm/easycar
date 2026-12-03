@@ -1034,11 +1034,9 @@ def _validate_and_prepare_line(
     ).scalar():
         raise HTTPException(status_code=400, detail=f"รายการที่ {row_no}: ไม่พบเลขคัสซี {ser1} ในทะเบียนตัวถัง")
     if dcd == "222":
-        if not ser1 or not ser2:
-            raise HTTPException(status_code=400, detail=f"รายการที่ {row_no}: กรุณาระบุเลขคัสซีต้นทางและปลายทางให้ครบถ้วน")
         if ser1 == ser2:
             raise HTTPException(status_code=400, detail=f"รายการที่ {row_no}: เลขคัสซีต้นทางและปลายทางต้องไม่ซ้ำกัน")
-        if not db.execute(
+        if ser2 and not db.execute(
             text('SELECT 1 FROM iszdta."BIKSTY" WHERE TRIM("SERSTY")=:s LIMIT 1'), {"s": ser2}
         ).scalar():
             raise HTTPException(status_code=400, detail=f"รายการที่ {row_no}: ไม่พบเลขคัสซีปลายทาง {ser2} ในทะเบียนตัวถัง")
