@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { cn, formatCurrency } from "@/lib/utils"
 import { printElement } from "@/lib/print-utils"
 import { StandardGlPrintView } from "@/components/StandardGlPrintView"
-import { Icm270DocumentDetail } from "./types"
+import { Icm270DocumentDetail, combineEquipmentFields } from "./types"
 
 interface Icm270PrintModalProps {
   open: boolean
@@ -225,8 +225,7 @@ export function Icm270PrintModal({
                 <div className="space-y-1">
                   <div>
                     <span className="font-bold">อุปกรณ์ติดรถยนต์ :</span>{" "}
-                    <span>{detail.equipment_1 || "-"}</span>
-                    {detail.equipment_2 ? `  ${detail.equipment_2}` : ""}
+                    <span>{combineEquipmentFields(detail.equipment_1, detail.equipment_2) || "-"}</span>
                   </div>
                   <div className="pt-1">
                     ได้รับรถยนต์คันดังกล่าวที่อยู่ในสภาพเรียบร้อยตามรายการที่แจ้งไว้ดังกล่าวข้างต้นทุกประการ

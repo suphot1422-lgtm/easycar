@@ -35,10 +35,8 @@ interface Icm270HeaderCardProps {
   onRefDocNoChange: (v: string) => void
   refDocDate: string
   onRefDocDateChange: (v: string) => void
-  equipment1: string
-  onEquipment1Change: (v: string) => void
-  equipment2: string
-  onEquipment2Change: (v: string) => void
+  equipment: string
+  onEquipmentChange: (v: string) => void
   description: string
   onDescriptionChange: (v: string) => void
   guardReason: string
@@ -187,26 +185,15 @@ export function Icm270HeaderCard(p: Icm270HeaderCardProps) {
         </div>
       </div>
 
-      {/* แถวที่ 3: อุปกรณ์ติดรถ 1, อุปกรณ์ติดรถ 2, คำอธิบายรายการ */}
+      {/* แถวที่ 3: อุปกรณ์ติดรถ, คำอธิบายรายการ */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
-        <div className="md:col-span-4 flex items-center gap-2">
-          <span className={LBL}>อุปกรณ์ติดรถ 1</span>
+        <div className="md:col-span-8 flex items-center gap-2">
+          <span className={LBL}>อุปกรณ์ติดรถ</span>
           <Input
             disabled={textLocked}
-            maxLength={30}
-            value={p.equipment1}
-            onChange={(e) => p.onEquipment1Change(e.target.value)}
-            className={cn("h-7 text-xs", textLocked && HEADER_LOCKED_CLS)}
-          />
-        </div>
-
-        <div className="md:col-span-4 flex items-center gap-2">
-          <span className={LBL}>อุปกรณ์ติดรถ 2</span>
-          <Input
-            disabled={textLocked}
-            maxLength={30}
-            value={p.equipment2}
-            onChange={(e) => p.onEquipment2Change(e.target.value)}
+            maxLength={60}
+            value={p.equipment}
+            onChange={(e) => p.onEquipmentChange(e.target.value)}
             className={cn("h-7 text-xs", textLocked && HEADER_LOCKED_CLS)}
           />
         </div>
@@ -228,15 +215,12 @@ export function Icm270HeaderCard(p: Icm270HeaderCardProps) {
           <span className="text-[11px] text-muted-foreground mr-1">ข้อความอุปกรณ์ที่ใช้บ่อย:</span>
           {COMMON_EQUIPMENT_CHIPS.map((chip) => (
             <button
-              key={chip.eq1}
+              key={chip}
               type="button"
-              onClick={() => {
-                p.onEquipment1Change(chip.eq1)
-                p.onEquipment2Change(chip.eq2)
-              }}
+              onClick={() => p.onEquipmentChange(chip)}
               className="text-[11px] px-2 py-0.5 rounded-full border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 hover:border-blue-300 text-slate-700 dark:text-slate-200 transition-colors"
             >
-              {chip.eq1} ({chip.eq2})
+              {chip}
             </button>
           ))}
         </div>

@@ -37,8 +37,8 @@ class ICM270CreateIn(BaseModel):
     to_warehouse: Optional[str] = ""
     ref_doc_no: Optional[str] = ""
     ref_doc_date: Optional[str] = ""
-    equipment_1: Optional[str] = "สมุดรับประกันและเครื่องมือ"
-    equipment_2: Optional[str] = "ครบชุด"
+    equipment_1: Optional[str] = ""
+    equipment_2: Optional[str] = ""
     description: str
     user_id: Optional[str] = "SYSTEM"
     items: List[ICM270VehicleLineIn] = []
@@ -47,8 +47,8 @@ class ICM270CreateIn(BaseModel):
 class ICM270UpdateIn(BaseModel):
     ref_doc_no: Optional[str] = ""
     ref_doc_date: Optional[str] = ""
-    equipment_1: Optional[str] = "สมุดรับประกันและเครื่องมือ"
-    equipment_2: Optional[str] = "ครบชุด"
+    equipment_1: Optional[str] = ""
+    equipment_2: Optional[str] = ""
     description: str
 
 

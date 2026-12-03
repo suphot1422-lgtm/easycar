@@ -1132,8 +1132,11 @@ def create_icm270c_document(db: Session, payload: Dict[str, Any], user_id: str =
             raise HTTPException(status_code=400, detail="วันที่เอกสารอ้างอิงไม่ถูกต้อง")
         ref_date_yymmdd = to_yymmdd_int(*rp)
 
-    eq1 = (s_trim(payload.get("equipment_1")) or "สมุดรับประกันและเครื่องมือ")[:30]
-    eq2 = (s_trim(payload.get("equipment_2")) or "ครบชุด")[:30]
+    eq1 = s_trim(payload.get("equipment_1"))[:30]
+    eq2 = s_trim(payload.get("equipment_2"))[:30]
+    if not eq1 and not eq2:
+        eq1 = "สมุดรับประกันและเครื่องมือ"
+        eq2 = "ครบชุด"
     des = s_trim(payload.get("description"))[:30]
     if not des:
         raise HTTPException(status_code=400, detail="กรุณาระบุคำอธิบายรายการ")
@@ -1383,8 +1386,11 @@ def update_icm270c_document(
             raise HTTPException(status_code=400, detail="วันที่เอกสารอ้างอิงไม่ถูกต้อง")
         ref_date_yymmdd = to_yymmdd_int(*rp)
 
-    eq1 = (s_trim(payload.get("equipment_1")) or "สมุดรับประกันและเครื่องมือ")[:30]
-    eq2 = (s_trim(payload.get("equipment_2")) or "ครบชุด")[:30]
+    eq1 = s_trim(payload.get("equipment_1"))[:30]
+    eq2 = s_trim(payload.get("equipment_2"))[:30]
+    if not eq1 and not eq2:
+        eq1 = "สมุดรับประกันและเครื่องมือ"
+        eq2 = "ครบชุด"
     des = s_trim(payload.get("description"))[:30]
     if not des:
         raise HTTPException(status_code=400, detail="กรุณาระบุคำอธิบายรายการ")

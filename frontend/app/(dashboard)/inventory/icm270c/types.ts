@@ -165,11 +165,27 @@ export const LOCKED_INPUT_CLS =
 export const ERROR_INPUT_CLS =
   "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
 
-export const COMMON_EQUIPMENT_CHIPS = [
-  { eq1: "สมุดรับประกันและเครื่องมือ", eq2: "ครบชุด" },
-  { eq1: "สมุดรับประกัน ยางอะไหล่ เครื่องมือ", eq2: "ครบชุด" },
-  { eq1: "อุปกรณ์ติดรถครบตามมาตรฐาน", eq2: "ตรวจรับเรียบร้อย" },
+export const DEFAULT_EQUIPMENT_TEXT = "สมุดรับประกันและเครื่องมือ ครบชุด"
+
+export const COMMON_EQUIPMENT_CHIPS: string[] = [
+  "สมุดรับประกันและเครื่องมือ ครบชุด",
+  "สมุดรับประกัน ยางอะไหล่ เครื่องมือ ครบชุด",
+  "อุปกรณ์ติดรถครบตามมาตรฐาน ตรวจรับเรียบร้อย",
 ]
+
+export function combineEquipmentFields(eq1?: string | null, eq2?: string | null): string {
+  return [eq1?.trim() || "", eq2?.trim() || ""].filter(Boolean).join(" ")
+}
+
+export function splitEquipmentFields(fullText: string): [string, string] {
+  const clean = (fullText || "").trim().slice(0, 60)
+  if (clean.length <= 30) return [clean, ""]
+  const lastSpace = clean.lastIndexOf(" ", 30)
+  if (lastSpace > 0 && clean.length - lastSpace - 1 <= 30) {
+    return [clean.slice(0, lastSpace).trim(), clean.slice(lastSpace + 1).trim().slice(0, 30)]
+  }
+  return [clean.slice(0, 30), clean.slice(30, 60)]
+}
 
 export function getTodayDmy(): string {
   const d = new Date()

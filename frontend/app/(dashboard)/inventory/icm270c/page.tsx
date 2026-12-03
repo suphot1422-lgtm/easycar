@@ -30,14 +30,17 @@ import { useNavigationGuard } from "@/lib/navigation-guard"
 import {
   BranchOption,
   CompanyOption,
+  DEFAULT_EQUIPMENT_TEXT,
   Icm270DocumentDetail,
   Icm270DocumentSummary,
   PAGE_SIZE,
   PendingVehicleItem,
   WarehouseOption,
+  combineEquipmentFields,
   deriveGlPeriodFromDmy,
   getCurrentMonthStartDmy,
   getTodayDmy,
+  splitEquipmentFields,
 } from "./types"
 import { Icm270FilterBar } from "./Icm270FilterBar"
 import { Icm270HeaderCard } from "./Icm270HeaderCard"
@@ -91,8 +94,7 @@ export default function Icm270CarrierReceiptPage() {
   const [toWarehouse, setToWarehouse] = useState("W00")
   const [refDocNo, setRefDocNo] = useState("")
   const [refDocDate, setRefDocDate] = useState(() => getTodayDmy())
-  const [equipment1, setEquipment1] = useState("สมุดรับประกันและเครื่องมือ")
-  const [equipment2, setEquipment2] = useState("ครบชุด")
+  const [equipment, setEquipment] = useState(DEFAULT_EQUIPMENT_TEXT)
   const [description, setDescription] = useState("รับรถจากขนส่งลงคลัง W00")
 
   const [pendingVehicles, setPendingVehicles] = useState<PendingVehicleItem[]>([])
@@ -238,8 +240,7 @@ export default function Icm270CarrierReceiptPage() {
     setToWarehouse(initWhs)
     setRefDocNo("")
     setRefDocDate(today)
-    setEquipment1("สมุดรับประกันและเครื่องมือ")
-    setEquipment2("ครบชุด")
+    setEquipment(DEFAULT_EQUIPMENT_TEXT)
     setDescription(`รับรถจากขนส่งลงคลัง ${initWhs}`)
     setSelectedChassisSet(new Set())
     setPendingSearch("")
@@ -272,8 +273,7 @@ export default function Icm270CarrierReceiptPage() {
         setToWarehouse(data.to_warehouse)
         setRefDocNo(data.ref_doc_no)
         setRefDocDate(data.ref_doc_date_formatted)
-        setEquipment1(data.equipment_1)
-        setEquipment2(data.equipment_2)
+        setEquipment(combineEquipmentFields(data.equipment_1, data.equipment_2))
         setDescription(data.description)
         setFormError("")
         setErrorFields({})
@@ -325,6 +325,7 @@ export default function Icm270CarrierReceiptPage() {
     setSaving(true)
     setFormError("")
     setErrorFields({})
+    const [eq1, eq2] = splitEquipmentFields(equipment)
     try {
       if (formMode === "CREATE") {
         const res = await fetch("/api/v1/inv/icm270", {
@@ -338,8 +339,8 @@ export default function Icm270CarrierReceiptPage() {
             to_warehouse: toWarehouse,
             ref_doc_no: refDocNo.trim(),
             ref_doc_date: refDocDate.trim(),
-            equipment_1: equipment1.trim(),
-            equipment_2: equipment2.trim(),
+            equipment_1: eq1,
+            equipment_2: eq2,
             description: description.trim(),
             user_id: "ADMIN",
             items: selectedVehicles.map((v) => ({
@@ -376,8 +377,8 @@ export default function Icm270CarrierReceiptPage() {
           body: JSON.stringify({
             ref_doc_no: refDocNo.trim(),
             ref_doc_date: refDocDate.trim(),
-            equipment_1: equipment1.trim(),
-            equipment_2: equipment2.trim(),
+            equipment_1: eq1,
+            equipment_2: eq2,
             description: description.trim(),
           }),
         })
@@ -402,7 +403,7 @@ export default function Icm270CarrierReceiptPage() {
     }
   }, [
     docDate, glPeriod, description, formMode, selectedVehicles, companyCode, branchCode,
-    toWarehouse, refDocNo, refDocDate, equipment1, equipment2, activeDetail, fetchDocuments,
+    toWarehouse, refDocNo, refDocDate, equipment, activeDetail, fetchDocuments,
   ])
 
   const handleConfirmCancel = useCallback(async () => {
@@ -944,10 +945,8 @@ export default function Icm270CarrierReceiptPage() {
                 clearFieldError("refDocDate")
                 setRefDocDate(v)
               }}
-              equipment1={equipment1}
-              onEquipment1Change={setEquipment1}
-              equipment2={equipment2}
-              onEquipment2Change={setEquipment2}
+              equipment={equipment}
+              onEquipmentChange={setEquipment}
               description={description}
               onDescriptionChange={(v) => {
                 clearFieldError("description")
