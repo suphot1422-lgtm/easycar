@@ -30,6 +30,14 @@ from app.api.ap import router as ap_router                     # ✅ APSRC — A
 from app.api.ar import router as ar_router                     # ✅ ARSRC — Accounts Receivable (ARQ110)
 from app.api.aut import router as aut_router                   # ✅ AUTSRC — Authorizations & Security (AUT010-060)
 from app.api.car import router as car_router                   # ✅ CARSRC — Car Sales & Quotations (CRM110-280)
+from app.api.crm200c_router import router as crm200c_router      # ✅ CARSRC — CRM200C (Cut Fuel Coupons)
+from app.api.crm210c_router import router as crm210c_router      # ✅ CARSRC — CRM210C (Car Booking Orders)
+from app.api.crm220c_router import router as crm220c_router      # ✅ CARSRC — CRM220C (Advance Receipts)
+from app.api.crm230c_router import router as crm230c_router      # ✅ CARSRC — CRM230C (Car Sales Approval)
+from app.api.crm250c_router import router as crm250c_router      # ✅ CARSRC — CRM250C (Accessory Orders)
+from app.api.crm260c_router import router as crm260c_router      # ✅ CARSRC — CRM260C (Approve Accessory Orders)
+from app.api.crm280c_router import router as crm280c_router      # ✅ CARSRC — CRM280C (Other Receipts)
+from app.api.crm290c_router import router as crm290c_router      # ✅ CARSRC — CRM290C (Override / Release Car Sales Approval)
 from app.api.billing import router as billing_router           # ✅ CUSSRC — Customer Orders & Billing (ARM110-250)
 from app.api.daily import router as daily_router               # ✅ DAYSRC — Daily Operations & EOD (BIL120, APR120)
 from app.api.gl import router as gl_router                     # ✅ GLSRC — General Ledger (GLM110, GLM130, GLQ110)
@@ -230,6 +238,9 @@ app.include_router(aut_router, prefix="/api/v1/aut", tags=["Authorizations & Sec
 app.include_router(aut_router, prefix="/api/aut", tags=["Security Alias"])
 app.include_router(car_router, prefix="/api/v1/car", tags=["Car Sales (CARSRC)"]) # ✅ CRM110-280
 app.include_router(car_router, prefix="/api/car", tags=["Car Sales Alias"])
+for _crm_r in (crm200c_router, crm210c_router, crm220c_router, crm230c_router, crm250c_router, crm260c_router, crm280c_router, crm290c_router):
+    app.include_router(_crm_r, prefix="/api/v1/car")
+    app.include_router(_crm_r, prefix="/api/car")
 app.include_router(billing_router, prefix="/api/v1/billing", tags=["Customer Orders & Billing (CUSSRC)"]) # ✅ ARM110-250
 app.include_router(billing_router, prefix="/api/v1/general-sales", tags=["General Sales (System 8)"])
 app.include_router(billing_router, prefix="/api/general-sales", tags=["General Sales Alias"])

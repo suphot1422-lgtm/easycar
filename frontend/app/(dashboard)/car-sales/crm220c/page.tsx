@@ -1,10 +1,8 @@
 "use client"
 
-import { useState, useEffect, useMemo, useCallback, useRef } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
 import {
   Table,
   TableBody,
@@ -14,1740 +12,580 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog"
-import {
-  Search,
-  RefreshCw,
-  Printer,
-  FileSpreadsheet,
+  Plus,
   LogOut,
   ChevronLeft,
   ChevronRight,
-  Plus,
   Coins,
-  CheckCircle2,
-  XCircle,
-  AlertTriangle,
-  FileText,
-  Building2,
-  Car,
-  User,
-  Hash,
-  Layers,
-  X,
   Eye,
   Edit3,
-  SlidersHorizontal,
-  CreditCard,
-  Trash2,
+  Printer,
+  XCircle,
+  Save,
+  ArrowLeft,
 } from "lucide-react"
-import { formatCurrency, cn, thaiBahtText } from "@/lib/utils"
-import { exportReportToExcel } from "@/lib/report-exporter"
-import { AS400DatePicker } from "@/components/ui/as400-date-picker"
-
-interface DepositOrderItem {
-  status: string
-  status_name: string
-  deposit_doc_no: number
-  deposit_date: number
-  deposit_date_formatted: string
-  customer_code: string
-  customer_name: string
-  payment_type: string
-  payment_type_name: string
-  bank_code: string
-  bank_name: string
-  cheque_no: string
-  due_date: number
-  due_date_formatted: string
-  deposit_amount: number
-  narration: string
-}
-
-interface DepositLineItem {
-  seq: number
-  item_name: string
-  amount: number
-  chassis_no?: string
-}
-
-interface DepositDetail {
-  status: string
-  status_name: string
-  deposit_doc_no: number
-  deposit_date: number
-  deposit_date_formatted: string
-  customer_code: string
-  customer_name: string
-  customer_address1?: string
-  customer_address2?: string
-  company_code: string
-  branch_code: string
-  payment_type: string
-  payment_type_name: string
-  bank_code: string
-  bank_name: string
-  cheque_no: string
-  due_date: number
-  due_date_formatted: string
-  deposit_amount: number
-  narration: string
-  chassis_no: string
-  model_name: string
-  color_name: string
-  booking_order_no: number
-  items: DepositLineItem[]
-}
-
-interface BankLookup {
-  code: string
-  name: string
-}
-
-interface BookingOrderLookup {
-  order_no: number
-  order_date_formatted: string
-  customer_code: string
-  customer_name: string
-  model_name: string
-  chassis_no: string
-  color_name: string
-}
+import { formatCurrency } from "@/lib/utils"
+import {
+  DepositDetail,
+  DepositGlEntry,
+  DepositLineItem,
+  DepositListItem,
+  InitLookups,
+  getDefaultDateRange,
+  getTodayDDMMYY,
+} from "./types"
+import { Crm220FilterBar } from "./Crm220FilterBar"
+import { Crm220HeaderCard, HeaderFormState } from "./Crm220HeaderCard"
+import { Crm220DetailTabs } from "./Crm220DetailTabs"
+import {
+  Crm220CancelModal,
+  Crm220CustomerModal,
+  Crm220DetailViewModal,
+  Crm220ReceivableModal,
+} from "./Crm220Modals"
+import { Crm220PrintModal } from "./Crm220PrintModal"
 
 const PAGE_SIZE = 10
 
-const COMMON_DEPOSIT_CHIPS = [
-  "เงินมัดจำ/เงินจองรถยนต์",
-  "เงินมัดจำป้ายแดง",
-  "ค่าจดทะเบียนรถยนต์",
-  "ค่า พ.ร.บ. คุ้มครองผู้ประสบภัย",
-  "ค่าเบี้ยประกันภัยชั้น 1",
-  "ค่ามัดจำอุปกรณ์ตกแต่ง",
-  "เงินดาวน์งวดแรก",
-]
+function createEmptyForm(companyCode = "99", branchCode = "00"): HeaderFormState {
+  const today = getTodayDDMMYY()
+  return {
+    doc_no: 0,
+    doc_year: Number(today.slice(-2)),
+    status: "A",
+    company_code: companyCode === "ALL" ? "99" : companyCode,
+    branch_code: branchCode === "ALL" ? "00" : branchCode,
+    department_code: "01",
+    doc_date: today,
+    customer_code: "",
+    customer_name: "",
+    voucher_type: "1",
+    payment_type: "1",
+    cheque_in_type: "L",
+    bank_code: "SSR",
+    cheque_no: "",
+    due_date: today,
+    ref_no: "",
+    amount: "",
+    narration: "",
+  }
+}
 
 export default function CRM220CPage() {
   const router = useRouter()
+  const defDates = getDefaultDateRange()
 
-  // Main state
-  const [items, setItems] = useState<DepositOrderItem[]>([])
-  const [loading, setLoading] = useState(true)
+  const [screen, setScreen] = useState<1 | 2>(1)
+  const [lookups, setLookups] = useState<InitLookups | null>(null)
+
+  // Screen 1 state
+  const [companyCode, setCompanyCode] = useState("99")
+  const [branchCode, setBranchCode] = useState("ALL")
+  const [departmentCode, setDepartmentCode] = useState("ALL")
+  const [fromDate, setFromDate] = useState(defDates.from)
+  const [toDate, setToDate] = useState(defDates.to)
+  const [statusFilter, setStatusFilter] = useState("ALL")
+  const [actionMode, setActionMode] = useState("ALL")
+  const [voucherTypeFilter, setVoucherTypeFilter] = useState("ALL")
   const [search, setSearch] = useState("")
-  const [paymentTypeFilter, setPaymentTypeFilter] = useState("ALL") // ALL, C, Q, T
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "A" | "C">("ALL") // ALL, A (ปกติ), C (ยกเลิก)
-  const [fromDate, setFromDate] = useState("")
-  const [toDate, setToDate] = useState("")
   const [page, setPage] = useState(1)
 
-  // Selection
-  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
-  const [activeRow, setActiveRow] = useState<DepositOrderItem | null>(null)
+  const [items, setItems] = useState<DepositListItem[]>([])
+  const [total, setTotal] = useState(0)
+  const [totalAmount, setTotalAmount] = useState(0)
+  const [loading, setLoading] = useState(true)
 
-  // Bank Lookup list
-  const [banks, setBanks] = useState<BankLookup[]>([])
-
-  // Create / Edit Modal State (SCRN01 - SCRN04)
-  const [openModal, setOpenModal] = useState(false)
+  // Screen 2 state
   const [isEditing, setIsEditing] = useState(false)
+  const [isReadOnly, setIsReadOnly] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [modalForm, setModalForm] = useState({
-    doc_no: 0,
-    status: "A",
-    company_code: "99",
-    branch_code: "00",
-    deposit_date: "",
-    customer_code: "",
-    customer_name: "",
-    booking_order_no: "",
-    chassis_no: "",
-    model_name: "",
-    color_name: "",
-    payment_type: "C", // C = Cash, Q = Cheque, T = Transfer
-    bank_code: "",
-    cheque_no: "",
-    due_date: "",
-    narration: "",
-  })
-  const isReadOnlyModal = isEditing && modalForm.status === "C"
-  const [modalItems, setModalItems] = useState<DepositLineItem[]>([
-    { seq: 1, item_name: "เงินมัดจำ/เงินจองรถยนต์", amount: 1000 },
+  const [form, setForm] = useState<HeaderFormState>(() => createEmptyForm())
+  const [lineItems, setLineItems] = useState<DepositLineItem[]>([
+    { seq: 1, dept_code: "01", ref_year: 0, ref_doc_code: "", ref_doc_no: 0, ref_seq: 0, receipt_type: "01", is_coupon: false, amount: 0 },
   ])
+  const [glEntries, setGlEntries] = useState<DepositGlEntry[]>([])
+  const [activeTab, setActiveTab] = useState<"items" | "gl">("items")
+  const [formError, setFormError] = useState("")
+  const [errorField, setErrorField] = useState("")
 
-  // Cancel Dialog
-  const [openCancelConfirm, setOpenCancelConfirm] = useState(false)
-  const [cancelTargetNo, setCancelTargetNo] = useState<number | null>(null)
+  // Modals
+  const [custModalOpen, setCustModalOpen] = useState(false)
+  const [recvModalOpen, setRecvModalOpen] = useState(false)
+  const [viewModalOpen, setViewModalOpen] = useState(false)
+  const [printModalOpen, setPrintModalOpen] = useState(false)
+  const [cancelModalOpen, setCancelModalOpen] = useState(false)
+  const [activeDetail, setActiveDetail] = useState<DepositDetail | null>(null)
+  const [cancelTarget, setCancelTarget] = useState<{ doc_no: number; company_code: string; branch_code: string; doc_year: number; amount: number; customer_name: string } | null>(null)
 
-  // Booking Lookup Modal
-  const [openBookingLookup, setOpenBookingLookup] = useState(false)
-  const [bookingOrders, setBookingOrders] = useState<BookingOrderLookup[]>([])
-  const [bookingSearch, setBookingSearch] = useState("")
-  const [loadingBookings, setLoadingBookings] = useState(false)
-
-  // Print Preview Voucher Modal
-  const [openPrintModal, setOpenPrintModal] = useState(false)
-  const [printDetail, setPrintDetail] = useState<DepositDetail | null>(null)
-  const [loadingPrint, setLoadingPrint] = useState(false)
-
-  // Toast
-  const [toastMessage, setToastMessage] = useState<{ text: string; type: "success" | "error" } | null>(null)
-
-  const showToast = useCallback((text: string, type: "success" | "error" = "success") => {
-    setToastMessage({ text, type })
-    setTimeout(() => setToastMessage(null), 3500)
-  }, [])
-
-  // 1. Fetch bank lookup
   useEffect(() => {
-    const fetchBanks = async () => {
-      try {
-        const res = await fetch("/api/v1/car/lookups/banks")
-        if (res.ok) {
-          const data = await res.json()
-          setBanks(data)
-        }
-      } catch (err) {
-        console.error("Failed to load banks", err)
-      }
-    }
-    fetchBanks()
+    fetch("/api/car/crm220c/lookups/init")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setLookups(d))
+      .catch(() => {})
   }, [])
 
-  // 2. Fetch deposits data
-  const fetchData = useCallback(async () => {
+  const fetchList = useCallback(async () => {
     setLoading(true)
     try {
-      const params = new URLSearchParams()
-      params.append("limit", "500")
-      if (paymentTypeFilter !== "ALL") params.append("payment_type", paymentTypeFilter)
-      if (fromDate) params.append("from_date", fromDate)
-      if (toDate) params.append("to_date", toDate)
-      if (search.trim()) params.append("search", search.trim())
-
-      const res = await fetch(`/api/v1/car/deposits?${params.toString()}`)
-      if (!res.ok) throw new Error("Failed to fetch deposits")
-      const data = await res.json()
-      setItems(data.items || [])
-      setPage(1)
-      setSelectedIds(new Set())
-    } catch (err: any) {
-      console.error(err)
-      showToast("ไม่สามารถโหลดข้อมูลเงินรับแทนล่วงหน้าได้", "error")
+      const qs = new URLSearchParams({
+        company_code: companyCode,
+        branch_code: branchCode,
+        department_code: departmentCode,
+        status: statusFilter,
+        action_mode: actionMode,
+        receipt_type: voucherTypeFilter,
+        page: String(page),
+        limit: String(PAGE_SIZE),
+      })
+      if (fromDate) qs.set("from_date", fromDate)
+      if (toDate) qs.set("to_date", toDate)
+      if (search.trim()) qs.set("search", search.trim())
+      const res = await fetch(`/api/car/crm220c/deposits?${qs}`)
+      if (res.ok) {
+        const data = await res.json()
+        setItems(data.items || [])
+        setTotal(data.total || 0)
+        setTotalAmount(data.total_amount || 0)
+      }
     } finally {
       setLoading(false)
     }
-  }, [paymentTypeFilter, fromDate, toDate, search, showToast])
+  }, [companyCode, branchCode, departmentCode, fromDate, toDate, statusFilter, actionMode, voucherTypeFilter, search, page])
 
   useEffect(() => {
-    fetchData()
-  }, [fetchData])
+    const t = setTimeout(() => { fetchList() }, 180)
+    return () => clearTimeout(t)
+  }, [fetchList])
 
-  // Filtered & Paginated items
-  const filteredItems = useMemo(() => {
-    if (statusFilter === "A") {
-      return items.filter((i) => i.status !== "C")
-    }
-    if (statusFilter === "C") {
-      return items.filter((i) => i.status === "C")
-    }
-    return items
-  }, [items, statusFilter])
-  const totalPages = Math.ceil(filteredItems.length / PAGE_SIZE) || 1
-  const paginatedItems = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE
-    return filteredItems.slice(start, start + PAGE_SIZE)
-  }, [filteredItems, page])
+  useEffect(() => { setPage(1) }, [companyCode, branchCode, departmentCode, fromDate, toDate, statusFilter, actionMode, voucherTypeFilter, search])
 
-  const totalAmount = useMemo(() => {
-    return filteredItems.reduce((acc, it) => acc + (it.deposit_amount || 0), 0)
-  }, [filteredItems])
-
-  // Calculated modal total amount
-  const calculatedModalTotal = useMemo(() => {
-    return modalItems.reduce((acc, it) => acc + (Number(it.amount) || 0), 0)
-  }, [modalItems])
-
-  // Selection toggle
-  const handleToggleSelectAll = () => {
-    if (selectedIds.size === paginatedItems.length && paginatedItems.length > 0) {
-      setSelectedIds(new Set())
-    } else {
-      setSelectedIds(new Set(paginatedItems.map((i) => i.deposit_doc_no)))
-    }
-  }
-
-  const handleToggleSelectRow = (docNo: number, e: React.MouseEvent) => {
-    e.stopPropagation()
-    const next = new Set(selectedIds)
-    if (next.has(docNo)) next.delete(docNo)
-    else next.add(docNo)
-    setSelectedIds(next)
-  }
-
-  // Open Create Modal
-  const handleOpenCreateModal = () => {
-    setIsEditing(false)
-    const now = new Date()
-    const yy = String(now.getFullYear() + 543).slice(-2)
-    const mm = String(now.getMonth() + 1).padStart(2, "0")
-    const dd = String(now.getDate()).padStart(2, "0")
-    const todayAs400 = `${dd}/${mm}/${yy}`
-
-    setModalForm({
-      doc_no: 0,
-      status: "A",
-      company_code: "99",
-      branch_code: "00",
-      deposit_date: todayAs400,
-      customer_code: "",
-      customer_name: "",
-      booking_order_no: "",
-      chassis_no: "",
-      model_name: "",
-      color_name: "",
-      payment_type: "C",
-      bank_code: "",
-      cheque_no: "",
-      due_date: todayAs400,
-      narration: "",
+  const loadDetail = async (row: DepositListItem): Promise<DepositDetail | null> => {
+    const qs = new URLSearchParams({
+      company_code: row.company_code,
+      branch_code: row.branch_code,
+      doc_year: String(row.doc_year),
     })
-    setModalItems([{ seq: 1, item_name: "เงินมัดจำ/เงินจองรถยนต์", amount: 1000 }])
-    setOpenModal(true)
+    const res = await fetch(`/api/car/crm220c/deposits/${row.doc_no}?${qs}`)
+    if (!res.ok) return null
+    return await res.json()
   }
 
-  // Open Edit / Review Modal (Double click row)
-  const handleOpenEditModal = async (docNo: number, rowStatus?: string) => {
-    try {
-      const res = await fetch(`/api/v1/car/deposits/${docNo}`)
-      if (!res.ok) throw new Error("Failed to load deposit detail")
-      const data: DepositDetail = await res.json()
+  const handleOpenNew = useCallback(() => {
+    setIsEditing(false)
+    setIsReadOnly(false)
+    setForm(createEmptyForm(companyCode, branchCode))
+    setLineItems([
+      { seq: 1, dept_code: "01", ref_year: 0, ref_doc_code: "", ref_doc_no: 0, ref_seq: 0, receipt_type: "01", is_coupon: false, amount: 0 },
+    ])
+    setGlEntries([])
+    setActiveTab("items")
+    setFormError("")
+    setErrorField("")
+    setScreen(2)
+  }, [companyCode, branchCode])
 
-      setIsEditing(true)
-      setModalForm({
-        doc_no: data.deposit_doc_no,
-        status: (data as any).status || rowStatus || "A",
-        company_code: data.company_code || "99",
-        branch_code: data.branch_code || "00",
-        deposit_date: data.deposit_date_formatted || "",
-        customer_code: data.customer_code || "",
-        customer_name: data.customer_name || "",
-        booking_order_no: data.booking_order_no ? String(data.booking_order_no) : "",
-        chassis_no: data.chassis_no || "",
-        model_name: data.model_name || "",
-        color_name: data.color_name || "",
-        payment_type: data.payment_type || "C",
-        bank_code: data.bank_code || "",
-        cheque_no: data.cheque_no || "",
-        due_date: data.due_date_formatted || data.deposit_date_formatted || "",
-        narration: data.narration || "",
-      })
-      setModalItems(data.items || [{ seq: 1, item_name: "เงินมัดจำ/เงินจองรถยนต์", amount: data.deposit_amount }])
-      setOpenModal(true)
-    } catch (err) {
-      console.error(err)
-      showToast("ไม่สามารถเปิดรายละเอียดใบรับเงินได้", "error")
-    }
+  const handleOpenEdit = async (row: DepositListItem, readOnly: boolean) => {
+    const det = await loadDetail(row)
+    if (!det) return
+    setActiveDetail(det)
+    setIsEditing(true)
+    setIsReadOnly(readOnly || !det.is_editable)
+    setForm({
+      doc_no: det.doc_no,
+      doc_year: det.doc_year,
+      status: det.status,
+      company_code: det.company_code,
+      branch_code: det.branch_code,
+      department_code: det.department_code || "01",
+      doc_date: det.doc_date_formatted || getTodayDDMMYY(),
+      customer_code: det.customer_code,
+      customer_name: det.customer_name,
+      voucher_type: det.voucher_type || "1",
+      payment_type: det.payment_type || "1",
+      cheque_in_type: det.cheque_in_type || "L",
+      bank_code: det.bank_code || "",
+      cheque_no: det.cheque_no || "",
+      due_date: det.due_date_formatted || "",
+      ref_no: det.ref_no || "",
+      amount: String(det.amount || 0),
+      narration: det.narration || "",
+    })
+    setLineItems(det.items.length > 0 ? det.items : [
+      { seq: 1, dept_code: "01", ref_year: 0, ref_doc_code: "", ref_doc_no: 0, ref_seq: 0, receipt_type: det.receipt_type || "01", is_coupon: false, amount: det.amount },
+    ])
+    setGlEntries(det.gl_entries || [])
+    setActiveTab("items")
+    setFormError("")
+    setErrorField("")
+    setScreen(2)
   }
 
-  // Handle Save / Submit Deposit (F6 in modal or footer)
-  const handleSubmitDeposit = async () => {
-    if (!modalForm.customer_code.trim()) {
-      showToast("กรุณาระบุรหัสลูกค้า", "error")
+  const handleOpenViewOrPrint = async (row: DepositListItem, mode: "view" | "print") => {
+    const det = await loadDetail(row)
+    if (!det) return
+    setActiveDetail(det)
+    if (mode === "view") setViewModalOpen(true)
+    else setPrintModalOpen(true)
+  }
+
+  const handleSave = useCallback(async () => {
+    setFormError("")
+    setErrorField("")
+    if (!form.doc_date.trim()) {
+      setErrorField("doc_date")
+      setFormError("กรุณาระบุวันที่รับเงิน")
       return
     }
-    if (calculatedModalTotal <= 0) {
-      showToast("กรุณาระบุจำนวนเงินให้ถูกต้อง", "error")
+    if (!form.customer_code.trim()) {
+      setErrorField("customer_code")
+      setFormError("กรุณาเลือกลูกค้า")
+      return
+    }
+    const amt = parseFloat(form.amount || "0")
+    if (!amt || amt <= 0) {
+      setErrorField("amount")
+      setFormError("กรุณาระบุจำนวนเงินรับมากกว่า 0")
+      return
+    }
+    if ((form.payment_type === "2" || form.payment_type === "3") && !form.cheque_no.trim()) {
+      setErrorField("cheque_no")
+      setFormError("กรุณาระบุเลขที่เช็ค / เลขที่อ้างอิง")
+      return
+    }
+    if (form.payment_type === "2" && !form.ref_no.trim()) {
+      setErrorField("ref_no")
+      setFormError("กรุณาระบุเลขที่อ้างอิงเช็คโอน / ใบโอน")
       return
     }
 
     setIsSubmitting(true)
     try {
       const payload = {
-        company_code: modalForm.company_code,
-        branch_code: modalForm.branch_code,
-        deposit_date: modalForm.deposit_date,
-        customer_code: modalForm.customer_code.trim(),
-        customer_name: modalForm.customer_name.trim(),
-        booking_order_no: modalForm.booking_order_no ? parseInt(modalForm.booking_order_no) : null,
-        chassis_no: modalForm.chassis_no.trim(),
-        payment_type: modalForm.payment_type,
-        bank_code: modalForm.bank_code,
-        cheque_no: modalForm.cheque_no.trim(),
-        due_date: modalForm.due_date || modalForm.deposit_date,
-        amount: calculatedModalTotal,
-        narration: modalForm.narration.trim() || modalItems[0]?.item_name || "รับเงินมัดจำ",
-        items: modalItems.map((it, idx) => ({
+        ...form,
+        amount: amt,
+        items: lineItems.map((it, idx) => ({
           seq: idx + 1,
-          item_name: it.item_name.trim(),
-          amount: Number(it.amount) || 0,
-          chassis_no: modalForm.chassis_no.trim(),
+          dept_code: it.dept_code,
+          receipt_type: it.receipt_type,
+          is_coupon: Boolean(it.is_coupon),
+          amount: Number(it.amount || 0),
+          ref_year: it.ref_year || 0,
+          ref_doc_code: it.ref_doc_code || "",
+          ref_doc_no: it.ref_doc_no || 0,
+          ref_seq: it.ref_seq || 0,
         })),
+        gl_entries: glEntries.length > 0 ? glEntries : null,
       }
-
-      const url = isEditing
-        ? `/api/v1/car/deposits/${modalForm.doc_no}`
-        : `/api/v1/car/deposits`
+      const url = isEditing ? `/api/car/crm220c/deposits/${form.doc_no}` : "/api/car/crm220c/deposits"
       const method = isEditing ? "PUT" : "POST"
-
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.detail || "Save failed")
-
-      showToast(data.message || (isEditing ? "แก้ไขใบรับเงินสำเร็จ" : "บันทึกใบรับเงินสำเร็จ"))
-      setOpenModal(false)
-      fetchData()
-    } catch (err: any) {
-      console.error(err)
-      showToast(err.message || "เกิดข้อผิดพลาดในการบันทึก", "error")
+      if (!res.ok) {
+        setFormError(data.detail || "ไม่สามารถบันทึกข้อมูลได้")
+        return
+      }
+      setScreen(1)
+      fetchList()
+    } catch {
+      setFormError("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์")
     } finally {
       setIsSubmitting(false)
     }
-  }
+  }, [form, lineItems, glEntries, isEditing, fetchList])
 
-  // Handle Cancel Deposit (F4)
-  const handleCancelDeposit = async () => {
-    if (!cancelTargetNo) return
+  const handleConfirmCancel = async () => {
+    if (!cancelTarget) return
     setIsSubmitting(true)
     try {
-      const res = await fetch(`/api/v1/car/deposits/${cancelTargetNo}/cancel`, {
+      const qs = new URLSearchParams({
+        company_code: cancelTarget.company_code,
+        branch_code: cancelTarget.branch_code,
+        doc_year: String(cancelTarget.doc_year),
+      })
+      const res = await fetch(`/api/car/crm220c/deposits/${cancelTarget.doc_no}/cancel?${qs}`, {
         method: "POST",
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.detail || "Cancel failed")
-
-      showToast(data.message || `ยกเลิกใบรับเงินเลขที่ ${cancelTargetNo} สำเร็จ`)
-      setOpenCancelConfirm(false)
-      setOpenModal(false)
-      fetchData()
-    } catch (err: any) {
-      console.error(err)
-      showToast(err.message || "เกิดข้อผิดพลาดในการยกเลิก", "error")
+      if (res.ok) {
+        setCancelModalOpen(false)
+        setCancelTarget(null)
+        setScreen(1)
+        fetchList()
+      } else {
+        const data = await res.json()
+        setFormError(data.detail || "ไม่สามารถยกเลิกเอกสารได้")
+        setCancelModalOpen(false)
+      }
     } finally {
       setIsSubmitting(false)
     }
   }
 
-  // Fetch Booking Orders for Lookup
-  const fetchBookingOrders = async () => {
-    setLoadingBookings(true)
-    try {
-      const res = await fetch(
-        `/api/v1/car/orders?limit=50&search=${encodeURIComponent(bookingSearch)}`
-      )
-      if (res.ok) {
-        const data = await res.json()
-        setBookingOrders(data.items || [])
-      }
-    } catch (err) {
-      console.error(err)
-    } finally {
-      setLoadingBookings(false)
-    }
-  }
-
-  const handleSelectBookingOrder = (order: BookingOrderLookup) => {
-    setModalForm((prev) => ({
-      ...prev,
-      booking_order_no: String(order.order_no),
-      customer_code: order.customer_code,
-      customer_name: order.customer_name,
-      chassis_no: order.chassis_no,
-      model_name: order.model_name,
-      color_name: order.color_name,
-      narration: `รับเงินมัดจำตามใบจอง ${order.order_no} (${order.customer_name})`,
-    }))
-    setOpenBookingLookup(false)
-  }
-
-  // Add Line Item in Modal
-  const handleAddItem = (presetName?: string) => {
-    setModalItems((prev) => [
-      ...prev,
-      {
-        seq: prev.length + 1,
-        item_name: presetName || "เงินมัดจำ/รับแทนล่วงหน้า",
-        amount: 0,
-      },
-    ])
-  }
-
-  const handleRemoveItem = (index: number) => {
-    if (modalItems.length <= 1) {
-      showToast("ต้องมีรายการรับเงินอย่างน้อย 1 รายการ", "error")
-      return
-    }
-    setModalItems((prev) => prev.filter((_, idx) => idx !== index))
-  }
-
-  // Open Print Modal
-  const handleOpenPrintModal = async (docNo: number) => {
-    setLoadingPrint(true)
-    setOpenPrintModal(true)
-    try {
-      const res = await fetch(`/api/v1/car/deposits/${docNo}`)
-      if (!res.ok) throw new Error("Failed to load print data")
-      const data: DepositDetail = await res.json()
-      setPrintDetail(data)
-    } catch (err) {
-      console.error(err)
-      showToast("ไม่สามารถโหลดข้อมูลสำหรับพิมพ์ได้", "error")
-      setOpenPrintModal(false)
-    } finally {
-      setLoadingPrint(false)
-    }
-  }
-
-  // Isolated Iframe Print Engine
-  const handleTriggerIsolatedPrint = () => {
-    const printContent = document.getElementById("deposit-print-sheet")
-    if (!printContent) return
-
-    const iframe = document.createElement("iframe")
-    iframe.style.position = "fixed"
-    iframe.style.right = "0"
-    iframe.style.bottom = "0"
-    iframe.style.width = "0"
-    iframe.style.height = "0"
-    iframe.style.border = "0"
-    document.body.appendChild(iframe)
-
-    const doc = iframe.contentWindow?.document
-    if (!doc) return
-
-    doc.open()
-    doc.write(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>CRM220C_${printDetail?.deposit_doc_no || "DepositVoucher"}</title>
-          <link rel="preconnect" href="https://fonts.googleapis.com">
-          <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-          <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-          <style>
-            @page {
-              size: A4 portrait;
-              margin: 12mm 15mm 12mm 15mm;
-            }
-            body {
-              font-family: 'Sarabun', sans-serif;
-              color: #0f172a;
-              background: #fff;
-              margin: 0;
-              padding: 0;
-              -webkit-print-color-adjust: exact !important;
-              print-color-adjust: exact !important;
-            }
-            table {
-              border-collapse: collapse;
-              width: 100%;
-            }
-            th, td {
-              border: 1px solid #cbd5e1;
-              padding: 6px 8px;
-              font-size: 11.5px;
-            }
-            th {
-              background-color: #f1f5f9;
-              font-weight: 600;
-            }
-            .text-center { text-align: center; }
-            .text-right { text-align: right; }
-            .font-bold { font-weight: bold; }
-            .font-mono { font-family: ui-monospace, monospace; }
-          </style>
-        </head>
-        <body>
-          ${printContent.innerHTML}
-          <script>
-            window.onload = function() {
-              window.focus();
-              window.print();
-              setTimeout(function() {
-                window.parent.document.body.removeChild(window.frameElement);
-              }, 500);
-            };
-          </script>
-        </body>
-      </html>
-    `)
-    doc.close()
-  }
-
-  // Export Excel
-  const handleExportExcel = () => {
-    if (items.length === 0) {
-      showToast("ไม่มีข้อมูลสำหรับส่งออก", "error")
-      return
-    }
-
-    exportReportToExcel({
-      reportCode: "CRM220C",
-      reportTitle: "รายงานเงินรับแทนล่วงหน้าและมัดจำ",
-      params: {
-        "ประเภทชำระเงิน": paymentTypeFilter,
-        "ช่วงวันที่": fromDate || toDate ? `${fromDate} - ${toDate}` : "ทั้งหมด",
-        "ค้นหา": search || "ทั้งหมด",
-      },
-      headers: [
-        "เลขที่ใบรับเงิน",
-        "วันที่รับเงิน",
-        "รหัสลูกค้า",
-        "ชื่อลูกค้า",
-        "วิธีชำระเงิน",
-        "ธนาคาร",
-        "เลขที่เช็ค/อ้างอิง",
-        "วันครบกำหนด",
-        "จำนวนเงิน (บาท)",
-        "หมายเหตุ",
-        "สถานะ",
-      ],
-      rows: items.map((r) => [
-        r.deposit_doc_no,
-        r.deposit_date_formatted,
-        r.customer_code,
-        r.customer_name,
-        r.payment_type_name,
-        r.bank_name || r.bank_code,
-        r.cheque_no,
-        r.due_date_formatted,
-        r.deposit_amount,
-        r.narration,
-        r.status_name,
-      ]),
-    })
-    showToast("ส่งออกไฟล์ Excel สำเร็จ")
-  }
-
-  // Keyboard shortcut listener
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // F1 / F6 = Create
-      if ((e.key === "F1" || e.key === "F6") && !openModal && !openBookingLookup) {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F1" && screen === 1) {
         e.preventDefault()
-        handleOpenCreateModal()
-      }
-      // F2 = Edit
-      else if (e.key === "F2" && !openModal) {
-        e.preventDefault()
-        const target = activeRow || (paginatedItems.length > 0 ? paginatedItems[0] : null)
-        if (target) handleOpenEditModal(target.deposit_doc_no, target.status)
-      }
-      // F4 = Cancel
-      else if (e.key === "F4" && !openModal) {
-        e.preventDefault()
-        const target = activeRow || (paginatedItems.length > 0 ? paginatedItems[0] : null)
-        if (target) {
-          setCancelTargetNo(target.deposit_doc_no)
-          setOpenCancelConfirm(true)
-        }
-      }
-      // F8 = Print
-      else if (e.key === "F8" && !openModal) {
-        e.preventDefault()
-        const target = activeRow || (paginatedItems.length > 0 ? paginatedItems[0] : null)
-        if (target) handleOpenPrintModal(target.deposit_doc_no)
-      }
-      // F3 = Exit
-      else if (e.key === "F3") {
+        handleOpenNew()
+      } else if (e.key === "F3" && screen === 1) {
         e.preventDefault()
         router.push("/car-sales")
-      }
-      // Enter = Edit active row
-      else if (e.key === "Enter" && activeRow && !openModal && !openPrintModal && !openCancelConfirm && !openBookingLookup) {
+      } else if (e.key === "F10" && screen === 2 && !isReadOnly) {
         e.preventDefault()
-        handleOpenEditModal(activeRow.deposit_doc_no, activeRow.status)
-      }
-      // Escape = Close modals
-      else if (e.key === "Escape") {
-        if (openPrintModal) setOpenPrintModal(false)
-        else if (openCancelConfirm) setOpenCancelConfirm(false)
-        else if (openBookingLookup) setOpenBookingLookup(false)
-        else if (openModal) setOpenModal(false)
+        handleSave()
+      } else if (e.key === "F12" && screen === 2) {
+        e.preventDefault()
+        setScreen(1)
       }
     }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [screen, isReadOnly, handleOpenNew, handleSave, router])
 
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [activeRow, paginatedItems, openModal, openPrintModal, openCancelConfirm, openBookingLookup, router])
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
   return (
-    <div className="flex flex-col h-full bg-background overflow-hidden text-xs rounded-lg border border-border shadow-xs">
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div
-          className={cn(
-            "fixed top-4 right-4 z-[99999] px-3 py-2 rounded-lg shadow-xl border flex items-center gap-2 text-xs font-semibold transition-all transform animate-in slide-in-from-top-2",
-            toastMessage.type === "success"
-              ? "bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200 border-emerald-200"
-              : "bg-red-50 dark:bg-red-950 text-red-800 dark:text-red-200 border-red-200"
-          )}
-        >
-          {toastMessage.type === "success" ? (
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-          ) : (
-            <AlertTriangle className="w-4 h-4 text-red-600" />
-          )}
-          <span>{toastMessage.text}</span>
-        </div>
-      )}
-
-      {/* Header Bar */}
-      <div className="flex items-center justify-between px-4 py-2 border-b border-border bg-muted/30 shrink-0">
+    <div className="flex flex-col h-full overflow-hidden p-3 space-y-2.5 bg-slate-50 dark:bg-slate-950">
+      {/* Header Title (Clean Thai-only) */}
+      <div className="flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2.5">
-          <Badge className="bg-red-700 hover:bg-red-700 text-white font-mono text-[11px] px-2 py-0.5 rounded">
-            CRM220C
-          </Badge>
-          <h1 className="text-sm font-bold text-foreground tracking-tight">
-            เงินรับแทนล่วงหน้า
-          </h1>
-          <span className="text-muted-foreground text-[11px]">
-            ทั้งหมด <strong className="text-foreground">{filteredItems.length}</strong> รายการ
-          </span>
+          <div className="p-1.5 rounded-lg bg-emerald-600 text-white shadow-xs">
+            <Coins className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-base font-bold text-slate-800 dark:text-slate-100 leading-tight">
+              {screen === 1
+                ? "บันทึก / แก้ไข เงินรับแทนล่วงหน้า"
+                : isEditing
+                  ? isReadOnly
+                    ? `ดูรายละเอียดใบรับเงินเลขที่ ${form.doc_no}`
+                    : `แก้ไขใบรับเงินเลขที่ ${form.doc_no}`
+                  : "เพิ่มใบรับเงินแทนล่วงหน้า"}
+            </h1>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              {screen === 1
+                ? "รายการใบสำคัญรับเงินมัดจำ เงินดาวน์ และเงินรับแทนล่วงหน้า"
+                : "กรอกข้อมูลหัวเอกสารและรายการตัดรับชำระให้ครบถ้วน"}
+            </p>
+          </div>
         </div>
       </div>
 
-      {/* Filters Toolbar (All controls 28px = h-7) */}
-      <div className="px-4 py-2 border-b border-border bg-card flex flex-wrap items-center justify-between gap-2 shrink-0">
-        {/* Company & Branch Selectors */}
-        <div className="flex items-center gap-2 text-xs">
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-600 font-medium">บริษัท:</span>
-            <select
-              defaultValue="99"
-              className="h-7 px-2 border border-input rounded bg-background text-foreground text-xs font-medium"
-            >
-              <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก.</option>
-            </select>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-600 font-medium">สาขา:</span>
-            <select
-              defaultValue="00"
-              className="h-7 px-2 border border-input rounded bg-background text-foreground text-xs font-medium"
-            >
-              <option value="00">00 — สำนักงานใหญ่</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Search Input (28px = h-7) */}
-        <div className="relative flex-1 min-w-[200px] max-w-xs">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onFocus={(e) => e.target.select()}
-            className="pl-8 h-7 text-xs"
+      {screen === 1 ? (
+        <>
+          <Crm220FilterBar
+            lookups={lookups}
+            companyCode={companyCode}
+            setCompanyCode={setCompanyCode}
+            branchCode={branchCode}
+            setBranchCode={setBranchCode}
+            departmentCode={departmentCode}
+            setDepartmentCode={setDepartmentCode}
+            fromDate={fromDate}
+            setFromDate={setFromDate}
+            toDate={toDate}
+            setToDate={setToDate}
+            statusFilter={statusFilter}
+            setStatusFilter={setStatusFilter}
+            actionMode={actionMode}
+            setActionMode={setActionMode}
+            voucherTypeFilter={voucherTypeFilter}
+            setVoucherTypeFilter={setVoucherTypeFilter}
+            search={search}
+            setSearch={setSearch}
           />
-        </div>
 
-        {/* Status Filter Pills (28px = h-7) */}
-        <div className="flex items-center rounded border border-input bg-muted/40 p-0.5 h-7">
-          {[
-            { id: "ALL", label: "ทั้งหมด" },
-            { id: "A", label: "ปกติ" },
-            { id: "C", label: "ยกเลิก" },
-          ].map((s) => (
-            <button
-              key={s.id}
-              onClick={() => {
-                setStatusFilter(s.id as "ALL" | "A" | "C")
-                setPage(1)
-              }}
-              className={cn(
-                "h-6 px-2.5 text-xs font-semibold rounded-xs transition-all",
-                statusFilter === s.id
-                  ? "bg-background text-blue-700 dark:text-blue-400 shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Payment Type Pills (28px = h-7) */}
-        <div className="flex items-center rounded border border-input bg-muted/40 p-0.5 h-7">
-          {[
-            { id: "ALL", label: "ทุกวิธีชำระ" },
-            { id: "C", label: "เงินสด" },
-            { id: "Q", label: "เช็ค" },
-            { id: "T", label: "โอนเงิน" },
-          ].map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setPaymentTypeFilter(t.id)}
-              className={cn(
-                "h-6 px-2.5 text-xs font-semibold rounded-xs transition-all",
-                paymentTypeFilter === t.id
-                  ? "bg-background text-blue-700 dark:text-blue-400 shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Date Filters */}
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs text-slate-500 font-medium">วันที่รับ:</span>
-          <AS400DatePicker
-            value={fromDate}
-            onChange={setFromDate}
-            className="w-28 h-7 text-xs"
-          />
-          <span className="text-xs text-slate-400">-</span>
-          <AS400DatePicker
-            value={toDate}
-            onChange={setToDate}
-            className="w-28 h-7 text-xs"
-          />
-          {(fromDate || toDate) && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setFromDate("")
-                setToDate("")
-              }}
-              className="h-7 px-2 text-xs text-slate-500 hover:text-red-600"
-            >
-              <X className="w-3.5 h-3.5" />
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {/* Main Data Table */}
-      <div className="flex-1 min-h-0 overflow-auto bg-card">
-        <Table className="text-xs">
-          <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-border shadow-2xs">
-            <TableRow className="h-8 hover:bg-transparent">
-              <TableHead className="w-10 text-center">
-                <input
-                  type="checkbox"
-                  className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                  checked={
-                    paginatedItems.length > 0 && selectedIds.size === paginatedItems.length
-                  }
-                  onChange={handleToggleSelectAll}
-                />
-              </TableHead>
-              <TableHead className="w-10 text-center font-bold text-slate-700 dark:text-slate-300 text-xs">
-                #
-              </TableHead>
-              <TableHead className="w-20 text-center font-bold text-slate-700 dark:text-slate-300 text-xs">
-                สถานะ
-              </TableHead>
-              <TableHead className="w-28 font-bold text-slate-700 dark:text-slate-300 text-xs">
-                เลขที่ใบรับเงิน
-              </TableHead>
-              <TableHead className="w-24 text-center font-bold text-slate-700 dark:text-slate-300 text-xs">
-                วันที่รับเงิน
-              </TableHead>
-              <TableHead className="w-28 font-bold text-slate-700 dark:text-slate-300 text-xs">
-                รหัสลูกค้า
-              </TableHead>
-              <TableHead className="min-w-[160px] font-bold text-slate-700 dark:text-slate-300 text-xs">
-                ชื่อลูกค้า
-              </TableHead>
-              <TableHead className="w-28 text-center font-bold text-slate-700 dark:text-slate-300 text-xs">
-                วิธีชำระเงิน
-              </TableHead>
-              <TableHead className="w-32 font-bold text-slate-700 dark:text-slate-300 text-xs">
-                ธนาคาร
-              </TableHead>
-              <TableHead className="w-32 font-bold text-slate-700 dark:text-slate-300 text-xs">
-                เลขที่เช็ค/อ้างอิง
-              </TableHead>
-              <TableHead className="w-24 text-center font-bold text-slate-700 dark:text-slate-300 text-xs">
-                วันครบกำหนด
-              </TableHead>
-              <TableHead className="w-32 text-right font-bold text-slate-700 dark:text-slate-300 text-xs">
-                จำนวนเงิน (บาท)
-              </TableHead>
-              <TableHead className="min-w-[180px] font-bold text-slate-700 dark:text-slate-300 text-xs">
-                หมายเหตุ/วัตถุประสงค์
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-
-          <TableBody>
-            {loading ? (
-              <TableRow>
-                <TableCell colSpan={13} className="h-44 text-center">
-                  <div className="flex flex-col items-center justify-center gap-2">
-                    <RefreshCw className="w-6 h-6 animate-spin text-blue-600" />
-                    <span className="text-xs text-slate-500">กำลังโหลดข้อมูล...</span>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : paginatedItems.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={13} className="h-40 text-center">
-                  <div className="flex flex-col items-center justify-center gap-1.5 text-slate-400">
-                    <FileText className="w-8 h-8 opacity-40" />
-                    <span className="text-xs">ไม่พบข้อมูลใบรับเงินตามเงื่อนไขที่เลือก</span>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : (
-              paginatedItems.map((row, idx) => {
-                const globalIdx = (page - 1) * PAGE_SIZE + idx + 1
-                const isSelected = selectedIds.has(row.deposit_doc_no)
-                const isActive = activeRow?.deposit_doc_no === row.deposit_doc_no
-
-                return (
-                  <TableRow
-                    key={row.deposit_doc_no}
-                    onClick={() => setActiveRow(row)}
-                    onDoubleClick={() => handleOpenEditModal(row.deposit_doc_no, row.status)}
-                    className={cn(
-                      "h-8 cursor-pointer transition-colors text-xs border-b border-slate-100 dark:border-slate-800/60 select-none",
-                      isActive
-                        ? "bg-amber-100/90 dark:bg-amber-950/50 text-slate-950 dark:text-amber-100 font-semibold border-l-4 border-l-red-600"
-                        : isSelected
-                        ? "bg-slate-50/90 dark:bg-slate-800/40"
-                        : "hover:bg-slate-50/60 dark:hover:bg-slate-800/30"
-                    )}
-                    title="ดับเบิลคลิกเพื่อดูและแก้ไข (F2 / Enter)"
-                  >
-                    <TableCell
-                      className="text-center py-1"
-                      onClick={(e) => handleToggleSelectRow(row.deposit_doc_no, e)}
+          <div className="flex-1 min-h-0 overflow-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xs">
+            <Table className="w-full text-xs">
+              <TableHeader className="bg-slate-100 dark:bg-slate-800 sticky top-0 z-10">
+                <TableRow>
+                  <TableHead className="w-10 text-center py-2 font-bold">#</TableHead>
+                  <TableHead className="w-20 text-center py-2 font-bold">สถานะ</TableHead>
+                  <TableHead className="w-24 py-2 font-bold">เลขที่เอกสาร</TableHead>
+                  <TableHead className="w-24 py-2 font-bold">วันที่รับ</TableHead>
+                  <TableHead className="w-20 py-2 font-bold">สาขา</TableHead>
+                  <TableHead className="py-2 font-bold">ลูกค้า</TableHead>
+                  <TableHead className="w-36 py-2 font-bold">ประเภท</TableHead>
+                  <TableHead className="w-36 py-2 font-bold">วิธีรับเงิน</TableHead>
+                  <TableHead className="w-32 text-right py-2 font-bold">จำนวนเงิน (บาท)</TableHead>
+                  <TableHead className="w-40 text-center py-2 font-bold">การจัดการ</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  <TableRow><TableCell colSpan={10} className="text-center py-10 text-slate-400">กำลังโหลดข้อมูล...</TableCell></TableRow>
+                ) : items.length === 0 ? (
+                  <TableRow><TableCell colSpan={10} className="text-center py-10 text-slate-400">ไม่พบรายการใบรับเงินในช่วงวันที่ที่เลือก</TableCell></TableRow>
+                ) : (
+                  items.map((row, idx) => (
+                    <TableRow
+                      key={`${row.company_code}-${row.branch_code}-${row.doc_year}-${row.doc_no}`}
+                      onDoubleClick={() => handleOpenEdit(row, !row.is_editable)}
+                      className={`cursor-pointer hover:bg-blue-50/70 dark:hover:bg-slate-800/60 ${row.status === "I" ? "opacity-65 bg-rose-50/30" : ""}`}
                     >
-                      <input
-                        type="checkbox"
-                        className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                        checked={isSelected}
-                        onChange={() => {}}
-                      />
-                    </TableCell>
-
-                    {/* Row Index */}
-                    <TableCell className="text-center font-mono text-[11px] text-slate-500 py-1">
-                      {globalIdx}
-                    </TableCell>
-
-                    {/* Column #2: สถานะ (ปกติ / ยกเลิก) */}
-                    <TableCell className="text-center py-1">
-                      {row.status === "C" ? (
-                        <span className="bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
-                          ยกเลิก
+                      <TableCell className="py-1.5 text-center font-mono text-slate-500">
+                        {(page - 1) * PAGE_SIZE + idx + 1}
+                      </TableCell>
+                      <TableCell className="py-1.5 text-center">
+                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${row.status === "A" ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}`}>
+                          {row.status_name}
                         </span>
-                      ) : (
-                        <span className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
-                          ปกติ
-                        </span>
-                      )}
-                    </TableCell>
-
-                    {/* Doc No */}
-                    <TableCell className="font-mono font-bold text-blue-700 dark:text-blue-400 py-1">
-                      {row.deposit_doc_no}
-                    </TableCell>
-
-                    {/* Date */}
-                    <TableCell className="text-center font-mono text-slate-700 dark:text-slate-300 py-1">
-                      {row.deposit_date_formatted || "-"}
-                    </TableCell>
-
-                    {/* Customer Code */}
-                    <TableCell className="font-mono text-slate-700 dark:text-slate-300 font-semibold py-1">
-                      {row.customer_code}
-                    </TableCell>
-
-                    {/* Customer Name */}
-                    <TableCell className="font-medium text-slate-900 dark:text-white max-w-[180px] truncate py-1">
-                      {row.customer_name}
-                    </TableCell>
-
-                    {/* Payment Type */}
-                    <TableCell className="text-center py-1">
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          "text-[10px] font-semibold border px-1.5 py-0",
-                          row.payment_type === "C"
-                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                            : row.payment_type === "T"
-                            ? "bg-blue-50 text-blue-700 border-blue-200"
-                            : "bg-purple-50 text-purple-700 border-purple-200"
-                        )}
-                      >
-                        {row.payment_type_name}
-                      </Badge>
-                    </TableCell>
-
-                    {/* Bank */}
-                    <TableCell className="font-mono text-slate-700 dark:text-slate-300 truncate max-w-[120px] py-1">
-                      {row.bank_name || row.bank_code || "-"}
-                    </TableCell>
-
-                    {/* Cheque No */}
-                    <TableCell className="font-mono text-slate-700 dark:text-slate-300 truncate max-w-[120px] py-1">
-                      {row.cheque_no || "-"}
-                    </TableCell>
-
-                    {/* Due Date */}
-                    <TableCell className="text-center font-mono text-slate-600 py-1">
-                      {row.due_date_formatted || "-"}
-                    </TableCell>
-
-                    {/* Amount */}
-                    <TableCell className="text-right font-mono font-bold text-emerald-700 dark:text-emerald-400 py-1">
-                      {formatCurrency(row.deposit_amount)}
-                    </TableCell>
-
-                    {/* Narration */}
-                    <TableCell className="text-slate-600 dark:text-slate-300 max-w-[220px] truncate py-1">
-                      {row.narration || "-"}
-                    </TableCell>
-                  </TableRow>
-                )
-              })
-            )}
-          </TableBody>
-        </Table>
-      </div>
-
-      {/* Master-Detail Create / Edit Modal (SCRN01 - SCRN04) — Zero Outer Scrollbar, 28px Controls */}
-      <Dialog open={openModal} onOpenChange={setOpenModal}>
-        <DialogContent className="max-w-4xl flex flex-col p-0 overflow-hidden rounded-xl border-slate-200 shadow-2xl [&>button]:hidden">
-          <DialogHeader className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-900 text-white shrink-0">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Badge className="bg-emerald-600 text-white font-mono text-[11px] px-2 py-0.5">
-                  CRM220C
-                </Badge>
-                <DialogTitle className="text-sm font-bold text-white">
-                  {isEditing
-                    ? `แก้ไขใบรับเงินแทนล่วงหน้า เลขที่ ${modalForm.doc_no}`
-                    : "บันทึกใบรับเงินแทนล่วงหน้า / เงินมัดจำ"}
-                </DialogTitle>
-                {isReadOnlyModal && (
-                  <Badge className="bg-red-600 text-white border-red-400 font-bold text-[11px]">
-                    ยกเลิกแล้ว / แก้ไขไม่ได้
-                  </Badge>
-                )}
-              </div>
-
-              {isEditing && (
-                <Badge
-                  variant="outline"
-                  className="font-mono text-xs bg-red-950/60 text-red-300 border-red-700 font-bold"
-                >
-                  เลขที่ {modalForm.doc_no}
-                </Badge>
-              )}
-            </div>
-          </DialogHeader>
-
-          <div className="p-3.5 space-y-2.5 overflow-hidden text-xs">
-            {/* Section 1: Customer & Booking Order */}
-            <div className="p-3 bg-slate-50/80 border border-slate-200 rounded-lg space-y-2">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                  <User className="w-3.5 h-3.5 text-blue-600" />
-                  <span>ข้อมูลลูกค้าและการอ้างอิงใบขอซื้อ</span>
-                </h3>
-                {!isReadOnlyModal && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setOpenBookingLookup(true)
-                      fetchBookingOrders()
-                    }}
-                    className="h-7 px-2.5 text-xs text-blue-700 border-blue-200 hover:bg-blue-50 gap-1 rounded"
-                  >
-                    <Search className="w-3.5 h-3.5" />
-                    <span>ค้นหาจากใบขอซื้อรถยนต์ (F4)</span>
-                  </Button>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-1.5 items-center">
-                {isEditing && (
-                  <div className="md:col-span-3 flex items-center gap-1.5">
-                    <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">เลขที่</label>
-                    <Input
-                      value={String(modalForm.doc_no)}
-                      disabled
-                      className="h-7 flex-1 min-w-0 text-xs font-mono text-red-700 font-bold bg-slate-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                    />
-                  </div>
-                )}
-
-                <div className="md:col-span-3 flex items-center gap-1.5">
-                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">วันที่รับเงิน</label>
-                  <div className="flex-1 min-w-0">
-                    <AS400DatePicker
-                      value={modalForm.deposit_date}
-                      disabled={isReadOnlyModal}
-                      onChange={(val) => setModalForm((p) => ({ ...p, deposit_date: val }))}
-                      className="w-full h-7 text-xs bg-white text-slate-900"
-                    />
-                  </div>
-                </div>
-
-                <div className={cn(isEditing ? "md:col-span-6" : "md:col-span-9", "flex items-center gap-1.5")}>
-                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ลูกค้า</label>
-                  <Input
-                    value={modalForm.customer_code}
-                    onChange={(e) => setModalForm((p) => ({ ...p, customer_code: e.target.value }))}
-                    disabled={isEditing}
-                    maxLength={7}
-                    className={cn(
-                      "h-7 w-24 shrink-0 text-xs font-mono bg-white [&:disabled]:[-webkit-text-fill-color:currentColor]",
-                      isReadOnlyModal
-                        ? "text-slate-900 font-medium bg-slate-100"
-                        : isEditing && "text-red-700 font-bold bg-slate-100"
-                    )}
-                  />
-                  <Input
-                    value={modalForm.customer_name}
-                    disabled={isReadOnlyModal}
-                    onChange={(e) => setModalForm((p) => ({ ...p, customer_name: e.target.value }))}
-                    className="h-7 flex-1 min-w-0 text-xs bg-white text-slate-900 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                  />
-                </div>
-
-                <div className="md:col-span-3 flex items-center gap-1.5">
-                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ใบขอซื้อ</label>
-                  <Input
-                    value={modalForm.booking_order_no}
-                    disabled={isReadOnlyModal}
-                    onChange={(e) => setModalForm((p) => ({ ...p, booking_order_no: e.target.value }))}
-                    className="h-7 flex-1 min-w-0 text-xs font-mono bg-white text-slate-900 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                  />
-                </div>
-
-                <div className="md:col-span-5 flex items-center gap-1.5">
-                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">เลขตัวถัง</label>
-                  <Input
-                    value={modalForm.chassis_no}
-                    disabled={isReadOnlyModal}
-                    onChange={(e) => setModalForm((p) => ({ ...p, chassis_no: e.target.value }))}
-                    className="h-7 flex-1 min-w-0 text-xs font-mono bg-white text-slate-900 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                  />
-                </div>
-
-                <div className="md:col-span-4 flex items-center gap-1.5">
-                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">รุ่นรถ</label>
-                  <Input
-                    value={modalForm.model_name}
-                    disabled={isReadOnlyModal}
-                    onChange={(e) => setModalForm((p) => ({ ...p, model_name: e.target.value }))}
-                    className="h-7 flex-1 min-w-0 text-xs bg-white text-slate-900 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Section 2: Payment Method (Inline Horizontal) */}
-            <div className="px-3 py-2 bg-blue-50/40 border border-blue-100 rounded-lg">
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-1.5 items-center">
-                <div className="md:col-span-4 flex items-center gap-2">
-                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">การชำระ</label>
-                  <div className="flex items-center gap-2.5 h-7">
-                    {[
-                      { id: "C", label: "เงินสด" },
-                      { id: "T", label: "โอนเงิน" },
-                      { id: "Q", label: "เช็ค" },
-                    ].map((pt) => (
-                      <label key={pt.id} className="flex items-center gap-1 cursor-pointer text-xs font-medium text-slate-800 whitespace-nowrap">
-                        <input
-                          type="radio"
-                          name="paymentType"
-                          disabled={isReadOnlyModal}
-                          checked={modalForm.payment_type === pt.id}
-                          onChange={() => setModalForm((p) => ({ ...p, payment_type: pt.id }))}
-                          className="text-blue-600 focus:ring-blue-500"
-                        />
-                        <span>{pt.label}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="md:col-span-4 flex items-center gap-1.5">
-                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ธนาคาร</label>
-                  <select
-                    value={modalForm.bank_code}
-                    disabled={isReadOnlyModal}
-                    onChange={(e) => setModalForm((p) => ({ ...p, bank_code: e.target.value }))}
-                    className="flex-1 min-w-0 h-7 text-xs border border-slate-200 rounded px-2 bg-white text-slate-900"
-                  >
-                    <option value="">-- ไม่ระบุธนาคาร (เงินสด) --</option>
-                    {banks.map((b) => (
-                      <option key={b.code} value={b.code}>
-                        {b.code} — {b.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="md:col-span-4 flex items-center gap-1.5">
-                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">เลขเช็ค/อ้างอิง</label>
-                  <Input
-                    value={modalForm.cheque_no}
-                    disabled={isReadOnlyModal}
-                    onChange={(e) => setModalForm((p) => ({ ...p, cheque_no: e.target.value }))}
-                    maxLength={20}
-                    className="h-7 flex-1 min-w-0 text-xs font-mono bg-white text-slate-900 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Section 3: Line Items (BIKAM5 Subfile) */}
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                    <Layers className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>รายการรับเงินแทนล่วงหน้า</span>
-                  </h3>
-                  {!isReadOnlyModal && (
-                    <div className="flex flex-wrap items-center gap-1">
-                      {COMMON_DEPOSIT_CHIPS.map((chip) => (
-                        <button
-                          key={chip}
-                          type="button"
-                          onClick={() => handleAddItem(chip)}
-                          className="px-2 py-0.5 text-[10px] bg-slate-100 hover:bg-emerald-100 text-slate-600 hover:text-emerald-800 rounded transition-colors"
-                        >
-                          + {chip}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                {!isReadOnlyModal && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => handleAddItem()}
-                    className="h-7 px-2.5 text-xs text-emerald-700 border-emerald-200 hover:bg-emerald-50 gap-1 rounded"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>เพิ่มรายการ</span>
-                  </Button>
-                )}
-              </div>
-
-              {/* Table of items (Internal scroll only) */}
-              <div className="border border-slate-200 rounded-lg overflow-hidden max-h-[140px] overflow-y-auto">
-                <table className="w-full text-xs">
-                  <thead className="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200 sticky top-0 z-10">
-                    <tr className="h-7">
-                      <th className="py-1 px-2 text-center w-12">ลำดับ</th>
-                      <th className="py-1 px-2 text-left">รายการรับเงิน</th>
-                      <th className="py-1 px-2 text-right w-36">จำนวนเงิน (บาท)</th>
-                      <th className="py-1 px-2 text-center w-10"></th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {modalItems.map((it, idx) => (
-                      <tr
-                        key={idx}
-                        className={cn(
-                          isReadOnlyModal
-                            ? "text-red-700 font-bold bg-red-50/20 hover:bg-red-50/30"
-                            : "hover:bg-slate-50/50"
-                        )}
-                      >
-                        <td
-                          className={cn(
-                            "py-1 px-2 text-center font-mono",
-                            isReadOnlyModal ? "text-red-700 font-bold" : "text-slate-500"
-                          )}
-                        >
-                          {idx + 1}
-                        </td>
-                        <td className="py-1 px-2">
-                          <Input
-                            value={it.item_name}
-                            disabled={isReadOnlyModal}
-                            onChange={(e) => {
-                              const val = e.target.value
-                              setModalItems((prev) =>
-                                prev.map((item, i) => (i === idx ? { ...item, item_name: val } : item))
-                              )
-                            }}
-                            className={cn(
-                              "h-7 text-xs bg-white",
-                              isReadOnlyModal &&
-                                "text-red-700 font-bold bg-red-50/20 border-red-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                            )}
-                          />
-                        </td>
-                        <td className="py-1 px-2 text-right">
-                          <Input
-                            type="number"
-                            value={it.amount}
-                            disabled={isReadOnlyModal}
-                            onChange={(e) => {
-                              const val = parseFloat(e.target.value) || 0
-                              setModalItems((prev) =>
-                                prev.map((item, i) => (i === idx ? { ...item, amount: val } : item))
-                              )
-                            }}
-                            onFocus={(e) => e.target.select()}
-                            className={cn(
-                              "h-7 text-xs font-mono text-right bg-white",
-                              isReadOnlyModal &&
-                                "text-red-700 font-bold bg-red-50/20 border-red-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                            )}
-                          />
-                        </td>
-                        <td className="py-1 px-1 text-center">
-                          {!isReadOnlyModal && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleRemoveItem(idx)}
-                              className="w-6 h-6 text-slate-400 hover:text-red-600"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
+                      </TableCell>
+                      <TableCell className="py-1.5 font-mono font-bold text-blue-700">{row.doc_no}</TableCell>
+                      <TableCell className="py-1.5 font-mono">{row.doc_date_formatted}</TableCell>
+                      <TableCell className="py-1.5 font-mono">{row.company_code}/{row.branch_code}</TableCell>
+                      <TableCell className="py-1.5">
+                        <span className="font-mono text-slate-500 mr-1.5">{row.customer_code}</span>
+                        <span className="font-medium">{row.customer_name}</span>
+                      </TableCell>
+                      <TableCell className="py-1.5">{row.voucher_type_name}</TableCell>
+                      <TableCell className="py-1.5">{row.payment_type_name}</TableCell>
+                      <TableCell className="py-1.5 text-right font-mono font-bold">{formatCurrency(row.amount)}</TableCell>
+                      <TableCell className="py-1.5 text-center">
+                        <div className="flex items-center justify-center gap-1">
+                          {row.is_editable ? (
+                            <Button type="button" size="sm" variant="outline" onClick={() => handleOpenEdit(row, false)} className="h-6 px-2 text-[11px] text-amber-700 border-amber-300 hover:bg-amber-50">
+                              <Edit3 className="w-3 h-3 mr-0.5" /> แก้ไข
+                            </Button>
+                          ) : (
+                            <Button type="button" size="sm" variant="outline" onClick={() => handleOpenViewOrPrint(row, "view")} className="h-6 px-2 text-[11px]">
+                              <Eye className="w-3 h-3 mr-0.5" /> ดูข้อมูล
                             </Button>
                           )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Remarks + Total Row */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 items-center pt-1">
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-700 block mb-0.5">
-                    หมายเหตุ / วัตถุประสงค์การรับเงิน
-                  </label>
-                  <Input
-                    value={modalForm.narration}
-                    disabled={isReadOnlyModal}
-                    onChange={(e) => setModalForm((p) => ({ ...p, narration: e.target.value }))}
-                    maxLength={50}
-                    className="h-7 text-xs bg-white text-slate-900 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                  />
-                </div>
-                <div className="flex items-center justify-between px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg">
-                  <div>
-                    <span className="text-[10px] text-slate-500 block">จำนวนเงินตัวอักษร:</span>
-                    <span className="text-[11px] font-semibold text-slate-800 italic">
-                      ( {thaiBahtText(calculatedModalTotal)} )
-                    </span>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-[10px] text-slate-500 block">ยอดรวมทั้งสิ้น:</span>
-                    <span className="text-sm font-bold font-mono text-emerald-700">
-                      {formatCurrency(calculatedModalTotal)} บาท
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <DialogFooter className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/40 border-t border-slate-200 flex items-center justify-between shrink-0">
-            <div className="flex items-center gap-2">
-              {isEditing && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleOpenPrintModal(modalForm.doc_no)}
-                  className="h-7 text-xs gap-1.5 text-slate-700"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>พิมพ์ใบเสร็จ (F8)</span>
-                </Button>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2">
-              {isEditing && !isReadOnlyModal && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setCancelTargetNo(modalForm.doc_no)
-                    setOpenCancelConfirm(true)
-                  }}
-                  disabled={isSubmitting}
-                  className="h-7 text-xs border-red-200 text-red-700 hover:bg-red-50 gap-1.5"
-                >
-                  <XCircle className="w-3.5 h-3.5" />
-                  <span>ยกเลิกใบรับเงิน (F4)</span>
-                </Button>
-              )}
-
-              {!isReadOnlyModal && (
-                <Button
-                  size="sm"
-                  onClick={handleSubmitDeposit}
-                  disabled={isSubmitting}
-                  className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 font-semibold px-3.5"
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>{isEditing ? "บันทึกการแก้ไข (F6)" : "บันทึกใบรับเงิน (F6)"}</span>
-                </Button>
-              )}
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setOpenModal(false)}
-                className="h-7 text-xs text-slate-600"
-              >
-                ปิด (ESC)
-              </Button>
-            </div>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Booking Order Lookup Modal */}
-      <Dialog open={openBookingLookup} onOpenChange={setOpenBookingLookup}>
-        <DialogContent className="max-w-2xl p-4 rounded-xl border-slate-200 shadow-2xl [&>button]:hidden">
-          <DialogHeader>
-            <DialogTitle className="text-sm font-bold text-slate-900">
-              เลือกใบขอซื้อรถยนต์
-            </DialogTitle>
-          </DialogHeader>
-
-          <div className="space-y-2.5">
-            <div className="flex items-center gap-2">
-              <Input
-                value={bookingSearch}
-                onChange={(e) => setBookingSearch(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && fetchBookingOrders()}
-                className="h-7 text-xs"
-              />
-              <Button
-                size="sm"
-                onClick={fetchBookingOrders}
-                disabled={loadingBookings}
-                className="h-7 px-3 text-xs bg-blue-600 text-white"
-              >
-                <Search className="w-3.5 h-3.5" />
-              </Button>
-            </div>
-
-            <div className="border border-slate-200 rounded-lg max-h-64 overflow-y-auto">
-              <table className="w-full text-xs">
-                <thead className="bg-slate-100 text-slate-700 border-b sticky top-0">
-                  <tr className="h-7">
-                    <th className="py-1.5 px-3 text-left">เลขที่ใบจอง</th>
-                    <th className="py-1.5 px-3 text-left">รหัสลูกค้า</th>
-                    <th className="py-1.5 px-3 text-left">ชื่อลูกค้า</th>
-                    <th className="py-1.5 px-3 text-left">เลขคัสซี</th>
-                    <th className="py-1.5 px-3 text-center">เลือก</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {loadingBookings ? (
-                    <tr>
-                      <td colSpan={5} className="py-8 text-center text-slate-400">
-                        กำลังค้นหา...
-                      </td>
-                    </tr>
-                  ) : bookingOrders.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="py-8 text-center text-slate-400">
-                        ไม่พบข้อมูลใบขอซื้อ
-                      </td>
-                    </tr>
-                  ) : (
-                    bookingOrders.map((ord) => (
-                      <tr key={ord.order_no} className="hover:bg-slate-50 cursor-pointer h-7" onClick={() => handleSelectBookingOrder(ord)}>
-                        <td className="py-1 px-3 font-mono font-bold text-blue-700">{ord.order_no}</td>
-                        <td className="py-1 px-3 font-mono">{ord.customer_code}</td>
-                        <td className="py-1 px-3 font-medium text-slate-900">{ord.customer_name}</td>
-                        <td className="py-1 px-3 font-mono text-slate-600">{ord.chassis_no || "-"}</td>
-                        <td className="py-1 px-3 text-center">
-                          <Button size="sm" variant="ghost" className="h-6 px-2 text-xs text-blue-600">
-                            เลือก
+                          <Button type="button" size="sm" variant="outline" onClick={() => handleOpenViewOrPrint(row, "print")} className="h-6 px-1.5 text-[11px] text-blue-700 border-blue-200 hover:bg-blue-50" title="พิมพ์เอกสาร">
+                            <Printer className="w-3 h-3" />
                           </Button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                          {row.is_cancellable && (
+                            <Button type="button" size="sm" variant="outline" onClick={() => { setCancelTarget(row); setCancelModalOpen(true) }} className="h-6 px-1.5 text-[11px] text-rose-600 border-rose-200 hover:bg-rose-50" title="ยกเลิกเอกสาร">
+                              <XCircle className="w-3 h-3" />
+                            </Button>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+
+          {/* Screen 1 Footer 2 ชั้นตรึงขอบล่าง */}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3.5 py-2 space-y-1.5 shrink-0 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between text-xs text-slate-600 dark:text-slate-300">
+              <div>ทั้งหมด <strong className="text-slate-900 dark:text-white">{total.toLocaleString()}</strong> รายการ (แสดงหน้าละ {PAGE_SIZE} แถว) · ยอดรวมสะสม <strong className="font-mono text-emerald-700">{formatCurrency(totalAmount)}</strong> บาท</div>
+              <div className="flex items-center gap-1.5">
+                <Button type="button" size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="h-7 px-2 text-xs">
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </Button>
+                <span className="px-2 font-mono">หน้า {page} / {totalPages}</span>
+                <Button type="button" size="sm" variant="outline" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} className="h-7 px-2 text-xs">
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </Button>
+              </div>
             </div>
-            <div className="flex justify-end">
-              <Button variant="outline" size="sm" onClick={() => setOpenBookingLookup(false)} className="h-7 text-xs">
-                ปิดหน้าต่าง
+            <div className="flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800 pt-1.5">
+              <Button type="button" size="sm" onClick={handleOpenNew} className="h-8 px-3.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white">
+                <Plus className="w-4 h-4 mr-1" /> เพิ่มใบรับเงิน (F1)
+              </Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => router.push("/car-sales")} className="h-8 px-3.5 text-xs font-bold">
+                <LogOut className="w-4 h-4 mr-1" /> ออก (F3)
               </Button>
             </div>
           </div>
-        </DialogContent>
-      </Dialog>
+        </>
+      ) : (
+        <>
+          <Crm220HeaderCard
+            lookups={lookups}
+            form={form}
+            onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
+            isEditing={isEditing}
+            isReadOnly={isReadOnly}
+            onOpenCustomerModal={() => setCustModalOpen(true)}
+            formError={formError}
+            errorField={errorField}
+            clearError={() => { setFormError(""); setErrorField("") }}
+          />
 
-      {/* Cancel Confirmation Dialog */}
-      <Dialog open={openCancelConfirm} onOpenChange={setOpenCancelConfirm}>
-        <DialogContent className="max-w-md p-4 rounded-xl border-slate-200 shadow-2xl [&>button]:hidden">
-          <DialogHeader>
-            <div className="flex items-center gap-2 text-red-600">
-              <AlertTriangle className="w-4 h-4" />
-              <DialogTitle className="text-sm font-bold text-slate-900">
-                ยืนยันการยกเลิกใบรับเงิน
-              </DialogTitle>
-            </div>
-          </DialogHeader>
+          <Crm220DetailTabs
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            lookups={lookups}
+            items={lineItems}
+            setItems={setLineItems}
+            glEntries={glEntries}
+            setGlEntries={setGlEntries}
+            isReadOnly={isReadOnly}
+            hasCustomer={Boolean(form.customer_code)}
+            onOpenReceivableModal={() => setRecvModalOpen(true)}
+            headerAmount={parseFloat(form.amount || "0") || 0}
+          />
 
-          <p className="text-xs text-slate-600 py-1.5">
-            คุณต้องการยกเลิกใบรับเงินเลขที่{" "}
-            <strong className="text-slate-900 font-mono text-sm">{cancelTargetNo}</strong>{" "}
-            ใช่หรือไม่? ระบบจะเปลี่ยนสถานะเป็นยกเลิกทันที
-          </p>
-
-          <DialogFooter className="gap-2 pt-1">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setOpenCancelConfirm(false)}
-              className="h-7 text-xs"
-            >
-              กลับ
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleCancelDeposit}
-              disabled={isSubmitting}
-              className="h-7 text-xs bg-red-600 hover:bg-red-700 text-white font-semibold gap-1.5"
-            >
-              <XCircle className="w-3.5 h-3.5" />
-              <span>ยืนยันยกเลิกใบรับเงิน</span>
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Print Voucher Modal & Isolated Print Preview */}
-      <Dialog open={openPrintModal} onOpenChange={setOpenPrintModal}>
-        <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto p-0 rounded-xl border-slate-200 shadow-2xl [&>button]:hidden">
-          <DialogHeader className="px-4 py-2.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between sticky top-0 z-10">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3.5 py-2 flex items-center justify-between shrink-0 shadow-xs">
             <div className="flex items-center gap-2">
-              <Printer className="w-4 h-4 text-blue-600" />
-              <DialogTitle className="text-sm font-bold text-slate-900">
-                พิมพ์ใบรับเงินแทนล่วงหน้า / ใบเสร็จเงินมัดจำ
-              </DialogTitle>
+              {isEditing && activeDetail && (
+                <Button type="button" size="sm" variant="outline" onClick={() => setPrintModalOpen(true)} className="h-8 px-3 text-xs text-blue-700 border-blue-300">
+                  <Printer className="w-4 h-4 mr-1" /> พิมพ์เอกสาร
+                </Button>
+              )}
+              {isEditing && !isReadOnly && activeDetail?.is_cancellable && (
+                <Button type="button" size="sm" variant="outline" onClick={() => { setCancelTarget({ doc_no: form.doc_no, company_code: form.company_code, branch_code: form.branch_code, doc_year: form.doc_year, amount: parseFloat(form.amount || "0"), customer_name: form.customer_name }); setCancelModalOpen(true) }} className="h-8 px-3 text-xs text-rose-600 border-rose-300">
+                  <XCircle className="w-4 h-4 mr-1" /> ยกเลิกเอกสาร
+                </Button>
+              )}
             </div>
             <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                onClick={handleTriggerIsolatedPrint}
-                className="h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white gap-1.5"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>สั่งพิมพ์</span>
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setOpenPrintModal(false)}
-                className="h-7 text-xs text-slate-600"
-              >
-                ปิด
+              {!isReadOnly && (
+                <Button type="button" size="sm" disabled={isSubmitting} onClick={handleSave} className="h-8 px-4 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white">
+                  <Save className="w-4 h-4 mr-1" /> {isSubmitting ? "กำลังบันทึก..." : "บันทึกเอกสาร (F10)"}
+                </Button>
+              )}
+              <Button type="button" size="sm" variant="outline" onClick={() => setScreen(1)} className="h-8 px-4 text-xs font-bold">
+                <ArrowLeft className="w-4 h-4 mr-1" /> กลับหน้ารายการ (F12)
               </Button>
             </div>
-          </DialogHeader>
+          </div>
+        </>
+      )}
 
-          {loadingPrint || !printDetail ? (
-            <div className="p-12 text-center flex flex-col items-center justify-center gap-2">
-              <RefreshCw className="w-6 h-6 animate-spin text-blue-600" />
-              <span className="text-xs text-slate-500">กำลังเตรียมหน้าพิมพ์เอกสาร...</span>
-            </div>
-          ) : (
-            <div className="p-6 bg-slate-100/60">
-              <div
-                id="deposit-print-sheet"
-                className="bg-white p-8 rounded-lg shadow-sm border border-slate-200 max-w-2xl mx-auto space-y-5 text-slate-900 font-sans"
-              >
-                {/* Header */}
-                <div className="text-center space-y-1 border-b border-slate-300 pb-4">
-                  <h2 className="text-lg font-bold">บริษัท ระยองอีซูซุเซลส์ จำกัด</h2>
-                  <p className="text-xs text-slate-600">
-                    สำนักงานใหญ่: 88 ถนนสุขุมวิท ต.เนินพระ อ.เมือง จ.ระยอง 21000
-                  </p>
-                  <h3 className="text-base font-bold text-emerald-900 pt-1">
-                    ใบรับเงินแทนล่วงหน้า / ใบสำคัญรับเงินมัดจำ
-                  </h3>
-                  <div className="flex justify-between text-xs text-slate-600 pt-1 font-mono">
-                    <span>เลขที่ใบรับเงิน: <strong>{printDetail.deposit_doc_no}</strong></span>
-                    <span>วันที่รับเงิน: {printDetail.deposit_date_formatted}</span>
-                  </div>
-                </div>
+      <Crm220CustomerModal
+        open={custModalOpen}
+        onClose={() => setCustModalOpen(false)}
+        onSelect={(c) => setForm((p) => ({ ...p, customer_code: c.customer_code, customer_name: c.customer_name }))}
+      />
 
-                {/* Details */}
-                <div className="grid grid-cols-2 gap-4 text-xs">
-                  <div className="space-y-1">
-                    <p><strong>ชื่อลูกค้า:</strong> {printDetail.customer_name} ({printDetail.customer_code})</p>
-                    <p><strong>ที่อยู่:</strong> {printDetail.customer_address1 || "-"}</p>
-                    <p><strong>วิธีชำระเงิน:</strong> {printDetail.payment_type_name}</p>
-                    {printDetail.bank_name && (
-                      <p><strong>ธนาคาร:</strong> {printDetail.bank_name}</p>
-                    )}
-                    {printDetail.cheque_no && (
-                      <p><strong>เลขที่เช็ค/อ้างอิง:</strong> {printDetail.cheque_no}</p>
-                    )}
-                  </div>
-                  <div className="space-y-1">
-                    <p><strong>ใบขอซื้ออ้างอิง:</strong> {printDetail.booking_order_no ? `เลขที่ ${printDetail.booking_order_no}` : "-"}</p>
-                    <p><strong>เลขตัวถัง/คัสซี:</strong> <span className="font-mono">{printDetail.chassis_no || "-"}</span></p>
-                    <p><strong>รุ่นรถ/สี:</strong> {printDetail.model_name || "-"} / {printDetail.color_name || "-"}</p>
-                    <p><strong>วัตถุประสงค์:</strong> {printDetail.narration || "-"}</p>
-                  </div>
-                </div>
+      <Crm220ReceivableModal
+        open={recvModalOpen}
+        onClose={() => setRecvModalOpen(false)}
+        customerCode={form.customer_code}
+        companyCode={form.company_code}
+        branchCode={form.branch_code}
+        onSelect={(r) => {
+          const rectp = lookups?.voucher_types.find((v) => v.code === form.voucher_type)?.rectp || "01"
+          const nextItem: DepositLineItem = {
+            seq: lineItems.length + 1,
+            dept_code: r.dept_code || "01",
+            ref_year: r.ref_year,
+            ref_doc_code: r.ref_doc_code,
+            ref_doc_no: r.ref_doc_no,
+            ref_seq: r.ref_seq,
+            receipt_type: rectp,
+            is_coupon: false,
+            amount: r.balance_amount,
+            chassis_no: r.chassis_no,
+          }
+          const filtered = lineItems.length === 1 && lineItems[0].amount === 0 && lineItems[0].ref_doc_no === 0 ? [nextItem] : [...lineItems, nextItem]
+          setLineItems(filtered.map((it, i) => ({ ...it, seq: i + 1 })))
+          const newTotal = filtered.reduce((s, it) => s + (it.is_coupon ? -it.amount : it.amount), 0)
+          setForm((p) => ({ ...p, amount: String(newTotal) }))
+        }}
+      />
 
-                {/* Items Table */}
-                <table className="w-full border-collapse border border-slate-300 text-xs">
-                  <thead>
-                    <tr className="bg-slate-100">
-                      <th className="border border-slate-300 p-1.5 text-center w-12">ลำดับ</th>
-                      <th className="border border-slate-300 p-1.5 text-left">รายการรับเงินแทนล่วงหน้า</th>
-                      <th className="border border-slate-300 p-1.5 text-right w-36">จำนวนเงิน (บาท)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {printDetail.items.map((it, idx) => (
-                      <tr key={idx}>
-                        <td className="border border-slate-300 p-1.5 text-center font-mono">{idx + 1}</td>
-                        <td className="border border-slate-300 p-1.5">{it.item_name}</td>
-                        <td className="border border-slate-300 p-1.5 text-right font-mono font-bold">
-                          {formatCurrency(it.amount)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr>
-                      <td colSpan={2} className="border border-slate-300 p-2 text-xs italic">
-                        ( {thaiBahtText(printDetail.deposit_amount)} )
-                      </td>
-                      <td className="border border-slate-300 p-2 text-right font-mono font-bold text-sm">
-                        {formatCurrency(printDetail.deposit_amount)}
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
-
-                {/* Signature block */}
-                <div className="grid grid-cols-2 gap-10 pt-8 text-center text-xs">
-                  <div className="space-y-10">
-                    <p className="border-b border-dotted border-slate-400 pb-8"></p>
-                    <p>ผู้จ่ายเงิน / ลูกค้า</p>
-                    <p className="text-[10px] text-slate-500">วันที่ ...../...../.....</p>
-                  </div>
-                  <div className="space-y-10">
-                    <p className="border-b border-dotted border-slate-400 pb-8"></p>
-                    <p><strong>ผู้รับเงิน / พนักงานการเงิน</strong></p>
-                    <p className="text-[10px] text-slate-500">วันที่ ...../...../.....</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
-
-      {/* Pinned Footer Action Bar (APM110 Standard, 28px = h-7) */}
-      <div className="px-4 py-2 border-t border-border bg-muted/20 flex items-center justify-between shrink-0 text-xs">
-        {/* Left Metrics & Hint */}
-        <div className="flex items-center gap-3 text-slate-600 dark:text-slate-400">
-          <span className="text-slate-500 dark:text-slate-400">
-            (ดับเบิลคลิกแถวในตารางเพื่อดูหรือแก้ไขข้อมูล)
-          </span>
-          <span className="text-slate-300 dark:text-slate-700">|</span>
-          <span>
-            รวมทั้งสิ้น <strong className="text-slate-900 dark:text-white font-mono">{filteredItems.length}</strong> รายการ
-          </span>
-          <span className="text-slate-300 dark:text-slate-700">|</span>
-          <span>
-            ยอดเงินรวม{" "}
-            <strong className="text-emerald-700 dark:text-emerald-400 font-mono font-bold">
-              {formatCurrency(totalAmount)}
-            </strong>{" "}
-            บาท
-          </span>
-        </div>
-
-        {/* Center Pagination */}
-        <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
-          <span className="text-slate-500 dark:text-slate-400 text-[11px]">
-            แสดงหน้าละ 10 แถว
-          </span>
-          <span>
-            หน้า <strong className="text-slate-900 dark:text-white">{page}</strong> /{" "}
-            <strong className="text-slate-900 dark:text-white">{totalPages}</strong>
-          </span>
-          <Button
-            variant="outline"
-            size="icon"
-            className="h-7 w-7 rounded"
-            disabled={page <= 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-          >
-            <ChevronLeft className="w-3.5 h-3.5" />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            className="h-7 w-7 rounded"
-            disabled={page >= totalPages}
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-          >
-            <ChevronRight className="w-3.5 h-3.5" />
-          </Button>
-        </div>
-
-        {/* Right Action Buttons in APM110 Standard Order */}
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              const target = activeRow || (paginatedItems.length > 0 ? paginatedItems[0] : null)
-              if (target) handleOpenPrintModal(target.deposit_doc_no)
-              else showToast("กรุณาเลือกรายการที่ต้องการดูรายละเอียด/สั่งพิมพ์", "error")
-            }}
-            className="h-7 px-3 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-100 rounded gap-1.5"
-          >
-            <Printer className="w-3.5 h-3.5" />
-            <span>ดูรายละเอียด/สั่งพิมพ์</span>
-          </Button>
-
-          <Button
-            size="sm"
-            onClick={handleOpenCreateModal}
-            className="h-7 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded shadow-xs gap-1.5"
-          >
-            <span>+ เพิ่มใบรับเงินล่วงหน้า (F1)</span>
-          </Button>
-
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => router.push("/car-sales")}
-            className="h-7 px-3 text-xs text-slate-700 dark:text-slate-200 hover:bg-red-50 hover:text-red-700 rounded gap-1.5"
-          >
-            <span>← ออก (F3)</span>
-          </Button>
-        </div>
-      </div>
+      <Crm220DetailViewModal open={viewModalOpen} onClose={() => setViewModalOpen(false)} detail={activeDetail} onPrint={() => { setViewModalOpen(false); setPrintModalOpen(true) }} />
+      <Crm220PrintModal open={printModalOpen} onClose={() => setPrintModalOpen(false)} detail={activeDetail} />
+      <Crm220CancelModal open={cancelModalOpen} onClose={() => setCancelModalOpen(false)} docNo={cancelTarget?.doc_no || 0} amount={cancelTarget?.amount || 0} customerName={cancelTarget?.customer_name || ""} isSubmitting={isSubmitting} onConfirm={handleConfirmCancel} />
     </div>
   )
 }

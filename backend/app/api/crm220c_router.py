@@ -1,0 +1,151 @@
+from typing import Any, Dict, List, Optional
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.api.crm220c_service import (
+    cancel_deposit,
+    create_deposit,
+    get_deposit_detail,
+    get_init_lookups,
+    list_deposits,
+    search_customers,
+    search_receivables,
+    update_deposit,
+)
+
+router = APIRouter(prefix="/crm220c", tags=["CRM220C"])
+
+
+class DepositLinePayload(BaseModel):
+    seq: Optional[int] = 1
+    dept_code: Optional[str] = "01"
+    receipt_type: Optional[str] = "01"
+    is_coupon: Optional[bool] = False
+    amount: float
+    ref_year: Optional[int] = 0
+    ref_doc_code: Optional[str] = ""
+    ref_doc_no: Optional[int] = 0
+    ref_seq: Optional[int] = 0
+
+
+class DepositGlPayload(BaseModel):
+    seq: Optional[int] = 1
+    prefix: Optional[str] = "0000"
+    account_code: str
+    debit_amount: Optional[float] = 0.0
+    credit_amount: Optional[float] = 0.0
+    narration: Optional[str] = ""
+
+
+class DepositSaveRequest(BaseModel):
+    company_code: str = "99"
+    branch_code: str = "00"
+    department_code: Optional[str] = "01"
+    doc_year: Optional[int] = None
+    doc_date: str
+    customer_code: str
+    customer_name: Optional[str] = ""
+    voucher_type: str = "1"
+    payment_type: str = "1"
+    cheque_in_type: Optional[str] = "L"
+    bank_code: Optional[str] = ""
+    cheque_no: Optional[str] = ""
+    due_date: Optional[str] = ""
+    ref_no: Optional[str] = ""
+    amount: float
+    narration: Optional[str] = ""
+    items: List[DepositLinePayload] = []
+    gl_entries: Optional[List[DepositGlPayload]] = None
+
+
+@router.get("/lookups/init")
+def api_get_init_lookups(db: Session = Depends(get_db)):
+    return get_init_lookups(db)
+
+
+@router.get("/lookups/customers")
+def api_search_customers(
+    search: Optional[str] = Query(None),
+    customer_type: str = Query("ALL"),
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    return {"items": search_customers(db, search=search, customer_type=customer_type, limit=limit)}
+
+
+@router.get("/lookups/receivables")
+def api_search_receivables(
+    customer_code: str = Query(...),
+    company_code: str = Query("99"),
+    branch_code: str = Query("00"),
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    return {"items": search_receivables(db, customer_code=customer_code, company_code=company_code, branch_code=branch_code, search=search)}
+
+
+@router.get("/deposits")
+def api_list_deposits(
+    company_code: str = Query("99"),
+    branch_code: str = Query("ALL"),
+    department_code: str = Query("ALL"),
+    from_date: Optional[str] = Query(None),
+    to_date: Optional[str] = Query(None),
+    status: str = Query("ALL"),
+    action_mode: str = Query("ALL"),
+    payment_type: str = Query("ALL"),
+    receipt_type: str = Query("ALL"),
+    search: Optional[str] = Query(None),
+    page: int = Query(1, ge=1),
+    limit: int = Query(10, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    return list_deposits(
+        db,
+        company_code=company_code,
+        branch_code=branch_code,
+        department_code=department_code,
+        from_date=from_date,
+        to_date=to_date,
+        status=status,
+        action_mode=action_mode,
+        payment_type=payment_type,
+        receipt_type=receipt_type,
+        search=search,
+        page=page,
+        limit=limit,
+    )
+
+
+@router.get("/deposits/{doc_no}")
+def api_get_deposit_detail(
+    doc_no: int,
+    company_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    doc_year: Optional[int] = Query(None),
+    db: Session = Depends(get_db),
+):
+    return get_deposit_detail(db, doc_no=doc_no, company_code=company_code, branch_code=branch_code, doc_year=doc_year)
+
+
+@router.post("/deposits")
+def api_create_deposit(req: DepositSaveRequest, db: Session = Depends(get_db)):
+    return create_deposit(db, req.model_dump())
+
+
+@router.put("/deposits/{doc_no}")
+def api_update_deposit(doc_no: int, req: DepositSaveRequest, db: Session = Depends(get_db)):
+    return update_deposit(db, doc_no=doc_no, payload=req.model_dump())
+
+
+@router.post("/deposits/{doc_no}/cancel")
+def api_cancel_deposit(
+    doc_no: int,
+    company_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    doc_year: Optional[int] = Query(None),
+    db: Session = Depends(get_db),
+):
+    return cancel_deposit(db, doc_no=doc_no, company_code=company_code, branch_code=branch_code, doc_year=doc_year)

@@ -1,9 +1,8 @@
 "use client"
 
-import { useState, useEffect, useMemo, useCallback, useRef } from "react"
+import { useState, useEffect, useMemo, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import {
   Table,
@@ -14,14 +13,6 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog"
-import {
-  Search,
   RefreshCw,
   Printer,
   FileSpreadsheet,
@@ -29,582 +20,330 @@ import {
   ChevronLeft,
   ChevronRight,
   CheckCircle2,
-  AlertCircle,
-  XCircle,
   Clock,
   Car,
-  FileText,
-  DollarSign,
-  Package,
   ShieldCheck,
-  User,
-  Building2,
-  Calendar,
-  Layers,
-  ChevronDown,
-  Info,
-  ExternalLink,
-  Sparkles,
   Unlock,
-  AlertTriangle,
   Eye,
-  X,
 } from "lucide-react"
-import { formatCurrency, cn, thaiBahtText } from "@/lib/utils"
+import { formatCurrency, cn } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
-import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import {
+  CarOrder,
+  MasterOption,
+  MasterOptionsResponse,
+  OrderDetail,
+  getDefaultMonthRange,
+} from "./types"
+import { Crm290FilterBar } from "./Crm290FilterBar"
+import { Crm290DetailModal, Crm290ReleaseModal, Crm290ApproveModal } from "./Crm290Modals"
+import { Crm290PrintModal } from "./Crm290PrintModal"
 
 const PAGE_SIZE = 10
 
-// Standard quick chips for AS/400 CRM290 release remarks (NAR#1, NAR#2, NAR#3)
-const RELEASE_REMARK_CHIPS = [
-  "ลูกค้าขอยกเลิกการซื้อ",
-  "ขอเปลี่ยนเงื่อนไขสัญญา / ไฟแนนซ์",
-  "ขอเปลี่ยนรุ่นรถ / สี / เลขคัสซี",
-  "แก้ไขจำนวนเงินดาวน์และยอดผ่อน",
-  "แก้ไขรายการของแถมและประกันภัย",
-  "เอกสารสินเชื่อไม่ผ่านการอนุมัติ",
-]
-
-const APPROVE_REMARK_CHIPS = [
-  "เอกสารครบถ้วน สมบูรณ์",
-  "ผ่านการตรวจสอบสินเชื่อแล้ว",
-  "รับชำระเงินดาวน์ครบถ้วน",
-  "ส่งมอบรถยนต์ตามกำหนด",
-  "อนุมัติการขายเงื่อนไขพิเศษ",
-  "ไฟแนนซ์ผ่านการอนุมัติแล้ว",
-]
-
-interface CarOrder {
-  order_no: number
-  order_date: number
-  order_date_formatted: string
-  company_code: string
-  branch_code: string
-  department_code: string
-  customer_code: string
-  customer_name: string
-  model_code: string
-  model_name: string
-  color_code: string
-  color_name: string
-  chassis_no: string
-  engine_no: string
-  unit_price: number
-  discount_pct: number
-  discount_amount: number
-  net_amount: number
-  tax_amount: number
-  down_payment: number
-  sale_type: string
-  finance_code: string
-  finance_name: string
-  terms_months: number
-  interest_rate: number
-  monthly_payment: number
-  other_expenses: number
-  red_plate_deposit: number
-  reg_fee: number
-  booking_deposit: number
-  insurance_fee: number
-  salesman_code: number
-  salesman_name: string
-  delivery_date: number
-  delivery_date_formatted: string
-  is_approved: boolean
-  approved_date: number
-  approved_date_formatted: string
-  approved_by: string
-  approval_no: number
-  print_status: string | null
-  is_printed: boolean
-  note1: string | null
-  note2: string | null
-  accessories_count: number
-  status?: string
+function todayDDMMYY(): string {
+  const now = new Date()
+  const dd = String(now.getDate()).padStart(2, "0")
+  const mm = String(now.getMonth() + 1).padStart(2, "0")
+  const yy = String(now.getFullYear()).slice(-2)
+  return `${dd}/${mm}/${yy}`
 }
 
-interface OrderDetail extends CarOrder {
-  customer_address1: string
-  customer_address2: string
-  customer_phone: string
-  customer_tax_id: string
-  warehouse: string
-  warehouse_name: string
-  finance_amount: number
-  note3: string | null
-  note4: string | null
-  accessories: Array<{
-    seq_no: number
-    item_name: string
-    quantity: number
-    unit_price: number
-    total_amount: number
-    is_free: boolean
-    warehouse: string
-  }>
-  deposits: Array<{
-    deposit_doc_no: number
-    deposit_date_formatted: string
-    deposit_amount: number
-    payment_type: string
-    bank_code: string
-    cheque_no: string
-    narration: string
-  }>
-  expenses: Array<{
-    code: string
-    name: string
-    amount: number
-  }>
-}
-
-export default function CRM290CPage() {
+export default function CarReleaseApprovalPage() {
   const router = useRouter()
+  const defaultRange = useMemo(() => getDefaultMonthRange(), [])
 
-  // Primary list state
+  const [companies, setCompanies] = useState<MasterOption[]>([])
+  const [branches, setBranches] = useState<MasterOption[]>([])
+  const [rejectReasons, setRejectReasons] = useState<MasterOption[]>([])
+  const [lockDateFormatted, setLockDateFormatted] = useState("")
+
+  const [companyCode, setCompanyCode] = useState("99")
+  const [branchCode, setBranchCode] = useState("ALL")
+  const [dateFrom, setDateFrom] = useState(defaultRange.dateFrom)
+  const [dateTo, setDateTo] = useState(defaultRange.dateTo)
+  const [docStatus, setDocStatus] = useState("ALL")
+  const [actionMode, setActionMode] = useState("ALL")
+  const [searchQuery, setSearchQuery] = useState("")
+  const [debouncedSearch, setDebouncedSearch] = useState("")
+
   const [orders, setOrders] = useState<CarOrder[]>([])
   const [loading, setLoading] = useState(true)
-  const [searchQuery, setSearchQuery] = useState("")
-  // In CRM290 (ปล่อยอนุมัติขาย), default focus is on approved orders ("Y") to release them
-  const [statusFilter, setStatusFilter] = useState("Y")
-  const [dateFrom, setDateFrom] = useState("")
-  const [dateTo, setDateTo] = useState("")
   const [page, setPage] = useState(1)
-
-  // Selection states
   const [selectedOrderNo, setSelectedOrderNo] = useState<number | null>(null)
   const [selectedMulti, setSelectedMulti] = useState<Set<number>>(new Set())
 
-  // Modal states
-  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false)
-  const [detailOrder, setDetailOrder] = useState<OrderDetail | null>(null)
-  const [loadingDetail, setLoadingDetail] = useState(false)
-  const [activeDetailTab, setActiveDetailTab] = useState<"general" | "pricing" | "accessories" | "deposits">("general")
+  const [bannerError, setBannerError] = useState<string | null>(null)
+  const [bannerSuccess, setBannerSuccess] = useState<string | null>(null)
 
-  // Release Approval Modal (AS/400 CRM290 F4 / SCRN04 / SCRN07)
-  const [isReleaseModalOpen, setIsReleaseModalOpen] = useState(false)
-  const [releaseTargetOrders, setReleaseTargetOrders] = useState<CarOrder[]>([])
-  const [releaseDate, setReleaseDate] = useState("")
+  const [isDetailOpen, setIsDetailOpen] = useState(false)
+  const [detailOrder, setDetailOrder] = useState<OrderDetail | null>(null)
+  const [activeTab, setActiveTab] = useState<"general" | "pricing" | "accessories" | "deposits">("general")
+
+  const [isReleaseOpen, setIsReleaseOpen] = useState(false)
+  const [releaseTargets, setReleaseTargets] = useState<CarOrder[]>([])
+  const [releaseDate, setReleaseDate] = useState(todayDDMMYY())
   const [releaseNote1, setReleaseNote1] = useState("")
   const [releaseNote2, setReleaseNote2] = useState("")
   const [releaseNote3, setReleaseNote3] = useState("")
+  const [releaseError, setReleaseError] = useState<string | null>(null)
   const [submittingRelease, setSubmittingRelease] = useState(false)
 
-  // Approve Modal (AS/400 CRM290 F1 / SCRN04)
-  const [isApproveModalOpen, setIsApproveModalOpen] = useState(false)
-  const [approveTargetOrders, setApproveTargetOrders] = useState<CarOrder[]>([])
-  const [approveDate, setApproveDate] = useState("")
+  const [isApproveOpen, setIsApproveOpen] = useState(false)
+  const [approveTargets, setApproveTargets] = useState<CarOrder[]>([])
+  const [approveDecision, setApproveDecision] = useState<"Y" | "N">("Y")
+  const [rejectCode, setRejectCode] = useState("")
+  const [approveDate, setApproveDate] = useState(todayDDMMYY())
   const [approveNote1, setApproveNote1] = useState("")
   const [approveNote2, setApproveNote2] = useState("")
   const [approveNote3, setApproveNote3] = useState("")
+  const [approveError, setApproveError] = useState<string | null>(null)
   const [submittingApprove, setSubmittingApprove] = useState(false)
 
-  // Print Preview Modal
-  const [printModalOpen, setPrintModalOpen] = useState(false)
+  const [printOpen, setPrintOpen] = useState(false)
   const [printDetail, setPrintDetail] = useState<OrderDetail | null>(null)
-  const [isPrinting, setIsPrinting] = useState(false)
 
-  // Fetch orders from API
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedSearch(searchQuery)
+      setPage(1)
+    }, 180)
+    return () => clearTimeout(t)
+  }, [searchQuery])
+
+  useEffect(() => {
+    fetch("/api/car/crm290c/master-options")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: MasterOptionsResponse | null) => {
+        if (!data) return
+        setCompanies(data.companies || [])
+        setBranches(data.branches || [])
+        setRejectReasons(data.reject_reasons || [])
+        setLockDateFormatted(data.lock_date_formatted || "")
+      })
+      .catch(() => {})
+  }, [])
+
   const fetchOrders = useCallback(async () => {
     setLoading(true)
     try {
-      const url = new URL("/api/v1/car/orders", window.location.origin)
-      url.searchParams.set("limit", "500")
-      url.searchParams.set("company_code", "99")
-      url.searchParams.set("branch_code", "00")
+      const p = new URLSearchParams()
+      p.set("limit", "500")
+      p.set("company_code", companyCode)
+      p.set("branch_code", branchCode)
+      p.set("doc_status", docStatus)
+      p.set("action_mode", actionMode)
+      if (dateFrom) p.set("date_from", dateFrom)
+      if (dateTo) p.set("date_to", dateTo)
+      if (debouncedSearch.trim()) p.set("search", debouncedSearch.trim())
 
-      if (statusFilter !== "ALL") {
-        url.searchParams.set("approval_status", statusFilter)
-      }
-      if (searchQuery.trim()) {
-        url.searchParams.set("search", searchQuery.trim())
-      }
-      if (dateFrom) {
-        url.searchParams.set("date_from", dateFrom)
-      }
-      if (dateTo) {
-        url.searchParams.set("date_to", dateTo)
-      }
-
-      const res = await fetch(url.toString())
-      if (!res.ok) throw new Error("Failed to fetch car sales orders")
+      const res = await fetch(`/api/car/crm290c/orders?${p.toString()}`)
+      if (!res.ok) throw new Error("ไม่สามารถดึงข้อมูลรายการใบสั่งจองรถยนต์ได้")
       const data = await res.json()
       setOrders(data.items || [])
-    } catch (err) {
-      console.error(err)
+    } catch (err: unknown) {
+      setBannerError(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการโหลดข้อมูล")
       setOrders([])
     } finally {
       setLoading(false)
     }
-  }, [searchQuery, statusFilter, dateFrom, dateTo])
+  }, [companyCode, branchCode, docStatus, actionMode, dateFrom, dateTo, debouncedSearch])
 
   useEffect(() => {
     fetchOrders()
   }, [fetchOrders])
 
-  // Pagination calculation
   const totalPages = Math.ceil(orders.length / PAGE_SIZE) || 1
   const paginatedOrders = useMemo(() => {
     const start = (page - 1) * PAGE_SIZE
     return orders.slice(start, start + PAGE_SIZE)
   }, [orders, page])
 
-  // Summary statistics
   const summaryStats = useMemo(() => {
     const totalCount = orders.length
-    const totalAmount = orders.reduce((sum, item) => sum + (Number(item.net_amount) || 0), 0)
-    const approvedCount = orders.filter((o) => o.is_approved).length
-    const pendingCount = totalCount - approvedCount
-    return { totalCount, totalAmount, approvedCount, pendingCount }
+    const totalAmount = orders.reduce((s, o) => s + (Number(o.net_amount) || 0), 0)
+    return { totalCount, totalAmount }
   }, [orders])
 
-  // Multi-selection handler
-  const handleSelectAll = (checked: boolean) => {
-    if (checked) {
-      const allIds = new Set(paginatedOrders.map((o) => o.order_no))
-      setSelectedMulti(allIds)
-    } else {
-      setSelectedMulti(new Set())
-    }
-  }
-
-  const handleToggleRowSelect = (orderNo: number) => {
-    setSelectedOrderNo(orderNo)
-    setSelectedMulti((prev) => {
-      const next = new Set(prev)
-      if (next.has(orderNo)) {
-        next.delete(orderNo)
-      } else {
-        next.add(orderNo)
-      }
-      return next
-    })
-  }
-
-  // Fetch full details of an order
-  const fetchOrderDetail = async (orderNo: number) => {
-    setLoadingDetail(true)
+  const loadOrderDetail = async (orderNo: number): Promise<OrderDetail | null> => {
     try {
-      const res = await fetch(`/api/v1/car/orders/${orderNo}`)
-      if (!res.ok) throw new Error("Failed to load car order detail")
-      const data: OrderDetail = await res.json()
-      setDetailOrder(data)
-      return data
-    } catch (err: any) {
-      alert(`ไม่สามารถดึงข้อมูลรายละเอียด: ${err.message}`)
+      const res = await fetch(`/api/car/crm290c/orders/${orderNo}`)
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        throw new Error(err.detail || "ไม่สามารถโหลดรายละเอียดใบสั่งจองได้")
+      }
+      return await res.json()
+    } catch (err: unknown) {
+      setBannerError(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการโหลดรายละเอียด")
       return null
-    } finally {
-      setLoadingDetail(false)
     }
   }
 
-  // Open Full Detail Modal (F5 / Double click)
-  const handleOpenDetailModal = async (order: CarOrder) => {
+  const handleOpenDetail = async (order: CarOrder) => {
     setSelectedOrderNo(order.order_no)
-    const data = await fetchOrderDetail(order.order_no)
-    if (data) {
-      setActiveDetailTab("general")
-      setIsDetailModalOpen(true)
+    const d = await loadOrderDetail(order.order_no)
+    if (d) {
+      setDetailOrder(d)
+      setActiveTab("general")
+      setIsDetailOpen(true)
     }
   }
 
-  // Open Release Modal (AS/400 CRM290 F4)
-  const handleOpenReleaseModal = (targetOrder?: CarOrder) => {
-    let targets: CarOrder[] = []
-    if (targetOrder) {
-      targets = [targetOrder]
-    } else if (selectedMulti.size > 0) {
-      targets = orders.filter((o) => selectedMulti.has(o.order_no))
-    } else if (selectedOrderNo) {
-      const found = orders.find((o) => o.order_no === selectedOrderNo)
-      if (found) targets = [found]
+  const handleOpenPrint = async (order: CarOrder) => {
+    const d = await loadOrderDetail(order.order_no)
+    if (d) {
+      setPrintDetail(d)
+      setPrintOpen(true)
     }
+  }
 
+  const resolveTargets = (single?: CarOrder): CarOrder[] => {
+    if (single) return [single]
+    if (selectedMulti.size > 0) return orders.filter((o) => selectedMulti.has(o.order_no))
+    if (selectedOrderNo) {
+      const f = orders.find((o) => o.order_no === selectedOrderNo)
+      return f ? [f] : []
+    }
+    return []
+  }
+
+  const handleOpenRelease = (single?: CarOrder) => {
+    const targets = resolveTargets(single)
     if (targets.length === 0) {
-      alert("กรุณาเลือกใบขอซื้อรถยนต์ที่ต้องการปล่อยอนุมัติอย่างน้อย 1 รายการ")
+      setBannerError("กรุณาเลือกใบสั่งจองรถยนต์ที่ต้องการปล่อยอนุมัติอย่างน้อย 1 รายการ")
       return
     }
-
-    // Set today as default date in DD/MM/YY format
-    const today = new Date()
-    const dd = String(today.getDate()).padStart(2, "0")
-    const mm = String(today.getMonth() + 1).padStart(2, "0")
-    const yy = String(today.getFullYear()).slice(-2)
-    setReleaseDate(`${dd}/${mm}/${yy}`)
-
-    setReleaseTargetOrders(targets)
+    setBannerError(null)
+    setReleaseTargets(targets)
+    setReleaseDate(todayDDMMYY())
     setReleaseNote1("")
     setReleaseNote2("")
     setReleaseNote3("")
-    setIsReleaseModalOpen(true)
+    setReleaseError(null)
+    setIsReleaseOpen(true)
   }
 
-  // Submit Release Approval
-  const handleSubmitRelease = async () => {
-    if (releaseTargetOrders.length === 0) return
-    setSubmittingRelease(true)
-    try {
-      if (releaseTargetOrders.length === 1) {
-        const orderNo = releaseTargetOrders[0].order_no
-        const res = await fetch(`/api/v1/car/orders/${orderNo}/cancel-approval`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            cancelled_by: "Admin",
-            note1: releaseNote1,
-            note2: releaseNote2,
-            note3: releaseNote3,
-            notes: [releaseNote1, releaseNote2, releaseNote3].filter(Boolean).join(" | "),
-          }),
-        })
-        if (!res.ok) {
-          const errData = await res.json()
-          throw new Error(errData.detail || "Release approval failed")
-        }
-      } else {
-        const orderNos = releaseTargetOrders.map((o) => o.order_no)
-        const res = await fetch(`/api/v1/car/orders/batch-cancel-approval`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            order_nos: orderNos,
-            cancelled_by: "Admin",
-            note1: releaseNote1,
-            note2: releaseNote2,
-            note3: releaseNote3,
-            notes: [releaseNote1, releaseNote2, releaseNote3].filter(Boolean).join(" | "),
-          }),
-        })
-        if (!res.ok) {
-          const errData = await res.json()
-          throw new Error(errData.detail || "Batch release failed")
-        }
-      }
+  const handleOpenApprove = (single?: CarOrder) => {
+    const targets = resolveTargets(single)
+    if (targets.length === 0) {
+      setBannerError("กรุณาเลือกใบสั่งจองรถยนต์ที่ต้องการอนุมัติพิเศษอย่างน้อย 1 รายการ")
+      return
+    }
+    setBannerError(null)
+    setApproveTargets(targets)
+    setApproveDecision("Y")
+    setRejectCode("")
+    setApproveDate(todayDDMMYY())
+    setApproveNote1("")
+    setApproveNote2("")
+    setApproveNote3("")
+    setApproveError(null)
+    setIsApproveOpen(true)
+  }
 
-      alert(`ปล่อยการอนุมัติใบสั่งจองรถยนต์ ${releaseTargetOrders.length} รายการ เรียบร้อยแล้ว (สามารถนำกลับไปแก้ไขข้อมูลได้)`)
-      setIsReleaseModalOpen(false)
-      setIsDetailModalOpen(false)
+  const handleSubmitRelease = async () => {
+    if (releaseTargets.length === 0) return
+    setSubmittingRelease(true)
+    setReleaseError(null)
+    try {
+      const url =
+        releaseTargets.length === 1
+          ? `/api/car/crm290c/orders/${releaseTargets[0].order_no}/release`
+          : `/api/car/crm290c/orders/batch-release`
+      const body =
+        releaseTargets.length === 1
+          ? { release_date: releaseDate, note1: releaseNote1, note2: releaseNote2, note3: releaseNote3, released_by: "Admin" }
+          : { order_nos: releaseTargets.map((o) => o.order_no), release_date: releaseDate, note1: releaseNote1, note2: releaseNote2, note3: releaseNote3, released_by: "Admin" }
+
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.detail || "ไม่สามารถปล่อยการอนุมัติได้")
+
+      setIsReleaseOpen(false)
+      setIsDetailOpen(false)
       setSelectedMulti(new Set())
+      setBannerSuccess(data.message || "ปล่อยการอนุมัติเรียบร้อยแล้ว")
       fetchOrders()
-    } catch (err: any) {
-      alert(`เกิดข้อผิดพลาดในการปล่อยอนุมัติ: ${err.message}`)
+    } catch (err: unknown) {
+      setReleaseError(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการปล่อยการอนุมัติ")
     } finally {
       setSubmittingRelease(false)
     }
   }
 
-  // Open Approve Modal (AS/400 CRM290 F1)
-  const handleOpenApproveModal = (targetOrder?: CarOrder) => {
-    let targets: CarOrder[] = []
-    if (targetOrder) {
-      targets = [targetOrder]
-    } else if (selectedMulti.size > 0) {
-      targets = orders.filter((o) => selectedMulti.has(o.order_no))
-    } else if (selectedOrderNo) {
-      const found = orders.find((o) => o.order_no === selectedOrderNo)
-      if (found) targets = [found]
-    }
-
-    if (targets.length === 0) {
-      alert("กรุณาเลือกใบขอซื้อรถยนต์ที่ต้องการอนุมัติอย่างน้อย 1 รายการ")
+  const handleSubmitApprove = async () => {
+    if (approveTargets.length === 0) return
+    if (approveDecision === "N" && !rejectCode) {
+      setApproveError("กรณีไม่อนุมัติ กรุณาเลือกรหัสเหตุผล")
       return
     }
-
-    const today = new Date()
-    const dd = String(today.getDate()).padStart(2, "0")
-    const mm = String(today.getMonth() + 1).padStart(2, "0")
-    const yy = String(today.getFullYear()).slice(-2)
-    setApproveDate(`${dd}/${mm}/${yy}`)
-
-    setApproveTargetOrders(targets)
-    setApproveNote1("")
-    setApproveNote2("")
-    setApproveNote3("")
-    setIsApproveModalOpen(true)
-  }
-
-  // Submit Approval
-  const handleSubmitApprove = async () => {
-    if (approveTargetOrders.length === 0) return
     setSubmittingApprove(true)
+    setApproveError(null)
     try {
-      if (approveTargetOrders.length === 1) {
-        const orderNo = approveTargetOrders[0].order_no
-        const res = await fetch(`/api/v1/car/orders/${orderNo}/approve`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            approved_by: "Admin",
-            note1: approveNote1,
-            note2: approveNote2,
-            notes: [approveNote1, approveNote2, approveNote3].filter(Boolean).join(" | "),
-          }),
-        })
-        if (!res.ok) {
-          const errData = await res.json()
-          throw new Error(errData.detail || "Approval failed")
-        }
-      } else {
-        const orderNos = approveTargetOrders.map((o) => o.order_no)
-        const res = await fetch(`/api/v1/car/orders/batch-approve`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            order_nos: orderNos,
-            approved_by: "Admin",
-            notes: [approveNote1, approveNote2, approveNote3].filter(Boolean).join(" | "),
-          }),
-        })
-        if (!res.ok) {
-          const errData = await res.json()
-          throw new Error(errData.detail || "Batch approve failed")
-        }
-      }
+      const url =
+        approveTargets.length === 1
+          ? `/api/car/crm290c/orders/${approveTargets[0].order_no}/approve`
+          : `/api/car/crm290c/orders/batch-approve`
+      const body =
+        approveTargets.length === 1
+          ? { approved: approveDecision, reject_code: rejectCode, approve_date: approveDate, note1: approveNote1, note2: approveNote2, note3: approveNote3, approved_by: "Admin" }
+          : { order_nos: approveTargets.map((o) => o.order_no), approved: approveDecision, reject_code: rejectCode, approve_date: approveDate, note1: approveNote1, note2: approveNote2, note3: approveNote3, approved_by: "Admin" }
 
-      alert(`อนุมัติใบสั่งจองรถยนต์ ${approveTargetOrders.length} รายการ เรียบร้อยแล้ว`)
-      setIsApproveModalOpen(false)
-      setIsDetailModalOpen(false)
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.detail || "ไม่สามารถอนุมัติพิเศษได้")
+
+      setIsApproveOpen(false)
+      setIsDetailOpen(false)
       setSelectedMulti(new Set())
+      setBannerSuccess(data.message || "อนุมัติพิเศษเรียบร้อยแล้ว")
       fetchOrders()
-    } catch (err: any) {
-      alert(`เกิดข้อผิดพลาดในการอนุมัติ: ${err.message}`)
+    } catch (err: unknown) {
+      setApproveError(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการอนุมัติพิเศษ")
     } finally {
       setSubmittingApprove(false)
     }
   }
 
-  // Open Voucher Print Preview
-  const handleOpenPrintPreview = async (order: CarOrder) => {
-    try {
-      const res = await fetch(`/api/v1/car/orders/${order.order_no}`)
-      if (!res.ok) throw new Error("Failed to load details for printing")
-      const data: OrderDetail = await res.json()
-      setPrintDetail(data)
-      setPrintModalOpen(true)
-    } catch (err: any) {
-      alert(`ไม่สามารถเปิดหน้าต่างพิมพ์ได้: ${err.message}`)
-    }
-  }
-
-  // Isolated Iframe Print Engine
-  const triggerIframePrint = () => {
-    setIsPrinting(true)
-    const printContent = document.getElementById("printable-crm290-voucher-content")
-    if (!printContent) {
-      window.print()
-      setIsPrinting(false)
-      return
-    }
-
-    const iframe = document.createElement("iframe")
-    iframe.style.position = "fixed"
-    iframe.style.right = "0"
-    iframe.style.bottom = "0"
-    iframe.style.width = "0"
-    iframe.style.height = "0"
-    iframe.style.border = "0"
-    document.body.appendChild(iframe)
-
-    const doc = iframe.contentWindow?.document
-    if (!doc) {
-      window.print()
-      setIsPrinting(false)
-      return
-    }
-
-    doc.open()
-    doc.write(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>ใบปล่อยอนุมัติขายรถยนต์ - CRM290</title>
-          <style>
-            @page { size: A4 portrait; margin: 15mm 15mm 15mm 15mm; }
-            body { font-family: 'Sarabun', 'Inter', -apple-system, sans-serif; font-size: 13px; color: #1e293b; margin: 0; padding: 0; line-height: 1.4; }
-            .header { text-align: center; border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 12px; }
-            .company { font-size: 16px; font-weight: bold; }
-            .title { font-size: 18px; font-weight: bold; margin-top: 4px; }
-            .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; font-size: 12px; }
-            .section-title { font-size: 13px; font-weight: bold; background: #f1f5f9; padding: 4px 8px; border-left: 4px solid #0284c7; margin: 8px 0 4px 0; }
-            table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
-            th, td { border: 1px solid #cbd5e1; padding: 4px 6px; font-size: 12px; }
-            th { background: #f8fafc; font-weight: bold; text-align: left; }
-            .text-right { text-align: right; }
-            .text-center { text-align: center; }
-            .signatures { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-top: 24px; text-align: center; font-size: 11px; }
-            .sig-line { border-top: 1px solid #94a3b8; margin-top: 40px; padding-top: 4px; }
-          </style>
-        </head>
-        <body>
-          ${printContent.innerHTML}
-        </body>
-      </html>
-    `)
-    doc.close()
-
-    iframe.onload = () => {
-      setTimeout(() => {
-        iframe.contentWindow?.focus()
-        iframe.contentWindow?.print()
-        setTimeout(() => {
-          document.body.removeChild(iframe)
-          setIsPrinting(false)
-        }, 1000)
-      }, 500)
-    }
-  }
-
-  // Export to Excel
   const handleExportExcel = () => {
     if (orders.length === 0) {
-      alert("ไม่มีข้อมูลสำหรับส่งออก Excel")
+      setBannerError("ไม่มีข้อมูลสำหรับส่งออก")
       return
     }
     exportReportToExcel({
-      reportCode: "CRM290C",
-      reportTitle: "รายงานการปล่อยอนุมัติขายรถยนต์ (Car Sales Release / Approval - BIKOM5, BIKOT5)",
+      reportCode: "CAR-REL",
+      reportTitle: "รายงานการปล่อยอนุมัติขายรถยนต์ ที่ไม่ผ่านเงื่อนไข",
       params: {
-        "บริษัท": "99 — บ.ระยองอีซูซุเซลส์ จก.",
-        "สาขา": "00 — สำนักงานใหญ่",
-        "สถานะ": statusFilter === "ALL" ? "ทั้งหมด" : statusFilter === "Y" ? "อนุมัติแล้ว" : "รอการอนุมัติ / ปล่อยอนุมัติ",
-        "คำค้นหา": searchQuery || "ทั้งหมด",
+        "บริษัท": companyCode === "ALL" ? "ทั้งหมด" : companyCode,
+        "สาขา": branchCode === "ALL" ? "ทั้งหมด" : branchCode,
+        "ช่วงวันที่": `${dateFrom || "-"} ถึง ${dateTo || "-"}`,
       },
       headers: [
-        "ลำดับ",
-        "เลขที่ใบขอซื้อ",
-        "วันที่ขอซื้อ",
-        "รหัสลูกค้า",
-        "ชื่อลูกค้า",
-        "รุ่นรถยนต์",
-        "ชื่อรุ่น",
-        "เลขคัสซี",
-        "เลขเครื่องยนต์",
-        "พนักงานขาย",
-        "ประเภทการขาย",
-        "บริษัทไฟแนนซ์",
-        "ราคาสุทธิ",
-        "เงินดาวน์",
-        "สถานะอนุมัติ",
-        "วันที่อนุมัติ",
-        "หมายเหตุ 1",
+        "ลำดับ", "สถานะ", "เลขที่ใบจอง", "วันที่จอง", "รหัสลูกค้า", "ชื่อลูกค้า",
+        "รุ่นรถ", "เลขคัสซี", "ประเภทขาย", "ราคาสุทธิ", "เงินดาวน์", "สถานะอนุมัติ", "เลขที่อนุมัติ", "วันที่อนุมัติ", "หมายเหตุ",
       ],
       rows: orders.map((o, idx) => [
         idx + 1,
+        o.status === "C" || o.status === "I" ? "ยกเลิก" : "ปกติ",
         o.order_no,
         o.order_date_formatted || o.order_date,
         o.customer_code,
         o.customer_name,
-        o.model_code,
-        o.model_name || "",
+        `${o.model_code} ${o.model_name}`.trim(),
         o.chassis_no,
-        o.engine_no,
-        o.salesman_name,
         o.sale_type === "S" ? "เงินสด" : "จัดไฟแนนซ์",
-        o.finance_name || "",
         o.net_amount,
         o.down_payment,
-        o.is_approved ? "อนุมัติแล้ว" : "รออนุมัติ",
+        o.is_approved ? "อนุมัติแล้ว" : "รออนุมัติ / ปล่อยแล้ว",
+        o.approval_no || "",
         o.approved_date_formatted || "",
         o.note1 || "",
       ]),
@@ -615,1242 +354,305 @@ export default function CRM290CPage() {
     })
   }
 
-  // Keyboard shortcut listener (F1, F2, F3, F4, F5, F8, F10, Esc)
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // Don't intercept when user is inside input/textarea unless it's a Function key
-      const isFunctionKey = e.key.startsWith("F")
-      if (!isFunctionKey && (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const isFKey = e.key.startsWith("F")
+      if (!isFKey && (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement)) {
         return
       }
-
       if (e.key === "F1") {
         e.preventDefault()
-        handleOpenApproveModal()
+        handleOpenApprove()
       } else if (e.key === "F2" || e.key === "F8") {
         e.preventDefault()
-        if (selectedOrderNo) {
-          const item = orders.find((o) => o.order_no === selectedOrderNo)
-          if (item) handleOpenPrintPreview(item)
-        } else if (paginatedOrders.length > 0) {
-          handleOpenPrintPreview(paginatedOrders[0])
-        }
+        const target = orders.find((o) => o.order_no === selectedOrderNo) || paginatedOrders[0]
+        if (target) handleOpenPrint(target)
       } else if (e.key === "F3") {
         e.preventDefault()
         router.push("/car-sales")
       } else if (e.key === "F4" || e.key === "F5") {
         e.preventDefault()
-        handleOpenReleaseModal()
+        handleOpenRelease()
       } else if (e.key === "F10") {
         e.preventDefault()
         fetchOrders()
-      } else if (e.key === "ArrowDown") {
-        if (!isDetailModalOpen && !isReleaseModalOpen && !isApproveModalOpen && paginatedOrders.length > 0) {
-          e.preventDefault()
-          const currentIdx = paginatedOrders.findIndex((o) => o.order_no === selectedOrderNo)
-          const nextIdx = currentIdx < paginatedOrders.length - 1 ? currentIdx + 1 : 0
-          setSelectedOrderNo(paginatedOrders[nextIdx].order_no)
-        }
-      } else if (e.key === "ArrowUp") {
-        if (!isDetailModalOpen && !isReleaseModalOpen && !isApproveModalOpen && paginatedOrders.length > 0) {
-          e.preventDefault()
-          const currentIdx = paginatedOrders.findIndex((o) => o.order_no === selectedOrderNo)
-          const prevIdx = currentIdx > 0 ? currentIdx - 1 : paginatedOrders.length - 1
-          setSelectedOrderNo(paginatedOrders[prevIdx].order_no)
-        }
+      } else if (e.key === "F12" || e.key === "Escape") {
+        if (isReleaseOpen) setIsReleaseOpen(false)
+        else if (isApproveOpen) setIsApproveOpen(false)
+        else if (printOpen) setPrintOpen(false)
+        else if (isDetailOpen) setIsDetailOpen(false)
       }
     }
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [
-    orders,
-    paginatedOrders,
-    selectedOrderNo,
-    selectedMulti,
-    isDetailModalOpen,
-    isReleaseModalOpen,
-    isApproveModalOpen,
-    fetchOrders,
-    router,
-  ])
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  })
+
+  const toggleAllPage = (checked: boolean) => {
+    setSelectedMulti(checked ? new Set(paginatedOrders.map((o) => o.order_no)) : new Set())
+  }
+
+  const toggleRow = (orderNo: number) => {
+    setSelectedOrderNo(orderNo)
+    setSelectedMulti((prev) => {
+      const next = new Set(prev)
+      if (next.has(orderNo)) next.delete(orderNo)
+      else next.add(orderNo)
+      return next
+    })
+  }
 
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden text-xs rounded-lg border border-border shadow-xs">
-      {/* ─────────────────────────────────────────────────────────────
-          1. Zero-Action Clean Top Header & Filter Bar
-      ───────────────────────────────────────────────────────────── */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2 shadow-xs shrink-0 space-y-2">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Badge className="font-mono text-[11px] bg-red-600 text-white hover:bg-red-600 px-2 py-0.5 rounded">
-              CRM290C
-            </Badge>
-            <h1 className="text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100">
-              การปล่อยอนุมัติขายรถยนต์ ที่ไม่ผ่านเงื่อนไข
-            </h1>
-          </div>
-        </div>
+      <Crm290FilterBar
+        companies={companies}
+        branches={branches}
+        companyCode={companyCode}
+        branchCode={branchCode}
+        dateFrom={dateFrom}
+        dateTo={dateTo}
+        docStatus={docStatus}
+        actionMode={actionMode}
+        searchQuery={searchQuery}
+        lockDateFormatted={lockDateFormatted}
+        bannerError={bannerError}
+        bannerSuccess={bannerSuccess}
+        onCompanyChange={(v) => { setCompanyCode(v); setBranchCode("ALL"); setPage(1) }}
+        onBranchChange={(v) => { setBranchCode(v); setPage(1) }}
+        onDateFromChange={(v) => { setDateFrom(v); setPage(1) }}
+        onDateToChange={(v) => { setDateTo(v); setPage(1) }}
+        onClearDates={() => { setDateFrom(""); setDateTo(""); setPage(1) }}
+        onDocStatusChange={(v) => { setDocStatus(v); setPage(1) }}
+        onActionModeChange={(v) => { setActionMode(v); setPage(1) }}
+        onSearchChange={setSearchQuery}
+        onDismissBanner={() => { setBannerError(null); setBannerSuccess(null) }}
+      />
 
-        {/* Filter & Search Bar */}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Search box */}
-          <div className="relative flex-1 min-w-[220px] max-w-sm">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-            <Input
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value)
-                setPage(1)
-              }}
-              className="pl-8 text-xs h-7 bg-white dark:bg-slate-800/60 border-slate-300 dark:border-slate-700"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
+      <div className="flex-1 min-h-0 overflow-auto">
+        <Table>
+          <TableHeader className="bg-slate-50 dark:bg-slate-800/90 sticky top-0 z-10 border-b border-slate-200 dark:border-slate-700">
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="w-10 text-center">
+                <input
+                  type="checkbox"
+                  checked={paginatedOrders.length > 0 && paginatedOrders.every((o) => selectedMulti.has(o.order_no))}
+                  onChange={(e) => toggleAllPage(e.target.checked)}
+                  className="rounded border-slate-300 text-rose-600 w-3.5 h-3.5 cursor-pointer"
+                />
+              </TableHead>
+              <TableHead className="w-10 text-center font-bold">#</TableHead>
+              <TableHead className="w-20 text-center font-bold">สถานะ</TableHead>
+              <TableHead className="w-24 text-center font-bold">เลขที่ใบจอง</TableHead>
+              <TableHead className="w-24 text-center font-bold">วันที่จอง</TableHead>
+              <TableHead className="min-w-[160px] font-bold">ลูกค้า</TableHead>
+              <TableHead className="min-w-[140px] font-bold">รุ่นรถ / สี</TableHead>
+              <TableHead className="min-w-[140px] font-bold">เลขคัสซี</TableHead>
+              <TableHead className="w-24 text-center font-bold">ประเภทขาย</TableHead>
+              <TableHead className="w-28 text-right font-bold">ราคาสุทธิ</TableHead>
+              <TableHead className="w-28 text-center font-bold">สถานะอนุมัติ</TableHead>
+              <TableHead className="w-40 text-center font-bold">การจัดการ</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              <TableRow>
+                <TableCell colSpan={12} className="h-48 text-center text-slate-400">
+                  <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-1 text-rose-500" />
+                  กำลังโหลดข้อมูลใบสั่งจองรถยนต์...
+                </TableCell>
+              </TableRow>
+            ) : paginatedOrders.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={12} className="h-48 text-center text-slate-400">
+                  <Car className="w-7 h-7 mx-auto mb-1 text-slate-300" />
+                  ไม่พบรายการใบสั่งจองรถยนต์ตามเงื่อนไข
+                </TableCell>
+              </TableRow>
+            ) : (
+              paginatedOrders.map((order, idx) => {
+                const isSelected = selectedOrderNo === order.order_no
+                const isCancelled = order.status === "C" || order.status === "I"
+                return (
+                  <TableRow
+                    key={order.order_no}
+                    onClick={() => setSelectedOrderNo(order.order_no)}
+                    onDoubleClick={() => handleOpenDetail(order)}
+                    className={cn(
+                      "cursor-pointer text-xs transition-colors",
+                      isSelected ? "bg-rose-50/80 dark:bg-rose-950/30 border-l-4 border-rose-600" : "hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                    )}
+                  >
+                    <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        checked={selectedMulti.has(order.order_no)}
+                        onChange={() => toggleRow(order.order_no)}
+                        className="rounded border-slate-300 text-rose-600 w-3.5 h-3.5 cursor-pointer"
+                      />
+                    </TableCell>
+                    <TableCell className="text-center font-mono text-slate-400">{(page - 1) * PAGE_SIZE + idx + 1}</TableCell>
+                    <TableCell className="text-center">
+                      <span className={cn("px-2 py-0.5 rounded-full border text-[11px] font-medium", isCancelled ? "bg-rose-50 text-rose-700 border-rose-300" : "bg-emerald-50 text-emerald-700 border-emerald-300")}>
+                        {isCancelled ? "ยกเลิก" : "ปกติ"}
+                      </span>
+                    </TableCell>
+                    <TableCell className="text-center font-mono font-bold text-blue-600 hover:underline">
+                      <button onClick={(e) => { e.stopPropagation(); handleOpenDetail(order) }}>{order.order_no}</button>
+                    </TableCell>
+                    <TableCell className="text-center font-mono">{order.order_date_formatted || "-"}</TableCell>
+                    <TableCell className="max-w-[200px] truncate">
+                      <span className="font-mono text-slate-500 mr-1">{order.customer_code}</span>
+                      <span className="font-medium text-slate-900 dark:text-slate-100">{order.customer_name}</span>
+                    </TableCell>
+                    <TableCell className="max-w-[160px] truncate">
+                      <div className="font-medium">{order.model_code}</div>
+                      <div className="text-[11px] text-slate-400 truncate">{order.model_name}</div>
+                    </TableCell>
+                    <TableCell className="font-mono text-[11px] font-semibold">{order.chassis_no || "-"}</TableCell>
+                    <TableCell className="text-center">
+                      <Badge variant="outline" className="text-[10px]">
+                        {order.sale_type === "S" ? "เงินสด" : "ไฟแนนซ์"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right font-mono font-bold">{formatCurrency(order.net_amount)}</TableCell>
+                    <TableCell className="text-center">
+                      {order.is_approved ? (
+                        <div className="flex flex-col items-center">
+                          <Badge className="bg-emerald-600 text-white text-[10px] gap-1">
+                            <CheckCircle2 className="w-3 h-3" /> อนุมัติแล้ว
+                          </Badge>
+                          {order.approval_no > 0 && <span className="text-[10px] font-mono text-slate-500">#{order.approval_no}</span>}
+                        </div>
+                      ) : (
+                        <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-300 text-[10px] gap-1">
+                          <Clock className="w-3 h-3" /> รออนุมัติ
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center justify-center gap-1">
+                        <Button variant="outline" size="sm" className="h-6 px-2 text-[11px]" onClick={() => handleOpenDetail(order)}>
+                          <Eye className="w-3 h-3 mr-1" /> ดู
+                        </Button>
+                        {order.can_release && (
+                          <Button size="sm" className="h-6 px-2 text-[11px] bg-rose-600 hover:bg-rose-700 text-white" onClick={() => handleOpenRelease(order)}>
+                            <Unlock className="w-3 h-3 mr-1" /> ปล่อย
+                          </Button>
+                        )}
+                        {order.can_approve && (
+                          <Button size="sm" className="h-6 px-2 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => handleOpenApprove(order)}>
+                            <ShieldCheck className="w-3 h-3 mr-1" /> อนุมัติ
+                          </Button>
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                )
+              })
             )}
-          </div>
-
-          {/* Status Tabs */}
-          <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-md border border-slate-200 dark:border-slate-700 text-[11px]">
-            <button
-              onClick={() => {
-                setStatusFilter("Y")
-                setPage(1)
-              }}
-              className={cn(
-                "h-6 px-2.5 rounded font-medium transition-colors",
-                statusFilter === "Y"
-                  ? "bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-xs font-semibold"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-              )}
-            >
-              อนุมัติแล้ว ({summaryStats.approvedCount})
-            </button>
-            <button
-              onClick={() => {
-                setStatusFilter("ALL")
-                setPage(1)
-              }}
-              className={cn(
-                "h-6 px-2.5 rounded font-medium transition-colors",
-                statusFilter === "ALL"
-                  ? "bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs font-semibold"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-              )}
-            >
-              ทั้งหมด ({summaryStats.totalCount})
-            </button>
-            <button
-              onClick={() => {
-                setStatusFilter("N")
-                setPage(1)
-              }}
-              className={cn(
-                "h-6 px-2.5 rounded font-medium transition-colors",
-                statusFilter === "N"
-                  ? "bg-white dark:bg-slate-900 text-amber-700 dark:text-amber-400 shadow-xs font-semibold"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-              )}
-            >
-              รออนุมัติ / ปล่อยแล้ว ({summaryStats.pendingCount})
-            </button>
-          </div>
-
-          {/* Date range with AS400DatePicker */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs text-slate-500 whitespace-nowrap">วันที่ขอซื้อ:</span>
-            <div className="w-28">
-              <AS400DatePicker
-                value={dateFrom}
-                onChange={(val) => {
-                  setDateFrom(val)
-                  setPage(1)
-                }}
-              />
-            </div>
-            <span className="text-xs text-slate-400">-</span>
-            <div className="w-28">
-              <AS400DatePicker
-                value={dateTo}
-                onChange={(val) => {
-                  setDateTo(val)
-                  setPage(1)
-                }}
-              />
-            </div>
-            {(dateFrom || dateTo) && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setDateFrom("")
-                  setDateTo("")
-                }}
-                className="h-7 px-2 text-xs text-slate-500 hover:text-red-600"
-                title="ล้างช่วงวันที่"
-              >
-                <X className="w-3.5 h-3.5" />
-              </Button>
-            )}
-          </div>
-        </div>
+          </TableBody>
+        </Table>
       </div>
 
-      {/* ─────────────────────────────────────────────────────────────
-          3. Data Table Section adhering to Quadruple-Check Protocol
-      ───────────────────────────────────────────────────────────── */}
-      <div className="flex-1 overflow-auto min-h-0">
-        <div className="overflow-x-auto">
-          <Table>
-              <TableHeader className="bg-slate-50 dark:bg-slate-800/80 sticky top-0 z-10 border-b border-slate-200 dark:border-slate-700">
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className="w-12 text-center">
-                    <input
-                      type="checkbox"
-                      checked={paginatedOrders.length > 0 && paginatedOrders.every((o) => selectedMulti.has(o.order_no))}
-                      onChange={(e) => handleSelectAll(e.target.checked)}
-                      className="rounded border-slate-300 text-rose-600 focus:ring-rose-500 w-4 h-4 cursor-pointer"
-                    />
-                  </TableHead>
-                  <TableHead className="w-10 text-center font-bold text-slate-700 dark:text-slate-200 text-xs">
-                    #
-                  </TableHead>
-                  <TableHead className="w-20 text-center font-bold text-slate-700 dark:text-slate-200 text-xs">
-                    สถานะ
-                  </TableHead>
-                  <TableHead className="w-24 text-center font-bold text-slate-700 dark:text-slate-200 text-xs">
-                    เลขที่ใบขอซื้อ
-                  </TableHead>
-                  <TableHead className="w-24 text-center font-bold text-slate-700 dark:text-slate-200 text-xs">
-                    วันที่ขอซื้อ
-                  </TableHead>
-                  <TableHead className="w-28 font-bold text-slate-700 dark:text-slate-200 text-xs">
-                    รหัสลูกค้า
-                  </TableHead>
-                  <TableHead className="min-w-[160px] font-bold text-slate-700 dark:text-slate-200 text-xs">
-                    ชื่อลูกค้า
-                  </TableHead>
-                  <TableHead className="min-w-[140px] font-bold text-slate-700 dark:text-slate-200 text-xs">
-                    รุ่นรถยนต์
-                  </TableHead>
-                  <TableHead className="min-w-[160px] font-bold text-slate-700 dark:text-slate-200 text-xs">
-                    เลขคัสซี / เลขเครื่อง
-                  </TableHead>
-                  <TableHead className="w-24 text-center font-bold text-slate-700 dark:text-slate-200 text-xs">
-                    ประเภทขาย
-                  </TableHead>
-                  <TableHead className="w-32 text-right font-bold text-slate-700 dark:text-slate-200 text-xs">
-                    ราคาสุทธิ (บาท)
-                  </TableHead>
-                  <TableHead className="w-28 text-right font-bold text-slate-700 dark:text-slate-200 text-xs">
-                    เงินดาวน์
-                  </TableHead>
-                  <TableHead className="w-32 text-center font-bold text-slate-700 dark:text-slate-200 text-xs">
-                    สถานะการอนุมัติ
-                  </TableHead>
-                  <TableHead className="min-w-[140px] font-bold text-slate-700 dark:text-slate-200 text-xs">
-                    หมายเหตุ / เหตุผล
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading ? (
-                  <TableRow>
-                    <TableCell colSpan={14} className="h-48 text-center text-slate-400">
-                      <div className="flex flex-col items-center justify-center gap-2">
-                        <RefreshCw className="w-6 h-6 animate-spin text-rose-500" />
-                        <span className="text-xs">กำลังโหลดข้อมูลใบขอซื้อรถยนต์...</span>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ) : paginatedOrders.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={14} className="h-48 text-center text-slate-400">
-                      <div className="flex flex-col items-center justify-center gap-2">
-                        <Car className="w-8 h-8 text-slate-300" />
-                        <span className="text-sm font-medium">ไม่พบรายการใบขอซื้อรถยนต์ตามเงื่อนไข</span>
-                        <span className="text-xs text-slate-400">ลองเปลี่ยนคำค้นหา หรือปรับตัวกรองสถานะ</span>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  paginatedOrders.map((order, idx) => {
-                    const isSelected = selectedOrderNo === order.order_no
-                    const isChecked = selectedMulti.has(order.order_no)
-                    const isCancelled = order.status === "C" || order.status === "I"
-                    return (
-                      <TableRow
-                        key={order.order_no}
-                        onClick={() => setSelectedOrderNo(order.order_no)}
-                        onDoubleClick={() => handleOpenDetailModal(order)}
-                        className={cn(
-                          "cursor-pointer text-xs transition-colors group",
-                          isSelected
-                            ? "bg-rose-50/80 dark:bg-rose-950/30 border-l-4 border-rose-600 font-medium"
-                            : isChecked
-                            ? "bg-rose-50/40 dark:bg-rose-950/20"
-                            : "hover:bg-slate-50 dark:hover:bg-slate-800/60"
-                        )}
-                        title="ดับเบิลคลิกเพื่อดูรายละเอียดฉบับเต็ม (F5 / Enter)"
-                      >
-                        <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
-                          <input
-                            type="checkbox"
-                            checked={isChecked}
-                            onChange={() => handleToggleRowSelect(order.order_no)}
-                            className="rounded border-slate-300 text-rose-600 focus:ring-rose-500 w-4 h-4 cursor-pointer"
-                          />
-                        </TableCell>
-                        <TableCell className="text-center font-mono text-slate-400 text-[11px]">
-                          {(page - 1) * PAGE_SIZE + idx + 1}
-                        </TableCell>
-                        <TableCell className="text-center">
-                          {isCancelled ? (
-                            <span className="bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
-                              ยกเลิก
-                            </span>
-                          ) : (
-                            <span className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
-                              ปกติ
-                            </span>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-center font-mono font-bold text-blue-600 dark:text-blue-400 hover:underline">
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handleOpenDetailModal(order)
-                            }}
-                          >
-                            {order.order_no}
-                          </button>
-                        </TableCell>
-                        <TableCell className="text-center font-mono text-slate-600 dark:text-slate-300">
-                          {order.order_date_formatted || order.order_date}
-                        </TableCell>
-                        <TableCell className="font-mono text-slate-700 dark:text-slate-300">
-                          {order.customer_code}
-                        </TableCell>
-                        <TableCell className="font-medium text-slate-900 dark:text-slate-100 max-w-[200px] truncate">
-                          {order.customer_name}
-                        </TableCell>
-                        <TableCell className="text-slate-700 dark:text-slate-300">
-                          <div className="font-medium">{order.model_code}</div>
-                          {order.model_name && (
-                            <div className="text-[11px] text-slate-400 truncate max-w-[150px]">
-                              {order.model_name}
-                            </div>
-                          )}
-                        </TableCell>
-                        <TableCell className="font-mono text-[11px] text-slate-600 dark:text-slate-300">
-                          <div className="font-bold text-slate-800 dark:text-slate-200">{order.chassis_no || "-"}</div>
-                          <div className="text-slate-400">ENG: {order.engine_no || "-"}</div>
-                        </TableCell>
-                        <TableCell className="text-center">
-                          <Badge
-                            variant="outline"
-                            className={cn(
-                              "text-[10px] font-normal",
-                              order.sale_type === "S"
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400"
-                                : "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-400"
-                            )}
-                          >
-                            {order.sale_type === "S" ? "เงินสด" : "ไฟแนนซ์"}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100">
-                          {formatCurrency(order.net_amount)}
-                        </TableCell>
-                        <TableCell className="text-right font-mono text-slate-600 dark:text-slate-300">
-                          {formatCurrency(order.down_payment)}
-                        </TableCell>
-                        <TableCell className="text-center">
-                          {order.is_approved ? (
-                            <div className="flex flex-col items-center">
-                              <Badge className="bg-emerald-600 hover:bg-emerald-600 text-white text-[10px] gap-1 shadow-xs">
-                                <CheckCircle2 className="w-3 h-3" />
-                                <span>อนุมัติแล้ว</span>
-                              </Badge>
-                              {order.approved_date_formatted && (
-                                <span className="text-[10px] text-slate-400 mt-0.5">
-                                  {order.approved_date_formatted}
-                                </span>
-                              )}
-                            </div>
-                          ) : (
-                            <Badge
-                              variant="outline"
-                              className="bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/40 dark:text-amber-400 text-[10px] gap-1"
-                            >
-                              <Clock className="w-3 h-3" />
-                              <span>รออนุมัติ / ปล่อยแล้ว</span>
-                            </Badge>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-slate-500 dark:text-slate-400 max-w-[160px] truncate text-[11px]">
-                          {order.note1 || order.note2 || "-"}
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })
-                )}
-              </TableBody>
-            </Table>
+      {/* Pinned 2-Layer Footer */}
+      <footer className="bg-white/95 dark:bg-slate-900/95 border-t border-slate-200 dark:border-slate-800 px-3.5 py-1.5 shrink-0 space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
+          <div className="flex items-center gap-3">
+            <span>ทั้งหมด <strong className="text-slate-900 dark:text-slate-100">{summaryStats.totalCount}</strong> รายการ (แสดงหน้าละ {PAGE_SIZE} แถว)</span>
+            <span className="text-slate-300">|</span>
+            <span>ยอดรวมสุทธิ <strong className="font-mono text-emerald-600 dark:text-emerald-400">{formatCurrency(summaryStats.totalAmount)}</strong> บาท</span>
           </div>
-        </div>
-
-      {/* ─────────────────────────────────────────────────────────────
-          4. Bottom Action Bar (APM110 Standard)
-      ───────────────────────────────────────────────────────────── */}
-      <footer className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-4 py-1.5 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-2 text-xs shrink-0">
-        {/* Left Side: Helper text & Summary Metrics */}
-        <div className="flex items-center gap-3 text-slate-600 dark:text-slate-300 whitespace-nowrap flex-wrap">
-          <span className="text-slate-500">
-            (ดับเบิลคลิกแถวในตารางเพื่อดูรายละเอียด/ปล่อยการอนุมัติ)
-          </span>
-          <span className="text-slate-300 dark:text-slate-700 hidden md:inline">|</span>
-          <span className="hidden md:inline">
-            แสดงหน้าละ {PAGE_SIZE} แถว | รวมทั้งสิ้น <strong className="font-bold text-slate-900 dark:text-slate-100">{summaryStats.totalCount}</strong> รายการ
-          </span>
-          <span className="text-slate-300 dark:text-slate-700 hidden lg:inline">|</span>
-          <span className="hidden lg:inline">
-            ยอดเงินรวม <strong className="font-bold text-emerald-600 dark:text-emerald-400">{formatCurrency(summaryStats.totalAmount)}</strong> บาท
-          </span>
-        </div>
-
-        {/* Center: Pagination */}
-        <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
-          <span>หน้า</span>
-          <strong className="font-bold text-slate-900 dark:text-slate-100">{page}</strong>
-          <span>จาก</span>
-          <strong className="font-bold text-slate-900 dark:text-slate-100">{totalPages}</strong>
-          <div className="flex items-center gap-1 ml-2">
-            <Button
-              variant="outline"
-              size="icon"
-              className="h-7 w-7"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-            >
+          <div className="flex items-center gap-1.5">
+            <span>หน้า <strong>{page}</strong> / <strong>{totalPages}</strong></span>
+            <Button variant="outline" size="icon" className="h-6 w-6" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
               <ChevronLeft className="w-3.5 h-3.5" />
             </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              className="h-7 w-7"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            >
+            <Button variant="outline" size="icon" className="h-6 w-6" disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}>
               <ChevronRight className="w-3.5 h-3.5" />
             </Button>
           </div>
         </div>
 
-        {/* Right Side: Action Buttons in exact APM110 order */}
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <Button
-            size="sm"
-            onClick={() => handleOpenReleaseModal()}
-            className="h-7 px-3 gap-1.5 text-xs bg-rose-600 hover:bg-rose-700 text-white shadow-xs font-semibold"
-          >
-            <Unlock className="w-3.5 h-3.5" />
-            <span>ปล่อยการอนุมัติ (F5)</span>
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={fetchOrders}>
+            <RefreshCw className="w-3.5 h-3.5 mr-1" /> รีเฟรช (F10)
           </Button>
-
+          <Button variant="outline" size="sm" className="h-7 text-xs text-emerald-700 border-emerald-300 hover:bg-emerald-50" onClick={handleExportExcel}>
+            <FileSpreadsheet className="w-3.5 h-3.5 mr-1" /> ส่งออก Excel
+          </Button>
           <Button
             variant="outline"
             size="sm"
-            onClick={() => router.push("/car-sales")}
-            className="h-7 px-3 gap-1.5 text-xs text-slate-700 border-slate-300 hover:bg-slate-100 dark:text-slate-300"
+            className="h-7 text-xs"
+            onClick={() => {
+              const target = orders.find((o) => o.order_no === selectedOrderNo) || paginatedOrders[0]
+              if (target) handleOpenPrint(target)
+            }}
           >
-            <span>← ออก (F3)</span>
+            <Printer className="w-3.5 h-3.5 mr-1" /> พิมพ์เอกสาร (F2)
+          </Button>
+          <Button size="sm" className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => handleOpenApprove()}>
+            <ShieldCheck className="w-3.5 h-3.5 mr-1" /> อนุมัติพิเศษ (F1)
+          </Button>
+          <Button size="sm" className="h-7 text-xs bg-rose-600 hover:bg-rose-700 text-white" onClick={() => handleOpenRelease()}>
+            <Unlock className="w-3.5 h-3.5 mr-1" /> ปล่อยการอนุมัติ (F4)
+          </Button>
+          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.push("/car-sales")}>
+            <LogOut className="w-3.5 h-3.5 mr-1" /> ออก (F3)
           </Button>
         </div>
       </footer>
 
-      {/* ─────────────────────────────────────────────────────────────
-          MODAL 1: ปล่อยการอนุมัติใบขอซื้อรถยนต์
-      ───────────────────────────────────────────────────────────── */}
-      <Dialog open={isReleaseModalOpen} onOpenChange={setIsReleaseModalOpen}>
-        <DialogContent className="max-w-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 p-0 overflow-hidden shadow-2xl [&>button]:hidden">
-          <DialogHeader className="px-4 py-2.5 bg-gradient-to-r from-rose-600 to-red-600 text-white flex flex-row items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="p-1.5 bg-white/20 rounded-md">
-                <Unlock className="w-4 h-4 text-white" />
-              </div>
-              <div>
-                <DialogTitle className="text-sm font-bold text-white">
-                  บันทึก การปล่อยอนุมัติขายรถยนต์
-                </DialogTitle>
-              </div>
-            </div>
-          </DialogHeader>
+      <Crm290DetailModal
+        open={isDetailOpen}
+        detail={detailOrder}
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        onClose={() => setIsDetailOpen(false)}
+        onOpenRelease={handleOpenRelease}
+        onOpenApprove={handleOpenApprove}
+        onOpenPrint={handleOpenPrint}
+      />
 
-          <div className="p-3.5 space-y-2.5">
-            {/* Warning alert */}
-            <div className="p-2.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-md flex items-start gap-2 text-amber-800 dark:text-amber-300 text-xs">
-              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-              <div>
-                <span className="font-bold">คำเตือนการปล่อยอนุมัติ:</span>
-                <p className="mt-0.5 leading-snug text-slate-700 dark:text-slate-300">
-                  ระบบจะทำการยกเลิกสถานะอนุมัติของใบขอซื้อ เพื่อเปิดให้พนักงานขายหรือฝ่ายสินเชื่อสามารถเข้าไปแก้ไขรายละเอียดของใบขอซื้อ, สัญญาไฟแนนซ์ หรืออุปกรณ์ตกแต่งได้อีกครั้ง
-                </p>
-              </div>
-            </div>
+      <Crm290ReleaseModal
+        open={isReleaseOpen}
+        targets={releaseTargets}
+        releaseDate={releaseDate}
+        note1={releaseNote1}
+        note2={releaseNote2}
+        note3={releaseNote3}
+        submitting={submittingRelease}
+        error={releaseError}
+        onDateChange={setReleaseDate}
+        onNote1Change={setReleaseNote1}
+        onNote2Change={setReleaseNote2}
+        onNote3Change={setReleaseNote3}
+        onSubmit={handleSubmitRelease}
+        onClose={() => setIsReleaseOpen(false)}
+      />
 
-            {/* Target orders summary list */}
-            <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 block">
-                รายการใบขอซื้อที่เลือก ({releaseTargetOrders.length} รายการ):
-              </label>
-              <div className="border border-slate-200 dark:border-slate-800 rounded-md divide-y divide-slate-100 dark:divide-slate-800 max-h-28 overflow-y-auto bg-slate-50/50 dark:bg-slate-900/50">
-                {releaseTargetOrders.map((o) => (
-                  <div key={o.order_no} className="p-2 flex items-center justify-between text-xs">
-                    <div>
-                      <div className="font-bold font-mono text-blue-600 dark:text-blue-400">
-                        เลขที่ #{o.order_no}
-                        <span className="text-slate-400 font-normal ml-2">({o.customer_name})</span>
-                      </div>
-                      <div className="text-[11px] text-slate-500">
-                        {o.model_code} | คัสซี: {o.chassis_no || "-"}
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <div className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                        {formatCurrency(o.net_amount)} บาท
-                      </div>
-                      <div className="text-[10px] text-slate-400">
-                        {o.is_approved ? "สถานะ: อนุมัติแล้ว" : "สถานะ: รออนุมัติ"}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+      <Crm290ApproveModal
+        open={isApproveOpen}
+        targets={approveTargets}
+        approved={approveDecision}
+        rejectCode={rejectCode}
+        rejectReasons={rejectReasons}
+        approveDate={approveDate}
+        note1={approveNote1}
+        note2={approveNote2}
+        note3={approveNote3}
+        submitting={submittingApprove}
+        error={approveError}
+        onApprovedChange={setApproveDecision}
+        onRejectCodeChange={setRejectCode}
+        onDateChange={setApproveDate}
+        onNote1Change={setApproveNote1}
+        onNote2Change={setApproveNote2}
+        onNote3Change={setApproveNote3}
+        onSubmit={handleSubmitApprove}
+        onClose={() => setIsApproveOpen(false)}
+      />
 
-            {/* Release Date */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-center">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                วันที่ปล่อยอนุมัติ:
-              </label>
-              <div className="sm:col-span-2">
-                <AS400DatePicker
-                  value={releaseDate}
-                  onChange={setReleaseDate}
-                />
-              </div>
-            </div>
-
-            {/* Remarks Lines 1, 2, 3 */}
-            <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block">
-                เหตุผลการปล่อยอนุมัติ:
-              </label>
-
-              {/* Quick Chips */}
-              <div className="flex flex-wrap gap-1 mb-1">
-                {RELEASE_REMARK_CHIPS.map((chip) => (
-                  <button
-                    key={chip}
-                    type="button"
-                    onClick={() => {
-                      if (!releaseNote1) setReleaseNote1(chip.slice(0, 30))
-                      else if (!releaseNote2) setReleaseNote2(chip.slice(0, 30))
-                      else setReleaseNote3(chip.slice(0, 30))
-                    }}
-                    className="text-[10px] bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-700 px-2 py-0.5 rounded border border-slate-200 transition-colors"
-                  >
-                    + {chip}
-                  </button>
-                ))}
-              </div>
-
-              <div className="space-y-1">
-                <Input
-                  value={releaseNote1}
-                  onChange={(e) => setReleaseNote1(e.target.value.slice(0, 30))}
-                  maxLength={30}
-                  className="text-xs h-7"
-                />
-                <Input
-                  value={releaseNote2}
-                  onChange={(e) => setReleaseNote2(e.target.value.slice(0, 30))}
-                  maxLength={30}
-                  className="text-xs h-7"
-                />
-                <Input
-                  value={releaseNote3}
-                  onChange={(e) => setReleaseNote3(e.target.value.slice(0, 30))}
-                  maxLength={30}
-                  className="text-xs h-7"
-                />
-              </div>
-            </div>
-          </div>
-
-          <DialogFooter className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsReleaseModalOpen(false)}
-              className="h-7 text-xs"
-              disabled={submittingRelease}
-            >
-              ยกเลิก (ESC)
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleSubmitRelease}
-              disabled={submittingRelease}
-              className="h-7 gap-1.5 text-xs bg-rose-600 hover:bg-rose-700 text-white font-semibold"
-            >
-              <Unlock className={cn("w-3.5 h-3.5", submittingRelease && "animate-spin")} />
-              <span>ยืนยันปล่อยอนุมัติ (F5)</span>
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* ─────────────────────────────────────────────────────────────
-          MODAL 2: บันทึกการอนุมัติใบขอซื้อรถยนต์
-      ───────────────────────────────────────────────────────────── */}
-      <Dialog open={isApproveModalOpen} onOpenChange={setIsApproveModalOpen}>
-        <DialogContent className="max-w-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 p-0 overflow-hidden shadow-2xl [&>button]:hidden">
-          <DialogHeader className="px-4 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 text-white flex flex-row items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="p-1.5 bg-white/20 rounded-md">
-                <CheckCircle2 className="w-4 h-4 text-white" />
-              </div>
-              <div>
-                <DialogTitle className="text-sm font-bold text-white">
-                  บันทึก การอนุมัติขายรถยนต์
-                </DialogTitle>
-              </div>
-            </div>
-          </DialogHeader>
-
-          <div className="p-3.5 space-y-2.5">
-            {/* Target orders summary list */}
-            <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 block">
-                รายการใบขอซื้อที่เลือกอนุมัติ ({approveTargetOrders.length} รายการ):
-              </label>
-              <div className="border border-slate-200 dark:border-slate-800 rounded-md divide-y divide-slate-100 dark:divide-slate-800 max-h-28 overflow-y-auto bg-slate-50/50 dark:bg-slate-900/50">
-                {approveTargetOrders.map((o) => (
-                  <div key={o.order_no} className="p-2 flex items-center justify-between text-xs">
-                    <div>
-                      <div className="font-bold font-mono text-emerald-600 dark:text-emerald-400">
-                        เลขที่ #{o.order_no}
-                        <span className="text-slate-400 font-normal ml-2">({o.customer_name})</span>
-                      </div>
-                      <div className="text-[11px] text-slate-500">
-                        {o.model_code} | คัสซี: {o.chassis_no || "-"}
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <div className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                        {formatCurrency(o.net_amount)} บาท
-                      </div>
-                      <div className="text-[10px] text-slate-400">
-                        ดาวน์: {formatCurrency(o.down_payment)} บาท
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Approval Date */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-center">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                วันที่อนุมัติ:
-              </label>
-              <div className="sm:col-span-2">
-                <AS400DatePicker
-                  value={approveDate}
-                  onChange={setApproveDate}
-                />
-              </div>
-            </div>
-
-            {/* Remarks Lines 1, 2, 3 */}
-            <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block">
-                บันทึกหมายเหตุการอนุมัติ:
-              </label>
-
-              {/* Quick Chips */}
-              <div className="flex flex-wrap gap-1 mb-1">
-                {APPROVE_REMARK_CHIPS.map((chip) => (
-                  <button
-                    key={chip}
-                    type="button"
-                    onClick={() => {
-                      if (!approveNote1) setApproveNote1(chip.slice(0, 30))
-                      else if (!approveNote2) setApproveNote2(chip.slice(0, 30))
-                      else setApproveNote3(chip.slice(0, 30))
-                    }}
-                    className="text-[10px] bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 px-2 py-0.5 rounded border border-slate-200 transition-colors"
-                  >
-                    + {chip}
-                  </button>
-                ))}
-              </div>
-
-              <div className="space-y-1">
-                <Input
-                  value={approveNote1}
-                  onChange={(e) => setApproveNote1(e.target.value.slice(0, 30))}
-                  maxLength={30}
-                  className="text-xs h-7"
-                />
-                <Input
-                  value={approveNote2}
-                  onChange={(e) => setApproveNote2(e.target.value.slice(0, 30))}
-                  maxLength={30}
-                  className="text-xs h-7"
-                />
-                <Input
-                  value={approveNote3}
-                  onChange={(e) => setApproveNote3(e.target.value.slice(0, 30))}
-                  maxLength={30}
-                  className="text-xs h-7"
-                />
-              </div>
-            </div>
-          </div>
-
-          <DialogFooter className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsApproveModalOpen(false)}
-              className="h-7 text-xs"
-              disabled={submittingApprove}
-            >
-              ยกเลิก (ESC)
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleSubmitApprove}
-              disabled={submittingApprove}
-              className="h-7 gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
-            >
-              <CheckCircle2 className={cn("w-3.5 h-3.5", submittingApprove && "animate-spin")} />
-              <span>ยืนยันอนุมัติ (F1)</span>
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* ─────────────────────────────────────────────────────────────
-          MODAL 3: รายละเอียดใบขอซื้อรถยนต์ฉบับเต็ม
-      ───────────────────────────────────────────────────────────── */}
-      <Dialog open={isDetailModalOpen} onOpenChange={setIsDetailModalOpen}>
-        <DialogContent className="max-w-4xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 p-0 overflow-hidden shadow-2xl [&>button]:hidden">
-          <DialogHeader className="px-4 py-2.5 bg-slate-900 text-white flex flex-row items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="p-1.5 bg-blue-600 rounded-md text-white">
-                <Car className="w-4 h-4" />
-              </div>
-              <div>
-                <DialogTitle className="text-sm font-bold text-white flex items-center gap-2">
-                  รายละเอียดใบขอซื้อรถยนต์ #{detailOrder?.order_no}
-                  {detailOrder?.is_approved ? (
-                    <Badge className="bg-emerald-500 text-white text-[10px]">อนุมัติแล้ว</Badge>
-                  ) : (
-                    <Badge className="bg-amber-500 text-white text-[10px]">รออนุมัติ / ปล่อยแล้ว</Badge>
-                  )}
-                </DialogTitle>
-              </div>
-            </div>
-          </DialogHeader>
-
-          {loadingDetail || !detailOrder ? (
-            <div className="p-8 text-center text-slate-400 flex flex-col items-center justify-center gap-2">
-              <RefreshCw className="w-5 h-5 animate-spin text-blue-500" />
-              <span className="text-xs">กำลังดึงข้อมูลใบขอซื้อและตารางย่อย...</span>
-            </div>
-          ) : (
-            <div className="p-3.5 space-y-3">
-              {/* Tab navigation */}
-              <div className="flex border-b border-slate-200 dark:border-slate-800 gap-1 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setActiveDetailTab("general")}
-                  className={cn(
-                    "px-3 py-1.5 border-b-2 font-medium transition-colors",
-                    activeDetailTab === "general"
-                      ? "border-blue-600 text-blue-600 dark:text-blue-400 font-bold"
-                      : "border-transparent text-slate-500 hover:text-slate-800"
-                  )}
-                >
-                  1. ข้อมูลรถยนต์และลูกค้า
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveDetailTab("pricing")}
-                  className={cn(
-                    "px-3 py-1.5 border-b-2 font-medium transition-colors",
-                    activeDetailTab === "pricing"
-                      ? "border-blue-600 text-blue-600 dark:text-blue-400 font-bold"
-                      : "border-transparent text-slate-500 hover:text-slate-800"
-                  )}
-                >
-                  2. ราคาและเงื่อนไขการเงิน
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveDetailTab("accessories")}
-                  className={cn(
-                    "px-3 py-1.5 border-b-2 font-medium transition-colors flex items-center gap-1.5",
-                    activeDetailTab === "accessories"
-                      ? "border-blue-600 text-blue-600 dark:text-blue-400 font-bold"
-                      : "border-transparent text-slate-500 hover:text-slate-800"
-                  )}
-                >
-                  <span>3. ของแถมและอุปกรณ์</span>
-                  <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4">
-                    {detailOrder.accessories?.length || 0}
-                  </Badge>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveDetailTab("deposits")}
-                  className={cn(
-                    "px-3 py-1.5 border-b-2 font-medium transition-colors flex items-center gap-1.5",
-                    activeDetailTab === "deposits"
-                      ? "border-blue-600 text-blue-600 dark:text-blue-400 font-bold"
-                      : "border-transparent text-slate-500 hover:text-slate-800"
-                  )}
-                >
-                  <span>4. เงินรับล่วงหน้า / มัดจำ</span>
-                  <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4">
-                    {detailOrder.deposits?.length || 0}
-                  </Badge>
-                </button>
-              </div>
-
-              {/* Tab 1: General Info */}
-              {activeDetailTab === "general" && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                  {/* Customer Card */}
-                  <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
-                    <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-slate-100 text-sm border-b pb-1.5 border-slate-200 dark:border-slate-700">
-                      <User className="w-4 h-4 text-blue-600" />
-                      <span>ข้อมูลลูกค้าและพนักงานขาย</span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-1">
-                      <span className="text-slate-400">รหัสลูกค้า:</span>
-                      <span className="col-span-2 font-mono font-bold text-slate-800 dark:text-slate-200">
-                        {detailOrder.customer_code}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-1">
-                      <span className="text-slate-400">ชื่อลูกค้า:</span>
-                      <span className="col-span-2 font-semibold text-slate-900 dark:text-slate-100">
-                        {detailOrder.customer_name}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-1">
-                      <span className="text-slate-400">เลขประจำตัวผู้เสียภาษี:</span>
-                      <span className="col-span-2 font-mono text-slate-600 dark:text-slate-300">
-                        {detailOrder.customer_tax_id || "-"}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-1">
-                      <span className="text-slate-400">โทรศัพท์:</span>
-                      <span className="col-span-2 text-slate-700 dark:text-slate-300">
-                        {detailOrder.customer_phone || "-"}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-1">
-                      <span className="text-slate-400">พนักงานขาย:</span>
-                      <span className="col-span-2 text-slate-800 dark:text-slate-200 font-medium">
-                        {detailOrder.salesman_name || detailOrder.salesman_code || "-"}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-1">
-                      <span className="text-slate-400">กำหนดส่งมอบ:</span>
-                      <span className="col-span-2 text-slate-700 dark:text-slate-300">
-                        {detailOrder.delivery_date_formatted || "-"}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Vehicle Specs Card */}
-                  <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
-                    <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-slate-100 text-sm border-b pb-1.5 border-slate-200 dark:border-slate-700">
-                      <Car className="w-4 h-4 text-emerald-600" />
-                      <span>ข้อมูลรถยนต์และคลังสินค้า</span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-1">
-                      <span className="text-slate-400">รุ่นรถยนต์:</span>
-                      <span className="col-span-2 font-bold text-slate-800 dark:text-slate-200">
-                        {detailOrder.model_code} {detailOrder.model_name && `(${detailOrder.model_name})`}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-1">
-                      <span className="text-slate-400">สีรถยนต์:</span>
-                      <span className="col-span-2 text-slate-700 dark:text-slate-300">
-                        {detailOrder.color_code} {detailOrder.color_name && `(${detailOrder.color_name})`}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-1">
-                      <span className="text-slate-400">เลขคัสซี:</span>
-                      <span className="col-span-2 font-mono font-bold text-rose-700 dark:text-rose-400">
-                        {detailOrder.chassis_no || "-"}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-1">
-                      <span className="text-slate-400">เลขเครื่องยนต์:</span>
-                      <span className="col-span-2 font-mono font-bold text-slate-800 dark:text-slate-200">
-                        {detailOrder.engine_no || "-"}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-1">
-                      <span className="text-slate-400">คลังจัดเก็บ:</span>
-                      <span className="col-span-2 text-slate-700 dark:text-slate-300">
-                        {detailOrder.warehouse} {detailOrder.warehouse_name && `(${detailOrder.warehouse_name})`}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Tab 2: Pricing & Finance */}
-              {activeDetailTab === "pricing" && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                  {/* Pricing Breakdown */}
-                  <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
-                    <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-slate-100 text-sm border-b pb-1.5 border-slate-200 dark:border-slate-700">
-                      <DollarSign className="w-4 h-4 text-emerald-600" />
-                      <span>ราคารถยนต์และส่วนลด</span>
-                    </div>
-                    <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
-                      <span className="text-slate-500">ราคาขายตัวรถ:</span>
-                      <span className="font-mono font-medium">{formatCurrency(detailOrder.unit_price)} บาท</span>
-                    </div>
-                    <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
-                      <span className="text-slate-500">ส่วนลด ({detailOrder.discount_pct}%):</span>
-                      <span className="font-mono text-red-600 font-medium">-{formatCurrency(detailOrder.discount_amount)} บาท</span>
-                    </div>
-                    <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
-                      <span className="text-slate-500">ราคาสุทธิ:</span>
-                      <span className="font-mono font-bold text-emerald-600 text-sm">{formatCurrency(detailOrder.net_amount)} บาท</span>
-                    </div>
-                    <div className="flex justify-between py-1">
-                      <span className="text-slate-500">ภาษีมูลค่าเพิ่ม (VAT 7%):</span>
-                      <span className="font-mono text-slate-600">{formatCurrency(detailOrder.tax_amount)} บาท</span>
-                    </div>
-                  </div>
-
-                  {/* Finance Terms */}
-                  <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
-                    <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-slate-100 text-sm border-b pb-1.5 border-slate-200 dark:border-slate-700">
-                      <Building2 className="w-4 h-4 text-blue-600" />
-                      <span>เงื่อนไขการชำระเงินและสินเชื่อ</span>
-                    </div>
-                    <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
-                      <span className="text-slate-500">ประเภทการขาย:</span>
-                      <span className="font-bold text-slate-800 dark:text-slate-200">
-                        {detailOrder.sale_type === "S" ? "เงินสด" : "จัดไฟแนนซ์"}
-                      </span>
-                    </div>
-                    {detailOrder.sale_type !== "S" && (
-                      <>
-                        <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
-                          <span className="text-slate-500">บริษัทไฟแนนซ์:</span>
-                          <span className="font-medium text-slate-800 dark:text-slate-200">{detailOrder.finance_name || detailOrder.finance_code || "-"}</span>
-                        </div>
-                        <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
-                          <span className="text-slate-500">เงินดาวน์:</span>
-                          <span className="font-mono font-bold text-blue-600">{formatCurrency(detailOrder.down_payment)} บาท</span>
-                        </div>
-                        <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
-                          <span className="text-slate-500">จำนวนงวด / อัตราดอกเบี้ย:</span>
-                          <span className="font-mono">{detailOrder.terms_months} งวด ({detailOrder.interest_rate}%)</span>
-                        </div>
-                        <div className="flex justify-between py-1">
-                          <span className="text-slate-500">ค่างวดต่อเดือน:</span>
-                          <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{formatCurrency(detailOrder.monthly_payment)} บาท</span>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Tab 3: Accessories SCRDA01 */}
-              {activeDetailTab === "accessories" && (
-                <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-                  <Table className="text-xs">
-                    <TableHeader className="bg-slate-50 dark:bg-slate-800/80">
-                      <TableRow>
-                        <TableHead className="w-12 text-center">ลำดับ</TableHead>
-                        <TableHead>รายการของแถม / อุปกรณ์ตกแต่ง</TableHead>
-                        <TableHead className="w-20 text-center">คลัง</TableHead>
-                        <TableHead className="w-20 text-right">จำนวน</TableHead>
-                        <TableHead className="w-28 text-right">ราคาต่อหน่วย</TableHead>
-                        <TableHead className="w-28 text-right">มูลค่ารวม</TableHead>
-                        <TableHead className="w-24 text-center">ประเภท</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {detailOrder.accessories && detailOrder.accessories.length > 0 ? (
-                        detailOrder.accessories.map((acc, idx) => (
-                          <TableRow key={idx}>
-                            <TableCell className="text-center font-mono">{idx + 1}</TableCell>
-                            <TableCell className="font-medium">{acc.item_name}</TableCell>
-                            <TableCell className="text-center font-mono">{acc.warehouse || "-"}</TableCell>
-                            <TableCell className="text-right font-mono">{acc.quantity}</TableCell>
-                            <TableCell className="text-right font-mono">{formatCurrency(acc.unit_price)}</TableCell>
-                            <TableCell className="text-right font-mono font-bold">{formatCurrency(acc.total_amount)}</TableCell>
-                            <TableCell className="text-center">
-                              <Badge variant="outline" className={acc.is_free ? "text-emerald-600 bg-emerald-50 border-emerald-200" : "text-slate-600"}>
-                                {acc.is_free ? "แถมฟรี" : "คิดเงิน"}
-                              </Badge>
-                            </TableCell>
-                          </TableRow>
-                        ))
-                      ) : (
-                        <TableRow>
-                          <TableCell colSpan={7} className="h-24 text-center text-slate-400">
-                            ไม่มีรายการของแถมหรืออุปกรณ์ตกแต่ง
-                          </TableCell>
-                        </TableRow>
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
-
-              {/* Tab 4: Deposits IDFSFL */}
-              {activeDetailTab === "deposits" && (
-                <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-                  <Table className="text-xs">
-                    <TableHeader className="bg-slate-50 dark:bg-slate-800/80">
-                      <TableRow>
-                        <TableHead className="w-12 text-center">ลำดับ</TableHead>
-                        <TableHead className="w-28 text-center">เลขที่ใบรับเงิน</TableHead>
-                        <TableHead className="w-24 text-center">วันที่รับ</TableHead>
-                        <TableHead className="w-32 text-right">จำนวนเงิน (บาท)</TableHead>
-                        <TableHead className="w-24 text-center">วิธีชำระ</TableHead>
-                        <TableHead className="w-32">ธนาคาร / เลขที่เช็ค</TableHead>
-                        <TableHead>วัตถุประสงค์ / หมายเหตุ</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {detailOrder.deposits && detailOrder.deposits.length > 0 ? (
-                        detailOrder.deposits.map((dep, idx) => (
-                          <TableRow key={idx}>
-                            <TableCell className="text-center font-mono">{idx + 1}</TableCell>
-                            <TableCell className="text-center font-mono font-bold text-blue-600">{dep.deposit_doc_no}</TableCell>
-                            <TableCell className="text-center font-mono">{dep.deposit_date_formatted}</TableCell>
-                            <TableCell className="text-right font-mono font-bold text-emerald-600">{formatCurrency(dep.deposit_amount)}</TableCell>
-                            <TableCell className="text-center">{dep.payment_type || "เงินสด"}</TableCell>
-                            <TableCell className="font-mono text-slate-600">{dep.bank_code || "-"} {dep.cheque_no && `#${dep.cheque_no}`}</TableCell>
-                            <TableCell className="text-slate-600">{dep.narration || "-"}</TableCell>
-                          </TableRow>
-                        ))
-                      ) : (
-                        <TableRow>
-                          <TableCell colSpan={7} className="h-24 text-center text-slate-400">
-                            ไม่มีรายการเงินรับล่วงหน้าหรือเงินมัดจำ
-                          </TableCell>
-                        </TableRow>
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
-            </div>
-          )}
-
-          <DialogFooter className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex justify-between items-center">
-            <div className="flex items-center gap-2">
-              {detailOrder?.is_approved ? (
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    if (detailOrder) handleOpenReleaseModal(detailOrder)
-                  }}
-                  className="h-7 gap-1.5 text-xs bg-rose-600 hover:bg-rose-700 text-white font-semibold"
-                >
-                  <Unlock className="w-3.5 h-3.5" />
-                  <span>ปล่อยอนุมัติ (F4)</span>
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    if (detailOrder) handleOpenApproveModal(detailOrder)
-                  }}
-                  className="h-7 gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>อนุมัติ (F1)</span>
-                </Button>
-              )}
-              {detailOrder && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleOpenPrintPreview(detailOrder)}
-                  className="h-7 gap-1.5 text-xs"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>พิมพ์เอกสาร (F2)</span>
-                </Button>
-              )}
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsDetailModalOpen(false)}
-              className="h-7 text-xs"
-            >
-              ปิด (Esc)
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* ─────────────────────────────────────────────────────────────
-          MODAL 4: ใบอนุมัติ/ใบสั่งจองรถยนต์ฉบับพิมพ์
-      ───────────────────────────────────────────────────────────── */}
-      <Dialog open={printModalOpen} onOpenChange={setPrintModalOpen}>
-        <DialogContent className="max-w-3xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 p-0 overflow-hidden shadow-2xl [&>button]:hidden">
-          <DialogHeader className="px-6 py-3 bg-slate-900 text-white flex flex-row items-center justify-between">
-            <DialogTitle className="text-sm font-bold text-white flex items-center gap-2">
-              <Printer className="w-4 h-4" />
-              พิมพ์เอกสารใบอนุมัติการขายรถยนต์ #{printDetail?.order_no}
-            </DialogTitle>
-          </DialogHeader>
-
-          <div className="p-6 max-h-[75vh] overflow-y-auto bg-slate-100 dark:bg-slate-950 flex justify-center">
-            {/* Printable container */}
-            <div
-              id="printable-crm290-voucher-content"
-              className="bg-white text-slate-900 p-8 rounded-lg shadow-md max-w-2xl w-full border border-slate-200 text-xs font-sans"
-            >
-              {/* Header */}
-              <div className="text-center border-b-2 border-slate-900 pb-3 mb-4">
-                <div className="font-bold text-base">บริษัท ระยองอีซูซุเซลส์ จำกัด (สำนักงานใหญ่)</div>
-                <div className="font-bold text-lg mt-0.5">ใบอนุมัติการขายรถยนต์</div>
-                <div className="text-[11px] text-slate-500 font-mono mt-0.5">เลขที่ใบขอซื้อ: #{printDetail?.order_no} | วันที่: {printDetail?.order_date_formatted}</div>
-              </div>
-
-              {/* Meta Grid */}
-              <div className="grid grid-cols-2 gap-3 mb-4 p-3 bg-slate-50 rounded border border-slate-200 text-[11px]">
-                <div>
-                  <div><strong>ลูกค้า:</strong> {printDetail?.customer_code} - {printDetail?.customer_name}</div>
-                  <div><strong>ที่อยู่:</strong> {printDetail?.customer_address1} {printDetail?.customer_address2}</div>
-                  <div><strong>โทรศัพท์:</strong> {printDetail?.customer_phone || "-"}</div>
-                </div>
-                <div>
-                  <div><strong>พนักงานขาย:</strong> {printDetail?.salesman_name || printDetail?.salesman_code}</div>
-                  <div><strong>ประเภทการขาย:</strong> {printDetail?.sale_type === "S" ? "เงินสด" : `จัดไฟแนนซ์ (${printDetail?.finance_name || "-"})`}</div>
-                  <div><strong>สถานะอนุมัติ:</strong> {printDetail?.is_approved ? `อนุมัติแล้ว (${printDetail.approved_date_formatted})` : "รอการอนุมัติ / ปล่อยอนุมัติ"}</div>
-                </div>
-              </div>
-
-              {/* Car Specs */}
-              <div className="font-bold bg-slate-100 p-1.5 border-l-4 border-slate-700 mb-2 text-xs">
-                รายละเอียดตัวรถ
-              </div>
-              <table className="w-full border-collapse mb-4 text-[11px]">
-                <tbody>
-                  <tr>
-                    <td className="border p-1.5 font-bold bg-slate-50 w-28">รุ่นรถยนต์</td>
-                    <td className="border p-1.5">{printDetail?.model_code} {printDetail?.model_name && `(${printDetail?.model_name})`}</td>
-                    <td className="border p-1.5 font-bold bg-slate-50 w-24">สีรถยนต์</td>
-                    <td className="border p-1.5">{printDetail?.color_code} {printDetail?.color_name}</td>
-                  </tr>
-                  <tr>
-                    <td className="border p-1.5 font-bold bg-slate-50">เลขคัสซี</td>
-                    <td className="border p-1.5 font-mono font-bold text-rose-700">{printDetail?.chassis_no || "-"}</td>
-                    <td className="border p-1.5 font-bold bg-slate-50">เลขเครื่อง</td>
-                    <td className="border p-1.5 font-mono">{printDetail?.engine_no || "-"}</td>
-                  </tr>
-                </tbody>
-              </table>
-
-              {/* Pricing table */}
-              <div className="font-bold bg-slate-100 p-1.5 border-l-4 border-slate-700 mb-2 text-xs">
-                สรุปยอดเงินและการชำระ
-              </div>
-              <table className="w-full border-collapse mb-4 text-[11px]">
-                <tbody>
-                  <tr>
-                    <td className="border p-1.5">ราคาขายตัวรถ</td>
-                    <td className="border p-1.5 text-right font-mono">{formatCurrency(printDetail?.unit_price || 0)} บาท</td>
-                    <td className="border p-1.5">ส่วนลด ({printDetail?.discount_pct}%)</td>
-                    <td className="border p-1.5 text-right font-mono text-red-600">-{formatCurrency(printDetail?.discount_amount || 0)} บาท</td>
-                  </tr>
-                  <tr>
-                    <td className="border p-1.5 font-bold bg-slate-50">ราคาสุทธิ (รวมภาษี)</td>
-                    <td className="border p-1.5 text-right font-mono font-bold text-emerald-700">{formatCurrency(printDetail?.net_amount || 0)} บาท</td>
-                    <td className="border p-1.5">เงินดาวน์</td>
-                    <td className="border p-1.5 text-right font-mono font-bold text-blue-700">{formatCurrency(printDetail?.down_payment || 0)} บาท</td>
-                  </tr>
-                </tbody>
-              </table>
-
-              {/* Remarks */}
-              {(printDetail?.note1 || printDetail?.note2 || printDetail?.note3) && (
-                <div className="p-2.5 bg-slate-50 rounded border border-slate-200 mb-6 text-[11px]">
-                  <strong>หมายเหตุ / บันทึกการปล่อยอนุมัติ:</strong>
-                  <div className="mt-0.5 text-slate-700">
-                    {[printDetail.note1, printDetail.note2, printDetail.note3].filter(Boolean).join(" | ")}
-                  </div>
-                </div>
-              )}
-
-              {/* Signatures */}
-              <div className="grid grid-cols-3 gap-6 pt-6 text-center text-[10px]">
-                <div>
-                  <div className="h-10"></div>
-                  <div className="border-t border-slate-400 pt-1">ผู้ขออนุมัติ / พนักงานขาย</div>
-                </div>
-                <div>
-                  <div className="h-10"></div>
-                  <div className="border-t border-slate-400 pt-1">ผู้ตรวจสอบสินเชื่อ</div>
-                </div>
-                <div>
-                  <div className="h-10"></div>
-                  <div className="border-t border-slate-400 pt-1 font-bold">ผู้อนุมัติการขาย / ผู้จัดการ</div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <DialogFooter className="px-6 py-3 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setPrintModalOpen(false)}
-              className="text-xs"
-            >
-              ปิด (Esc)
-            </Button>
-            <Button
-              size="sm"
-              onClick={triggerIframePrint}
-              disabled={isPrinting}
-              className="gap-1 text-xs bg-blue-600 hover:bg-blue-700 text-white"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>พิมพ์เอกสาร</span>
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <Crm290PrintModal open={printOpen} detail={printDetail} onClose={() => setPrintOpen(false)} />
     </div>
   )
 }
