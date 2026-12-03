@@ -3,7 +3,7 @@ Inventory Control (INV) API Router
 Blueprint: AS/400 Library ISZLIB/INVSRC (ICM110-270, ICR110-270, ICQ110)
 Database: PostgreSQL schema iszdta (BIKPM1, BIKIM1, BIKIM2, BIKIT1, BIKIT2, BIKKB3, BIKCDE)
 """
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 from datetime import datetime
 from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -11,8 +11,20 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.database import get_db
+from app.utils.unit_conversion import effective_cvt, from_minor_qty, to_minor_qty
 
 router = APIRouter()
+
+
+def _norm_dual_qty(q1: Any, q2: Any, cvt_val: Any) -> Tuple[float, float]:
+    """Normalize (qty1, qty2) using CVTPM1 so |qty2| < CVTPM1 when CVTPM1 > 1 (RPG DIV/MVR sign semantics)."""
+    factor = effective_cvt(cvt_val)
+    fq1 = float(q1 or 0)
+    fq2 = float(q2 or 0)
+    if factor <= 1:
+        return fq1, fq2
+    nq1, nq2 = from_minor_qty(to_minor_qty(fq1, fq2, factor), factor, allow_negative=True)
+    return float(nq1), float(nq2)
 
 
 def format_as400_date(val: Optional[Any]) -> str:
@@ -1749,6 +1761,7 @@ def inquiry_inventory_stock_hub(
                 TRIM(i."WHSIM1") AS warehouse,
                 COALESCE(i."QT1IM1", 0) AS qty1,
                 COALESCE(i."QT2IM1", 0) AS qty2,
+                COALESCE(p."CVTPM1", 1) AS convt_qty,
                 (COALESCE(i."CT1IM1", 0) + COALESCE(i."CT2IM1", 0)) AS cost_amount,
                 i."CDTIM1" AS receive_date_raw,
                 COALESCE(rec.receipt_no, '') AS receipt_no_raw,
@@ -1848,6 +1861,9 @@ def inquiry_inventory_stock_hub(
         rows = db.execute(sql, params).mappings().fetchall()
         items = []
         grp_itn: Optional[str] = None
+        grp_cvt = 1
+        seen_items: set = set()
+        single_cvt = 1
         grp_qty1 = 0.0
         grp_qty2 = 0.0
         grp_cost = 0.0
@@ -1855,7 +1871,8 @@ def inquiry_inventory_stock_hub(
         total_qty2 = 0.0
         total_cost = 0.0
 
-        def flush_f4_group(gq1: float, gq2: float, gcst: float):
+        def flush_f4_group(gq1: float, gq2: float, gcst: float, gcvt: int):
+            gq1, gq2 = _norm_dual_qty(gq1, gq2, gcvt)
             items.append({
                 "row_type": "subtotal",
                 "company_code": "",
@@ -1884,18 +1901,21 @@ def inquiry_inventory_stock_hub(
         for idx, r in enumerate(rows):
             it = dict(r)
             cur_itn = it["item_code"]
+            row_cvt = effective_cvt(it.get("convt_qty"))
             if grp_itn is not None and cur_itn != grp_itn:
-                flush_f4_group(grp_qty1, grp_qty2, grp_cost)
+                flush_f4_group(grp_qty1, grp_qty2, grp_cost, grp_cvt)
                 grp_qty1 = 0.0
                 grp_qty2 = 0.0
                 grp_cost = 0.0
             grp_itn = cur_itn
+            grp_cvt = row_cvt
+            seen_items.add(cur_itn)
+            single_cvt = row_cvt
 
             it["row_type"] = "detail"
             it["warehouse_name"] = wh_map.get(it["warehouse"], it["warehouse"])
             it["color_name"] = ic_map.get(it["color_code"], "")
-            it["qty1"] = float(it["qty1"] or 0)
-            it["qty2"] = float(it["qty2"] or 0)
+            it["qty1"], it["qty2"] = _norm_dual_qty(it["qty1"], it["qty2"], row_cvt)
             it["cost_amount"] = float(it["cost_amount"] or 0)
             it["unit_cost"] = it["cost_amount"]
             it["total_cost"] = it["cost_amount"]
@@ -1921,7 +1941,10 @@ def inquiry_inventory_stock_hub(
             items.append(it)
 
         if grp_itn is not None:
-            flush_f4_group(grp_qty1, grp_qty2, grp_cost)
+            flush_f4_group(grp_qty1, grp_qty2, grp_cost, grp_cvt)
+
+        if len(seen_items) == 1 and single_cvt > 1:
+            total_qty1, total_qty2 = _norm_dual_qty(total_qty1, total_qty2, single_cvt)
 
         return {
             "type": "f4_product",
@@ -1976,6 +1999,7 @@ def inquiry_inventory_stock_hub(
                 COALESCE(NULLIF(sty.engine_no, ''), om3.engine_no, '') AS engine_no,
                 COALESCE(i."QT1IM1", 0) AS qty1,
                 COALESCE(i."QT2IM1", 0) AS qty2,
+                COALESCE(p."CVTPM1", 1) AS convt_qty,
                 (COALESCE(i."CT1IM1", 0) + COALESCE(i."CT2IM1", 0)) AS cost_amount,
                 i."CDTIM1" AS receive_date_raw,
                 om5."YAROM5" AS ord_year,
@@ -2009,6 +2033,9 @@ def inquiry_inventory_stock_hub(
         rows = db.execute(sql, params).mappings().fetchall()
         items = []
         grp_itn: Optional[str] = None
+        grp_cvt = 1
+        seen_items: set = set()
+        single_cvt = 1
         grp_qty1 = 0.0
         grp_qty2 = 0.0
         grp_cost = 0.0
@@ -2016,7 +2043,8 @@ def inquiry_inventory_stock_hub(
         grand_qty2 = 0.0
         grand_cost = 0.0
 
-        def flush_f5_group(itn_code: str, gq1: float, gq2: float, gcst: float):
+        def flush_f5_group(itn_code: str, gq1: float, gq2: float, gcst: float, gcvt: int):
+            gq1, gq2 = _norm_dual_qty(gq1, gq2, gcvt)
             items.append({
                 "row_type": "subtotal",
                 "warehouse": whs_val,
@@ -2039,17 +2067,20 @@ def inquiry_inventory_stock_hub(
         for r in rows:
             it = dict(r)
             cur_itn = it["item_code"]
+            row_cvt = effective_cvt(it.get("convt_qty"))
             if grp_itn is not None and cur_itn != grp_itn:
-                flush_f5_group(grp_itn, grp_qty1, grp_qty2, grp_cost)
+                flush_f5_group(grp_itn, grp_qty1, grp_qty2, grp_cost, grp_cvt)
                 grp_qty1 = 0.0
                 grp_qty2 = 0.0
                 grp_cost = 0.0
             grp_itn = cur_itn
+            grp_cvt = row_cvt
+            seen_items.add(cur_itn)
+            single_cvt = row_cvt
 
             it["row_type"] = "detail"
             it["warehouse_name"] = wh_map.get(it["warehouse"], it["warehouse"])
-            it["qty1"] = float(it["qty1"] or 0)
-            it["qty2"] = float(it["qty2"] or 0)
+            it["qty1"], it["qty2"] = _norm_dual_qty(it["qty1"], it["qty2"], row_cvt)
             it["cost_amount"] = float(it["cost_amount"] or 0)
             it["unit_cost"] = it["cost_amount"]
             it["total_cost"] = it["cost_amount"]
@@ -2067,7 +2098,10 @@ def inquiry_inventory_stock_hub(
             items.append(it)
 
         if grp_itn is not None:
-            flush_f5_group(grp_itn, grp_qty1, grp_qty2, grp_cost)
+            flush_f5_group(grp_itn, grp_qty1, grp_qty2, grp_cost, grp_cvt)
+
+        if len(seen_items) == 1 and single_cvt > 1:
+            grand_qty1, grand_qty2 = _norm_dual_qty(grand_qty1, grand_qty2, single_cvt)
 
         return {
             "type": "f5_warehouse",
@@ -2124,6 +2158,7 @@ def inquiry_inventory_stock_hub(
                 TRIM(i."WHSIM1") AS warehouse,
                 COALESCE(i."QT1IM1", 0) AS qty1,
                 COALESCE(i."QT2IM1", 0) AS qty2,
+                COALESCE(p."CVTPM1", 1) AS convt_qty,
                 (COALESCE(i."CT1IM1", 0) + COALESCE(i."CT2IM1", 0)) AS cost_amount
             FROM iszdta."BIKIM1" i
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(i."ITNIM1") = TRIM(p."ITNPM1")
@@ -2134,6 +2169,9 @@ def inquiry_inventory_stock_hub(
         rows = db.execute(sql, params).mappings().fetchall()
         items = []
         grp_itn = None
+        grp_cvt = 1
+        seen_items: set = set()
+        single_cvt = 1
         grp_q1 = 0.0
         grp_q2 = 0.0
         grp_cst = 0.0
@@ -2141,7 +2179,8 @@ def inquiry_inventory_stock_hub(
         tot_q2 = 0.0
         tot_cst = 0.0
 
-        def flush_f6_item(gq1: float, gq2: float, gcst: float):
+        def flush_f6_item(gq1: float, gq2: float, gcst: float, gcvt: int):
+            gq1, gq2 = _norm_dual_qty(gq1, gq2, gcvt)
             items.append({
                 "row_type": "subtotal",
                 "frame_no": "",
@@ -2161,17 +2200,20 @@ def inquiry_inventory_stock_hub(
         for r in rows:
             it = dict(r)
             cur_itn = it["item_code"]
+            row_cvt = effective_cvt(it.get("convt_qty"))
             if grp_itn is not None and cur_itn != grp_itn:
-                flush_f6_item(grp_q1, grp_q2, grp_cst)
+                flush_f6_item(grp_q1, grp_q2, grp_cst, grp_cvt)
                 grp_q1 = 0.0
                 grp_q2 = 0.0
                 grp_cst = 0.0
             grp_itn = cur_itn
+            grp_cvt = row_cvt
+            seen_items.add(cur_itn)
+            single_cvt = row_cvt
 
             it["row_type"] = "detail"
             it["warehouse_name"] = wh_map.get(it["warehouse"], it["warehouse"])
-            it["qty1"] = float(it["qty1"] or 0)
-            it["qty2"] = float(it["qty2"] or 0)
+            it["qty1"], it["qty2"] = _norm_dual_qty(it["qty1"], it["qty2"], row_cvt)
             it["cost_amount"] = float(it["cost_amount"] or 0)
             it["unit_cost"] = it["cost_amount"]
             it["total_cost"] = it["cost_amount"]
@@ -2185,7 +2227,9 @@ def inquiry_inventory_stock_hub(
             items.append(it)
 
         if grp_itn is not None:
-            flush_f6_item(grp_q1, grp_q2, grp_cst)
+            flush_f6_item(grp_q1, grp_q2, grp_cst, grp_cvt)
+            if len(seen_items) == 1 and single_cvt > 1:
+                tot_q1, tot_q2 = _norm_dual_qty(tot_q1, tot_q2, single_cvt)
             items.append({
                 "row_type": "total",
                 "frame_no": "",
@@ -2253,6 +2297,7 @@ def inquiry_inventory_stock_hub(
                 COALESCE(i."LOTIM3", 0) AS lot_no,
                 COALESCE(i."QT1IM3", 0) AS qty1,
                 COALESCE(i."QT2IM3", 0) AS qty2,
+                COALESCE(p."CVTPM1", 1) AS convt_qty,
                 (COALESCE(i."CT1IM3", 0) + COALESCE(i."CT2IM3", 0)) AS cost_amount
             FROM iszdta."BIKIM3" i
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(i."ITNIM3") = TRIM(p."ITNPM1")
@@ -2262,17 +2307,21 @@ def inquiry_inventory_stock_hub(
         """)
         rows = db.execute(sql, params).mappings().fetchall()
         items = []
+        seen_items: set = set()
+        single_cvt = 1
         tot_q1 = 0.0
         tot_q2 = 0.0
         tot_cst = 0.0
 
         for r in rows:
             it = dict(r)
+            row_cvt = effective_cvt(it.get("convt_qty"))
+            seen_items.add(it.get("item_code") or "")
+            single_cvt = row_cvt
             it["row_type"] = "detail"
             it["warehouse_name"] = wh_map.get(it["warehouse"], it["warehouse"])
             it["lot_no"] = int(it["lot_no"] or 0)
-            it["qty1"] = float(it["qty1"] or 0)
-            it["qty2"] = float(it["qty2"] or 0)
+            it["qty1"], it["qty2"] = _norm_dual_qty(it["qty1"], it["qty2"], row_cvt)
             it["cost_amount"] = float(it["cost_amount"] or 0)
             it["unit_cost"] = it["cost_amount"]
             it["total_cost"] = it["cost_amount"]
@@ -2282,6 +2331,8 @@ def inquiry_inventory_stock_hub(
             items.append(it)
 
         if items:
+            if len(seen_items) == 1 and single_cvt > 1:
+                tot_q1, tot_q2 = _norm_dual_qty(tot_q1, tot_q2, single_cvt)
             items.append({
                 "row_type": "subtotal",
                 "company_code": "",
@@ -2346,10 +2397,10 @@ def inquiry_inventory_stock_hub(
         if q_val:
             conditions.append('(TRIM(i."ITNIM3") ILIKE :q OR TRIM(i."SERIM3") ILIKE :q OR TRIM(p."TN1PM1") ILIKE :q)')
             params["q"] = f"%{q_val}%"
-        if d_from > 0:
+        if d_from is not None and d_from > 0:
             conditions.append('COALESCE(i."CDTIM3", 0) >= :d_from')
             params["d_from"] = d_from
-        if d_to > 0:
+        if d_to is not None and d_to > 0:
             conditions.append('COALESCE(i."CDTIM3", 0) <= :d_to')
             params["d_to"] = d_to
         where_clause = " AND ".join(conditions)
@@ -2366,6 +2417,7 @@ def inquiry_inventory_stock_hub(
                 COALESCE(i."LOTIM3", 0) AS lot_no,
                 COALESCE(i."QT1IM3", 0) AS qty1,
                 COALESCE(i."QT2IM3", 0) AS qty2,
+                COALESCE(p."CVTPM1", 1) AS convt_qty,
                 (COALESCE(i."CT1IM3", 0) + COALESCE(i."CT2IM3", 0)) AS cost_amount
             FROM iszdta."BIKIM3" i
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(i."ITNIM3") = TRIM(p."ITNPM1")
@@ -2375,17 +2427,21 @@ def inquiry_inventory_stock_hub(
         """)
         rows = db.execute(sql, params).mappings().fetchall()
         items = []
+        seen_items: set = set()
+        single_cvt = 1
         tot_q1 = 0.0
         tot_q2 = 0.0
         tot_cst = 0.0
 
         for r in rows:
             it = dict(r)
+            row_cvt = effective_cvt(it.get("convt_qty"))
+            seen_items.add(it.get("item_code") or "")
+            single_cvt = row_cvt
             it["row_type"] = "detail"
             it["warehouse_name"] = wh_map.get(it["warehouse"], it["warehouse"])
             it["lot_no"] = int(it["lot_no"] or 0)
-            it["qty1"] = float(it["qty1"] or 0)
-            it["qty2"] = float(it["qty2"] or 0)
+            it["qty1"], it["qty2"] = _norm_dual_qty(it["qty1"], it["qty2"], row_cvt)
             it["cost_amount"] = float(it["cost_amount"] or 0)
             it["unit_cost"] = it["cost_amount"]
             it["total_cost"] = it["cost_amount"]
@@ -2395,6 +2451,8 @@ def inquiry_inventory_stock_hub(
             items.append(it)
 
         if items:
+            if len(seen_items) == 1 and single_cvt > 1:
+                tot_q1, tot_q2 = _norm_dual_qty(tot_q1, tot_q2, single_cvt)
             items.append({
                 "row_type": "subtotal",
                 "warehouse": whs_val,
@@ -2445,7 +2503,7 @@ def inquiry_inventory_stock_hub(
     # ─────────────────────────────────────────────────────────────────────────
     elif inquiry_type in ("f9_year_detail", "f10_movement"):
         prd_hdr = get_product_header(itn_val)
-        cvt = int(prd_hdr.get("convt_qty") or 1)
+        cvt = effective_cvt(prd_hdr.get("convt_qty"))
         is_year = inquiry_type == "f9_year_detail"
         tbl = 'iszdta."BIKIT2"' if is_year else 'iszdta."BIKIM2"'
         sfx = "IT2" if is_year else "IM2"
@@ -2481,10 +2539,10 @@ def inquiry_inventory_stock_hub(
             else:
                 conditions.append(f'(TRIM(m."MOV{sfx}") = \'00\' OR TRIM(m."MOV{sfx}") = :doc_type OR TRIM(m."DCD{sfx}") = :doc_type)')
             params["doc_type"] = doc_type_val
-        if d_from > 0:
+        if d_from is not None and d_from > 0:
             conditions.append(f'(TRIM(m."MOV{sfx}") = \'00\' OR COALESCE(m."IDT{sfx}", 0) >= :d_from)')
             params["d_from"] = d_from
-        if d_to > 0:
+        if d_to is not None and d_to > 0:
             conditions.append(f'(TRIM(m."MOV{sfx}") = \'00\' OR COALESCE(m."IDT{sfx}", 0) <= :d_to)')
             params["d_to"] = d_to
         where_clause = " AND ".join(conditions)
@@ -2501,8 +2559,10 @@ def inquiry_inventory_stock_hub(
                 TRIM(m."TWH{sfx}") AS to_wh,
                 COALESCE(m."QT1{sfx}", 0) AS qty1,
                 COALESCE(m."QT2{sfx}", 0) AS qty2,
+                COALESCE(p."CVTPM1", 1) AS convt_qty,
                 (COALESCE(m."CT1{sfx}", 0) + COALESCE(m."CT2{sfx}", 0)) AS cost_amount
             FROM {tbl} m
+            LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."ITN{sfx}") = TRIM(p."ITNPM1")
             WHERE {where_clause}
             ORDER BY m."IDT{sfx}" ASC, m."DCD{sfx}" ASC, m."DNO{sfx}" ASC, m."MOV{sfx}" ASC, m."SEQ{sfx}" ASC
             LIMIT :limit OFFSET :offset
@@ -2515,10 +2575,17 @@ def inquiry_inventory_stock_hub(
         tqt1 = 0.0
         tqt2 = 0.0
         ttcst = 0.0
+        seen_items: set = set()
+        single_cvt = 1
         detail_rows: List[Dict[str, Any]] = []
 
         for r in rows:
             mov = (r["mov_code"] or "").strip()
+            itn_row = (r["item_code"] or "").strip()
+            row_cvt = effective_cvt(r["convt_qty"])
+            if itn_row:
+                seen_items.add(itn_row)
+                single_cvt = row_cvt
             qt1 = float(r["qty1"] or 0)
             qt2 = float(r["qty2"] or 0)
             cst = float(r["cost_amount"] or 0)
@@ -2554,11 +2621,7 @@ def inquiry_inventory_stock_hub(
                 tqt2 -= qt2
                 ttcst -= cst
 
-            if cvt > 0:
-                amt1 = tqt1 * cvt + tqt2
-                tqt1 = float(int(amt1 // cvt))
-                tqt2 = float(amt1 % cvt)
-
+            disp_qt1, disp_qt2 = _norm_dual_qty(qt1, qt2, row_cvt)
             dcd_raw = (r["doc_code_raw"] or "").strip()
             dcd_abb = dc_abb_map.get(dcd_raw) or dcd_raw
             detail_rows.append({
@@ -2573,15 +2636,17 @@ def inquiry_inventory_stock_hub(
                 "chassis_no": r["chassis_no"] or "",
                 "from_wh": fwh_disp,
                 "to_wh": twh_disp,
-                "qty1": qt1,
-                "qty2": qt2,
+                "qty1": disp_qt1,
+                "qty2": disp_qt2,
                 "cost_amount": round(cst, 2),
                 "unit_cost": round(cst, 2),
                 "total_cost": round(cst, 2),
             })
 
-        bal_left_q1 = fqt1 + tqt1
-        bal_left_q2 = fqt2 + tqt2
+        eff_cvt = cvt if cvt > 1 else (single_cvt if len(seen_items) == 1 else 1)
+        fqt1, fqt2 = _norm_dual_qty(fqt1, fqt2, eff_cvt)
+        tqt1, tqt2 = _norm_dual_qty(tqt1, tqt2, eff_cvt)
+        bal_left_q1, bal_left_q2 = _norm_dual_qty(fqt1 + tqt1, fqt2 + tqt2, eff_cvt)
         bal_left_cst = round(fcst + ttcst, 2)
 
         items = []
@@ -2648,7 +2713,7 @@ def inquiry_inventory_stock_hub(
     # ─────────────────────────────────────────────────────────────────────────
     elif inquiry_type == "f11_summary":
         prd_hdr = get_product_header(itn_val)
-        cvt = int(prd_hdr.get("convt_qty") or 1)
+        cvt = effective_cvt(prd_hdr.get("convt_qty"))
 
         conditions = ['TRIM(m."CMPIM2") = :cmp', 'COALESCE(TRIM(m."STSIM2"), \'\') NOT IN (\'I\', \'C\')']
         params = {"cmp": cmp_val}
@@ -2681,10 +2746,10 @@ def inquiry_inventory_stock_hub(
             else:
                 conditions.append('(TRIM(m."MOVIM2") = \'00\' OR TRIM(m."MOVIM2") = :doc_type OR TRIM(m."DCDIM2") = :doc_type)')
             params["doc_type"] = doc_type_val
-        if d_from > 0:
+        if d_from is not None and d_from > 0:
             conditions.append('(TRIM(m."MOVIM2") = \'00\' OR COALESCE(m."IDTIM2", 0) >= :d_from)')
             params["d_from"] = d_from
-        if d_to > 0:
+        if d_to is not None and d_to > 0:
             conditions.append('(TRIM(m."MOVIM2") = \'00\' OR COALESCE(m."IDTIM2", 0) <= :d_to)')
             params["d_to"] = d_to
         where_clause = " AND ".join(conditions)
@@ -2693,10 +2758,13 @@ def inquiry_inventory_stock_hub(
             SELECT 
                 TRIM(m."DCDIM2") AS doc_code_raw,
                 TRIM(m."MOVIM2") AS mov_code,
+                TRIM(m."ITNIM2") AS item_code,
                 COALESCE(m."QT1IM2", 0) AS qty1,
                 COALESCE(m."QT2IM2", 0) AS qty2,
+                COALESCE(p."CVTPM1", 1) AS convt_qty,
                 (COALESCE(m."CT1IM2", 0) + COALESCE(m."CT2IM2", 0)) AS cost_amount
             FROM iszdta."BIKIM2" m
+            LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."ITNIM2") = TRIM(p."ITNPM1")
             WHERE {where_clause}
             ORDER BY m."DCDIM2" ASC, m."MOVIM2" ASC
         """)
@@ -2708,11 +2776,18 @@ def inquiry_inventory_stock_hub(
         tqt1 = 0.0
         tqt2 = 0.0
         ttcst = 0.0
+        seen_items: set = set()
+        single_cvt = 1
 
         grouped: Dict[str, Dict[str, Any]] = {}
         for r in rows:
             dcd_raw = (r["doc_code_raw"] or "").strip()
             mov = (r["mov_code"] or "").strip()
+            itn_row = (r["item_code"] or "").strip()
+            row_cvt = effective_cvt(r["convt_qty"])
+            if itn_row:
+                seen_items.add(itn_row)
+                single_cvt = row_cvt
             qt1 = float(r["qty1"] or 0)
             qt2 = float(r["qty2"] or 0)
             cst = float(r["cost_amount"] or 0)
@@ -2734,11 +2809,6 @@ def inquiry_inventory_stock_hub(
                 tqt2 -= qt2
                 ttcst -= cst
 
-            if cvt > 0:
-                amt1 = tqt1 * cvt + tqt2
-                tqt1 = float(int(amt1 // cvt))
-                tqt2 = float(amt1 % cvt)
-
             dcd_abb = dc_abb_map.get(dcd_raw) or dcd_raw
             mov_cde_str = f"{dcd_abb}-{mov}" if dcd_abb else mov
             gkey = f"{dcd_raw}|{mov}"
@@ -2759,8 +2829,14 @@ def inquiry_inventory_stock_hub(
             grouped[gkey]["total_qty1"] = grouped[gkey]["qty1"]
             grouped[gkey]["total_cost"] = grouped[gkey]["cost_amount"]
 
-        bal_left_q1 = fqt1 + tqt1
-        bal_left_q2 = fqt2 + tqt2
+        eff_cvt = cvt if cvt > 1 else (single_cvt if len(seen_items) == 1 else 1)
+        fqt1, fqt2 = _norm_dual_qty(fqt1, fqt2, eff_cvt)
+        tqt1, tqt2 = _norm_dual_qty(tqt1, tqt2, eff_cvt)
+        for g in grouped.values():
+            g["qty1"], g["qty2"] = _norm_dual_qty(g["qty1"], g["qty2"], eff_cvt)
+            g["total_qty1"] = g["qty1"]
+
+        bal_left_q1, bal_left_q2 = _norm_dual_qty(fqt1 + tqt1, fqt2 + tqt2, eff_cvt)
         bal_left_cst = round(fcst + ttcst, 2)
 
         items = []
