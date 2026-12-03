@@ -1091,6 +1091,10 @@ export default function Icm250BranchTransferOutPage() {
               isReadOnly={isReadOnly}
               items={items}
               glEntries={glEntries}
+              fromWhs={formFromWhs}
+              fromWhsName={formFromWhsName}
+              destBranch={destBranch}
+              destBranchName={warehouses.find((w) => w.code === destBranch)?.name || destBranch}
               onAddLine={() => {
                 setLineTargetIdx(null)
                 setLookupKind("STOCK_VEHICLE")

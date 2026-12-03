@@ -1,8 +1,9 @@
 "use client"
 
 import React, { useMemo } from "react"
-import { BookOpen, Package } from "lucide-react"
+import { Package } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
+import { StandardGlTabButton, StandardGlTabView } from "@/components/StandardGlTabView"
 import {
   Table,
   TableBody,
@@ -79,14 +80,6 @@ export function Icm260DetailTabs(p: Icm260DetailTabsProps) {
     () => p.items.reduce((acc, it) => acc + (it.cost1 || 0) + (it.cost2 || 0), 0),
     [p.items]
   )
-  const totalDr = useMemo(
-    () => previewGlLines.filter((g) => g.dcr === "D").reduce((a, g) => a + (g.amount || 0), 0),
-    [previewGlLines]
-  )
-  const totalCr = useMemo(
-    () => previewGlLines.filter((g) => g.dcr === "C").reduce((a, g) => a + (g.amount || 0), 0),
-    [previewGlLines]
-  )
 
   return (
     <div
@@ -111,19 +104,12 @@ export function Icm260DetailTabs(p: Icm260DetailTabsProps) {
             <span>1. รายการสินค้าที่จะรับโอนเข้าคลัง ({p.items.length})</span>
           </button>
 
-          <button
-            type="button"
+          <StandardGlTabButton
+            active={p.activeTab === "GL"}
+            count={previewGlLines.length}
             onClick={() => p.onTabChange("GL")}
-            className={cn(
-              "px-3 py-1 rounded text-xs font-semibold flex items-center gap-1.5 transition-colors",
-              p.activeTab === "GL"
-                ? "bg-blue-600 text-white shadow-xs"
-                : "text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-800"
-            )}
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>2. การลงบัญชีแยกประเภท ({previewGlLines.length})</span>
-          </button>
+            label="2. การลงบัญชีแยกประเภท"
+          />
         </div>
 
         <div className="flex items-center gap-4 text-[11px] text-muted-foreground">
@@ -209,63 +195,7 @@ export function Icm260DetailTabs(p: Icm260DetailTabsProps) {
       )}
 
       {p.activeTab === "GL" && (
-        <div className="flex-1 min-h-0 overflow-auto bg-card shadow-inner">
-          <Table className="w-full text-xs">
-            <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 shadow-xs border-b border-border">
-              <TableRow className="text-[11px]">
-                <TableHead className="w-14 text-center font-bold">ลำดับ</TableHead>
-                <TableHead className="w-28 font-bold">รหัสบัญชี</TableHead>
-                <TableHead className="min-w-[220px] font-bold">ชื่อบัญชีแยกประเภท</TableHead>
-                <TableHead className="w-24 text-center font-bold">คำนำหน้า</TableHead>
-                <TableHead className="w-28 text-right font-bold">เดบิต (บาท)</TableHead>
-                <TableHead className="w-28 text-right font-bold">เครดิต (บาท)</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {previewGlLines.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
-                    ไม่มีรายการลงบัญชีแยกประเภท
-                  </TableCell>
-                </TableRow>
-              ) : (
-                previewGlLines.map((gl) => (
-                  <TableRow key={`${gl.seq_no}-${gl.account_code}-${gl.dcr}`} className={gl.status === "I" ? "opacity-50" : ""}>
-                    <TableCell className="text-center font-mono">{gl.seq_no}</TableCell>
-                    <TableCell className="font-mono font-bold text-blue-700 dark:text-blue-400">
-                      {gl.account_code}
-                    </TableCell>
-                    <TableCell className="font-medium">{gl.account_name || "-"}</TableCell>
-                    <TableCell className="text-center font-mono text-muted-foreground">{gl.prefix_code || "-"}</TableCell>
-                    <TableCell className="text-right font-mono font-bold text-emerald-700 dark:text-emerald-400">
-                      {gl.dcr === "D" ? formatCurrency(gl.amount) : "-"}
-                    </TableCell>
-                    <TableCell className="text-right font-mono font-bold text-rose-700 dark:text-rose-400">
-                      {gl.dcr === "C" ? formatCurrency(gl.amount) : "-"}
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </div>
-      )}
-
-      {p.activeTab === "GL" && previewGlLines.length > 0 && (
-        <div className="px-4 py-1.5 border-t bg-slate-50/70 dark:bg-slate-900/60 flex items-center justify-end gap-6 text-xs shrink-0">
-          <span>
-            รวมเดบิต:{" "}
-            <strong className="font-mono text-emerald-700 dark:text-emerald-400">
-              {formatCurrency(totalDr)}
-            </strong>
-          </span>
-          <span>
-            รวมเครดิต:{" "}
-            <strong className="font-mono text-rose-700 dark:text-rose-400">
-              {formatCurrency(totalCr)}
-            </strong>
-          </span>
-        </div>
+        <StandardGlTabView entries={previewGlLines} isPreview={p.glEntries.length === 0} />
       )}
     </div>
   )

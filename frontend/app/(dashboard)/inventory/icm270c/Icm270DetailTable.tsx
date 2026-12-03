@@ -1,10 +1,11 @@
 "use client"
 
 import React from "react"
-import { BookOpen, Car, Check, Search } from "lucide-react"
+import { Car, Check, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
+import { StandardGlTabButton, StandardGlTabEntry, StandardGlTabView } from "@/components/StandardGlTabView"
 import {
   Table,
   TableBody,
@@ -45,56 +46,25 @@ export function Icm270DetailTable(p: Icm270DetailTableProps) {
     )
   }, [p.pendingVehicles, p.pendingSearch])
 
-  const normalizedGlEntries = React.useMemo(() => {
-    return p.glEntries.map((gl) => {
-      const rawPfx = (gl.prefix_code || "").trim()
-      const prefix =
-        rawPfx.includes("-")
-          ? rawPfx
-          : rawPfx.length >= 4
-            ? `${rawPfx.slice(0, 2)}-${rawPfx.slice(2)}`
-            : rawPfx || "-"
-      const rawAcc = (gl.account_code || "").trim()
-      const accountCode =
-        rawAcc.includes("-")
-          ? rawAcc
-          : rawAcc.length >= 6
-            ? `${rawAcc.slice(0, 1)}-${rawAcc.slice(1, 2)}-${rawAcc.slice(2, 4)}-${rawAcc.slice(4).padStart(2, "0")}`
-            : rawAcc
-      const amt = Math.abs(Number(gl.amount || 0))
-      const dc = (gl.dcr || "").trim().toUpperCase()
-      const debit =
-        gl.debit !== undefined && gl.debit !== null
-          ? Number(gl.debit)
-          : dc === "D"
-            ? amt
-            : 0
-      const credit =
-        gl.credit !== undefined && gl.credit !== null
-          ? Number(gl.credit)
-          : dc === "C"
-            ? amt
-            : 0
-      return {
-        ...gl,
-        prefix,
-        accountCode,
-        accountName: (gl.account_name || "").trim() || (gl.narration || "").trim() || "-",
-        debit,
-        credit,
-      }
-    })
-  }, [p.glEntries])
-
-  const totalGlDebit = React.useMemo(
-    () => normalizedGlEntries.filter((g) => g.status !== "I").reduce((sum, g) => sum + g.debit, 0),
-    [normalizedGlEntries]
-  )
-  const totalGlCredit = React.useMemo(
-    () => normalizedGlEntries.filter((g) => g.status !== "I").reduce((sum, g) => sum + g.credit, 0),
-    [normalizedGlEntries]
-  )
-  const isGlBalanced = Math.abs(totalGlDebit - totalGlCredit) < 0.01
+  const createPreviewGlEntries: StandardGlTabEntry[] = React.useMemo(() => {
+    const selected = p.pendingVehicles.filter((v) => p.selectedChassisSet.has(v.chassis_no))
+    const totalSelectedCost =
+      Math.round(selected.reduce((sum, v) => sum + (Number(v.unit_cost) || 0), 0) * 100) / 100
+    if (totalSelectedCost <= 0) return []
+    const twh = (p.toWarehouse || "W00").trim()
+    const twhBrn = twh.replace(/^W/i, "").slice(-2).padStart(2, "0")
+    const twhPfx = `${twhBrn}-01`
+    const lastEng = (selected[selected.length - 1]?.engine_no || "").trim()
+    const nar = lastEng ? `รับรถจากขนส่ง,${lastEng}` : "รับรถจากขนส่ง"
+    return [
+      { seq_no: 1, status: "A", prefix_code: twhPfx, account_code: "0-7-21-00", account_name: "สินค้า-รถยนต์", dcr: "D", amount: totalSelectedCost, narration: nar },
+      { seq_no: 2, status: "A", prefix_code: twhPfx, account_code: "9-1-21-00", account_name: "สินค้าคงเหลือ*รถยนต์*", dcr: "C", amount: totalSelectedCost, narration: nar },
+      { seq_no: 3, status: "A", prefix_code: twhPfx, account_code: "9-1-11-00", account_name: "ต้นทุนหลัก *รถยนต์*", dcr: "D", amount: totalSelectedCost, narration: nar },
+      { seq_no: 4, status: "A", prefix_code: "00-01", account_code: "9-1-21-01", account_name: "ส/ค ระหว่างขนส่ง(จากตรีเพชรฯ)-รถยนต์", dcr: "D", amount: totalSelectedCost, narration: nar },
+      { seq_no: 5, status: "A", prefix_code: "00-01", account_code: "0-7-21-01", account_name: "สินค้าระหว่างขนส่ง(จากตรีเพชรฯ)-รถยนต์", dcr: "C", amount: totalSelectedCost, narration: nar },
+      { seq_no: 6, status: "A", prefix_code: "00-01", account_code: "9-1-11-01", account_name: "ต/ทหลัก ระหว่างขนส่ง(จากตรีเพชรฯ)-รถยนต์", dcr: "C", amount: totalSelectedCost, narration: nar },
+    ]
+  }, [p.pendingVehicles, p.selectedChassisSet, p.toWarehouse])
 
   if (p.mode === "CREATE") {
     return (
@@ -104,40 +74,65 @@ export function Icm270DetailTable(p: Icm270DetailTableProps) {
           p.hasItemsError && "border-rose-400 ring-1 ring-rose-300"
         )}
       >
-        <div className="shrink-0 px-3 py-2 border-b bg-slate-50/70 dark:bg-slate-900/50 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2">
-            <Car className="w-4 h-4 text-blue-600 shrink-0" />
-            <span className="font-bold text-slate-800 dark:text-slate-100">
-              2. เลือกรถยนต์ค้างรับจากคลังขนส่ง ({p.pendingVehicles.length} คัน)
-            </span>
-            <Badge variant="secondary" className="text-[11px]">
-              เลือกแล้ว {p.selectedChassisSet.size} คัน
-            </Badge>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="relative w-64">
-              <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                maxLength={30}
-                value={p.pendingSearch}
-                onChange={(e) => p.onPendingSearchChange(e.target.value)}
-                aria-label="กรองเลขคัสซี เลขเครื่อง รุ่นรถ สี"
-                className="h-7 pl-8 text-xs"
-              />
-            </div>
-            <Button
+        <div className="shrink-0 px-3 py-1.5 border-b bg-slate-50/70 dark:bg-slate-900/50 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-1.5">
+            <button
               type="button"
-              size="sm"
-              onClick={p.onOpenVehicleModal}
-              className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1"
+              onClick={() => setActiveTab("VEHICLES")}
+              className={cn(
+                "px-3 py-1 rounded font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer",
+                activeTab === "VEHICLES"
+                  ? "bg-blue-600 text-white"
+                  : "bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100"
+              )}
             >
-              <Search className="w-3.5 h-3.5" />
-              ค้นหารถค้างรับ (F4)
-            </Button>
+              <Car className="w-3.5 h-3.5" />
+              <span>2. เลือกรถยนต์ค้างรับจากคลังขนส่ง ({p.pendingVehicles.length} คัน)</span>
+              <Badge
+                variant="secondary"
+                className={cn(
+                  "text-[10px] ml-0.5",
+                  activeTab === "VEHICLES" ? "bg-blue-500 text-white hover:bg-blue-500" : ""
+                )}
+              >
+                เลือกแล้ว {p.selectedChassisSet.size}
+              </Badge>
+            </button>
+            <StandardGlTabButton
+              active={activeTab === "GL"}
+              count={createPreviewGlEntries.length}
+              onClick={() => setActiveTab("GL")}
+            />
           </div>
+          {activeTab === "VEHICLES" && (
+            <div className="flex items-center gap-2">
+              <div className="relative w-64">
+                <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  maxLength={30}
+                  value={p.pendingSearch}
+                  onChange={(e) => p.onPendingSearchChange(e.target.value)}
+                  aria-label="กรองเลขคัสซี เลขเครื่อง รุ่นรถ สี"
+                  className="h-7 pl-8 text-xs"
+                />
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                onClick={p.onOpenVehicleModal}
+                className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1"
+              >
+                <Search className="w-3.5 h-3.5" />
+                ค้นหารถค้างรับ (F4)
+              </Button>
+            </div>
+          )}
         </div>
 
-        <div className="flex-1 min-h-0 overflow-auto">
+        {activeTab === "GL" ? (
+          <StandardGlTabView entries={createPreviewGlEntries} isPreview />
+        ) : (
+          <div className="flex-1 min-h-0 overflow-auto">
           <Table className="text-xs">
             <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 shadow-xs">
               <TableRow>
@@ -228,6 +223,7 @@ export function Icm270DetailTable(p: Icm270DetailTableProps) {
             </TableBody>
           </Table>
         </div>
+        )}
       </div>
     )
   }
@@ -249,29 +245,11 @@ export function Icm270DetailTable(p: Icm270DetailTableProps) {
             <Car className="w-3.5 h-3.5" />
             รายการรถยนต์ในเอกสาร ({p.detailItems.length})
           </button>
-          <button
-            type="button"
+          <StandardGlTabButton
+            active={activeTab === "GL"}
+            count={p.glEntries.length}
             onClick={() => setActiveTab("GL")}
-            className={cn(
-              "px-3 py-1 rounded font-semibold inline-flex items-center gap-1.5 transition-colors",
-              activeTab === "GL"
-                ? "bg-emerald-600 text-white"
-                : "bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100"
-            )}
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>การลงบัญชีแยกประเภท</span>
-            <span
-              className={cn(
-                "ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-mono",
-                activeTab === "GL"
-                  ? "bg-emerald-100 text-emerald-800"
-                  : "bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200"
-              )}
-            >
-              {p.glEntries.length}
-            </span>
-          </button>
+          />
         </div>
 
         {p.rustproofPos.length > 0 && (
@@ -331,95 +309,10 @@ export function Icm270DetailTable(p: Icm270DetailTableProps) {
           </Table>
         </div>
       ) : (
-        <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-          <div className="shrink-0 p-2 px-4 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <Badge
-                variant="outline"
-                className={cn(
-                  "text-[11px]",
-                  isGlBalanced
-                    ? "bg-emerald-50 text-emerald-700 border-emerald-300"
-                    : "bg-rose-50 text-rose-700 border-rose-300"
-                )}
-              >
-                {isGlBalanced ? "✓ ยอดเดบิต/เครดิตสมดุล" : "ยอดเดบิต/เครดิตไม่สมดุล"}
-              </Badge>
-              <span className="text-xs text-slate-500">
-                บันทึกเข้าผังบัญชีอัตโนมัติ (สมุดรายวันโอนสินค้าระหว่างคลัง 422)
-              </span>
-            </div>
-            <div className="flex items-center gap-4 text-xs font-mono">
-              <span className="text-slate-600 dark:text-slate-300">
-                รวมเดบิต: <strong className="text-slate-900 dark:text-slate-100">{formatCurrency(totalGlDebit)}</strong>
-              </span>
-              <span className="text-slate-600 dark:text-slate-300">
-                รวมเครดิต: <strong className="text-slate-900 dark:text-slate-100">{formatCurrency(totalGlCredit)}</strong>
-              </span>
-            </div>
-          </div>
-
-          <div className="flex-1 min-h-0 overflow-auto">
-            <Table>
-              <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 sticky top-0 z-10">
-                <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold divide-x divide-slate-200 dark:divide-slate-700">
-                  <TableHead className="w-14 text-center px-1 py-1.5">ลำดับ</TableHead>
-                  <TableHead className="w-24 text-center px-1.5 py-1.5">สาขา/แผนก</TableHead>
-                  <TableHead className="w-28 text-center px-1.5 py-1.5">รหัสบัญชี</TableHead>
-                  <TableHead className="min-w-[220px] text-left px-2 py-1.5">ชื่อบัญชี / คำอธิบายรายการ</TableHead>
-                  <TableHead className="w-32 text-right px-2 py-1.5 font-bold">เดบิต</TableHead>
-                  <TableHead className="w-32 text-right px-2 py-1.5 font-bold">เครดิต</TableHead>
-                  <TableHead className="w-20 text-center px-1 py-1.5">สถานะ</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
-                {normalizedGlEntries.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="text-center py-10 text-slate-400">
-                      ไม่พบรายการลงบัญชีแยกประเภทของเอกสารนี้
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  normalizedGlEntries.map((gl) => (
-                    <TableRow
-                      key={gl.seq_no}
-                      className="divide-x divide-slate-100 dark:divide-slate-800/60 hover:bg-slate-50/70 dark:hover:bg-slate-900/40"
-                    >
-                      <TableCell className="text-center font-mono py-1.5 px-1 text-slate-500">{gl.seq_no}</TableCell>
-                      <TableCell className="text-center font-mono font-semibold py-1.5">{gl.prefix}</TableCell>
-                      <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1.5">
-                        {gl.accountCode}
-                      </TableCell>
-                      <TableCell className="py-1.5 px-2">
-                        <div className="font-medium text-slate-800 dark:text-slate-200">{gl.accountName}</div>
-                        {gl.narration && (
-                          <div className="text-[11px] text-slate-400 font-mono truncate max-w-md">{gl.narration}</div>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100 py-1.5 px-2">
-                        {gl.debit > 0 ? formatCurrency(gl.debit) : ""}
-                      </TableCell>
-                      <TableCell className="text-right font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100 py-1.5 px-2">
-                        {gl.credit > 0 ? formatCurrency(gl.credit) : ""}
-                      </TableCell>
-                      <TableCell className="text-center py-1.5 px-1">
-                        {gl.status === "I" ? (
-                          <span className="inline-block text-[11px] font-medium px-2 py-0.5 rounded-full border bg-rose-50 text-rose-700 border-rose-300">
-                            ยกเลิก
-                          </span>
-                        ) : (
-                          <span className="inline-block text-[11px] font-medium px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-300">
-                            ปกติ
-                          </span>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </div>
+        <StandardGlTabView
+          entries={p.glEntries}
+          emptyMessage="ไม่พบรายการลงบัญชีแยกประเภทของเอกสารนี้"
+        />
       )}
     </div>
   )

@@ -1576,21 +1576,55 @@ def get_icm250_document_detail(
 
     yar_gt1 = int(s_dt[0:2])
     prd_gt1 = int(s_dt[2:4])
-    gl_rows = db.execute(
+    gl_rows_raw = db.execute(
         text("""
-            SELECT "SEQGT1" AS seq_no,
-                   TRIM("PFXGT1") AS prefix,
-                   (COALESCE(TRIM("AGPGT1"),'') || COALESCE(TRIM("ASGGT1"),'') || COALESCE(TRIM("ATPGT1"),'') || COALESCE(TRIM("ARNGT1"),'')) AS account_code,
-                   TRIM("DCRGT1") AS dcr,
-                   COALESCE("AMTGT1", 0) AS amount,
-                   COALESCE(TRIM("NARGT1"), '') AS narration,
-                   COALESCE(NULLIF(TRIM("STSGT1"), ''), 'A') AS status
-            FROM iszdta."GSKGT1"
-            WHERE TRIM("CMPGT1")=:c AND TRIM("BRNGT1")=:b AND "YARGT1"=:y AND "PRDGT1"=:m AND TRIM("DCDGT1")='422' AND "DNOGT1"=:n
-            ORDER BY "SEQGT1" ASC
+            SELECT gt."SEQGT1" AS seq_no,
+                   TRIM(COALESCE(gt."PFXGT1", '')) AS prefix_code,
+                   TRIM(COALESCE(gt."AGPGT1", '')) || '-' || TRIM(COALESCE(gt."ASGGT1", '')) || '-' ||
+                   LPAD(TRIM(COALESCE(gt."ATPGT1", '00')), 2, '0') || '-' ||
+                   LPAD(TRIM(COALESCE(gt."ARNGT1", '00')), 2, '0') AS account_code,
+                   COALESCE(NULLIF(TRIM(ac."TNMAC1"), ''), TRIM(COALESCE(gt."NARGT1", '')), '-') AS account_name,
+                   TRIM(COALESCE(gt."DCRGT1", 'D')) AS dcr,
+                   COALESCE(gt."AMTGT1", 0) AS amount,
+                   COALESCE(TRIM(gt."NARGT1"), '') AS narration,
+                   COALESCE(NULLIF(TRIM(gt."STSGT1"), ''), 'A') AS status
+            FROM iszdta."GSKGT1" gt
+            LEFT JOIN LATERAL (
+                SELECT ac1."TNMAC1"
+                FROM iszdta."GSKAC1" ac1
+                WHERE TRIM(ac1."AGPAC1") = TRIM(COALESCE(gt."AGPGT1", ''))
+                  AND TRIM(ac1."ASGAC1") = TRIM(COALESCE(gt."ASGGT1", ''))
+                  AND LPAD(TRIM(COALESCE(ac1."ATPAC1", '00')), 2, '0') = LPAD(TRIM(COALESCE(gt."ATPGT1", '00')), 2, '0')
+                  AND LPAD(TRIM(COALESCE(ac1."ARNAC1", '00')), 2, '0') = LPAD(TRIM(COALESCE(gt."ARNGT1", '00')), 2, '0')
+                ORDER BY CASE WHEN TRIM(ac1."CMPAC1") = TRIM(gt."CMPGT1") THEN 0 ELSE 1 END
+                LIMIT 1
+            ) ac ON TRUE
+            WHERE TRIM(gt."CMPGT1")=:c AND TRIM(gt."BRNGT1")=:b
+              AND gt."YARGT1"=:y AND gt."PRDGT1"=:m AND TRIM(gt."DCDGT1")='422' AND gt."DNOGT1"=:n
+            ORDER BY gt."SEQGT1" ASC
         """),
         {"c": cmp, "b": brn, "y": yar_gt1, "m": prd_gt1, "n": doc_no},
     ).mappings().all()
+
+    gl_entries: List[Dict[str, Any]] = []
+    for g in gl_rows_raw:
+        raw_pfx = _s(g["prefix_code"])
+        pfx_fmt = f"{raw_pfx[:2]}-{raw_pfx[2:]}" if len(raw_pfx) >= 4 and "-" not in raw_pfx else (raw_pfx or f"{brn}-01")
+        amt = _f(g["amount"])
+        dcr_val = _s(g["dcr"]).upper() or "D"
+        gl_entries.append({
+            "seq_no": int(g["seq_no"] or 0),
+            "prefix": pfx_fmt,
+            "prefix_code": pfx_fmt,
+            "account_code": g["account_code"],
+            "account_name": g["account_name"] or "-",
+            "dcr": dcr_val,
+            "amount": amt,
+            "debit": amt if dcr_val == "D" else 0.0,
+            "credit": amt if dcr_val == "C" else 0.0,
+            "narration": g["narration"],
+            "status": g["status"],
+        })
 
     return {
         "status": first["status"],
@@ -1627,7 +1661,7 @@ def get_icm250_document_detail(
         "total_freight_amount": round(tot_freight, 2),
         "grand_total_amount": round(tot_cost + tot_freight, 2),
         "items": items,
-        "gl_entries": [{**dict(g), "amount": _f(g["amount"])} for g in gl_rows],
+        "gl_entries": gl_entries,
         "signatures": [
             {"role": "ลงชื่อผู้จัดทำ", "label": first["user_id"] or ""},
             {"role": "ลงชื่อผู้ส่งของ", "label": ""},

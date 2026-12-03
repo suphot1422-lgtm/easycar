@@ -1,10 +1,11 @@
 "use client"
 
 import React, { useMemo } from "react"
-import { BookOpen, Car, Plus, Search, Trash2 } from "lucide-react"
+import { Car, Plus, Search, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { AS400AmountInput } from "@/components/ui/as400-amount-input"
+import { StandardGlTabButton, StandardGlTabView } from "@/components/StandardGlTabView"
 import {
   Table,
   TableBody,
@@ -77,6 +78,8 @@ export function Icm220DetailTabs(p: Icm220DetailTabsProps) {
     const out: Icm220GlLine[] = [
       {
         seq_no: 1,
+        status: "A",
+        prefix_code: "00-01",
         account_code: debitAcc,
         account_name: debitName,
         dcr: "D",
@@ -100,6 +103,8 @@ export function Icm220DetailTabs(p: Icm220DetailTabsProps) {
     if (mainCost > 0) {
       out.push({
         seq_no: seq++,
+        status: "A",
+        prefix_code: "00-01",
         account_code: "911100",
         account_name: "ต้นทุนหลัก *รถยนต์*",
         dcr: "C",
@@ -110,6 +115,8 @@ export function Icm220DetailTabs(p: Icm220DetailTabsProps) {
     if (addonCost > 0) {
       out.push({
         seq_no: seq++,
+        status: "A",
+        prefix_code: "00-01",
         account_code: "911110",
         account_name: "ต้นทุนหลัก *ต่อเติมรถยนต์*",
         dcr: "C",
@@ -143,19 +150,11 @@ export function Icm220DetailTabs(p: Icm220DetailTabsProps) {
             <span>1. รายการรถยนต์ที่โอน ({p.items.length})</span>
           </button>
 
-          <button
-            type="button"
+          <StandardGlTabButton
+            active={p.activeTab === "GL"}
+            count={previewGlLines.length}
             onClick={() => p.onTabChange("GL")}
-            className={cn(
-              "px-3 py-1.5 rounded text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer",
-              p.activeTab === "GL"
-                ? "bg-blue-600 text-white shadow-xs"
-                : "text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-800"
-            )}
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>2. การลงบัญชีแยกประเภท</span>
-          </button>
+          />
         </div>
 
         {!p.isReadOnly && p.activeTab === "ITEMS" && (
@@ -325,46 +324,7 @@ export function Icm220DetailTabs(p: Icm220DetailTabsProps) {
       )}
 
       {p.activeTab === "GL" && (
-        <div className="flex-1 min-h-0 overflow-auto bg-card">
-          <Table className="text-xs">
-            <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b">
-              <TableRow>
-                <TableHead className="w-12 text-center font-bold">ลำดับ</TableHead>
-                <TableHead className="w-32 font-bold">รหัสบัญชี</TableHead>
-                <TableHead className="font-bold">ชื่อบัญชีแยกประเภท</TableHead>
-                <TableHead className="font-bold">คำอธิบายรายการ</TableHead>
-                <TableHead className="w-32 text-right font-bold">เดบิต (บาท)</TableHead>
-                <TableHead className="w-32 text-right font-bold">เครดิต (บาท)</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {previewGlLines.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                    ยังไม่มีรายการลงบัญชีแยกประเภท
-                  </TableCell>
-                </TableRow>
-              ) : (
-                previewGlLines.map((gl) => (
-                  <TableRow key={`${gl.seq_no}-${gl.account_code}-${gl.dcr}`}>
-                    <TableCell className="text-center font-mono">{gl.seq_no}</TableCell>
-                    <TableCell className="font-mono font-bold text-blue-700 dark:text-blue-400">
-                      {gl.account_code}
-                    </TableCell>
-                    <TableCell className="font-semibold">{gl.account_name || "-"}</TableCell>
-                    <TableCell className="text-muted-foreground">{gl.narration || "-"}</TableCell>
-                    <TableCell className="text-right font-mono font-bold text-emerald-700 dark:text-emerald-400">
-                      {gl.dcr === "D" ? formatCurrency(gl.amount) : "-"}
-                    </TableCell>
-                    <TableCell className="text-right font-mono font-bold text-rose-700 dark:text-rose-400">
-                      {gl.dcr === "C" ? formatCurrency(gl.amount) : "-"}
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </div>
+        <StandardGlTabView entries={previewGlLines} isPreview={p.glEntries.length === 0} />
       )}
 
       <div className="shrink-0 border-t bg-slate-50/70 dark:bg-slate-900/60 px-4 py-2 flex flex-wrap items-center justify-between gap-4 text-xs">

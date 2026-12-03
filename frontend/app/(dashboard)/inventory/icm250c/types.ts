@@ -89,9 +89,13 @@ export interface Icm250LineForm {
 export interface Icm250GlEntry {
   seq_no: number
   prefix: string
+  prefix_code?: string
   account_code: string
+  account_name?: string
   dcr: string
   amount: number
+  debit?: number
+  credit?: number
   narration: string
   status: string
 }

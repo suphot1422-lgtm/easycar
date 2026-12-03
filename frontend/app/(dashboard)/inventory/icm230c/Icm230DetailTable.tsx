@@ -1,8 +1,9 @@
 "use client"
 
-import React from "react"
-import { BookOpen, Car } from "lucide-react"
+import React, { useMemo } from "react"
+import { Car } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
+import { StandardGlTabButton, StandardGlTabView } from "@/components/StandardGlTabView"
 import {
   Table,
   TableBody,
@@ -27,16 +28,31 @@ interface Icm230DetailTableProps {
 
 export function Icm230DetailTable(p: Icm230DetailTableProps) {
   const totalQty = p.items.reduce((s, it) => s + (it.qty || 0), 0)
-  const totalCost = p.items.reduce((s, it) => s + (it.total_amount || it.unit_cost || 0), 0)
+  const totalCost = Math.round(p.items.reduce((s, it) => s + (it.total_amount || it.unit_cost || 0), 0) * 100) / 100
 
-  const totalDr = p.glEntries.filter((g) => g.dcr === "D").reduce((s, g) => s + (g.amount || 0), 0)
-  const totalCr = p.glEntries.filter((g) => g.dcr === "C").reduce((s, g) => s + (g.amount || 0), 0)
+  const previewGlLines: Icm230GlLine[] = useMemo(() => {
+    if (p.glEntries.length > 0) return p.glEntries
+    if (totalCost <= 0) return []
+    const fwh = (p.items[0]?.from_whs || "GD3").trim()
+    const twh = (p.items[0]?.to_whs || "W00").trim()
+    const twhBrn = twh.replace(/^W/i, "").slice(-2).padStart(2, "0")
+    const twhPfx = `${twhBrn}-01`
+    const nar = `โอนสินค้าระหว่างคลัง ${fwh}->${twh}`
+    return [
+      { seq_no: 1, status: "A", prefix_code: twhPfx, account_code: "0-7-21-00", account_name: "สินค้า-รถยนต์", dcr: "D", amount: totalCost, narration: nar },
+      { seq_no: 2, status: "A", prefix_code: twhPfx, account_code: "9-1-21-00", account_name: "สินค้าคงเหลือ*รถยนต์*", dcr: "C", amount: totalCost, narration: nar },
+      { seq_no: 3, status: "A", prefix_code: "00-01", account_code: "9-1-11-00", account_name: "ต้นทุนหลัก *รถยนต์*", dcr: "D", amount: totalCost, narration: nar },
+      { seq_no: 4, status: "A", prefix_code: "00-01", account_code: "9-1-21-04", account_name: "ส/ค ระหว่างขนส่ง(จากอู่ต่อเติม)-รถยนต์", dcr: "D", amount: totalCost, narration: nar },
+      { seq_no: 5, status: "A", prefix_code: "00-01", account_code: "0-7-21-04", account_name: "สินค้าระหว่างขนส่ง(จากอู่ต่อเติม)-รถยนต์", dcr: "C", amount: totalCost, narration: nar },
+      { seq_no: 6, status: "A", prefix_code: "00-01", account_code: "9-1-11-04", account_name: "ต/ทหลัก ระหว่างขนส่ง(จากอู่ต่อเติม)-รถยนต์", dcr: "C", amount: totalCost, narration: nar },
+    ]
+  }, [p.glEntries, p.items, totalCost])
 
   return (
     <div className="flex-1 min-h-0 flex flex-col rounded-md border bg-card shadow-xs overflow-hidden text-xs">
       {/* แถบแท็บด้านบนตาราง */}
       <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 border-b bg-slate-50 dark:bg-slate-900">
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => p.onTabChange("ITEMS")}
@@ -51,19 +67,11 @@ export function Icm230DetailTable(p: Icm230DetailTableProps) {
             <span>2. รายการสินค้าและอุปกรณ์ในตัวรถ ({p.items.length})</span>
           </button>
 
-          <button
-            type="button"
+          <StandardGlTabButton
+            active={p.activeTab === "GL"}
+            count={previewGlLines.length}
             onClick={() => p.onTabChange("GL")}
-            className={cn(
-              "px-3 py-1 rounded text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer",
-              p.activeTab === "GL"
-                ? "bg-blue-600 text-white shadow-xs"
-                : "text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-800"
-            )}
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>การลงบัญชีแยกประเภท ({p.glEntries.length})</span>
-          </button>
+          />
         </div>
 
         <span className="text-[11px] text-muted-foreground">
@@ -74,8 +82,8 @@ export function Icm230DetailTable(p: Icm230DetailTableProps) {
       </div>
 
       {/* พื้นที่ตารางเลื่อน Scroll ภายในเท่านั้น */}
-      <div className="flex-1 min-h-0 overflow-auto bg-card">
-        {p.activeTab === "ITEMS" ? (
+      {p.activeTab === "ITEMS" ? (
+        <div className="flex-1 min-h-0 overflow-auto bg-card">
           <Table className="text-xs">
             <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 shadow-xs border-b border-border">
               <TableRow className="text-[11px]">
@@ -132,49 +140,10 @@ export function Icm230DetailTable(p: Icm230DetailTableProps) {
               )}
             </TableBody>
           </Table>
-        ) : (
-          <Table className="text-xs">
-            <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 shadow-xs border-b border-border">
-              <TableRow className="text-[11px]">
-                <TableHead className="w-14 text-center font-bold">ลำดับ</TableHead>
-                <TableHead className="w-28 font-bold">รหัสบัญชี</TableHead>
-                <TableHead className="w-20 text-center font-bold">รหัสย่อย</TableHead>
-                <TableHead className="w-24 text-center font-bold">ด้านบัญชี</TableHead>
-                <TableHead className="min-w-[220px] font-bold">คำอธิบายรายการบัญชี</TableHead>
-                <TableHead className="w-32 text-right font-bold">เดบิต (บาท)</TableHead>
-                <TableHead className="w-32 text-right font-bold">เครดิต (บาท)</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {p.glEntries.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={7} className="h-28 text-center text-muted-foreground">
-                    ยังไม่มีรายการลงบัญชีแยกประเภท (ระบบจะคำนวณและบันทึกให้อัตโนมัติเมื่อบันทึกเอกสาร)
-                  </TableCell>
-                </TableRow>
-              ) : (
-                p.glEntries.map((g, idx) => (
-                  <TableRow key={`${g.seq_no}-${idx}`}>
-                    <TableCell className="text-center font-mono">{g.seq_no || idx + 1}</TableCell>
-                    <TableCell className="font-mono font-bold text-blue-700 dark:text-blue-400">{g.account_code}</TableCell>
-                    <TableCell className="text-center font-mono">{g.prefix_code || "-"}</TableCell>
-                    <TableCell className="text-center font-semibold">
-                      {g.dcr === "D" ? (
-                        <span className="text-blue-700 dark:text-blue-400">เดบิต</span>
-                      ) : (
-                        <span className="text-emerald-700 dark:text-emerald-400">เครดิต</span>
-                      )}
-                    </TableCell>
-                    <TableCell>{g.narration || "-"}</TableCell>
-                    <TableCell className="text-right font-mono">{g.dcr === "D" ? formatCurrency(g.amount) : "-"}</TableCell>
-                    <TableCell className="text-right font-mono">{g.dcr === "C" ? formatCurrency(g.amount) : "-"}</TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        )}
-      </div>
+        </div>
+      ) : (
+        <StandardGlTabView entries={previewGlLines} isPreview={p.glEntries.length === 0} />
+      )}
 
       {/* แถบสรุปยอดท้ายตาราง (shrink-0) */}
       <div className="shrink-0 px-4 py-2 border-t bg-slate-50/80 dark:bg-slate-900/60 flex flex-wrap items-center justify-between gap-4 text-xs">
@@ -183,12 +152,6 @@ export function Icm230DetailTable(p: Icm230DetailTableProps) {
           <span className="font-mono font-bold text-foreground">{totalQty.toLocaleString("th-TH")}</span> คัน
         </div>
         <div className="flex items-center gap-4">
-          {p.activeTab === "GL" && p.glEntries.length > 0 && (
-            <div className="flex items-center gap-3 text-muted-foreground">
-              <span>รวมเดบิต: <strong className="font-mono text-foreground">{formatCurrency(totalDr)}</strong></span>
-              <span>รวมเครดิต: <strong className="font-mono text-foreground">{formatCurrency(totalCr)}</strong></span>
-            </div>
-          )}
           <div>
             <span className="text-muted-foreground mr-1.5">ค่าขนส่ง:</span>
             <span className="font-mono font-semibold text-foreground">{formatCurrency(p.transferAmount)} บาท</span>

@@ -1,10 +1,10 @@
 "use client"
 
-import React, { useState } from "react"
-import { BookOpen, Car, Plus, Search, Trash2 } from "lucide-react"
+import React, { useMemo, useState } from "react"
+import { Car, Plus, Search, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
+import { StandardGlTabButton, StandardGlTabEntry, StandardGlTabView } from "@/components/StandardGlTabView"
 import {
   Table,
   TableBody,
@@ -25,6 +25,10 @@ interface Icm250DetailTableProps {
   isReadOnly: boolean
   items: Icm250LineForm[]
   glEntries: Icm250GlEntry[]
+  fromWhs?: string
+  fromWhsName?: string
+  destBranch?: string
+  destBranchName?: string
   onAddLine: () => void
   onRemoveLine: (index: number) => void
   onUpdateLine: <K extends keyof Icm250LineForm>(index: number, key: K, val: Icm250LineForm[K]) => void
@@ -37,6 +41,27 @@ interface Icm250DetailTableProps {
 export function Icm250DetailTable(p: Icm250DetailTableProps) {
   const [tab, setTab] = useState<"ITEMS" | "GL">("ITEMS")
 
+  const displayGlEntries: StandardGlTabEntry[] = useMemo(() => {
+    if (p.glEntries.length > 0) return p.glEntries
+    const activeItems = p.items.filter((it) => it.frame_no.trim().length > 0)
+    const totalCost = Math.round(activeItems.reduce((sum, it) => sum + (Number(it.unit_cost) || 0), 0) * 100) / 100
+    if (totalCost <= 0) return []
+    const fwh = (p.fromWhs || activeItems[0]?.from_whs || "W00").trim()
+    const fwhBrn = fwh.replace(/^W/i, "").slice(-2).padStart(2, "0")
+    const fwhPfx = `${fwhBrn}-01`
+    const fLabel = (p.fromWhsName || fwh).slice(0, 7)
+    const dLabel = (p.destBranchName || p.destBranch || "-").slice(0, 7)
+    const nar = `${fLabel} ส่งออก ${dLabel}`
+    return [
+      { seq_no: 1, prefix_code: "00-01", account_code: "0-7-21-02", account_name: "สินค้าระหว่างขนส่ง(ระหว่างสาขา)-รถยนต์", dcr: "D", amount: totalCost, narration: nar, status: "A" },
+      { seq_no: 2, prefix_code: "00-01", account_code: "9-1-21-02", account_name: "ส/ค ระหว่างขนส่ง(ระหว่างสาขา)-รถยนต์", dcr: "C", amount: totalCost, narration: nar, status: "A" },
+      { seq_no: 3, prefix_code: "00-01", account_code: "9-1-11-02", account_name: "ต/ทหลัก ระหว่างขนส่ง(ระหว่างสาขา)-รถยนต์", dcr: "D", amount: totalCost, narration: nar, status: "A" },
+      { seq_no: 4, prefix_code: fwhPfx, account_code: "9-1-21-00", account_name: "ต้นทุนสินค้าที่ขาย-สินค้าคงเหลือ*รถยนต์*", dcr: "D", amount: totalCost, narration: nar, status: "A" },
+      { seq_no: 5, prefix_code: fwhPfx, account_code: "0-7-21-00", account_name: "สินค้า-รถยนต์", dcr: "C", amount: totalCost, narration: nar, status: "A" },
+      { seq_no: 6, prefix_code: "00-01", account_code: "9-1-11-00", account_name: "ต้นทุนสินค้าที่ขาย-*รถยนต์*", dcr: "C", amount: totalCost, narration: nar, status: "A" },
+    ]
+  }, [p.glEntries, p.items, p.fromWhs, p.fromWhsName, p.destBranch, p.destBranchName])
+
   return (
     <div
       className={cn(
@@ -45,7 +70,7 @@ export function Icm250DetailTable(p: Icm250DetailTableProps) {
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 border-b bg-slate-50 dark:bg-slate-900 shrink-0">
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => setTab("ITEMS")}
@@ -60,21 +85,11 @@ export function Icm250DetailTable(p: Icm250DetailTableProps) {
             <span>2. รายการสินค้า / รถยนต์ที่โอนออก ({p.items.length})</span>
           </button>
 
-          {p.glEntries.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setTab("GL")}
-              className={cn(
-                "px-3 py-1 rounded text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer",
-                tab === "GL"
-                  ? "bg-blue-600 text-white shadow-xs"
-                  : "text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-800"
-              )}
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              <span>รายการลงบัญชีแยกประเภท ({p.glEntries.length})</span>
-            </button>
-          )}
+          <StandardGlTabButton
+            active={tab === "GL"}
+            count={displayGlEntries.length}
+            onClick={() => setTab("GL")}
+          />
         </div>
 
         {!p.isReadOnly && tab === "ITEMS" && (
@@ -275,49 +290,7 @@ export function Icm250DetailTable(p: Icm250DetailTableProps) {
           </Table>
         </div>
       ) : (
-        <div className="flex-1 min-h-0 overflow-auto bg-card">
-          <Table className="text-xs">
-            <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 shadow-xs border-b border-border">
-              <TableRow className="h-8">
-                <TableHead className="w-14 text-center font-bold">ลำดับ</TableHead>
-                <TableHead className="w-24 font-bold">รหัสบัญชี</TableHead>
-                <TableHead className="w-20 font-bold">สาขา/แผนก</TableHead>
-                <TableHead className="w-20 text-center font-bold">ด้านบัญชี</TableHead>
-                <TableHead className="w-32 text-right font-bold">จำนวนเงิน (บาท)</TableHead>
-                <TableHead className="font-bold">คำอธิบายรายการบัญชี</TableHead>
-                <TableHead className="w-20 text-center font-bold">สถานะ</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {p.glEntries.map((g, i) => (
-                <TableRow key={`${g.seq_no}-${i}`} className="border-b">
-                  <TableCell className="text-center font-mono">{g.seq_no}</TableCell>
-                  <TableCell className="font-mono font-bold">{g.account_code}</TableCell>
-                  <TableCell className="font-mono">{g.prefix || "-"}</TableCell>
-                  <TableCell className="text-center">
-                    <Badge variant={g.dcr === "D" ? "default" : "secondary"} className="text-[11px]">
-                      {g.dcr === "D" ? "เดบิต" : "เครดิต"}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right font-mono font-semibold">{formatCurrency(g.amount)}</TableCell>
-                  <TableCell>{g.narration}</TableCell>
-                  <TableCell className="text-center">
-                    <span
-                      className={cn(
-                        "px-2 py-0.5 rounded-full border text-[11px] font-medium",
-                        g.status === "A"
-                          ? "bg-emerald-50 text-emerald-700 border-emerald-300"
-                          : "bg-rose-50 text-rose-700 border-rose-300"
-                      )}
-                    >
-                      {g.status === "A" ? "ปกติ" : "ยกเลิก"}
-                    </span>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <StandardGlTabView entries={displayGlEntries} isPreview={p.glEntries.length === 0} />
       )}
     </div>
   )

@@ -816,19 +816,32 @@ def get_document_detail(
 
     gl_rows = db.execute(
         text("""
-            SELECT "SEQGT1" AS seq_no,
-                   COALESCE(NULLIF(TRIM("STSGT1"), ''), 'A') AS status,
-                   (TRIM("AGPGT1") || TRIM("ASGGT1") || TRIM("ATPGT1") || TRIM("ARNGT1")) AS account_code,
-                   TRIM("PFXGT1") AS prefix_code,
-                   TRIM("DCRGT1") AS dcr,
-                   COALESCE("AMTGT1", 0) AS amount,
-                   TRIM(COALESCE("NARGT1", '')) AS narration
-            FROM iszdta."GSKGT1"
-            WHERE TRIM("CMPGT1") = :cmp AND TRIM("BRNGT1") = :brn
-              AND "YARGT1" = :yy AND "PRDGT1" = :mm
-              AND TRIM("DCDGT1") = '422' AND "DNOGT1" = :dno
-              AND COALESCE(NULLIF(TRIM("STSGT1"), ''), 'A') = :sts
-            ORDER BY "SEQGT1" ASC
+            SELECT g."SEQGT1" AS seq_no,
+                   COALESCE(NULLIF(TRIM(g."STSGT1"), ''), 'A') AS status,
+                   TRIM(COALESCE(g."AGPGT1", '')) || '-' || TRIM(COALESCE(g."ASGGT1", '')) || '-' ||
+                   LPAD(TRIM(COALESCE(g."ATPGT1", '00')), 2, '0') || '-' ||
+                   LPAD(TRIM(COALESCE(g."ARNGT1", '00')), 2, '0') AS account_code,
+                   COALESCE(NULLIF(TRIM(ac."TNMAC1"), ''), TRIM(COALESCE(g."NARGT1", '')), '-') AS account_name,
+                   TRIM(COALESCE(g."PFXGT1", '')) AS prefix_code,
+                   TRIM(COALESCE(g."DCRGT1", 'D')) AS dcr,
+                   COALESCE(g."AMTGT1", 0) AS amount,
+                   TRIM(COALESCE(g."NARGT1", '')) AS narration
+            FROM iszdta."GSKGT1" g
+            LEFT JOIN LATERAL (
+                SELECT ac1."TNMAC1"
+                FROM iszdta."GSKAC1" ac1
+                WHERE TRIM(ac1."AGPAC1") = TRIM(COALESCE(g."AGPGT1", ''))
+                  AND TRIM(ac1."ASGAC1") = TRIM(COALESCE(g."ASGGT1", ''))
+                  AND LPAD(TRIM(COALESCE(ac1."ATPAC1", '00')), 2, '0') = LPAD(TRIM(COALESCE(g."ATPGT1", '00')), 2, '0')
+                  AND LPAD(TRIM(COALESCE(ac1."ARNAC1", '00')), 2, '0') = LPAD(TRIM(COALESCE(g."ARNGT1", '00')), 2, '0')
+                ORDER BY CASE WHEN TRIM(ac1."CMPAC1") = TRIM(g."CMPGT1") THEN 0 ELSE 1 END
+                LIMIT 1
+            ) ac ON TRUE
+            WHERE TRIM(g."CMPGT1") = :cmp AND TRIM(g."BRNGT1") = :brn
+              AND g."YARGT1" = :yy AND g."PRDGT1" = :mm
+              AND TRIM(g."DCDGT1") = '422' AND g."DNOGT1" = :dno
+              AND COALESCE(NULLIF(TRIM(g."STSGT1"), ''), 'A') = :sts
+            ORDER BY g."SEQGT1" ASC
         """),
         {"cmp": cmp_val, "brn": brn_val, "yy": yy, "mm": mm, "dno": doc_no, "sts": first["status"]},
     ).mappings().fetchall()
@@ -874,10 +887,18 @@ def get_document_detail(
         "gl_entries": [
             {
                 "seq_no": int(g["seq_no"] or 0),
+                "status": g["status"],
                 "account_code": (g["account_code"] or "").strip(),
-                "prefix_code": g["prefix_code"] or "",
-                "dcr": g["dcr"] or "",
+                "account_name": g["account_name"] or "-",
+                "prefix_code": (
+                    f"{(g['prefix_code'] or '').strip()[:2]}-{(g['prefix_code'] or '').strip()[2:]}"
+                    if len((g["prefix_code"] or "").strip()) >= 4 and "-" not in (g["prefix_code"] or "").strip()
+                    else ((g["prefix_code"] or "").strip() or f"{brn_val}-01")
+                ),
+                "dcr": (g["dcr"] or "D").strip().upper(),
                 "amount": round(float(g["amount"] or 0), 2),
+                "debit": round(float(g["amount"] or 0), 2) if (g["dcr"] or "").strip().upper() == "D" else 0.0,
+                "credit": round(float(g["amount"] or 0), 2) if (g["dcr"] or "").strip().upper() == "C" else 0.0,
                 "narration": g["narration"] or "",
             }
             for g in gl_rows

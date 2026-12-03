@@ -699,18 +699,24 @@ def get_document_detail(
             CAST(g."SEQGT1" AS INTEGER) AS seq_no,
             COALESCE(NULLIF(TRIM(g."STSGT1"), ''), 'A') AS status,
             TRIM(COALESCE(g."PFXGT1", '')) AS prefix_code,
-            TRIM(COALESCE(g."AGPGT1", '')) || TRIM(COALESCE(g."ASGGT1", '')) ||
-            TRIM(COALESCE(g."ATPGT1", '')) || TRIM(COALESCE(g."ARNGT1", '')) AS account_code,
-            TRIM(COALESCE(ac."TNMAC1", '')) AS account_name,
+            TRIM(COALESCE(g."AGPGT1", '')) || '-' || TRIM(COALESCE(g."ASGGT1", '')) || '-' ||
+            LPAD(TRIM(COALESCE(g."ATPGT1", '00')), 2, '0') || '-' ||
+            LPAD(TRIM(COALESCE(g."ARNGT1", '00')), 2, '0') AS account_code,
+            COALESCE(NULLIF(TRIM(ac."TNMAC1"), ''), TRIM(COALESCE(g."NARGT1", '')), '-') AS account_name,
             TRIM(COALESCE(g."DCRGT1", 'D')) AS dcr,
             COALESCE(g."AMTGT1", 0) AS amount,
             TRIM(COALESCE(g."NARGT1", '')) AS narration
         FROM iszdta."GSKGT1" g
-        LEFT JOIN iszdta."GSKAC1" ac
-          ON TRIM(ac."AGPAC1") = TRIM(COALESCE(g."AGPGT1", ''))
-         AND TRIM(ac."ASGAC1") = TRIM(COALESCE(g."ASGGT1", ''))
-         AND TRIM(ac."ATPAC1") = TRIM(COALESCE(g."ATPGT1", ''))
-         AND TRIM(ac."ARNAC1") = TRIM(COALESCE(g."ARNGT1", ''))
+        LEFT JOIN LATERAL (
+            SELECT ac1."TNMAC1"
+            FROM iszdta."GSKAC1" ac1
+            WHERE TRIM(ac1."AGPAC1") = TRIM(COALESCE(g."AGPGT1", ''))
+              AND TRIM(ac1."ASGAC1") = TRIM(COALESCE(g."ASGGT1", ''))
+              AND LPAD(TRIM(COALESCE(ac1."ATPAC1", '00')), 2, '0') = LPAD(TRIM(COALESCE(g."ATPGT1", '00')), 2, '0')
+              AND LPAD(TRIM(COALESCE(ac1."ARNAC1", '00')), 2, '0') = LPAD(TRIM(COALESCE(g."ARNGT1", '00')), 2, '0')
+            ORDER BY CASE WHEN TRIM(ac1."CMPAC1") = TRIM(g."CMPGT1") THEN 0 ELSE 1 END
+            LIMIT 1
+        ) ac ON TRUE
         WHERE TRIM(g."CMPGT1") = :cmp AND TRIM(g."BRNGT1") = :brn
           AND TRIM(g."DCDGT1") = '422' AND g."DNOGT1" = :dno
           AND g."YARGT1" = :yar AND g."PRDGT1" = :prd
@@ -724,14 +730,20 @@ def get_document_detail(
         if key in seen_gl:
             continue
         seen_gl.add(key)
+        raw_pfx = (gr["prefix_code"] or "").strip()
+        pfx_fmt = f"{raw_pfx[:2]}-{raw_pfx[2:]}" if len(raw_pfx) >= 4 and "-" not in raw_pfx else (raw_pfx or f"{brn}-01")
+        amt = _r2(gr["amount"])
+        dcr_val = (gr["dcr"] or "D").strip().upper()
         gl_entries.append({
             "seq_no": int(gr["seq_no"] or 0),
             "status": gr["status"],
-            "prefix_code": gr["prefix_code"],
+            "prefix_code": pfx_fmt,
             "account_code": gr["account_code"],
             "account_name": gr["account_name"] or "-",
-            "dcr": gr["dcr"],
-            "amount": _r2(gr["amount"]),
+            "dcr": dcr_val,
+            "amount": amt,
+            "debit": amt if dcr_val == "D" else 0.0,
+            "credit": amt if dcr_val == "C" else 0.0,
             "narration": gr["narration"],
         })
 

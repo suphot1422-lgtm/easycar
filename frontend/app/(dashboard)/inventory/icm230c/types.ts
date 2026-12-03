@@ -83,10 +83,14 @@ export interface Icm230LineItem {
 
 export interface Icm230GlLine {
   seq_no: number
+  status?: string
   account_code: string
+  account_name?: string
   prefix_code: string
   dcr: "D" | "C" | string
   amount: number
+  debit?: number
+  credit?: number
   narration: string
 }
 

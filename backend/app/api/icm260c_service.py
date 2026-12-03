@@ -784,37 +784,50 @@ def get_icm260_detail(
         text(f"""
             SELECT
                 g."SEQGT1" AS seq_no,
-                TRIM(COALESCE(g."AGPGT1", '') || COALESCE(g."ASGGT1", '') || COALESCE(g."ATPGT1", '') || COALESCE(g."ARNGT1", '')) AS account_code,
-                COALESCE(TRIM(a."TNMAC1"), TRIM(a."ENMAC1"), '') AS account_name,
+                TRIM(COALESCE(g."AGPGT1", '')) || '-' || TRIM(COALESCE(g."ASGGT1", '')) || '-' ||
+                LPAD(TRIM(COALESCE(g."ATPGT1", '00')), 2, '0') || '-' ||
+                LPAD(TRIM(COALESCE(g."ARNGT1", '00')), 2, '0') AS account_code,
+                COALESCE(NULLIF(TRIM(a."TNMAC1"), ''), NULLIF(TRIM(a."ENMAC1"), ''), TRIM(COALESCE(g."NARGT1", '')), '-') AS account_name,
                 COALESCE(TRIM(g."PFXGT1"), '') AS prefix_code,
-                TRIM(g."DCRGT1") AS dcr,
+                TRIM(COALESCE(g."DCRGT1", 'D')) AS dcr,
                 COALESCE(g."AMTGT1", 0) AS amount,
                 COALESCE(TRIM(g."NARGT1"), '') AS narration,
                 COALESCE(NULLIF(TRIM(g."STSGT1"), ''), 'A') AS status
             FROM iszdta."GSKGT1" g
-            LEFT JOIN iszdta."GSKAC1" a
-              ON TRIM(a."CMPAC1") = TRIM(g."CMPGT1")
-             AND TRIM(COALESCE(a."AGPAC1", '') || COALESCE(a."ASGAC1", '') || COALESCE(a."ATPAC1", '') || COALESCE(a."ARNAC1", ''))
-               = TRIM(COALESCE(g."AGPGT1", '') || COALESCE(g."ASGGT1", '') || COALESCE(g."ATPGT1", '') || COALESCE(g."ARNGT1", ''))
+            LEFT JOIN LATERAL (
+                SELECT ac1."TNMAC1", ac1."ENMAC1"
+                FROM iszdta."GSKAC1" ac1
+                WHERE TRIM(ac1."AGPAC1") = TRIM(COALESCE(g."AGPGT1", ''))
+                  AND TRIM(ac1."ASGAC1") = TRIM(COALESCE(g."ASGGT1", ''))
+                  AND LPAD(TRIM(COALESCE(ac1."ATPAC1", '00')), 2, '0') = LPAD(TRIM(COALESCE(g."ATPGT1", '00')), 2, '0')
+                  AND LPAD(TRIM(COALESCE(ac1."ARNAC1", '00')), 2, '0') = LPAD(TRIM(COALESCE(g."ARNGT1", '00')), 2, '0')
+                ORDER BY CASE WHEN TRIM(ac1."CMPAC1") = TRIM(g."CMPGT1") THEN 0 ELSE 1 END
+                LIMIT 1
+            ) a ON TRUE
             WHERE TRIM(g."CMPGT1") = :cmp AND TRIM(g."BRNGT1") = :brn{gl_where_extra}
               AND TRIM(g."DCDGT1") = '422' AND g."DNOGT1" = :dno
             ORDER BY g."SEQGT1" ASC
         """),
         gl_params,
     ).mappings().fetchall()
-    gl_entries = [
-        {
+    gl_entries = []
+    for g in gl_rows:
+        raw_pfx = (g["prefix_code"] or "").strip()
+        pfx_fmt = f"{raw_pfx[:2]}-{raw_pfx[2:]}" if len(raw_pfx) >= 4 and "-" not in raw_pfx else (raw_pfx or f"{brn_c}-01")
+        amt = float(g["amount"] or 0)
+        dcr_val = (g["dcr"] or "D").strip().upper()
+        gl_entries.append({
             "seq_no": int(g["seq_no"] or 0),
             "account_code": g["account_code"],
-            "account_name": g["account_name"],
-            "prefix_code": g["prefix_code"],
-            "dcr": g["dcr"],
-            "amount": float(g["amount"] or 0),
+            "account_name": g["account_name"] or "-",
+            "prefix_code": pfx_fmt,
+            "dcr": dcr_val,
+            "amount": amt,
+            "debit": amt if dcr_val == "D" else 0.0,
+            "credit": amt if dcr_val == "C" else 0.0,
             "narration": g["narration"],
             "status": g["status"],
-        }
-        for g in gl_rows
-    ]
+        })
 
     d_num = int(first["doc_date"] or 0)
     d_str = str(d_num).zfill(6) if d_num else ""
