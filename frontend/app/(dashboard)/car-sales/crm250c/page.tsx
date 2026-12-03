@@ -514,7 +514,7 @@ export default function CRM250CPage() {
       {
         item_code: `ACC-0${prev.length + 1}`,
         item_name: "",
-        qty: 1,
+        qty: 0,
         unit_cost: 0,
         amount: 0,
       },

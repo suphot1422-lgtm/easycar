@@ -578,7 +578,7 @@ export default function Arm140DirectDeliveryPage() {
             stock_control: String(ln.stock_control || "N"),
             stock_qty1: 0,
             warehouse: String(ln.warehouse || h.warehouse || "SLS"),
-            shipped_qty: Number(ln.shipped_qty) || 1,
+            shipped_qty: Number(ln.shipped_qty ?? 0),
             shipped_qty2: Number(ln.shipped_qty2) || 0,
             unit_price: Number(ln.unit_price) || 0,
             unit_price2: Number(ln.unit_price2) || 0,

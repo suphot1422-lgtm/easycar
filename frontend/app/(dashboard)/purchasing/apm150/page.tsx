@@ -136,7 +136,7 @@ const createDefaultBlankLine = (): WorkflowItem => ({
   chassis_no: "",
   engine_no: "",
   color_code: "",
-  qty1: 1,
+  qty1: 0,
   qty2: 0,
   unit_cost1: 0,
   unit_cost2: 0,
@@ -1002,7 +1002,7 @@ export default function APM150Page() {
     if (targetIdx < items.length) {
       const updated = [...items]
       const current = updated[targetIdx]
-      const norm = normalizeDualQty(current.qty1 || 1, current.qty2 || 0, cvt)
+      const norm = normalizeDualQty(current.qty1 || 0, current.qty2 || 0, cvt)
       const unit_cost1 = cost > 0 ? cost : (current.unit_cost1 || 0)
       const unit_cost2 = cvt > 1 ? ((current.unit_cost2 > 0 && cost === 0) ? current.unit_cost2 : calcLevel2FromLevel1(unit_cost1, cvt)) : 0
       updated[targetIdx] = {
@@ -1032,11 +1032,11 @@ export default function APM150Page() {
           conv_qty: cvt,
           unit1: prod.unit1 || "",
           unit2: prod.unit2 || "",
-          qty1: 1,
+          qty1: 0,
           qty2: 0,
           unit_cost1: cost,
           unit_cost2: cost2Default,
-          amount: cost,
+          amount: 0,
           notes: "",
           status: "A",
         },
@@ -1125,7 +1125,7 @@ export default function APM150Page() {
           const preVatCost = Math.round((Number(found.cost1_before_vat ?? found.cost1) || 0) * 100) / 100
           setItems((prev) => prev.map((row, idx) => {
             if (idx !== index) return row
-            const norm = normalizeDualQty(row.qty1 || 1, row.qty2 || 0, cvt)
+            const norm = normalizeDualQty(row.qty1 || 0, row.qty2 || 0, cvt)
             const c1 = preVatCost > 0 ? preVatCost : (row.unit_cost1 || 0)
             const c2 = calcLevel2FromLevel1(c1, cvt)
             return {

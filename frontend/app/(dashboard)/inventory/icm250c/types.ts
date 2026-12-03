@@ -207,7 +207,7 @@ export function createEmptyIcm250Line(seqNo: number, fromWhs = "W00", destBranch
     from_whs: fromWhs,
     to_whs: "GD2",
     dest_branch: destBranch,
-    qty: 1,
+    qty: 0,
     unit_cost: 0,
     freight_amount: 0,
     description: "",

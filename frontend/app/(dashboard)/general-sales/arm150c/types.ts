@@ -276,7 +276,7 @@ export function createEmptyLineItem(seq: number, branchCode = "00", departmentCo
     unit_major: "",
     unit_minor: "",
     pack_size: 1,
-    qty_major: 1,
+    qty_major: 0,
     qty_minor: 0,
     unit_price_major: 0,
     unit_price_minor: 0,

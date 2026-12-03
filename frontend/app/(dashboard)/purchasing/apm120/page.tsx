@@ -303,7 +303,7 @@ export default function APM120Page() {
         // Lines (AS/400 format)
         const rawLines = data.lines || []
         const lines: POLineItem[] = rawLines.map((l: any, idx: number) => {
-          const q1 = Number(l.qty1 !== undefined ? l.qty1 : (l.order_qty || 1))
+          const q1 = Number(l.qty1 !== undefined ? l.qty1 : (l.order_qty ?? 0))
           const q2 = Number(l.qty2 || 0)
           const qr1 = Number(l.qr1 !== undefined ? l.qr1 : q1)
           const qr2 = Number(l.qr2 !== undefined ? l.qr2 : q2)
@@ -403,7 +403,7 @@ export default function APM120Page() {
             : rawLines.filter((l: any) => (l.status || "A") !== "I")
 
           const lines = activeRawLines.map((l: any, idx: number) => {
-            const q1 = Number(l.qty1 !== undefined ? l.qty1 : 1)
+            const q1 = Number(l.qty1 !== undefined ? l.qty1 : 0)
             const q2 = Number(l.qty2 !== undefined ? l.qty2 : 0)
             const u1 = Number(l.unit_cost1 !== undefined ? l.unit_cost1 : 0)
             const u2 = Number(l.unit_cost2 !== undefined ? l.unit_cost2 : 0)

@@ -493,7 +493,7 @@ export default function APM110Page() {
         // Lines (AS/400 format: QO1 != QR1 or QO2 != QR2 -> locked in red, non-active)
         const rawLines = data.lines || data.items || []
         const lines: POLineItem[] = rawLines.map((l: any, idx: number) => {
-          const q1 = Number(l.qty1 !== undefined ? l.qty1 : (l.order_qty || 1))
+          const q1 = Number(l.qty1 !== undefined ? l.qty1 : (l.order_qty ?? 0))
           const q2 = Number(l.qty2 || 0)
           const qr1 = l.qr1 !== undefined && l.qr1 !== null ? Number(l.qr1) : q1
           const qr2 = l.qr2 !== undefined && l.qr2 !== null ? Number(l.qr2) : q2
@@ -821,7 +821,7 @@ export default function APM110Page() {
       const finalCost2 = cvt > 1
         ? ((cur.unit_cost2 && cur.unit_cost2 > 0) ? cur.unit_cost2 : calcLevel2FromLevel1(finalCost, cvt))
         : 0
-      const norm = normalizeDualQty(cur.qty1 || 1, cur.qty2 || 0, cvt)
+      const norm = normalizeDualQty(cur.qty1 || 0, cur.qty2 || 0, cvt)
       updated[activeLineIndex] = {
         ...cur,
         item_code: prod.product_code,
@@ -852,14 +852,14 @@ export default function APM110Page() {
         conv_qty: cvt,
         unit1: prod.unit1 || "",
         unit2: prod.unit2 || "",
-        qty1: 1,
+        qty1: 0,
         qty2: 0,
         unit_cost1: cost,
         unit_cost1_str: formatCost(cost),
         unit_cost2: cost2Default,
         unit_cost2_str: formatDecimal(cost2Default, 3),
         note: "",
-        amount: cost,
+        amount: 0,
         status: "A"
       }
       setLineItems([...lineItems, newItem])
@@ -897,7 +897,7 @@ export default function APM110Page() {
             const cost2 = cvt > 1
               ? ((cur.unit_cost2 && cur.unit_cost2 > 0) ? cur.unit_cost2 : ((exact.cost2 && exact.cost2 > 0) ? Math.round(exact.cost2 * 1000) / 1000 : calcLevel2FromLevel1(cost, cvt)))
               : 0
-            const norm = normalizeDualQty(cur.qty1 || 1, cur.qty2 || 0, cvt)
+            const norm = normalizeDualQty(cur.qty1 || 0, cur.qty2 || 0, cvt)
             updated[index] = {
               ...cur,
               item_code: exact.product_code,

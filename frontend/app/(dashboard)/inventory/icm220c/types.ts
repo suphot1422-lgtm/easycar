@@ -156,7 +156,7 @@ export function createEmptyIcm220Line(
     color_name: "",
     from_whs: fromWhs,
     to_whs: toWhs,
-    qty: 1,
+    qty: 0,
     qty2: 0,
     unit_cost: 0,
     unit_cost2: 0,

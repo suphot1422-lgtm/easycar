@@ -269,7 +269,7 @@ export default function CRM210CPage() {
 
   // Accessories in Wizard
   const [newAccName, setNewAccName] = useState("")
-  const [newAccQty, setNewAccQty] = useState(1)
+  const [newAccQty, setNewAccQty] = useState(0)
   const [newAccPrice, setNewAccPrice] = useState(0)
   const [newAccIsFree, setNewAccIsFree] = useState(true)
 
@@ -652,7 +652,7 @@ export default function CRM210CPage() {
       accessories: [...prev.accessories, newItem],
     }))
     setNewAccName("")
-    setNewAccQty(1)
+    setNewAccQty(0)
     setNewAccPrice(0)
     setNewAccIsFree(true)
   }
