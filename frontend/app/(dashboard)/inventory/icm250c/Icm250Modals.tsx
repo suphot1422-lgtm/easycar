@@ -1,7 +1,7 @@
 "use client"
 
-import React, { useEffect, useMemo, useState } from "react"
-import { AlertCircle, Check, Search, XCircle } from "lucide-react"
+import React, { useEffect, useMemo, useRef, useState } from "react"
+import { AlertCircle, Check, Loader2, Search, X, XCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -29,6 +29,7 @@ interface Icm250LookupModalProps {
   loading?: boolean
   multiSelect?: boolean
   selectedFrameNos?: string[]
+  onSearchStock?: (query: string) => void
   onSelectVehicle: (v: StockVehicleLookupItem) => void
   onSelectMultipleVehicles?: (vehicles: StockVehicleLookupItem[]) => void
   onSelectCode: (kind: "DEST_WHS" | "COLOR", code: string, name: string) => void
@@ -40,17 +41,55 @@ const MODAL_TITLE: Record<Exclude<Icm250LookupKind, null>, string> = {
   COLOR: "ค้นหารหัสสีรถยนต์",
 }
 
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+}
+
+function highlightMatch(text: string, query: string): React.ReactNode {
+  const tokens = query
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(escapeRegExp)
+  if (!text || tokens.length === 0) return text
+  const regex = new RegExp(`(${tokens.join("|")})`, "gi")
+  const parts = text.split(regex)
+  if (parts.length <= 1) return text
+  return parts.map((part, i) =>
+    i % 2 === 1 ? (
+      <mark key={i} className="bg-amber-200 dark:bg-amber-700/70 text-inherit rounded-xs px-0.5">
+        {part}
+      </mark>
+    ) : (
+      part
+    )
+  )
+}
+
 export function Icm250LookupModal(p: Icm250LookupModalProps) {
   const [search, setSearch] = useState("")
-  const [pickedFrames, setPickedFrames] = useState<Set<string>>(new Set())
+  const [pickedVehicles, setPickedVehicles] = useState<Map<string, StockVehicleLookupItem>>(new Map())
+  const lastSearchedRef = useRef("")
   const q = search.trim().toLowerCase()
 
   useEffect(() => {
     if (p.kind) {
       setSearch("")
-      setPickedFrames(new Set())
+      setPickedVehicles(new Map())
+      lastSearchedRef.current = ""
     }
   }, [p.kind, p.multiSelect])
+
+  useEffect(() => {
+    if (p.kind !== "STOCK_VEHICLE" || !p.onSearchStock) return
+    const trimmed = search.trim()
+    if (trimmed === lastSearchedRef.current) return
+    const timer = setTimeout(() => {
+      lastSearchedRef.current = trimmed
+      p.onSearchStock?.(trimmed)
+    }, 150)
+    return () => clearTimeout(timer)
+  }, [p.kind, p.onSearchStock, search])
 
   const existingFrameSet = useMemo(
     () => new Set((p.selectedFrameNos || []).map((s) => s.trim().toUpperCase())),
@@ -59,54 +98,49 @@ export function Icm250LookupModal(p: Icm250LookupModalProps) {
 
   const filteredVehicles = useMemo(() => {
     if (p.kind !== "STOCK_VEHICLE") return []
-    return p.stockVehicles
-      .filter(
-        (v) =>
-          !q ||
-          `${v.frame_no} ${v.engine_no} ${v.item_code} ${v.item_name} ${v.color_code} ${v.color_name}`
-            .toLowerCase()
-            .includes(q)
-      )
-      .slice(0, 120)
+    const tokens = q.split(/\s+/).filter(Boolean)
+    if (tokens.length === 0) return p.stockVehicles
+    return p.stockVehicles.filter((v) => {
+      const hay = `${v.frame_no} ${v.engine_no} ${v.item_code} ${v.item_name} ${v.color_code} ${v.color_name}`.toLowerCase()
+      return tokens.every((tok) => hay.includes(tok))
+    })
   }, [p.kind, p.stockVehicles, q])
 
   const filteredCodes = useMemo(() => {
+    const tokens = q.split(/\s+/).filter(Boolean)
     if (p.kind === "DEST_WHS") {
       return p.warehouses
         .filter((w) => w.code !== p.fromWhs)
-        .filter((w) => !q || `${w.code} ${w.name}`.toLowerCase().includes(q))
-        .slice(0, 120)
+        .filter((w) => {
+          if (tokens.length === 0) return true
+          const hay = `${w.code} ${w.name}`.toLowerCase()
+          return tokens.every((tok) => hay.includes(tok))
+        })
     }
     if (p.kind === "COLOR") {
-      return p.colors
-        .filter((c) => !q || `${c.code} ${c.name}`.toLowerCase().includes(q))
-        .slice(0, 120)
+      return p.colors.filter((c) => {
+        if (tokens.length === 0) return true
+        const hay = `${c.code} ${c.name}`.toLowerCase()
+        return tokens.every((tok) => hay.includes(tok))
+      })
     }
     return []
   }, [p.kind, p.warehouses, p.colors, p.fromWhs, q])
 
-  const toggleFrame = (frameKey: string) => {
-    setPickedFrames((prev) => {
-      const next = new Set(prev)
+  const toggleVehicle = (frameKey: string, vehicle: StockVehicleLookupItem) => {
+    setPickedVehicles((prev) => {
+      const next = new Map(prev)
       if (next.has(frameKey)) next.delete(frameKey)
-      else next.add(frameKey)
+      else next.set(frameKey, vehicle)
       return next
     })
   }
 
   const handleConfirmMulti = () => {
-    if (pickedFrames.size === 0) return
-    const seen = new Set<string>()
-    const selectedList: StockVehicleLookupItem[] = []
-    for (const v of p.stockVehicles) {
-      const k = (v.frame_no || "").trim().toUpperCase()
-      if (!k || !pickedFrames.has(k) || seen.has(k)) continue
-      seen.add(k)
-      selectedList.push(v)
-    }
-    p.onSelectMultipleVehicles?.(selectedList)
+    if (pickedVehicles.size === 0) return
+    p.onSelectMultipleVehicles?.(Array.from(pickedVehicles.values()))
     setSearch("")
-    setPickedFrames(new Set())
+    setPickedVehicles(new Map())
     p.onClose()
   }
 
@@ -118,7 +152,7 @@ export function Icm250LookupModal(p: Icm250LookupModalProps) {
       onOpenChange={(o) => {
         if (!o) {
           setSearch("")
-          setPickedFrames(new Set())
+          setPickedVehicles(new Map())
           p.onClose()
         }
       }}
@@ -145,8 +179,24 @@ export function Icm250LookupModal(p: Icm250LookupModalProps) {
                 autoFocus
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="h-7 pl-8 text-xs"
+                aria-label="ค้นหาเลขคัสซี เลขเครื่อง รหัสสินค้า รุ่นรถ หรือสี"
+                className="h-7 pl-8 pr-14 text-xs"
               />
+              <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                {p.loading && p.kind === "STOCK_VEHICLE" && (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />
+                )}
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch("")}
+                    className="p-0.5 rounded text-muted-foreground hover:text-foreground hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                    aria-label="ล้างคำค้นหา"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
             </div>
             <span className="text-xs font-medium text-muted-foreground shrink-0 tabular-nums">
               {p.kind === "STOCK_VEHICLE" ? filteredVehicles.length : filteredCodes.length} รายการ
@@ -170,7 +220,7 @@ export function Icm250LookupModal(p: Icm250LookupModalProps) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {p.loading ? (
+                {p.loading && filteredVehicles.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={p.multiSelect ? 8 : 7} className="text-center py-8 text-muted-foreground">
                       กำลังโหลดข้อมูลสต็อก...
@@ -188,14 +238,14 @@ export function Icm250LookupModal(p: Icm250LookupModalProps) {
                     const alreadyAdded = existingFrameSet.has(frameKey)
                     const blocked = Boolean(v.is_approved_order || v.in_transit_gd2)
                     const disabled = blocked || (Boolean(p.multiSelect) && alreadyAdded)
-                    const checked = pickedFrames.has(frameKey)
+                    const checked = pickedVehicles.has(frameKey)
                     return (
                       <TableRow
                         key={`${v.frame_no}-${v.item_code}-${i}`}
                         onClick={() => {
                           if (disabled) return
                           if (p.multiSelect) {
-                            toggleFrame(frameKey)
+                            toggleVehicle(frameKey, v)
                           } else {
                             p.onSelectVehicle(v)
                             setSearch("")
@@ -206,7 +256,7 @@ export function Icm250LookupModal(p: Icm250LookupModalProps) {
                           if (!p.multiSelect || disabled) return
                           p.onSelectMultipleVehicles?.([v])
                           setSearch("")
-                          setPickedFrames(new Set())
+                          setPickedVehicles(new Map())
                           p.onClose()
                         }}
                         className={cn(
@@ -223,7 +273,7 @@ export function Icm250LookupModal(p: Icm250LookupModalProps) {
                             <button
                               type="button"
                               disabled={disabled}
-                              onClick={() => toggleFrame(frameKey)}
+                              onClick={() => toggleVehicle(frameKey, v)}
                               className={cn(
                                 "w-4 h-4 rounded border inline-flex items-center justify-center transition-colors",
                                 checked || alreadyAdded
@@ -237,14 +287,14 @@ export function Icm250LookupModal(p: Icm250LookupModalProps) {
                           </TableCell>
                         )}
                         <TableCell className="font-mono font-bold text-blue-700 dark:text-blue-400">
-                          {v.frame_no}
+                          {highlightMatch(v.frame_no, search)}
                         </TableCell>
-                        <TableCell className="font-mono">{v.engine_no || "-"}</TableCell>
-                        <TableCell className="font-mono font-semibold">{v.item_code}</TableCell>
-                        <TableCell className="max-w-[200px] truncate">{v.item_name}</TableCell>
+                        <TableCell className="font-mono">{v.engine_no ? highlightMatch(v.engine_no, search) : "-"}</TableCell>
+                        <TableCell className="font-mono font-semibold">{highlightMatch(v.item_code, search)}</TableCell>
+                        <TableCell className="max-w-[200px] truncate">{highlightMatch(v.item_name, search)}</TableCell>
                         <TableCell>
-                          <span className="font-mono font-semibold">{v.color_code}</span>{" "}
-                          <span className="text-muted-foreground">{v.color_name}</span>
+                          <span className="font-mono font-semibold">{highlightMatch(v.color_code, search)}</span>{" "}
+                          <span className="text-muted-foreground">{highlightMatch(v.color_name, search)}</span>
                         </TableCell>
                         <TableCell className="text-right font-mono font-semibold">
                           {formatCurrency(v.unit_cost)}
@@ -301,9 +351,9 @@ export function Icm250LookupModal(p: Icm250LookupModalProps) {
                       className="cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-950/30 border-b"
                     >
                       <TableCell className="font-mono font-bold text-blue-700 dark:text-blue-400">
-                        {x.code}
+                        {highlightMatch(x.code, search)}
                       </TableCell>
-                      <TableCell>{x.name}</TableCell>
+                      <TableCell>{highlightMatch(x.name, search)}</TableCell>
                     </TableRow>
                   ))
                 )}
@@ -316,7 +366,7 @@ export function Icm250LookupModal(p: Icm250LookupModalProps) {
           <div className="text-xs text-muted-foreground">
             {p.kind === "STOCK_VEHICLE" && p.multiSelect && (
               <span>
-                เลือกแล้ว <strong className="font-mono text-blue-700 dark:text-blue-400">{pickedFrames.size}</strong> รายการ
+                เลือกแล้ว <strong className="font-mono text-blue-700 dark:text-blue-400">{pickedVehicles.size}</strong> รายการ
               </span>
             )}
           </div>
@@ -327,7 +377,7 @@ export function Icm250LookupModal(p: Icm250LookupModalProps) {
               size="sm"
               onClick={() => {
                 setSearch("")
-                setPickedFrames(new Set())
+                setPickedVehicles(new Map())
                 p.onClose()
               }}
               className="h-7 px-3 text-xs"
@@ -338,12 +388,12 @@ export function Icm250LookupModal(p: Icm250LookupModalProps) {
               <Button
                 type="button"
                 size="sm"
-                disabled={pickedFrames.size === 0}
+                disabled={pickedVehicles.size === 0}
                 onClick={handleConfirmMulti}
                 className="h-7 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1"
               >
                 <Check className="w-3.5 h-3.5" />
-                เพิ่มรายการที่เลือก ({pickedFrames.size})
+                เพิ่มรายการที่เลือก ({pickedVehicles.size})
               </Button>
             )}
           </div>

@@ -365,16 +365,22 @@ def get_icm250_stock_vehicles(
     params: Dict[str, Any] = {"cmp": cmp, "brn": _s(branch_code) or "00", "fwh": fwh, "twh1": twh1, "limit": limit}
     search_cond = ""
     if search and _s(search):
-        params["s"] = f"%{_s(search)}%"
-        search_cond = """
-            AND (
-                TRIM(i."SERIM1") ILIKE :s
-                OR COALESCE(TRIM(s."SNOSTY"), '') ILIKE :s
-                OR TRIM(i."ITNIM1") ILIKE :s
-                OR COALESCE(TRIM(p."TN1PM1"), '') ILIKE :s
-                OR TRIM(i."COLIM1") ILIKE :s
-            )
-        """
+        tokens = [tok for tok in _s(search).split() if tok]
+        token_clauses = []
+        for idx, tok in enumerate(tokens[:5]):
+            key = f"s_{idx}"
+            params[key] = f"%{tok}%"
+            token_clauses.append(f"""(
+                TRIM(i."SERIM1") ILIKE :{key}
+                OR COALESCE(TRIM(s."SNOSTY"), '') ILIKE :{key}
+                OR TRIM(i."ITNIM1") ILIKE :{key}
+                OR COALESCE(TRIM(p."TN1PM1"), '') ILIKE :{key}
+                OR COALESCE(TRIM(p."EN1PM1"), '') ILIKE :{key}
+                OR TRIM(i."COLIM1") ILIKE :{key}
+                OR COALESCE(TRIM(c."TNMCDE"), '') ILIKE :{key}
+            )""")
+        if token_clauses:
+            search_cond = " AND " + " AND ".join(token_clauses)
 
     sql = text(f"""
         SELECT

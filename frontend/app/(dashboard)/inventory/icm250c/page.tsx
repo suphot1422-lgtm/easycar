@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useCallback, useEffect, useMemo, useState } from "react"
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import {
   ArrowLeft,
@@ -64,6 +64,7 @@ export default function Icm250BranchTransferOutPage() {
   const [colors, setColors] = useState<LookupOption[]>([])
   const [stockVehicles, setStockVehicles] = useState<StockVehicleLookupItem[]>([])
   const [loadingStock, setLoadingStock] = useState(false)
+  const stockAbortRef = useRef<AbortController | null>(null)
 
   // ตัวกรองหน้ารายการ
   const [filterCompany, setFilterCompany] = useState("99")
@@ -209,26 +210,41 @@ export default function Icm250BranchTransferOutPage() {
   }, [fetchDocuments])
 
 
-  const loadStockVehicles = useCallback(async (cmp: string, brn: string, dest: string) => {
+  const loadStockVehicles = useCallback(async (cmp: string, brn: string, dest: string, search = "") => {
+    stockAbortRef.current?.abort()
+    const controller = new AbortController()
+    stockAbortRef.current = controller
     setLoadingStock(true)
     try {
       const qs = new URLSearchParams({
         company_code: cmp || "99",
         branch_code: brn || "00",
         dest_branch: dest || "",
-        limit: "200",
+        limit: "500",
       })
-      const res = await fetch(`/api/v1/inv/icm250/lookups/stock-vehicles?${qs.toString()}`)
+      if (search.trim()) qs.set("search", search.trim())
+      const res = await fetch(`/api/v1/inv/icm250/lookups/stock-vehicles?${qs.toString()}`, {
+        signal: controller.signal,
+      })
       if (res.ok) {
         const list = await res.json()
         setStockVehicles(Array.isArray(list) ? list : [])
       }
-    } catch {
-      // คงค่าเดิม
+    } catch (err) {
+      if ((err as Error)?.name === "AbortError") return
     } finally {
-      setLoadingStock(false)
+      if (stockAbortRef.current === controller) {
+        setLoadingStock(false)
+      }
     }
   }, [])
+
+  const handleSearchStock = useCallback(
+    (q: string) => {
+      loadStockVehicles(companyCode, branchCode, destBranch, q)
+    },
+    [companyCode, branchCode, destBranch, loadStockVehicles]
+  )
 
   useEffect(() => {
     if (screen === "FORM" && !isReadOnly) {
@@ -1211,6 +1227,7 @@ export default function Icm250BranchTransferOutPage() {
         loading={loadingStock}
         multiSelect={lookupKind === "STOCK_VEHICLE" && lineTargetIdx === null}
         selectedFrameNos={items.map((it) => it.frame_no).filter(Boolean)}
+        onSearchStock={handleSearchStock}
         onSelectMultipleVehicles={(vehicles) => {
           clearFieldError("items")
           const nowTs = Date.now()
