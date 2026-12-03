@@ -251,7 +251,16 @@ function SSM130Dialog({
       setError(null)
       setActiveTab("general")
       if (editTarget) {
-        setForm({ ...editTarget })
+        const cvt = effectiveCvt(editTarget.conv_qty1)
+        const p1 = Number(editTarget.price1) || 0
+        const rawP2 = Number(editTarget.price2) || 0
+        const c1 = Number(editTarget.std_cost1) || 0
+        const rawC2 = Number(editTarget.std_cost2) || 0
+        setForm({
+          ...editTarget,
+          price2: cvt > 1 && p1 > 0 && rawP2 === 0 ? calcLevel2FromLevel1(p1, cvt) : rawP2,
+          std_cost2: cvt > 1 && c1 > 0 && rawC2 === 0 ? calcLevel2FromLevel1(c1, cvt) : rawC2,
+        })
       } else {
         setForm({
           ...EMPTY_FORM,
@@ -774,7 +783,7 @@ function SSM130Dialog({
                       </div>
                       <p className="text-[10px] text-indigo-600 dark:text-indigo-400 mt-1 font-mono">
                         {effectiveCvt(form.conv_qty1) > 1
-                          ? `แปลงอัตโนมัติ: ${formatDecimal(form.price1, 2)} ÷ ${effectiveCvt(form.conv_qty1)} = ${formatDecimal(form.price2, 3)}`
+                          ? `แปลงอัตโนมัติ: ${formatDecimal(form.price1, 2)} ÷ ${effectiveCvt(form.conv_qty1)} = ${formatDecimal(calcLevel2FromLevel1(form.price1, effectiveCvt(form.conv_qty1)), 3)}`
                           : "อัตราแปลง 1:1 (กรอก Level-1 จะซิงก์เมื่อมีหน่วย Level-2)"}
                       </p>
                     </div>
@@ -823,7 +832,7 @@ function SSM130Dialog({
                       </div>
                       <p className="text-[10px] text-indigo-600 dark:text-indigo-400 mt-1 font-mono">
                         {effectiveCvt(form.conv_qty1) > 1
-                          ? `แปลงอัตโนมัติ: ${formatDecimal(form.std_cost1, 2)} ÷ ${effectiveCvt(form.conv_qty1)} = ${formatDecimal(form.std_cost2, 3)}`
+                          ? `แปลงอัตโนมัติ: ${formatDecimal(form.std_cost1, 2)} ÷ ${effectiveCvt(form.conv_qty1)} = ${formatDecimal(calcLevel2FromLevel1(form.std_cost1, effectiveCvt(form.conv_qty1)), 3)}`
                           : "อัตราแปลง 1:1 (กรอก Level-1 จะซิงก์เมื่อมีหน่วย Level-2)"}
                       </p>
                     </div>

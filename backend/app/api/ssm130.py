@@ -316,16 +316,23 @@ def enrich_products(items: list[IszdtaProduct], db: Session) -> list[dict]:
     results = []
     for p in items:
         d = {c.name: getattr(p, c.name) for c in p.__table__.columns}
-        d["conv_qty1"] = float(p.conv_qty1 or 1.0)
+        cvt = effective_cvt(p.conv_qty1)
+        d["conv_qty1"] = float(cvt)
         d["conv_qty2"] = float(p.conv_qty2 or 1.0)
-        d["std_cost1"] = float(p.std_cost1 or 0.0)
-        d["std_cost2"] = float(p.std_cost2 or 0.0)
+        d["std_cost1"] = round(float(p.std_cost1 or 0.0), 2)
+        sc2 = round(float(p.std_cost2 or 0.0), 3)
+        if cvt > 1 and d["std_cost1"] > 0 and sc2 == 0:
+            sc2 = calc_level2_unit(d["std_cost1"], cvt)
+        d["std_cost2"] = sc2
         d["std_cost3"] = float(p.std_cost3 or 0.0)
         d["avg_cost1"] = float(p.avg_cost1 or 0.0)
         d["avg_cost2"] = float(p.avg_cost2 or 0.0)
         d["avg_cost3"] = float(p.avg_cost3 or 0.0)
-        d["price1"] = float(p.price1 or 0.0)
-        d["price2"] = float(p.price2 or 0.0)
+        d["price1"] = round(float(p.price1 or 0.0), 2)
+        pr2 = round(float(p.price2 or 0.0), 3)
+        if cvt > 1 and d["price1"] > 0 and pr2 == 0:
+            pr2 = calc_level2_unit(d["price1"], cvt)
+        d["price2"] = pr2
         d["price3"] = float(p.price3 or 0.0)
         d["crit_stock1"] = int(p.crit_stock1 or 0)
         d["crit_stock2"] = int(p.crit_stock2 or 0)
