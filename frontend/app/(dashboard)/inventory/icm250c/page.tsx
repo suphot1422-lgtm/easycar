@@ -122,7 +122,7 @@ export default function Icm250BranchTransferOutPage() {
   const [printData, setPrintData] = useState<Icm250PrintData | null>(null)
 
   const isReadOnly = formMode === "VIEW"
-  const formFromWhs = branchToFromWhs(branchCode)
+  const [formFromWhs, setFormFromWhs] = useState("W00")
   const formFromWhsName = warehouses.find((w) => w.code === formFromWhs)?.name || formFromWhs
 
   const clearFieldError = useCallback((field: string) => {
@@ -210,7 +210,7 @@ export default function Icm250BranchTransferOutPage() {
   }, [fetchDocuments])
 
 
-  const loadStockVehicles = useCallback(async (cmp: string, brn: string, dest: string, search = "") => {
+  const loadStockVehicles = useCallback(async (cmp: string, brn: string, dest: string, fwh = "", search = "") => {
     stockAbortRef.current?.abort()
     const controller = new AbortController()
     stockAbortRef.current = controller
@@ -220,6 +220,7 @@ export default function Icm250BranchTransferOutPage() {
         company_code: cmp || "99",
         branch_code: brn || "00",
         dest_branch: dest || "",
+        from_whs: fwh || branchToFromWhs(brn || "00"),
         limit: "500",
       })
       if (search.trim()) qs.set("search", search.trim())
@@ -241,16 +242,16 @@ export default function Icm250BranchTransferOutPage() {
 
   const handleSearchStock = useCallback(
     (q: string) => {
-      loadStockVehicles(companyCode, branchCode, destBranch, q)
+      loadStockVehicles(companyCode, branchCode, destBranch, formFromWhs, q)
     },
-    [companyCode, branchCode, destBranch, loadStockVehicles]
+    [companyCode, branchCode, destBranch, formFromWhs, loadStockVehicles]
   )
 
   useEffect(() => {
     if (screen === "FORM" && !isReadOnly) {
-      loadStockVehicles(companyCode, branchCode, destBranch)
+      loadStockVehicles(companyCode, branchCode, destBranch, formFromWhs)
     }
-  }, [screen, isReadOnly, companyCode, branchCode, destBranch, loadStockVehicles])
+  }, [screen, isReadOnly, companyCode, branchCode, destBranch, formFromWhs, loadStockVehicles])
 
   useEffect(() => {
     if (!descEditedManually && formMode === "CREATE") {
@@ -284,6 +285,7 @@ export default function Icm250BranchTransferOutPage() {
     setFormMode("CREATE")
     setCompanyCode(cmp)
     setBranchCode(brn)
+    setFormFromWhs(branchToFromWhs(brn))
     setDocCode("221")
     setDocDate(today)
     setPeriod(derivePeriodFromDmy(today))
@@ -325,6 +327,7 @@ export default function Icm250BranchTransferOutPage() {
         setFormMode(effectiveMode)
         setCompanyCode(d.company_code || "99")
         setBranchCode(d.branch_code || "00")
+        setFormFromWhs(d.from_whs || branchToFromWhs(d.branch_code || "00"))
         setDocCode(d.doc_code || "221")
         setPeriod(d.period || derivePeriodFromDmy(d.doc_date_formatted))
         setDocDate(d.doc_date_formatted || getTodayDmy())
@@ -444,6 +447,12 @@ export default function Icm250BranchTransferOutPage() {
       errs.docDate = true
       setErrorFields(errs)
       setFormError("กรุณาระบุวันที่เอกสาร")
+      return
+    }
+    if (!formFromWhs.trim()) {
+      errs.fromWhs = true
+      setErrorFields(errs)
+      setFormError("กรุณาระบุคลังต้นทาง")
       return
     }
     if (!destBranch.trim()) {
@@ -1048,6 +1057,10 @@ export default function Icm250BranchTransferOutPage() {
               onBranchChange={(v) => {
                 clearFieldError("branchCode")
                 setBranchCode(v)
+                const nextW = branchToFromWhs(v)
+                setFormFromWhs(nextW)
+                if (destBranch === nextW) setDestBranch("")
+                setItems([])
               }}
               period={period}
               onPeriodChange={(v) => {
@@ -1063,6 +1076,12 @@ export default function Icm250BranchTransferOutPage() {
               }}
               fromWhs={formFromWhs}
               fromWhsName={formFromWhsName}
+              onFromWhsChange={(v) => {
+                clearFieldError("fromWhs")
+                setFormFromWhs(v)
+                if (destBranch === v) setDestBranch("")
+                setItems([])
+              }}
               destBranch={destBranch}
               onDestBranchChange={(v) => {
                 clearFieldError("destBranch")
@@ -1098,7 +1117,7 @@ export default function Icm250BranchTransferOutPage() {
               onAddLine={() => {
                 setLineTargetIdx(null)
                 setLookupKind("STOCK_VEHICLE")
-                loadStockVehicles(companyCode, branchCode, destBranch)
+                loadStockVehicles(companyCode, branchCode, destBranch, formFromWhs)
               }}
               onRemoveLine={(idx) =>
                 setItems((prev) => prev.filter((_, i) => i !== idx))
@@ -1111,7 +1130,7 @@ export default function Icm250BranchTransferOutPage() {
               onOpenLineFrameLookup={(idx) => {
                 setLineTargetIdx(idx)
                 setLookupKind("STOCK_VEHICLE")
-                loadStockVehicles(companyCode, branchCode, destBranch)
+                loadStockVehicles(companyCode, branchCode, destBranch, formFromWhs)
               }}
               onOpenLineColorLookup={(idx) => {
                 setLineTargetIdx(idx)

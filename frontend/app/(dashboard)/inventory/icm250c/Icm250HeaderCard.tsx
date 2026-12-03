@@ -30,6 +30,7 @@ interface Icm250HeaderCardProps {
   onDocDateChange: (v: string) => void
   fromWhs: string
   fromWhsName: string
+  onFromWhsChange: (v: string) => void
   destBranch: string
   onDestBranchChange: (v: string) => void
   onOpenDestLookup: () => void
@@ -142,19 +143,33 @@ export function Icm250HeaderCard(p: Icm250HeaderCardProps) {
       {/* แถวที่ 2: คลังต้นทาง · คลังพักระหว่างโอน · คลัง/สาขาปลายทาง * · ค่าขนย้าย */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
         <div className="md:col-span-3 flex items-center gap-2 min-w-0">
-          <span className={LBL}>คลังต้นทาง</span>
-          <Input
-            disabled
-            value={p.fromWhsName && p.fromWhsName !== p.fromWhs ? `${p.fromWhs} — ${p.fromWhsName}` : p.fromWhs}
-            className={cn("h-7 flex-1 min-w-0 text-xs", HEADER_LOCKED_CLS)}
-          />
+          <span className={LBL}>
+            คลังต้นทาง <span className="text-rose-500">*</span>
+          </span>
+          <select
+            disabled={p.mode !== "CREATE"}
+            value={p.fromWhs}
+            onChange={(e) => p.onFromWhsChange(e.target.value)}
+            className={cn(SEL, p.mode !== "CREATE" && HEADER_LOCKED_CLS, p.errorFields.fromWhs && ERROR_INPUT_CLS)}
+          >
+            {!p.warehouses.some((w) => w.code === p.fromWhs) && p.fromWhs && (
+              <option value={p.fromWhs}>
+                {p.fromWhsName && p.fromWhsName !== p.fromWhs ? `${p.fromWhs} — ${p.fromWhsName}` : p.fromWhs}
+              </option>
+            )}
+            {p.warehouses.map((w) => (
+              <option key={w.code} value={w.code}>
+                {w.code} — {w.name}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="md:col-span-3 flex items-center gap-2 min-w-0">
           <span className={LBL}>คลังพักโอนออก</span>
           <Input
             disabled
-            value="คลังพักสินค้าระหว่างโอนสาขา"
+            value="GD2 — คลังพักสินค้าระหว่างโอนสาขา"
             className={cn("h-7 flex-1 min-w-0 text-xs", HEADER_LOCKED_CLS)}
           />
         </div>

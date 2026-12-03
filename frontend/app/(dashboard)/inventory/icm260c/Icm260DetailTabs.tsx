@@ -171,7 +171,7 @@ export function Icm260DetailTabs(p: Icm260DetailTabsProps) {
                     <TableCell className="font-mono text-muted-foreground">{it.engine_no || "-"}</TableCell>
                     <TableCell className="text-center">
                       <Badge variant="outline" className="text-[10px]">
-                        {it.from_whs === "GD2" ? "ระหว่างทาง" : it.from_whs}
+                        {it.from_whs === "GD2" ? "GD2 — ระหว่างทาง" : it.from_whs}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-center">
