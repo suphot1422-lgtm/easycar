@@ -39,6 +39,7 @@ interface Icm110ItemsTableProps {
 export function Icm110ItemsTable(p: Icm110ItemsTableProps) {
   const validMovs = p.movements.filter((m) => Object.prototype.hasOwnProperty.call(DCD_MOV_SOH[p.docCode] || {}, m.code))
   const is222 = p.docCode === "222"
+  const isTransferDoc = p.docCode === "221" || p.docCode === "222"
 
   return (
     <div
@@ -106,6 +107,8 @@ export function Icm110ItemsTable(p: Icm110ItemsTableProps) {
               const soh = DCD_MOV_SOH[p.docCode]?.[ln.movement_code] || "+"
               const isVoided = ln.status === "I"
               const lineLocked = p.isReadOnly || ln.orig_status === "I" || isVoided
+              const lockMov = lineLocked || isTransferDoc
+              const curMovName = validMovs.find((m) => m.code === ln.movement_code)?.name || ""
 
               const lockFwh =
                 lineLocked ||
@@ -146,8 +149,9 @@ export function Icm110ItemsTable(p: Icm110ItemsTableProps) {
                   </TableCell>
                   <TableCell className="px-0.5 py-1">
                     <select
-                      disabled={lineLocked}
+                      disabled={lockMov}
                       value={ln.movement_code}
+                      title={ln.movement_code ? `${ln.movement_code}${curMovName ? ` — ${curMovName}` : ""}` : ""}
                       onChange={(e) => {
                         const mv = e.target.value
                         const nextSoh = DCD_MOV_SOH[p.docCode]?.[mv] || "+"
@@ -160,7 +164,8 @@ export function Icm110ItemsTable(p: Icm110ItemsTableProps) {
                       }}
                       className={cn(
                         "h-7 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-1.5 text-xs",
-                        lineLocked && LOCKED_INPUT_CLS
+                        lockMov && LOCKED_INPUT_CLS,
+                        isTransferDoc && "appearance-none"
                       )}
                     >
                       {validMovs.map((m) => (

@@ -71,7 +71,7 @@ export default function Icm220WorkshopTransferOutPage() {
   ])
   const [docCodes, setDocCodes] = useState<LookupOption[]>([
     { code: "221", name: "โอนสินค้าระหว่างคลัง" },
-    { code: "222", name: "โอนสินค้าระหว่างสไตร์" },
+    { code: "222", name: "โอนสินค้าระหว่างคัสซี" },
   ])
 
   // ตัวกรองหน้าจอที่ 1
@@ -735,7 +735,7 @@ export default function Icm220WorkshopTransferOutPage() {
       rows: documents.map((d, i) => [
         i + 1,
         d.status === "I" ? "ยกเลิก" : "ปกติ",
-        d.doc_code === "222" ? "โอนสินค้าระหว่างสไตร์" : "โอนสินค้าระหว่างคลัง",
+        d.doc_code === "222" ? "โอนสินค้าระหว่างคัสซี" : "โอนสินค้าระหว่างคลัง",
         formatDocNo(d.doc_no),
         d.doc_date_formatted,
         d.from_whs,
@@ -959,7 +959,7 @@ export default function Icm220WorkshopTransferOutPage() {
                               )}
                             </TableCell>
                             <TableCell>
-                              {doc.doc_code === "222" ? "โอนสินค้าระหว่างสไตร์" : "โอนสินค้าระหว่างคลัง"}
+                              {doc.doc_code === "222" ? "โอนสินค้าระหว่างคัสซี" : "โอนสินค้าระหว่างคลัง"}
                             </TableCell>
                             <TableCell className="font-mono font-bold text-blue-700 dark:text-blue-400">
                               {formatDocNo(doc.doc_no)}

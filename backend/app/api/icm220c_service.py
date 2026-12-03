@@ -244,9 +244,12 @@ def get_options(db: Session) -> Dict[str, Any]:
           AND COALESCE(NULLIF(TRIM("STSCDE"), ''), 'A') = 'A'
         ORDER BY TRIM("CNOCDE") ASC
     """)).mappings().fetchall()
-    doc_codes = [dict(r) for r in doc_codes_raw] or [
+    doc_codes = [
+        {"code": r["code"], "name": "โอนสินค้าระหว่างคัสซี" if r["code"] == "222" else r["name"]}
+        for r in doc_codes_raw
+    ] or [
         {"code": "221", "name": "โอนสินค้าระหว่างคลัง"},
-        {"code": "222", "name": "โอนสินค้าระหว่างสไตร์"},
+        {"code": "222", "name": "โอนสินค้าระหว่างคัสซี"},
     ]
 
     da_row = db.execute(text("""
