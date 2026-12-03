@@ -33,6 +33,7 @@ interface Arm140DetailTabsProps {
   onAddEmptyLine: () => void
   onOpenAddFixedAsset: () => void
   onUpdateItem: <K extends keyof Arm140LineItem>(index: number, key: K, val: Arm140LineItem[K]) => void
+  onNormalizeQtyBlur?: (index: number) => void
   onRemoveItem: (index: number) => void
   onProductBlur: (index: number) => void
   onColorBlur: (index: number) => void
@@ -465,6 +466,7 @@ export function Arm140DetailTabs(p: Arm140DetailTabsProps) {
                         disabled={p.isReadOnly || !hasDualUnit}
                         value={it.shipped_qty2}
                         onChange={(v) => p.onUpdateItem(idx, "shipped_qty2", v)}
+                        onBlur={() => p.onNormalizeQtyBlur?.(idx)}
                         className={cn("h-7 px-1 text-xs", (p.isReadOnly || !hasDualUnit) && LOCKED_INPUT_CLS)}
                       />
                     </TableCell>

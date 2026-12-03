@@ -30,6 +30,7 @@ interface Icm110ItemsTableProps {
   onItemBlur: (idx: number) => void
   onWhsChange: (idx: number, field: "from_whs" | "to_whs", val: string) => void
   onQtyOrCostChange: (idx: number, field: "qty" | "qty2" | "unit_cost" | "total_amount", val: number) => void
+  onNormalizeQtyBlur?: (idx: number) => void
   onOpenProductLookup: (idx: number) => void
   onOpenColorLookup: (idx: number) => void
   onOpenSerialLookup: (idx: number, target: "SER1" | "SER2") => void
@@ -367,6 +368,7 @@ export function Icm110ItemsTable(p: Icm110ItemsTableProps) {
                       disabled={lineLocked || (ln.conv_factor || 1) <= 1}
                       value={ln.qty2}
                       onChange={(v) => p.onQtyOrCostChange(idx, "qty2", Math.max(0, Math.round(v)))}
+                      onBlur={() => p.onNormalizeQtyBlur?.(idx)}
                       className={cn(
                         "h-7 px-1.5 text-xs",
                         (lineLocked || (ln.conv_factor || 1) <= 1) && LOCKED_INPUT_CLS

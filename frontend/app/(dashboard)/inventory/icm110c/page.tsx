@@ -382,11 +382,6 @@ export default function Icm110cPage() {
           if (i !== idx) return row
           const next = { ...row, [field]: val }
           const cvt = Math.max(1, next.conv_factor || 1)
-          if (field === "qty" || field === "qty2") {
-            const norm = normalizeDualQty(next.qty, next.qty2, cvt)
-            next.qty = norm.qty1
-            next.qty2 = norm.qty2
-          }
           const totQty = next.qty * cvt + next.qty2
           if (field === "total_amount") {
             next.unit_cost = totQty > 0 ? Math.round(((val * cvt) / totQty) * 100) / 100 : 0
@@ -399,6 +394,24 @@ export default function Icm110cPage() {
     },
     []
   )
+
+  const handleNormalizeQtyBlur = useCallback((idx: number) => {
+    setItems((prev) =>
+      prev.map((row, i) => {
+        if (i !== idx) return row
+        const cvt = Math.max(1, row.conv_factor || 1)
+        const norm = normalizeDualQty(row.qty, row.qty2, cvt)
+        if (norm.qty1 === row.qty && norm.qty2 === row.qty2) return row
+        const total_amount = Math.round((norm.qty1 * row.unit_cost + (norm.qty2 * row.unit_cost) / cvt) * 100) / 100
+        return {
+          ...row,
+          qty: norm.qty1,
+          qty2: norm.qty2,
+          total_amount,
+        }
+      })
+    )
+  }, [])
 
   const handleSave = useCallback(async () => {
     setFormError("")
@@ -1035,6 +1048,7 @@ export default function Icm110cPage() {
                 refreshLineBalance(idx, { [field]: val })
               }}
               onQtyOrCostChange={handleQtyOrCostChange}
+              onNormalizeQtyBlur={handleNormalizeQtyBlur}
               onOpenProductLookup={(idx) => {
                 setLookupRowIdx(idx)
                 setLookupKind("PRODUCT")

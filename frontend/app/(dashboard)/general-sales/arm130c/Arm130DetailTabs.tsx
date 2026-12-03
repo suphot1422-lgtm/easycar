@@ -88,7 +88,7 @@ export function Arm130DetailTabs({
     glEntries.length > 0
       ? glEntries
       : items.length > 0
-      ? [
+        ? [
           {
             seq_no: 1,
             account_code: "050100",
@@ -107,21 +107,21 @@ export function Arm130DetailTabs({
           },
           ...(vatStatus !== "N" && vatAmount > 0
             ? [
-                {
-                  seq_no: 3,
-                  account_code: vatType === "2" ? "592000" : "542000",
-                  account_name:
-                    vatType === "2"
-                      ? "ภาษีขายที่ยังไม่ครบกำหนด"
-                      : "ภาษีมูลค่าเพิ่ม — ภาษีขาย",
-                  dr_cr: "C",
-                  amount: vatAmount,
-                  narration: "บันทึกภาษีขายประจำงวด",
-                },
-              ]
+              {
+                seq_no: 3,
+                account_code: vatType === "2" ? "592000" : "542000",
+                account_name:
+                  vatType === "2"
+                    ? "ภาษีขายที่ยังไม่ครบกำหนด"
+                    : "ภาษีมูลค่าเพิ่ม — ภาษีขาย",
+                dr_cr: "C",
+                amount: vatAmount,
+                narration: "บันทึกภาษีขายประจำงวด",
+              },
+            ]
             : []),
         ]
-      : []
+        : []
 
   return (
     <div
@@ -219,9 +219,9 @@ export function Arm130DetailTabs({
                     Math.round(
                       ((it.shipped_qty || 0) * (it.unit_price || 0) +
                         (it.shipped_qty2 || 0) * (it.unit_price2 || 0)) *
-                        (1 - (it.discount_pct || 0) / 100) *
-                        (exchangeRate || 1) *
-                        100
+                      (1 - (it.discount_pct || 0) / 100) *
+                      (exchangeRate || 1) *
+                      100
                     ) / 100
                   const zeroQty = !isReadOnly && (it.shipped_qty || 0) <= 0 && (it.shipped_qty2 || 0) <= 0
                   const overBackorder = !isReadOnly && maxBase > 0 && shipBase > maxBase
@@ -344,6 +344,7 @@ export function Arm130DetailTabs({
                           disabled={isReadOnly}
                           value={it.shipped_qty}
                           onChange={(v) => onUpdateItem(idx, "shipped_qty", Math.max(0, Math.round(v)))}
+                          onBlur={() => onNormalizeQtyBlur?.(idx)}
                           className={cn(
                             "h-7 px-1.5 text-right text-xs font-mono font-bold",
                             isReadOnly && LOCKED_INPUT_CLS,
@@ -357,6 +358,7 @@ export function Arm130DetailTabs({
                           disabled={isReadOnly || !hasDualUnit}
                           value={it.shipped_qty2}
                           onChange={(v) => onUpdateItem(idx, "shipped_qty2", Math.max(0, Math.round(v)))}
+                          onBlur={() => onNormalizeQtyBlur?.(idx)}
                           className={cn(
                             "h-7 px-1.5 text-right text-xs font-mono",
                             (isReadOnly || !hasDualUnit) && LOCKED_INPUT_CLS,

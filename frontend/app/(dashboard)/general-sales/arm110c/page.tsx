@@ -578,12 +578,8 @@ export default function Arm110CustomerSalesOrderPage() {
           const merged: OrderLineItem = { ...it, ...patch }
           const cvt = Math.max(1, Math.round(Number(merged.cvt_qty) || 1))
           if (patch.order_qty !== undefined || patch.qty2 !== undefined) {
-            let q1 = Math.max(0, Math.round(Number(merged.order_qty) || 0))
-            let q2 = cvt > 1 ? Math.max(0, Math.round(Number(merged.qty2) || 0)) : 0
-            if (cvt > 1 && q2 >= cvt) {
-              q1 += Math.floor(q2 / cvt)
-              q2 = q2 % cvt
-            }
+            const q1 = Math.max(0, Math.round(Number(merged.order_qty) || 0))
+            const q2 = cvt > 1 ? Math.max(0, Math.round(Number(merged.qty2) || 0)) : 0
             merged.order_qty = q1
             merged.qty2 = q2
             merged.balance_qty = q1

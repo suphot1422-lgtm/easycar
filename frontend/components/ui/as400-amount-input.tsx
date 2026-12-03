@@ -66,7 +66,9 @@ export const AS400AmountInput = React.forwardRef<HTMLInputElement, AS400AmountIn
       const parsed = parseFloat(displayVal.replace(/,/g, ""))
       const finalNum = isNaN(parsed) ? 0 : parsed
       setDisplayVal(formatValue(finalNum))
-      onChange?.(finalNum)
+      if (finalNum !== value) {
+        onChange?.(finalNum)
+      }
       onBlur?.(e)
     }
 

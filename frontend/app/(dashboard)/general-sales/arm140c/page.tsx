@@ -1563,10 +1563,10 @@ export default function Arm140DirectDeliveryPage() {
                     if (i !== idx) return it
                     const next = { ...it, [key]: val }
                     const cvt = effectiveCvt(next.conv_factor)
-                    if (key === "shipped_qty" || key === "shipped_qty2") {
-                      const norm = normalizeDualQty(next.shipped_qty, next.shipped_qty2, cvt)
-                      next.shipped_qty = norm.qty1
-                      next.shipped_qty2 = norm.qty2
+                    if (key === "shipped_qty") {
+                      next.shipped_qty = Math.max(0, Math.round(Number(val) || 0))
+                    } else if (key === "shipped_qty2") {
+                      next.shipped_qty2 = cvt > 1 ? Math.max(0, Math.round(Number(val) || 0)) : 0
                     } else if (key === "unit_price") {
                       const p1 = Math.max(0, Math.round((Number(val) || 0) * 100) / 100)
                       next.unit_price = p1
@@ -1590,6 +1590,17 @@ export default function Arm140DirectDeliveryPage() {
                 ) {
                   setVatOverride(null)
                 }
+              }}
+              onNormalizeQtyBlur={(idx) => {
+                setItems((prev) =>
+                  prev.map((it, i) => {
+                    if (i !== idx) return it
+                    const cvt = effectiveCvt(it.conv_factor)
+                    const norm = normalizeDualQty(it.shipped_qty, it.shipped_qty2, cvt)
+                    if (norm.qty1 === Number(it.shipped_qty || 0) && norm.qty2 === Number(it.shipped_qty2 || 0)) return it
+                    return { ...it, shipped_qty: norm.qty1, shipped_qty2: norm.qty2 }
+                  })
+                )
               }}
               onRemoveItem={(idx) => {
                 setItems((prev) => (prev.length <= 1 ? prev : prev.filter((_, i) => i !== idx)))

@@ -1656,19 +1656,7 @@ export default function Arm130SoDeliveryPage() {
               warehouses={warehouses}
               onUpdateItem={(idx, key, val) => {
                 clearFieldError("items")
-                setItems((prev) =>
-                  prev.map((it, i) => {
-                    if (i !== idx) return it
-                    const next = { ...it, [key]: val }
-                    const cvt = effectiveCvt(next.conv_factor)
-                    if (key === "shipped_qty" || key === "shipped_qty2") {
-                      const norm = normalizeDualQty(next.shipped_qty, next.shipped_qty2, cvt)
-                      next.shipped_qty = norm.qty1
-                      next.shipped_qty2 = norm.qty2
-                    }
-                    return next
-                  })
-                )
+                setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, [key]: val } : it)))
                 if (
                   key === "shipped_qty" ||
                   key === "shipped_qty2" ||

@@ -429,7 +429,7 @@ export default function SSM170Page() {
             }))
           }
         })
-        .catch(() => {})
+        .catch(() => { })
     }
     if (t.whs_code) {
       fetch(`${API}/api/v1/setup1/lookup/warehouses?search=${encodeURIComponent(t.whs_code.trim())}&limit=5`)
@@ -440,7 +440,7 @@ export default function SSM170Page() {
             setForm(prev => ({ ...prev, whs_code: `${match.code} - ${match.name}` }))
           }
         })
-        .catch(() => {})
+        .catch(() => { })
     }
     if (t.color_code) {
       fetch(`${API}/api/v1/setup1/lookup/colors?search=${encodeURIComponent(t.color_code.trim())}&limit=5`)
@@ -451,7 +451,7 @@ export default function SSM170Page() {
             setForm(prev => ({ ...prev, color_code: `${match.code} - ${match.name}` }))
           }
         })
-        .catch(() => {})
+        .catch(() => { })
     }
     setError("")
     setDialogOpen(true)
@@ -499,9 +499,21 @@ export default function SSM170Page() {
   }
 
   const handleQty2Change = (val: number) => {
+    const q2 = Math.max(0, Math.round(val || 0))
+    setForm(prev => {
+      const updated = { ...prev, qty2: q2 }
+      if (unitCost2 > 0) {
+        updated.cost2 = Number((q2 * unitCost2).toFixed(2))
+      }
+      return updated
+    })
+  }
+
+  const handleQty2Blur = () => {
     const cvt = effectiveCvt(convQty)
     setForm(prev => {
-      const norm = normalizeDualQty(prev.qty1, val, cvt)
+      const norm = normalizeDualQty(prev.qty1, prev.qty2, cvt)
+      if (norm.qty1 === (prev.qty1 ?? 0) && norm.qty2 === (prev.qty2 ?? 0)) return prev
       const updated = { ...prev, qty1: norm.qty1, qty2: norm.qty2 }
       if (unitCost1 > 0) {
         updated.cost1 = Number((norm.qty1 * unitCost1).toFixed(2))
@@ -926,6 +938,7 @@ export default function SSM170Page() {
                     className={cn("h-7 text-xs text-right font-mono", convQty <= 1 && "bg-slate-100 dark:bg-slate-800 text-slate-400")}
                     value={form.qty2 ?? 0}
                     onChange={val => handleQty2Change(val)}
+                    onBlur={handleQty2Blur}
                   />
                 </div>
                 <div className="space-y-1">

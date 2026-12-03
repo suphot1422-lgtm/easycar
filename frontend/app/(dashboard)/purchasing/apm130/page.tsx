@@ -2595,14 +2595,31 @@ export default function APM130Page() {
                                       setReceiveLines(prev => prev.map((l, i) => {
                                         if (i !== targetIdx) return l
                                         const cvt = effectiveCvt(l.conv_qty)
+                                        const r1 = l.received_qty1 ?? l.received_qty
+                                        const r2 = cvt > 1 ? Math.max(0, Math.round(rawVal)) : 0
+                                        const u1 = l.unit_cost1 ?? l.unit_cost
+                                        const u2 = cvt > 1 ? ((l.unit_cost2 ?? 0) > 0 ? (l.unit_cost2 ?? 0) : calcLevel2FromLevel1(u1, cvt)) : 0
+                                        return {
+                                          ...l,
+                                          received_qty2: r2,
+                                          unit_cost2: u2,
+                                          adjusted_amount: Math.round((r1 * u1 + r2 * u2) * 100) / 100,
+                                        }
+                                      }))
+                                    }}
+                                    onBlur={() => {
+                                      setReceiveLines(prev => prev.map((l, i) => {
+                                        if (i !== targetIdx) return l
+                                        const cvt = effectiveCvt(l.conv_qty)
                                         const maxMinor = (l.balance_qty1 ?? l.balance_qty ?? 0) * cvt + (l.balance_qty2 ?? 0)
-                                        const norm = normalizeDualQty(l.received_qty1 ?? l.received_qty, rawVal, cvt)
+                                        const norm = normalizeDualQty(l.received_qty1 ?? l.received_qty, l.received_qty2 ?? 0, cvt)
                                         let r1 = norm.qty1
                                         let r2 = norm.qty2
                                         if (maxMinor > 0 && r1 * cvt + r2 > maxMinor) {
                                           r1 = Math.floor(maxMinor / cvt)
                                           r2 = maxMinor % cvt
                                         }
+                                        if (r1 === (l.received_qty1 ?? l.received_qty) && r2 === (l.received_qty2 ?? 0)) return l
                                         const u1 = l.unit_cost1 ?? l.unit_cost
                                         const u2 = cvt > 1 ? ((l.unit_cost2 ?? 0) > 0 ? (l.unit_cost2 ?? 0) : calcLevel2FromLevel1(u1, cvt)) : 0
                                         return {

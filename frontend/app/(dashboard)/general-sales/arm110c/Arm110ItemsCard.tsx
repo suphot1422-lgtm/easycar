@@ -351,6 +351,7 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                         onChange={(val) =>
                           onUpdateItemLine(item.id, "order_qty", Math.max(0, Math.round(val)))
                         }
+                        onBlur={() => onNormalizeLine(item.id)}
                         className={cn(
                           "h-7 text-xs font-mono font-bold text-right px-1.5 bg-white dark:bg-slate-800 disabled:opacity-100",
                           isRowLocked && "text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]",
@@ -367,6 +368,7 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                         onChange={(val) =>
                           onUpdateItemLine(item.id, "qty2", Math.max(0, Math.round(val)))
                         }
+                        onBlur={() => onNormalizeLine(item.id)}
                         className={cn(
                           "h-7 text-xs font-mono text-right px-1.5 bg-white dark:bg-slate-800 disabled:opacity-100",
                           (isRowLocked || !hasUnit2) &&

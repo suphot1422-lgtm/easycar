@@ -943,13 +943,14 @@ export default function APM110Page() {
       const updated = [...prev]
       const item = { ...updated[index], [field]: value }
       const cvt = effectiveCvt(item.conv_qty)
-      // Normalize qty1/qty2 carry-over and keep QR1/QR2 synced per AS/400 APM110
+      // Keep QR1/QR2 synced during typing; normalize qty2 -> qty1 on blur
       if (field === "qty1" || field === "qty2") {
-        const norm = normalizeDualQty(item.qty1, item.qty2, cvt)
-        item.qty1 = norm.qty1
-        item.qty2 = norm.qty2
-        item.qr1 = norm.qty1
-        item.qr2 = norm.qty2
+        const q1 = Math.max(0, Math.round(Number(item.qty1) || 0))
+        const q2 = cvt > 1 ? Math.max(0, Math.round(Number(item.qty2) || 0)) : 0
+        item.qty1 = q1
+        item.qty2 = q2
+        item.qr1 = q1
+        item.qr2 = q2
       }
       if (field === "unit_cost1") {
         const u1 = Math.max(0, Math.round((Number(value) || 0) * 100) / 100)
@@ -974,6 +975,29 @@ export default function APM110Page() {
       const u2 = Number(item.unit_cost2 || 0)
       item.amount = Math.round(((q1 * u1) + (q2 * u2)) * 100) / 100
       updated[index] = item
+      return updated
+    })
+  }
+
+  const handleNormalizeItemQty = (index: number) => {
+    setLineItems((prev) => {
+      if (prev[index]?.is_locked) return prev
+      const item = prev[index]
+      if (!item) return prev
+      const cvt = effectiveCvt(item.conv_qty)
+      const norm = normalizeDualQty(item.qty1, item.qty2, cvt)
+      if (norm.qty1 === Number(item.qty1 || 0) && norm.qty2 === Number(item.qty2 || 0)) return prev
+      const updated = [...prev]
+      const u1 = Number(item.unit_cost1 || 0)
+      const u2 = Number(item.unit_cost2 || 0)
+      updated[index] = {
+        ...item,
+        qty1: norm.qty1,
+        qty2: norm.qty2,
+        qr1: norm.qty1,
+        qr2: norm.qty2,
+        amount: Math.round(((norm.qty1 * u1) + (norm.qty2 * u2)) * 100) / 100,
+      }
       return updated
     })
   }
@@ -2410,6 +2434,7 @@ export default function APM110Page() {
                                 value={item.qty2 || 0}
                                 disabled={isRowLocked || effectiveCvt(item.conv_qty) <= 1}
                                 onChange={(val) => handleUpdateItemField(targetIndex, "qty2", Math.max(0, Math.round(val)))}
+                                onBlur={() => handleNormalizeItemQty(targetIndex)}
                                 className={cn(
                                   "h-7 text-xs text-right font-mono px-1 w-full bg-white dark:bg-slate-800",
                                   (isRowLocked || effectiveCvt(item.conv_qty) <= 1) && "bg-slate-100 dark:bg-slate-800 cursor-not-allowed text-slate-400"

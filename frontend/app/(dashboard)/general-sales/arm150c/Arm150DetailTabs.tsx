@@ -41,6 +41,7 @@ interface Arm150DetailTabsProps {
   onAddLine: () => void
   onRemoveLine: (idx: number) => void
   onUpdateLine: (idx: number, patch: Partial<Arm150LineItem>) => void
+  onNormalizeQtyBlur?: (idx: number) => void
   onOpenLineLookup: (idx: number, kind: Arm150LookupKind) => void
 
   settlements: Arm150SettlementLine[]
@@ -78,6 +79,7 @@ export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
     onAddLine,
     onRemoveLine,
     onUpdateLine,
+    onNormalizeQtyBlur,
     onOpenLineLookup,
     settlements,
     loadingSettlements,
@@ -318,6 +320,7 @@ export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
                         value={ln.qty_minor}
                         disabled={isReadOnly || (ln.pack_size || 1) <= 1}
                         onChange={(val) => onUpdateLine(idx, { qty_minor: Math.max(0, Math.round(val)) })}
+                        onBlur={() => onNormalizeQtyBlur?.(idx)}
                         className={cn("h-7 text-xs text-right font-mono px-1 w-full bg-white dark:bg-slate-800", (isReadOnly || (ln.pack_size || 1) <= 1) && LOCKED_INPUT_CLS)}
                       />
                     </TableCell>

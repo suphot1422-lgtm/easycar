@@ -701,9 +701,8 @@ export default function APM140Page() {
       const next = { ...updated[index], [field]: val }
       const cvt = effectiveCvt(next.conv_qty)
       if (field === "received_qty" || field === "received_qty2") {
-        const norm = normalizeDualQty(next.received_qty, next.received_qty2, cvt)
-        next.received_qty = norm.qty1
-        next.received_qty2 = norm.qty2
+        next.received_qty = Math.max(0, Math.round(Number(next.received_qty) || 0))
+        next.received_qty2 = cvt > 1 ? Math.max(0, Math.round(Number(next.received_qty2) || 0)) : 0
       } else if (field === "unit_cost") {
         const u1 = Math.max(0, Math.round((Number(val) || 0) * 100) / 100)
         next.unit_cost = u1
@@ -716,6 +715,20 @@ export default function APM140Page() {
         }
       }
       updated[index] = next
+      return updated
+    })
+  }
+
+  const handleNormalizeLineQty = (index: number) => {
+    if (!canEditFields) return
+    setFormLines(prev => {
+      const cur = prev[index]
+      if (!cur) return prev
+      const cvt = effectiveCvt(cur.conv_qty)
+      const norm = normalizeDualQty(cur.received_qty, cur.received_qty2, cvt)
+      if (norm.qty1 === Number(cur.received_qty || 0) && norm.qty2 === Number(cur.received_qty2 || 0)) return prev
+      const updated = [...prev]
+      updated[index] = { ...cur, received_qty: norm.qty1, received_qty2: norm.qty2 }
       return updated
     })
   }
@@ -2653,6 +2666,7 @@ export default function APM140Page() {
                                   disabled={isRowLocked || effectiveCvt(line.conv_qty) <= 1}
                                   value={line.received_qty2 || 0}
                                   onChange={(val) => handleLineChange(originalIndex, "received_qty2", Math.max(0, Math.round(val)))}
+                                  onBlur={() => handleNormalizeLineQty(originalIndex)}
                                   className={cn(
                                     "h-7 text-xs font-mono text-right px-1 w-full bg-white dark:bg-slate-800",
                                     (isRowLocked || effectiveCvt(line.conv_qty) <= 1) && "bg-slate-100 dark:bg-slate-800 cursor-not-allowed text-slate-400"

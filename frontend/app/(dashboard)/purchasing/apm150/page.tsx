@@ -1067,9 +1067,8 @@ export default function APM150Page() {
       const row = { ...updated[index], [field]: value }
       const cvt = effectiveCvt(row.conv_qty)
       if (field === "qty1" || field === "qty2") {
-        const norm = normalizeDualQty(row.qty1, row.qty2, cvt)
-        row.qty1 = norm.qty1
-        row.qty2 = norm.qty2
+        row.qty1 = Math.max(0, Math.round(Number(row.qty1) || 0))
+        row.qty2 = cvt > 1 ? Math.max(0, Math.round(Number(row.qty2) || 0)) : 0
       } else if (field === "unit_cost1") {
         const c1 = Math.max(0, Math.round((Number(value) || 0) * 100) / 100)
         row.unit_cost1 = c1
@@ -1089,6 +1088,26 @@ export default function APM150Page() {
         row.amount = Math.round(((q1 * c1) + (q2 * c2)) * 100) / 100
       }
       updated[index] = row
+      return updated
+    })
+  }
+
+  const handleNormalizeLineQty = (index: number) => {
+    setItems((prev) => {
+      const row = prev[index]
+      if (!row) return prev
+      const cvt = effectiveCvt(row.conv_qty)
+      const norm = normalizeDualQty(row.qty1, row.qty2, cvt)
+      if (norm.qty1 === Number(row.qty1 || 0) && norm.qty2 === Number(row.qty2 || 0)) return prev
+      const updated = [...prev]
+      const c1 = Number(row.unit_cost1) || 0
+      const c2 = Number(row.unit_cost2) || 0
+      updated[index] = {
+        ...row,
+        qty1: norm.qty1,
+        qty2: norm.qty2,
+        amount: Math.round(((norm.qty1 * c1) + (norm.qty2 * c2)) * 100) / 100,
+      }
       return updated
     })
   }
@@ -3101,6 +3120,7 @@ export default function APM150Page() {
                                     disabled={effectiveCvt(item.conv_qty) <= 1}
                                     value={item.qty2 || 0}
                                     onChange={(val) => handleLineChange(originalIndex, "qty2", Math.max(0, Math.round(val)))}
+                                    onBlur={() => handleNormalizeLineQty(originalIndex)}
                                     className={cn(
                                       "h-7 text-xs font-mono text-right px-1 w-full bg-white dark:bg-slate-800",
                                       effectiveCvt(item.conv_qty) <= 1 && "bg-slate-100 dark:bg-slate-800 cursor-not-allowed text-slate-400"

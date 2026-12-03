@@ -700,10 +700,11 @@ export default function Arm150CreditDebitNotePage() {
           "discount_pct" in patch
         ) {
           const cvt = Math.max(1, next.pack_size || 1)
-          if ("qty_major" in patch || "qty_minor" in patch) {
-            const norm = normalizeDualQty(next.qty_major, next.qty_minor, cvt)
-            next.qty_major = norm.qty1
-            next.qty_minor = norm.qty2
+          if ("qty_major" in patch) {
+            next.qty_major = Math.max(0, Math.round(Number(next.qty_major) || 0))
+          }
+          if ("qty_minor" in patch) {
+            next.qty_minor = cvt > 1 ? Math.max(0, Math.round(Number(next.qty_minor) || 0)) : 0
           }
           if ("unit_price_major" in patch && !("unit_price_minor" in patch) && cvt > 0) {
             next.unit_price_minor = cvt > 1 ? Math.round(((next.unit_price_major || 0) / cvt) * 1000) / 1000 : 0
@@ -719,6 +720,26 @@ export default function Arm150CreditDebitNotePage() {
       })
     )
   }
+
+  const handleNormalizeQtyBlur = useCallback((idx: number) => {
+    setItems((prev) =>
+      prev.map((ln, i) => {
+        if (i !== idx) return ln
+        const cvt = Math.max(1, ln.pack_size || 1)
+        const norm = normalizeDualQty(ln.qty_major, ln.qty_minor, cvt)
+        if (norm.qty1 === Number(ln.qty_major || 0) && norm.qty2 === Number(ln.qty_minor || 0)) return ln
+        const up2 = ln.unit_price_minor > 0 ? ln.unit_price_minor : cvt > 1 ? ln.unit_price_major / cvt : 0
+        const gross = norm.qty1 * (ln.unit_price_major || 0) + norm.qty2 * up2
+        const discMul = 1 - Math.max(0, Math.min(99.9, ln.discount_pct || 0)) / 100
+        return {
+          ...ln,
+          qty_major: norm.qty1,
+          qty_minor: norm.qty2,
+          amount: Math.round(gross * discMul * 100) / 100,
+        }
+      })
+    )
+  }, [])
 
   const handleAddLine = () => {
     setItems((prev) => [...prev, createEmptyLineItem(prev.length + 1, branchCode, departmentCode)])
@@ -1608,6 +1629,7 @@ export default function Arm150CreditDebitNotePage() {
             onAddLine={handleAddLine}
             onRemoveLine={handleRemoveLine}
             onUpdateLine={handleUpdateLine}
+            onNormalizeQtyBlur={handleNormalizeQtyBlur}
             onOpenLineLookup={handleOpenLineLookup}
             settlements={settlements}
             loadingSettlements={loadingSettlements}
