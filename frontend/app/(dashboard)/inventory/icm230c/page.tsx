@@ -106,6 +106,8 @@ export default function Icm230ReceiveFromWorkshopPage() {
   const [remarks1, setRemarks1] = useState("")
   const [remarks2, setRemarks2] = useState("")
   const [items, setItems] = useState<Icm230LineItem[]>([])
+  const [selectedVehicles, setSelectedVehicles] = useState<WorkshopVehicleLookupItem[]>([])
+  const [originalEditVehicle, setOriginalEditVehicle] = useState<WorkshopVehicleLookupItem | null>(null)
   const [glEntries, setGlEntries] = useState<Icm230GlLine[]>([])
   const [canEditCurrent, setCanEditCurrent] = useState(false)
   const [canCancelCurrent, setCanCancelCurrent] = useState(false)
@@ -247,43 +249,127 @@ export default function Icm230ReceiveFromWorkshopPage() {
     return () => { active = false }
   }, [screen, formMode, companyCode, branchCode, docCode, docDate])
 
-  const applySelectedVehicle = useCallback((v: WorkshopVehicleLookupItem) => {
-    clearFieldError("frameNo")
-    clearFieldError("colorCode")
-    const nextFrom = v.current_whs || fromWhs
-    const nextTo = v.expected_to_whs || toWhs
-    setFrameNo(v.frame_no)
-    setEngineNo(v.engine_no || "")
-    setColorCode(v.color_code || "")
-    setFromWhs(nextFrom)
-    if (v.expected_to_whs) setToWhs(v.expected_to_whs)
-    setRefDoc(v.ref_doc || "")
-    setRefDate(v.ref_doc && v.ref_date ? v.ref_date : "")
-    setDescription(`รับเข้า ${nextTo} จาก ${nextFrom}`)
-    setItems([
-      {
-        seq_no: 10,
-        status: "A",
-        frame_no: v.frame_no,
-        engine_no: v.engine_no || "",
-        item_code: v.item_code || "",
-        item_name: v.item_name || "",
-        unit_name: "คัน",
-        item_class: "",
-        color_code: v.color_code || "",
-        color_name: v.color_name || "",
-        from_whs: nextFrom,
-        to_whs: nextTo,
-        qty: v.qty || 1,
-        qty2: 0,
-        cost1: v.unit_cost || 0,
-        cost2: 0,
-        unit_cost: v.unit_cost || 0,
-        total_amount: v.unit_cost || 0,
-      },
-    ])
-    setGlEntries([])
-  }, [clearFieldError, fromWhs, toWhs])
+  const displayWorkshopVehicles = useMemo<WorkshopVehicleLookupItem[]>(() => {
+    const base = workshopVehicles.filter((v) => !fromWhs || v.current_whs === fromWhs)
+    const list = base.length > 0 ? base : workshopVehicles
+    if (formMode === "EDIT" && originalEditVehicle) {
+      const origKey = originalEditVehicle.frame_no.trim().toUpperCase()
+      return [originalEditVehicle, ...list.filter((v) => v.frame_no.trim().toUpperCase() !== origKey)]
+    }
+    return list
+  }, [workshopVehicles, fromWhs, formMode, originalEditVehicle])
+
+  const syncHeaderFromSelection = useCallback(
+    (nextList: WorkshopVehicleLookupItem[]) => {
+      setErrorFields({})
+      setFormError("")
+      if (nextList.length === 0) {
+        setFrameNo("")
+        setEngineNo("")
+        setColorCode("")
+        setRefDoc("")
+        setRefDate("")
+        setDescription(`รับเข้า ${toWhs} จาก ${fromWhs}`)
+        setItems([])
+        setGlEntries([])
+        return
+      }
+      const first = nextList[0]
+      const nextFrom = first.current_whs || fromWhs || "GD3"
+      const nextTo = first.expected_to_whs || toWhs
+      setFrameNo(first.frame_no)
+      setEngineNo(first.engine_no || "")
+      setColorCode(first.color_code || "")
+      setFromWhs(nextFrom)
+      if (nextList.length === 1 && first.expected_to_whs) setToWhs(first.expected_to_whs)
+      setRefDoc(nextList.length === 1 ? first.ref_doc || "" : "")
+      setRefDate(nextList.length === 1 && first.ref_doc && first.ref_date ? first.ref_date : "")
+      setDescription(`รับเข้า ${nextTo} จาก ${nextFrom}`)
+      setItems(
+        nextList.map((v, idx) => ({
+          seq_no: (idx + 1) * 10,
+          status: "A",
+          frame_no: v.frame_no,
+          engine_no: v.engine_no || "",
+          item_code: v.item_code || "",
+          item_name: v.item_name || "",
+          unit_name: "คัน",
+          item_class: "",
+          color_code: v.color_code || "",
+          color_name: v.color_name || "",
+          from_whs: v.current_whs || nextFrom,
+          to_whs: v.expected_to_whs || toWhs,
+          qty: v.qty || 1,
+          qty2: 0,
+          cost1: v.unit_cost || 0,
+          cost2: 0,
+          unit_cost: v.unit_cost || 0,
+          total_amount: v.unit_cost || 0,
+        }))
+      )
+      setGlEntries([])
+    },
+    [fromWhs, toWhs]
+  )
+
+  const handleToggleVehicle = useCallback(
+    (v: WorkshopVehicleLookupItem) => {
+      if (isReadOnly) return
+      const key = v.frame_no.trim().toUpperCase()
+      setSelectedVehicles((prev) => {
+        const exists = prev.some((x) => x.frame_no.trim().toUpperCase() === key)
+        const next =
+          formMode === "EDIT"
+            ? exists
+              ? []
+              : [v]
+            : exists
+              ? prev.filter((x) => x.frame_no.trim().toUpperCase() !== key)
+              : [...prev, v]
+        syncHeaderFromSelection(next)
+        return next
+      })
+    },
+    [isReadOnly, formMode, syncHeaderFromSelection]
+  )
+
+  const handleToggleAllVisible = useCallback(
+    (visible: WorkshopVehicleLookupItem[], checked: boolean) => {
+      if (isReadOnly || formMode === "EDIT") return
+      const visKeys = new Set(visible.map((v) => v.frame_no.trim().toUpperCase()))
+      setSelectedVehicles((prev) => {
+        const next = !checked
+          ? prev.filter((x) => !visKeys.has(x.frame_no.trim().toUpperCase()))
+          : [
+              ...prev,
+              ...visible.filter(
+                (v) => !prev.some((x) => x.frame_no.trim().toUpperCase() === v.frame_no.trim().toUpperCase())
+              ),
+            ]
+        syncHeaderFromSelection(next)
+        return next
+      })
+    },
+    [isReadOnly, formMode, syncHeaderFromSelection]
+  )
+
+  const applySelectedVehicle = useCallback(
+    (v: WorkshopVehicleLookupItem) => {
+      if (isReadOnly) return
+      const key = v.frame_no.trim().toUpperCase()
+      setSelectedVehicles((prev) => {
+        const next =
+          formMode === "EDIT"
+            ? [v]
+            : prev.some((x) => x.frame_no.trim().toUpperCase() === key)
+              ? prev
+              : [...prev, v]
+        syncHeaderFromSelection(next)
+        return next
+      })
+    },
+    [isReadOnly, formMode, syncHeaderFromSelection]
+  )
 
   const handleFrameBlur = useCallback(async () => {
     const f = frameNo.trim().toUpperCase()
@@ -339,6 +425,8 @@ export default function Icm230ReceiveFromWorkshopPage() {
     setRemarks1("")
     setRemarks2("")
     setItems([])
+    setSelectedVehicles([])
+    setOriginalEditVehicle(null)
     setGlEntries([])
     setCanEditCurrent(false)
     setCanCancelCurrent(false)
@@ -346,7 +434,7 @@ export default function Icm230ReceiveFromWorkshopPage() {
     setFormError("")
     setErrorFields({})
     setScreen("FORM")
-    loadWorkshopVehicles(cmp, "ALL")
+    loadWorkshopVehicles(cmp, "GD3")
   }, [filterBranch, filterCompany, warehouses, loadWorkshopVehicles])
 
   const handleOpenDetail = useCallback(async (rec: Icm230DocumentSummary, targetMode: "VIEW" | "EDIT", autoPrint = false) => {
@@ -385,7 +473,28 @@ export default function Icm230ReceiveFromWorkshopPage() {
       setDescription(d.description)
       setRemarks1(d.remarks_1)
       setRemarks2(d.remarks_2)
-      setItems(d.items || [])
+      const dItems = d.items || []
+      setItems(dItems)
+      const firstItem = dItems[0]
+      const savedVehicle: WorkshopVehicleLookupItem = {
+        frame_no: d.frame_no,
+        engine_no: d.engine_no,
+        current_whs: d.from_whs,
+        current_whs_name: d.from_whs_name,
+        item_code: firstItem?.item_code || "",
+        item_name: firstItem?.item_name || "",
+        color_code: d.color_code,
+        color_name: d.color_name,
+        qty: d.total_qty || dItems.length || 1,
+        unit_cost: d.total_amount || 0,
+        stock_line_count: dItems.length || 1,
+        is_locked_stock: false,
+        ref_doc: d.ref_doc || "",
+        ref_date: d.ref_date_formatted || "",
+        expected_to_whs: d.to_whs,
+      }
+      setSelectedVehicles(d.frame_no ? [savedVehicle] : [])
+      setOriginalEditVehicle(d.frame_no ? savedVehicle : null)
       setGlEntries(d.gl_entries || [])
       setCanEditCurrent(d.is_editable)
       setCanCancelCurrent(d.is_cancellable)
@@ -394,7 +503,7 @@ export default function Icm230ReceiveFromWorkshopPage() {
       setFormError(targetMode === "EDIT" && !d.is_editable ? d.lock_reason || "เอกสารนี้ไม่สามารถแก้ไขได้" : "")
       setErrorFields({})
       setScreen("FORM")
-      if (effectiveMode === "EDIT") loadWorkshopVehicles(d.company_code, "ALL")
+      if (effectiveMode === "EDIT") loadWorkshopVehicles(d.company_code, d.from_whs || "GD3")
     } catch (e: unknown) {
       setListError(e instanceof Error ? e.message : "ไม่สามารถเปิดเอกสารได้")
     }
@@ -429,61 +538,109 @@ export default function Icm230ReceiveFromWorkshopPage() {
       setFormError("คลังต้นทางและคลังปลายทางต้องไม่ซ้ำกัน")
       return
     }
-    if (!frameNo.trim()) {
-      setErrorFields({ frameNo: true })
-      setFormError("กรุณาระบุหรือค้นหาเลขคัสซีรถยนต์")
-      return
-    }
-    if (!colorCode.trim()) {
-      setErrorFields({ colorCode: true })
-      setFormError("กรุณาเลือกสีรถยนต์")
+    if (selectedVehicles.length === 0) {
+      setErrorFields({ items: true })
+      setFormError("กรุณาติ๊กเลือกรถยนต์ค้างรับจากตารางด้านล่างอย่างน้อย 1 คัน")
       return
     }
 
     setSaving(true)
     try {
-      const payload = {
-        company_code: companyCode,
-        branch_code: branchCode,
-        doc_code: docCode,
-        period: period.trim(),
-        doc_date: docDate.trim(),
-        frame_no: frameNo.trim(),
-        engine_no: engineNo.trim(),
-        color_code: colorCode.trim(),
-        from_whs: fromWhs.trim(),
-        to_whs: toWhs.trim(),
-        ref_doc: refDoc.trim(),
-        ref_date: refDoc.trim() ? refDate.trim() : "",
-        transfer_amount: Number(transferAmount) || 0,
-        remarks_1: remarks1.trim(),
-        remarks_2: remarks2.trim(),
-        description: description.trim() || `รับเข้า ${toWhs} จาก ${fromWhs}`,
-      }
-      const url =
-        formMode === "EDIT" && editingDocNo
-          ? `/api/v1/inv/icm230/${encodeURIComponent(docCode)}/${editingDocNo}`
-          : "/api/v1/inv/icm230"
-      const res = await fetch(url, {
-        method: formMode === "EDIT" ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) {
-        const msg = typeof data.detail === "string" ? data.detail : "ไม่สามารถบันทึกเอกสารได้"
-        if (msg.includes("งวด") || msg.includes("วันที่")) setErrorFields({ docDate: true, period: true })
-        else if (msg.includes("คัสซี") || msg.includes("เครื่อง")) setErrorFields({ frameNo: true, engineNo: true })
-        else if (msg.includes("สี")) setErrorFields({ colorCode: true })
-        else if (msg.includes("คลังต้นทาง")) setErrorFields({ fromWhs: true })
-        else if (msg.includes("คลังปลายทาง")) setErrorFields({ toWhs: true })
-        setFormError(msg)
+      if (formMode === "EDIT" && editingDocNo) {
+        const v = selectedVehicles[0]
+        const payload = {
+          company_code: companyCode,
+          branch_code: branchCode,
+          doc_code: docCode,
+          period: period.trim(),
+          doc_date: docDate.trim(),
+          frame_no: v.frame_no.trim(),
+          engine_no: (v.engine_no || engineNo).trim(),
+          color_code: (v.color_code || colorCode).trim(),
+          from_whs: (v.current_whs || fromWhs).trim(),
+          to_whs: toWhs.trim(),
+          ref_doc: (v.ref_doc || refDoc).trim(),
+          ref_date: (v.ref_doc || refDoc).trim() ? (v.ref_date || refDate).trim() : "",
+          transfer_amount: Number(transferAmount) || 0,
+          remarks_1: remarks1.trim(),
+          remarks_2: remarks2.trim(),
+          description: description.trim() || `รับเข้า ${toWhs} จาก ${v.current_whs || fromWhs}`,
+        }
+        const res = await fetch(`/api/v1/inv/icm230/${encodeURIComponent(docCode)}/${editingDocNo}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        })
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) {
+          setFormError(typeof data.detail === "string" ? data.detail : "ไม่สามารถบันทึกการแก้ไขได้")
+          return
+        }
+        setListSuccess(data.message || `บันทึกการแก้ไขเลขที่ ${formatDocNo(data.doc_no)} สำเร็จ`)
+        setPrintDetail(data as Icm230DocumentDetail)
+        setScreen("LIST")
+        setPrintOpen(true)
+        await fetchDocuments(false)
         return
       }
-      setListSuccess(data.message || `บันทึกเอกสารเลขที่ ${formatDocNo(data.doc_no)} สำเร็จ`)
-      setPrintDetail(data as Icm230DocumentDetail)
+
+      const savedDocNos: string[] = []
+      let lastDetail: Icm230DocumentDetail | null = null
+      for (const v of selectedVehicles) {
+        const srcWhs = (v.current_whs || fromWhs || "GD3").trim()
+        const dstWhs = (v.expected_to_whs || toWhs).trim()
+        const payload = {
+          company_code: companyCode,
+          branch_code: branchCode,
+          doc_code: docCode,
+          period: period.trim(),
+          doc_date: docDate.trim(),
+          frame_no: v.frame_no.trim(),
+          engine_no: (v.engine_no || "").trim(),
+          color_code: (v.color_code || "").trim(),
+          from_whs: srcWhs,
+          to_whs: dstWhs,
+          ref_doc: (v.ref_doc || "").trim(),
+          ref_date: v.ref_doc ? (v.ref_date || "").trim() : "",
+          transfer_amount: selectedVehicles.length === 1 ? Number(transferAmount) || 0 : 0,
+          remarks_1: remarks1.trim(),
+          remarks_2: remarks2.trim(),
+          description:
+            selectedVehicles.length === 1 && description.trim()
+              ? description.trim()
+              : `รับเข้า ${dstWhs} จาก ${srcWhs}`,
+        }
+        const res = await fetch("/api/v1/inv/icm230", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        })
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) {
+          const msg = typeof data.detail === "string" ? data.detail : "ไม่สามารถบันทึกเอกสารได้"
+          setFormError(
+            savedDocNos.length > 0
+              ? `บันทึกสำเร็จแล้ว ${savedDocNos.length} คัน (${savedDocNos.join(", ")}) แต่คัสซี ${v.frame_no} ไม่สำเร็จ: ${msg}`
+              : `คัสซี ${v.frame_no}: ${msg}`
+          )
+          if (savedDocNos.length > 0) {
+            await fetchDocuments(false)
+            loadWorkshopVehicles(companyCode, fromWhs || "GD3")
+          }
+          return
+        }
+        savedDocNos.push(formatDocNo(Number(data.doc_no || 0)))
+        lastDetail = data as Icm230DocumentDetail
+      }
+
+      setListSuccess(
+        savedDocNos.length === 1
+          ? `บันทึกรับรถจากอู่ต่อเติม เลขที่ ${savedDocNos[0]} สำเร็จ`
+          : `บันทึกรับรถจากอู่ต่อเติมสำเร็จ ${savedDocNos.length} คัน (เลขที่ ${savedDocNos.join(", ")})`
+      )
+      if (lastDetail) setPrintDetail(lastDetail)
       setScreen("LIST")
-      setPrintOpen(true)
+      if (savedDocNos.length === 1 && lastDetail) setPrintOpen(true)
       await fetchDocuments(false)
     } catch (e: unknown) {
       setFormError(e instanceof Error ? e.message : "เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์")
@@ -491,9 +648,9 @@ export default function Icm230ReceiveFromWorkshopPage() {
       setSaving(false)
     }
   }, [
-    docDate, period, fromWhs, toWhs, frameNo, colorCode, companyCode, branchCode, docCode,
+    docDate, period, fromWhs, toWhs, selectedVehicles, colorCode, companyCode, branchCode, docCode,
     engineNo, refDoc, refDate, transferAmount, remarks1, remarks2, description,
-    formMode, editingDocNo, fetchDocuments,
+    formMode, editingDocNo, fetchDocuments, loadWorkshopVehicles,
   ])
 
   const handleConfirmCancel = useCallback(async () => {
@@ -949,11 +1106,13 @@ export default function Icm230ReceiveFromWorkshopPage() {
               companies={companies}
               branches={branchesForForm}
               warehouses={warehouses}
-              colors={colors}
               companyCode={companyCode}
               onCompanyChange={(v) => {
                 setCompanyCode(v)
                 setBranchCode("00")
+                setSelectedVehicles([])
+                syncHeaderFromSelection([])
+                loadWorkshopVehicles(v, "GD3")
               }}
               branchCode={branchCode}
               onBranchChange={(v) => {
@@ -975,37 +1134,20 @@ export default function Icm230ReceiveFromWorkshopPage() {
                 setPeriod(derivePeriodFromDmy(v))
               }}
               fromWhs={fromWhs}
-              onFromWhsChange={(v) => {
-                clearFieldError("fromWhs")
-                setFromWhs(v)
-                setDescription(`รับเข้า ${toWhs} จาก ${v}`)
-              }}
               toWhs={toWhs}
               onToWhsChange={(v) => {
                 clearFieldError("toWhs")
                 setToWhs(v)
                 setDescription(`รับเข้า ${v} จาก ${fromWhs}`)
               }}
-              frameNo={frameNo}
-              onFrameNoChange={(v) => {
-                clearFieldError("frameNo")
-                setFrameNo(v)
-              }}
-              onFrameNoBlur={handleFrameBlur}
-              engineNo={engineNo}
-              onEngineNoChange={(v) => {
-                clearFieldError("engineNo")
-                setEngineNo(v)
-              }}
-              colorCode={colorCode}
-              onColorCodeChange={(v) => {
-                clearFieldError("colorCode")
-                setColorCode(v)
-              }}
-              refDoc={refDoc}
-              onRefDocChange={setRefDoc}
+              refDocDisplay={
+                selectedVehicles.length > 1
+                  ? `หลายใบโอน (${selectedVehicles.length} คัน)`
+                  : refDoc
+                    ? formatDocNo(refDoc)
+                    : ""
+              }
               refDate={refDate}
-              onRefDateChange={setRefDate}
               transferAmount={transferAmount}
               onTransferAmountChange={setTransferAmount}
               description={description}
@@ -1014,22 +1156,32 @@ export default function Icm230ReceiveFromWorkshopPage() {
               onRemarks1Change={setRemarks1}
               remarks2={remarks2}
               onRemarks2Change={setRemarks2}
-              onOpenVehicleLookup={() => {
-                setLookupWhsFilter("ALL")
-                loadWorkshopVehicles(companyCode, "ALL")
-                setLookupKind("WORKSHOP_VEHICLE")
-              }}
               formError={formError}
               errorFields={errorFields}
             />
 
             <Icm230DetailTable
+              mode={formMode}
+              isReadOnly={isReadOnly}
               activeTab={activeTab}
               onTabChange={setActiveTab}
-              items={items}
+              vehicles={displayWorkshopVehicles}
+              loadingVehicles={loadingVehicles}
+              selectedVehicles={selectedVehicles}
               glEntries={glEntries}
+              fromWhs={fromWhs}
+              fromWhsName={warehouses.find((w) => w.code === fromWhs)?.name || fromWhs}
+              toWhs={toWhs}
+              toWhsName={warehouses.find((w) => w.code === toWhs)?.name || toWhs}
               transferAmount={transferAmount}
-              loadingItems={loadingVehicles}
+              onToggleVehicle={handleToggleVehicle}
+              onToggleAllVisible={handleToggleAllVisible}
+              onOpenVehicleLookup={() => {
+                setLookupWhsFilter("GD3")
+                loadWorkshopVehicles(companyCode, "GD3")
+                setLookupKind("WORKSHOP_VEHICLE")
+              }}
+              hasItemsError={Boolean(errorFields.items)}
             />
           </div>
 
