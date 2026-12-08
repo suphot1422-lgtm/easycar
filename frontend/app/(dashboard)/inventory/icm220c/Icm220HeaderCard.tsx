@@ -11,6 +11,7 @@ import {
   BranchOption,
   ERROR_INPUT_CLS,
   HEADER_LOCKED_CLS,
+  LOCKED_INPUT_CLS,
   LookupOption,
   REMARK_QUICK_CHIPS,
 } from "./types"
@@ -194,47 +195,33 @@ export function Icm220HeaderCard(p: Icm220HeaderCardProps) {
       {/* แถวที่ 2: คลังต้นทาง * · คลังอู่ต่อเติม * · โอนไปสาขาปลายทาง * · ค่าต่อเติม */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
         <div className="md:col-span-3 flex items-center gap-2 min-w-0">
-          <span className={LBL}>
-            คลังต้นทาง <span className="text-rose-500">*</span>
-          </span>
-          <select
-            disabled={p.isReadOnly}
-            value={p.fromWhs}
-            onChange={(e) => p.onFromWhsChange(e.target.value)}
-            className={cn(
-              SEL,
-              p.isReadOnly && HEADER_LOCKED_CLS,
-              p.errorFields.fromWhs && ERROR_INPUT_CLS
-            )}
-          >
-            {p.warehouses.map((w) => (
-              <option key={w.code} value={w.code}>
-                {w.code} — {w.name}
-              </option>
-            ))}
-          </select>
+          <span className={LBL}>คลังต้นทาง</span>
+          <Input
+            disabled
+            value={
+              (() => {
+                const code = p.fromWhs || "W99"
+                const name = p.warehouses.find((w) => w.code === code)?.name
+                return name && name !== code ? `${code} — ${name}` : `${code} — สินค้าระหว่างต่อเติม`
+              })()
+            }
+            className={cn("h-7 flex-1 min-w-0 text-xs border-slate-200 dark:border-slate-700 cursor-not-allowed", LOCKED_INPUT_CLS)}
+          />
         </div>
 
         <div className="md:col-span-3 flex items-center gap-2 min-w-0">
-          <span className={LBL}>
-            คลังอู่ต่อเติม <span className="text-rose-500">*</span>
-          </span>
-          <select
-            disabled={p.isReadOnly}
-            value={p.toWhs}
-            onChange={(e) => p.onToWhsChange(e.target.value)}
-            className={cn(
-              SEL,
-              p.isReadOnly && HEADER_LOCKED_CLS,
-              p.errorFields.toWhs && ERROR_INPUT_CLS
-            )}
-          >
-            {p.workshopWarehouses.map((w) => (
-              <option key={w.code} value={w.code}>
-                {w.code} — {w.name}
-              </option>
-            ))}
-          </select>
+          <span className={LBL}>คลังอู่ต่อเติม</span>
+          <Input
+            disabled
+            value={
+              (() => {
+                const code = p.toWhs || "GD3"
+                const name = p.workshopWarehouses.find((w) => w.code === code)?.name
+                return name && name !== code ? `${code} — ${name}` : `${code} — คลังระหว่างโอนอู่ต่อเติม`
+              })()
+            }
+            className={cn("h-7 flex-1 min-w-0 text-xs border-slate-200 dark:border-slate-700 cursor-not-allowed", LOCKED_INPUT_CLS)}
+          />
         </div>
 
         <div className="md:col-span-3 flex items-center gap-2 min-w-0">

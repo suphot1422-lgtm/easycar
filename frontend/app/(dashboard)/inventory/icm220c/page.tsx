@@ -106,7 +106,7 @@ export default function Icm220WorkshopTransferOutPage() {
   const [editingDocNo, setEditingDocNo] = useState(0)
   const [quickJumpDocNo, setQuickJumpDocNo] = useState("")
   const [docDate, setDocDate] = useState(() => getTodayDmy())
-  const [fromWhs, setFromWhs] = useState("W00")
+  const [fromWhs, setFromWhs] = useState("W99")
   const [toWhs, setToWhs] = useState("GD3")
   const [destWhs, setDestWhs] = useState("")
   const [transferAmount, setTransferAmount] = useState(0)
@@ -321,8 +321,6 @@ export default function Icm220WorkshopTransferOutPage() {
   const handleOpenCreate = useCallback(() => {
     const today = getTodayDmy()
     const targetBrn = filterBranch === "ALL" ? "00" : filterBranch
-    const candWhs = `W${targetBrn}`
-    const defFrom = warehouses.some((w) => w.code === candWhs) ? candWhs : warehouses[0]?.code || "W00"
     setFormMode("CREATE")
     setActiveTab("ITEMS")
     setCompanyCode(filterCompany === "ALL" ? "99" : filterCompany)
@@ -333,7 +331,7 @@ export default function Icm220WorkshopTransferOutPage() {
     setEditingDocNo(0)
     setQuickJumpDocNo("")
     setDocDate(today)
-    setFromWhs(defFrom)
+    setFromWhs("W99")
     setToWhs("GD3")
     setDestWhs("")
     setTransferAmount(0)
