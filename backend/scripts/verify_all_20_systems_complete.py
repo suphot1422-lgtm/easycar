@@ -12,11 +12,20 @@ from app.auto_seed import seed_missing_tables
 seed_missing_tables(engine)
 
 # Import all API router modules
-from app.api import (
-    ap, ar, aut, billing, car, daily, gl, idea,
-    inv, kb, monthly, payroll, pmt, purchasing, rec,
-    red, reg, sal, serv, ssm111, ssm120, ssm130, ssr_reports
-)
+from app.api.ap import ap
+from app.api.ar import ar
+from app.api.security import aut
+from app.api.general_sales import billing
+from app.api.car_sales import car
+from app.api.gl import gl
+from app.api.inventory import inv
+from app.api.purchasing import purchasing
+from app.api.purchase_analysis import rec
+from app.api.red_plates import red
+from app.api.registration import reg
+from app.api.sales_analysis import sal
+from app.api.setup1 import ssm111, ssm120, ssm130, ssr_reports
+from app.api.legacy import daily, idea, kb, monthly, payroll, pmt, serv
 
 def test_all_systems():
     if sys.platform == "win32":

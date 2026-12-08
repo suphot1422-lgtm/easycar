@@ -445,7 +445,7 @@ def lookup_chassis(db: Session, search: str | None = None, limit: int = 50) -> l
 
 def lookup_customers(db: Session, search: str | None = None, limit: int = 30) -> list[dict]:
     """Autocomplete search for customers from BIKMAS (บุคคลธรรมดา 1-xxxxxx) + BIKCM1 (นิติบุคคล 2-xxxxxx)."""
-    from app.api.customer_master import fetch_master_customers
+    from app.api.shared.customer_master import fetch_master_customers
 
     rows, _ = fetch_master_customers(
         db,

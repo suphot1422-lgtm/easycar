@@ -11,61 +11,61 @@ from app.config import settings
 
 logger = logging.getLogger("opensoft")
 from app.database import Base, engine, check_db_connection
-from app.api.codes import router as codes_router
-from app.api.doc_numbers import router as doc_numbers_router
-from app.api.products import router as products_router
-from app.api.partners import router as partners_router
-from app.api.red_plates import router as red_plates_router
-from app.api.company_tax import router as company_tax_router
-from app.api.setup1 import router as setup1_router
-from app.api.reports import router as reports_router
-from app.api.iszdta_codes import router as iszdta_codes_router   # ✅ ISZDTA source
-from app.api.iszdta_vendors import router as iszdta_vendors_router # ✅ ISZDTA source
-from app.api.ssr_reports import router as ssr_reports_router   # ✅ SSR Reports — Lstset
-from app.api.ssm111 import router as ssm111_router             # ✅ SSM111 — Document Numbers
-from app.api.ssm120 import router as ssm120_router             # ✅ SSM120 — Vendor & Customer
-from app.api.prm170_service import router as prm170_router     # ✅ PRM170 — Employee & Salesman Master (PAYMAS)
-from app.api.ssm130 import router as ssm130_router             # ✅ SSM130 — Product Master
-from app.api.ap import router as ap_router                     # ✅ APSRC — Accounts Payable (APQ110)
-from app.api.ar import router as ar_router                     # ✅ ARSRC — Accounts Receivable (ARQ110)
-from app.api.aut import router as aut_router                   # ✅ AUTSRC — Authorizations & Security (AUT010-060)
-from app.api.car import router as car_router                   # ✅ CARSRC — Car Sales & Quotations (CRM110-280)
-from app.api.crm200c_router import router as crm200c_router      # ✅ CARSRC — CRM200C (Cut Fuel Coupons)
-from app.api.crm210c_router import router as crm210c_router      # ✅ CARSRC — CRM210C (Car Booking Orders)
-from app.api.crm220c_router import router as crm220c_router      # ✅ CARSRC — CRM220C (Advance Receipts)
-from app.api.crm230c_router import router as crm230c_router      # ✅ CARSRC — CRM230C (Car Sales Approval)
-from app.api.crm250c_router import router as crm250c_router      # ✅ CARSRC — CRM250C (Accessory Orders)
-from app.api.crm260c_router import router as crm260c_router      # ✅ CARSRC — CRM260C (Approve Accessory Orders)
-from app.api.crm280c_router import router as crm280c_router      # ✅ CARSRC — CRM280C (Other Receipts)
-from app.api.crm290c_router import router as crm290c_router      # ✅ CARSRC — CRM290C (Override / Release Car Sales Approval)
-from app.api.billing import router as billing_router           # ✅ CUSSRC — Customer Orders & Billing (ARM110-250)
-from app.api.daily import router as daily_router               # ✅ DAYSRC — Daily Operations & EOD (BIL120, APR120)
-from app.api.gl import router as gl_router                     # ✅ GLSRC — General Ledger (GLM110, GLM130, GLQ110)
-from app.api.idea import router as idea_router                 # ✅ IDEASRC — Subcontractors & Service Jobs (IDM110)
-from app.api.inv import router as inv_router                   # ✅ INVSRC — Inventory Control (ICM120, ICQ110)
-from app.api.icm110c_router import router as icm110c_router      # ✅ INVSRC — ICM110C (Stock Adjustment/Issue/Transfer)
-from app.api.icm210c_router import router as icm210c_router      # ✅ INVSRC — ICM210C (Transfer In to Workshop)
-from app.api.icm220c_router import router as icm220c_router      # ✅ INVSRC — ICM220C (Transfer Out to Workshop)
-from app.api.icm230c_router import router as icm230c_router      # ✅ INVSRC — ICM230C (Receive Return from Workshop)
-from app.api.icm250c_router import router as icm250c_router      # ✅ INVSRC — ICM250C (Inter-branch Transfer Out)
-from app.api.icm260c_router import router as icm260c_router      # ✅ INVSRC — ICM260C (Inter-branch Transfer In)
-from app.api.icm270c_router import router as icm270c_router      # ✅ INVSRC — ICM270C (Receive from Carrier)
-from app.api.icr110c_router import router as icr110c_router      # ✅ INVSRC — ICR110C (Print Stock Vouchers)
-from app.api.kb import router as kb_router                     # ✅ KBSRC — Kick Back & Commission (KBM110, KBM210)
-from app.api.monthly import router as monthly_router           # ✅ MONSRC — Monthly Operations & EOM (ICM200, ICP120)
-from app.api.payroll import router as payroll_router           # ✅ PAYSRC — Payroll & Compensation (PRM110, PRC201)
-from app.api.pmt import router as pmt_router                   # ✅ PMTSRC — Promotions & Payment (PMM110, PMM120)
-from app.api.purchasing import router as purchasing_router     # ✅ PURSRC — Purchasing & Goods Inward (PUR210, APM130)
-from app.api.disbursement import router as disbursement_router # ✅ PURSRC — Disbursement & AP Payments (APM260C, APM180C, etc.)
-from app.api.rec import router as rec_router                   # ✅ RECSRC — Receipts Analysis (PAQ110, PAR110)
-from app.api.receipts import router as receipts_router         # ✅ CUSSRC/ARSRC — Receipts & Cheques (ARM200-240, ARR210, ARR230)
-from app.api.red import router as red_router                   # ✅ REDSRC — Red Plates Management (RPM110, RPM210)
-from app.api.reg import router as reg_router                   # ✅ REGSRC — Vehicle Registration (RGM110, RGM210)
-from app.api.sal import router as sal_router                   # ✅ SALSRC — Sales Analysis (SAQ110, SAR110)
-from app.api.finance import router as finance_router           # ✅ FNSRC/MONSRC — Financial Reports (FNM110-150, FNR310-390, FNQ310)
-from app.api.serv import router as serv_router                 # ✅ SERVSRC — Parts & Service (MRM110, MRM210)
-from app.api.assets import router as assets_router             # ✅ GLSRC — Fixed Assets (GLM190C-340C, GLR510C-560C, GLP610C)
-from app.api.tax import router as tax_router                   # ✅ PURSRC/CUSSRC/DAYSRC — Tax Accounting (APM300C-330C, APR410C-450C, ARM310C-410C, ARR420C-430C, APR120C)
+from app.api.legacy.codes import router as codes_router
+from app.api.legacy.doc_numbers import router as doc_numbers_router
+from app.api.legacy.products import router as products_router
+from app.api.legacy.partners import router as partners_router
+from app.api.legacy.red_plates import router as red_plates_router
+from app.api.legacy.company_tax import router as company_tax_router
+from app.api.setup1.setup1 import router as setup1_router
+from app.api.legacy.reports import router as reports_router
+from app.api.setup1.iszdta_codes import router as iszdta_codes_router   # ✅ ISZDTA source
+from app.api.setup1.iszdta_vendors import router as iszdta_vendors_router # ✅ ISZDTA source
+from app.api.setup1.ssr_reports import router as ssr_reports_router   # ✅ SSR Reports — Lstset
+from app.api.setup1.ssm111 import router as ssm111_router             # ✅ SSM111 — Document Numbers
+from app.api.setup1.ssm120 import router as ssm120_router             # ✅ SSM120 — Vendor & Customer
+from app.api.setup1.prm170_service import router as prm170_router     # ✅ PRM170 — Employee & Salesman Master (PAYMAS)
+from app.api.setup1.ssm130 import router as ssm130_router             # ✅ SSM130 — Product Master
+from app.api.ap.ap import router as ap_router                     # ✅ APSRC — Accounts Payable (APQ110)
+from app.api.ar.ar import router as ar_router                     # ✅ ARSRC — Accounts Receivable (ARQ110)
+from app.api.security.aut import router as aut_router                   # ✅ AUTSRC — Authorizations & Security (AUT010-060)
+from app.api.car_sales.car import router as car_router                   # ✅ CARSRC — Car Sales & Quotations (CRM110-280)
+from app.api.car_sales.crm200c_router import router as crm200c_router      # ✅ CARSRC — CRM200C (Cut Fuel Coupons)
+from app.api.car_sales.crm210c_router import router as crm210c_router      # ✅ CARSRC — CRM210C (Car Booking Orders)
+from app.api.car_sales.crm220c_router import router as crm220c_router      # ✅ CARSRC — CRM220C (Advance Receipts)
+from app.api.car_sales.crm230c_router import router as crm230c_router      # ✅ CARSRC — CRM230C (Car Sales Approval)
+from app.api.car_sales.crm250c_router import router as crm250c_router      # ✅ CARSRC — CRM250C (Accessory Orders)
+from app.api.car_sales.crm260c_router import router as crm260c_router      # ✅ CARSRC — CRM260C (Approve Accessory Orders)
+from app.api.car_sales.crm280c_router import router as crm280c_router      # ✅ CARSRC — CRM280C (Other Receipts)
+from app.api.car_sales.crm290c_router import router as crm290c_router      # ✅ CARSRC — CRM290C (Override / Release Car Sales Approval)
+from app.api.general_sales.billing import router as billing_router           # ✅ CUSSRC — Customer Orders & Billing (ARM110-250)
+from app.api.legacy.daily import router as daily_router               # ✅ DAYSRC — Daily Operations & EOD (BIL120, APR120)
+from app.api.gl.gl import router as gl_router                     # ✅ GLSRC — General Ledger (GLM110, GLM130, GLQ110)
+from app.api.legacy.idea import router as idea_router                 # ✅ IDEASRC — Subcontractors & Service Jobs (IDM110)
+from app.api.inventory.inv import router as inv_router                   # ✅ INVSRC — Inventory Control (ICM120, ICQ110)
+from app.api.inventory.icm110c_router import router as icm110c_router      # ✅ INVSRC — ICM110C (Stock Adjustment/Issue/Transfer)
+from app.api.inventory.icm210c_router import router as icm210c_router      # ✅ INVSRC — ICM210C (Transfer In to Workshop)
+from app.api.inventory.icm220c_router import router as icm220c_router      # ✅ INVSRC — ICM220C (Transfer Out to Workshop)
+from app.api.inventory.icm230c_router import router as icm230c_router      # ✅ INVSRC — ICM230C (Receive Return from Workshop)
+from app.api.inventory.icm250c_router import router as icm250c_router      # ✅ INVSRC — ICM250C (Inter-branch Transfer Out)
+from app.api.inventory.icm260c_router import router as icm260c_router      # ✅ INVSRC — ICM260C (Inter-branch Transfer In)
+from app.api.inventory.icm270c_router import router as icm270c_router      # ✅ INVSRC — ICM270C (Receive from Carrier)
+from app.api.inventory.icr110c_router import router as icr110c_router      # ✅ INVSRC — ICR110C (Print Stock Vouchers)
+from app.api.legacy.kb import router as kb_router                     # ✅ KBSRC — Kick Back & Commission (KBM110, KBM210)
+from app.api.legacy.monthly import router as monthly_router           # ✅ MONSRC — Monthly Operations & EOM (ICM200, ICP120)
+from app.api.legacy.payroll import router as payroll_router           # ✅ PAYSRC — Payroll & Compensation (PRM110, PRC201)
+from app.api.legacy.pmt import router as pmt_router                   # ✅ PMTSRC — Promotions & Payment (PMM110, PMM120)
+from app.api.purchasing.purchasing import router as purchasing_router     # ✅ PURSRC — Purchasing & Goods Inward (PUR210, APM130)
+from app.api.disbursement.disbursement import router as disbursement_router # ✅ PURSRC — Disbursement & AP Payments (APM260C, APM180C, etc.)
+from app.api.purchase_analysis.rec import router as rec_router                   # ✅ RECSRC — Receipts Analysis (PAQ110, PAR110)
+from app.api.receipts.receipts import router as receipts_router         # ✅ CUSSRC/ARSRC — Receipts & Cheques (ARM200-240, ARR210, ARR230)
+from app.api.red_plates.red import router as red_router                   # ✅ REDSRC — Red Plates Management (RPM110, RPM210)
+from app.api.registration.reg import router as reg_router                   # ✅ REGSRC — Vehicle Registration (RGM110, RGM210)
+from app.api.sales_analysis.sal import router as sal_router                   # ✅ SALSRC — Sales Analysis (SAQ110, SAR110)
+from app.api.finance.finance import router as finance_router           # ✅ FNSRC/MONSRC — Financial Reports (FNM110-150, FNR310-390, FNQ310)
+from app.api.legacy.serv import router as serv_router                 # ✅ SERVSRC — Parts & Service (MRM110, MRM210)
+from app.api.assets.assets import router as assets_router             # ✅ GLSRC — Fixed Assets (GLM190C-340C, GLR510C-560C, GLP610C)
+from app.api.tax.tax import router as tax_router                   # ✅ PURSRC/CUSSRC/DAYSRC — Tax Accounting (APM300C-330C, APR410C-450C, ARM310C-410C, ARR420C-430C, APR120C)
 from app.schemas import HealthResponse
 from app.auto_seed import seed_missing_tables                  # ✅ Auto-seed missing tables
 
