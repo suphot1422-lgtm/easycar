@@ -11,6 +11,7 @@ import {
   BranchOption,
   ERROR_INPUT_CLS,
   HEADER_LOCKED_CLS,
+  LOCKED_INPUT_CLS,
   LookupOption,
   REMARK_QUICK_CHIPS,
 } from "./types"
@@ -221,7 +222,7 @@ export function Icm210HeaderCard(p: Icm210HeaderCardProps) {
                 return name && name !== code ? `${code} — ${name}` : `${code} — สินค้าระหว่างทาง`
               })()
             }
-            className={cn("h-7 flex-1 min-w-0 text-xs", HEADER_LOCKED_CLS)}
+            className={cn("h-7 flex-1 min-w-0 text-xs border-slate-200 dark:border-slate-700 cursor-not-allowed", LOCKED_INPUT_CLS)}
           />
         </div>
 
