@@ -57,7 +57,10 @@
 - ⚡ **กฎเหล็กป้องกัน Stream Timeout 100% + ขั้นตอนบังคับครบวงจรเมื่อสั่งทำโปรแกรมใดๆ (Mandatory Zero-Timeout, Print Program, Test & Live Deploy Protocol)**:
   1. **อ่าน Skill + ต้นฉบับครบ 100% ห้ามติด `<truncated>`**: อ่าน `.agents/skills/as400-to-web-migration/SKILL.md` ก่อนเสมอ แล้วรัน `python3 scripts/inspect_as400_program.py <CODE> --toc`, `--dspf`, และ `--group 1` ถึง `--group 5` (ใส่ `--chunk N` อ่านจนครบทุก Subroutine 100% หรือแตก `research` Subagent ไปสรุปพิมพ์เขียวกลับมา) **รวมถึงอ่านไฟล์โปรแกรมพิมพ์เอกสารคู่กันเสมอ** (เช่น `ARR140*`, `APR*`, `ICR*`) และตรวจชนิดข้อมูลจริงใน PostgreSQL `iszdta`
   2. **แยกไฟล์ย่อย + จำกัดขนาดการเขียนต่อคำสั่ง (Zero Stream Timeout)**:
-     - **Backend**: แยก Business Logic ของแต่ละโปรแกรมไว้ในไฟล์โมดูลย่อย (เช่น `backend/app/api/<code_lower>_service.py`) แล้วเชื่อมเข้า Router หลักด้วย **Surgical Micro-Edits** (`edit_file` ห้ามเกิน **35–40 บรรทัด** ต่อคำสั่งเด็ดขาด)
+     - **Backend**: แยก Business Logic และ Router ของแต่ละโปรแกรมไว้ในโฟลเดอร์ระบบภายใต้ `backend/app/api/<system>/` (เช่น `backend/app/api/<system>/<code_lower>_router.py` และ `backend/app/api/<system>/<code_lower>_service.py`) แล้วเชื่อมเข้า `backend/app/main.py` หรือ Router หลักด้วย **Surgical Micro-Edits** (`edit_file` ห้ามเกิน **35–40 บรรทัด** ต่อคำสั่งเด็ดขาด)
+       - **กฎการทยอยผ่าไฟล์รวมขนาดใหญ่ (> 2,000 บรรทัด เช่น `purchasing.py`, `car.py`, `disbursement.py`, `billing.py`):**
+         - แก้เล็กน้อย / แก้บั๊กด่วน (1–20 บรรทัด): แก้ตรงจุดในไฟล์เดิมได้เลย
+         - แก้เยอะ / เพิ่มฟีเจอร์ / ยกเครื่องโปรแกรม: ให้แยกเฉพาะโปรแกรมนั้นออกมาเป็น `backend/app/api/<system>/<code_lower>_router.py` + `<code_lower>_service.py` แล้วเชื่อมกลับผ่าน `include_router` โดย **คง URL เส้นทางเดิม 100%** พร้อมตรวจ Route Parity ก่อนและหลังทุกครั้ง
      - **Frontend**: ห้ามปั้น `page.tsx` ไฟล์เดียวยาวพันบรรทัด ให้แยกคอมโพเนนต์ย่อยในโฟลเดอร์หน้านั้นเสมอ (`types.ts`, `*HeaderCard.tsx`, `*DetailTabs.tsx`, `*Modals.tsx`, `*PrintModal.tsx`, `page.tsx`) และเวลาใช้ `write_file` **ห้ามเขียนเกิน 180 บรรทัดต่อคำสั่งเด็ดขาด** (หากยาวกว่า 180 บรรทัด ให้แบ่งเขียนต่อท้ายด้วย `Append: true` ทีละส่วน)
   3. **มาตรฐาน UI ภาษาไทยล้วน & วันที่เริ่มต้น**: ห้ามมีรหัสโปรแกรม รหัสคอลัมน์ คำว่า `AS/400` หรือภาษาอังกฤษปนในหัวหน้าจอ ป้ายกำกับ และตัวเลือก Dropdown เด็ดขาด, ห้ามวางปุ่มบนหัวหน้าจอด้านบน, ห้ามใช้ `alert()` / `window.confirm()`, ตัวกรองวันที่หน้าตารางเริ่มต้นเป็นวันที่ 1 ของเดือนปัจจุบันถึงวันนี้ (`01/MM/YY` ถึง `DD/MM/YY`)
   4. **ทดสอบ Local + Deploy Coolify + ยืนยันเว็บจริงก่อนจบงานทุกครั้ง**:
@@ -1483,7 +1486,7 @@ export default function StandardProgramPage() {
    - ในไฟล์ `frontend/lib/menu-data.ts`: รายการรหัส `APM280C` ถูกกำหนดค่าเป็น `"hidden": true`
    - เมนูนี้จะไม่ปรากฏบนแถบเมนูด้านซ้าย (Sidebar), หน้าแดชบอร์ดระบบตั้งเบิกและจ่ายเงิน (`/disbursement`), และการค้นหาเมนูในระบบ
 2. **การคงอยู่ของ Source Code และ API Backend (Source & API Integrity)**:
-   - ซอร์สโค้ดหน้าเว็บ `frontend/app/(dashboard)/disbursement/apm280c/page.tsx` และ API Backend (`backend/app/api/disbursement.py` routes `/apm280c/transfers`) ยังคงอยู่ในระบบครบถ้วนสมบูรณ์ 100% ไม่ได้ถูกลบ
+   - ซอร์สโค้ดหน้าเว็บ `frontend/app/(dashboard)/disbursement/apm280c/page.tsx` และ API Backend (`backend/app/api/disbursement/disbursement.py` routes `/apm280c/transfers`) ยังคงอยู่ในระบบครบถ้วนสมบูรณ์ 100% ไม่ได้ถูกลบ
    - หากต้องการนำกลับมาแสดงผล สามารถปรับค่าใน `frontend/lib/menu-data.ts` กลับเป็น `"hidden": false` (หรือลบบรรทัด `"hidden": true`) ได้ทันที
 
 ---
@@ -1495,7 +1498,7 @@ export default function StandardProgramPage() {
    - ในไฟล์ `frontend/lib/menu-data.ts`: รายการรหัส `APM240C` (`id: "payment_disbursement-cat-1-item-9"`, `href: "/disbursement/apm240c"`) ถูกกำหนดค่าเป็น `"hidden": true`
    - เมนูนี้จะไม่ปรากฏบนแถบเมนูด้านซ้าย (Sidebar), หน้าแดชบอร์ดระบบตั้งเบิกและจ่ายเงิน (`/disbursement`), และการค้นหาเมนูในระบบ
 2. **การคงอยู่ของ Source Code และ API Backend (Source & API Integrity)**:
-   - ซอร์สโค้ดหน้าเว็บ `frontend/app/(dashboard)/disbursement/apm240c/page.tsx` และ API Backend (`backend/app/api/disbursement.py` routes `/apm240c/...`) ยังคงอยู่ในระบบครบถ้วนสมบูรณ์ 100% ไม่ได้ถูกลบ
+   - ซอร์สโค้ดหน้าเว็บ `frontend/app/(dashboard)/disbursement/apm240c/page.tsx` และ API Backend (`backend/app/api/disbursement/disbursement.py` routes `/apm240c/...`) ยังคงอยู่ในระบบครบถ้วนสมบูรณ์ 100% ไม่ได้ถูกลบ
    - หากต้องการนำกลับมาแสดงผล สามารถปรับค่าใน `frontend/lib/menu-data.ts` กลับเป็น `"hidden": false` (หรือลบบรรทัด `"hidden": true`) ได้ทันที
 
 ---
@@ -1782,6 +1785,7 @@ export default function StandardProgramPage() {
    - **ช่วงวันที่หน้าตารางรายการ** เริ่มต้นจากวันที่ 1 ของเดือนปัจจุบันถึงวันนี้ (`01/MM/YY` ถึง `DD/MM/YY`)
 6. **มาตรฐานตารางรายการและแถบสรุปยอดท้ายตาราง**:
    - ตารางรายการมีแถบเครื่องมือ (แท็บรายการสินค้า / แท็บลงบัญชี GL, ช่องค้นหาในตาราง, ปุ่ม `+ เพิ่มรายการสินค้า` สีเขียว) ตรึงด้านบนตาราง
+   - **มาตรฐานระยะห่างช่องกรอกในตารางรายการ (Editable Line-Item Table Box Spacing — ต้นแบบ `ARM110C`):** ทุกตารางที่มีช่องกรอก (`<Input>`, `<select>`, `<AS400AmountInput>`) ภายใน `<TableCell>` ต้องใช้ `<Table className="w-full text-xs border-collapse">`, `<TableRow className="... divide-x divide-slate-200/70 dark:divide-slate-700/70">`, `<TableHead className="... h-auto py-1 px-1.5 font-bold border-l border-slate-200 dark:border-slate-700">` (คอลัมน์ `#` และ `ลบ` ใช้ `w-8 px-1`), และกำหนด `<TableCell className="p-0.5">` (หรือ `px-0.5 py-1` เมื่อมีข้อความย่อยใต้ช่อง) เพื่อคุมระยะห่างระหว่างกล่องกรอกให้อยู่ที่ 4px สม่ำเสมอทั้งระบบ **ห้ามปล่อยค่า default `px-3` หรือใช้ `px-1.5` บน `<TableCell>` ที่มีกล่องกรอกเด็ดขาด**
    - แถบสรุปยอดท้ายตารางวางเป็นแนวนอนกระชับ (ซ้าย: `จำนวนเงินตัวอักษร`, ขวา: `มูลค่าก่อนภาษี · ส่วนลด · ภาษีมูลค่าเพิ่ม · รวมเงินทั้งสิ้น`)
 7. **มาตรฐานภาษาไทยสะอาด (Clean Thai UI)**:
    - ห้ามแสดงรหัสโปรแกรม (`[APM110]`, `[APM140]`, `APM150`), ห้ามมีคำว่า `AS/400`, ห้ามมีชื่อตาราง/คอลัมน์เทคนิค และห้ามใส่วงเล็บภาษาอังกฤษเกินจำเป็นบนหน้าจอ
