@@ -1,884 +1,492 @@
 "use client"
 
-import { useState, useEffect, useMemo, useCallback } from "react"
+import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import {
-  Search,
-  RefreshCw,
-  Printer,
-  FileSpreadsheet,
-  LogOut,
+  Activity,
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
   ChevronLeft,
   ChevronRight,
-  ArrowRight,
-  Building2,
-  Calendar,
-  Layers,
+  Download,
+  Loader2,
+  Printer,
+  RefreshCw,
 } from "lucide-react"
-import { formatCurrency, cn } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { cn, formatCurrency } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
-import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { useNavigationGuard } from "@/lib/navigation-guard"
+import {
+  BranchOption,
+  DailyMovementItem,
+  Icr130Options,
+  LookupOption,
+  getCurrentMonthStartDmy,
+  getTodayDmy,
+} from "./types"
+import { Icr130FilterBar } from "./Icr130FilterBar"
+import { Icr130PrintModal } from "./Icr130PrintModal"
 
-const PAGE_SIZE = 12
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || ""
+const PAGE_SIZE = 10
 
-interface DailyMovementItem {
-  status: string | null
-  company_code: string
-  branch_code: string
-  doc_date: number
-  doc_date_formatted: string
-  mov_type: string
-  mov_name: string
-  doc_code: string
-  doc_no: number
-  seq_no: number
-  item_code: string
-  item_name: string
-  color_code: string
-  color_name: string
-  frame_no: string
-  engine_no: string
-  from_whs: string
-  from_wh_name: string
-  to_whs: string
-  to_wh_name: string
-  qty: number
-  qty2: number
-  unit: string
-  cost: number
-  total_amount: number
-  description: string
-}
-
-const WAREHOUSE_OPTIONS = [
-  { code: "ALL", name: "คลังทั้งหมด (All Warehouses)" },
-  { code: "W00", name: "W00 — สำนักงานใหญ่ ระยอง" },
-  { code: "EXP", name: "EXP — ค่าใช้จ่าย" },
-  { code: "SVC", name: "SVC — ฝ่ายศูนย์บริการ" },
-  { code: "CEN", name: "CEN — ส่วนกลาง" },
-  { code: "SLS", name: "SLS — แผนกขาย" },
-  { code: "GD1", name: "GD1 — โกดัง 1 (บจก.ยานสยามขนส่ง)" },
-  { code: "GD2", name: "GD2 — โกดัง 2" },
-]
-
-const DOC_TYPE_OPTIONS = [
-  { code: "ALL", name: "เอกสารทั้งหมด (All Documents)" },
-  { code: "221", name: "221 — ใบโอนย้ายคลังสินค้า (Transfer W/h : Issue)" },
-  { code: "220", name: "220 — ใบรับโอนย้ายคลังสินค้า (Transfer W/h : Rec.)" },
-  { code: "115", name: "115 — ใบโอนย้ายคลังสินค้า (Warehouse Transfer)" },
-  { code: "611", name: "611 — ใบรับสินค้าทั่วไป (Stock Receiving)" },
-  { code: "000", name: "000 — ยอดยกมาต้นงวด (Opening Balance)" },
-]
-
-export default function ICR130CPage() {
+export default function Icr130DailyMovementPage() {
   const router = useRouter()
+  const { clearGuard } = useNavigationGuard()
 
-  // AS/400 Parameter States (ICR13001 DSPF)
-  const [companyCode] = useState("99")
-  const [branchCode] = useState("00")
-  const [docDate, setDocDate] = useState("10/01/26") // default recent date with movements
-  const [fromWhFilter, setFromWhFilter] = useState("ALL")
-  const [docCodeFilter, setDocCodeFilter] = useState("ALL")
-  const [sortBy, setSortBy] = useState("1") // 1: By Warehouse, 2: By Document No
+  const [companies, setCompanies] = useState<LookupOption[]>([
+    { code: "99", name: "บ.ระยองอีซูซุเซลส์ จก." },
+  ])
+  const [branches, setBranches] = useState<BranchOption[]>([
+    { company_code: "99", code: "00", name: "สำนักงานใหญ่" },
+  ])
+  const [warehouses, setWarehouses] = useState<LookupOption[]>([])
+  const [docCodes, setDocCodes] = useState<LookupOption[]>([
+    { code: "220", name: "รับสินค้าระหว่างคลัง" },
+    { code: "221", name: "โอนสินค้าระหว่างคลัง" },
+  ])
+
+  const [companyCode, setCompanyCode] = useState("99")
+  const [branchCode, setBranchCode] = useState("ALL")
+  const [dateFrom, setDateFrom] = useState<string>(() => getCurrentMonthStartDmy())
+  const [dateTo, setDateTo] = useState<string>(() => getTodayDmy())
+  const [sortBy, setSortBy] = useState<"1" | "2">("1")
+  const [fromWhFrom, setFromWhFrom] = useState("ALL")
+  const [fromWhTo, setFromWhTo] = useState("ALL")
+  const [toWhFrom, setToWhFrom] = useState("ALL")
+  const [toWhTo, setToWhTo] = useState("ALL")
+  const [docCode, setDocCode] = useState("ALL")
   const [searchQuery, setSearchQuery] = useState("")
 
-  // Table & Pagination States
   const [items, setItems] = useState<DailyMovementItem[]>([])
   const [loading, setLoading] = useState(true)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [page, setPage] = useState(1)
-  const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(null)
+  const [selectedIdx, setSelectedIdx] = useState<number | null>(null)
+  const [printOpen, setPrintOpen] = useState(false)
 
-  // Print Modal State
-  const [printModalOpen, setPrintModalOpen] = useState(false)
+  useEffect(() => {
+    fetch(`${API_BASE}/api/v1/inv/icr130/options`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: Icr130Options | null) => {
+        if (!d) return
+        if (Array.isArray(d.companies) && d.companies.length > 0) setCompanies(d.companies)
+        if (Array.isArray(d.branches) && d.branches.length > 0) setBranches(d.branches)
+        if (Array.isArray(d.warehouses)) setWarehouses(d.warehouses)
+        if (Array.isArray(d.doc_codes) && d.doc_codes.length > 0) setDocCodes(d.doc_codes)
+      })
+      .catch(() => {})
+  }, [])
 
-  // Fetch Daily Movements from Backend
-  const fetchData = useCallback(async () => {
+  const fetchReport = useCallback(async () => {
     setLoading(true)
+    setErrorMsg(null)
     try {
-      const url = new URL("/api/v1/inv/icr130", window.location.origin)
-      url.searchParams.set("company_code", companyCode)
-      if (branchCode) url.searchParams.set("branch_code", branchCode)
+      const qs = new URLSearchParams({
+        company_code: companyCode,
+        branch_code: branchCode,
+        sort_by: sortBy,
+        limit: "1000",
+      })
+      if (dateFrom.trim()) qs.set("date_from", dateFrom.trim())
+      if (dateTo.trim()) qs.set("date_to", dateTo.trim())
+      if (fromWhFrom !== "ALL") qs.set("from_wh_from", fromWhFrom)
+      if (fromWhTo !== "ALL") qs.set("from_wh_to", fromWhTo)
+      if (toWhFrom !== "ALL") qs.set("to_wh_from", toWhFrom)
+      if (toWhTo !== "ALL") qs.set("to_wh_to", toWhTo)
+      if (docCode !== "ALL") qs.set("doc_code", docCode)
+      if (searchQuery.trim()) qs.set("search", searchQuery.trim())
 
-      // Convert DD/MM/YY to AS/400 YYMMDD
-      if (docDate && docDate.trim()) {
-        const parts = docDate.trim().split("/")
-        if (parts.length === 3) {
-          const d = parts[0].padStart(2, "0")
-          const m = parts[1].padStart(2, "0")
-          const y = parts[2].slice(-2)
-          url.searchParams.set("doc_date", `${y}${m}${d}`)
-        }
-      }
-
-      if (fromWhFilter !== "ALL") {
-        url.searchParams.set("from_wh", fromWhFilter)
-      }
-      if (docCodeFilter !== "ALL") {
-        url.searchParams.set("doc_code", docCodeFilter)
-      }
-      url.searchParams.set("sort_by", sortBy)
-      if (searchQuery.trim()) {
-        url.searchParams.set("search", searchQuery.trim())
-      }
-      url.searchParams.set("limit", "500")
-
-      const res = await fetch(url.toString())
-      if (!res.ok) throw new Error("Failed to fetch daily movements")
+      const res = await fetch(`${API_BASE}/api/v1/inv/icr130?${qs.toString()}`)
+      if (!res.ok) throw new Error("ไม่สามารถดึงข้อมูลการเคลื่อนไหวประจำวันได้")
       const data = await res.json()
-      setItems(data.items || [])
-      setSelectedRowIndex(null)
+      setItems(Array.isArray(data.items) ? data.items : [])
+      setSelectedIdx(null)
+      setPage(1)
     } catch (err) {
-      console.error(err)
       setItems([])
+      setErrorMsg(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการโหลดข้อมูล")
     } finally {
       setLoading(false)
     }
-  }, [companyCode, branchCode, docDate, fromWhFilter, docCodeFilter, sortBy, searchQuery])
+  }, [companyCode, branchCode, dateFrom, dateTo, sortBy, fromWhFrom, fromWhTo, toWhFrom, toWhTo, docCode, searchQuery])
 
   useEffect(() => {
-    fetchData()
-  }, [fetchData])
+    const t = setTimeout(() => {
+      fetchReport()
+    }, 150)
+    return () => clearTimeout(t)
+  }, [fetchReport])
 
-  // Filtered Items (Client-side fast search)
-  const filteredItems = useMemo(() => {
-    let result = [...items]
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase().trim()
-      result = result.filter(
-        (i) =>
-          i.item_code?.toLowerCase().includes(q) ||
-          i.item_name?.toLowerCase().includes(q) ||
-          i.frame_no?.toLowerCase().includes(q) ||
-          i.engine_no?.toLowerCase().includes(q) ||
-          i.doc_no?.toString().includes(q) ||
-          i.doc_code?.toLowerCase().includes(q) ||
-          i.description?.toLowerCase().includes(q)
-      )
-    }
-    return result
-  }, [items, searchQuery])
-
-  const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE))
-  const currentPageItems = useMemo(() => {
+  const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE))
+  const pagedItems = useMemo(() => {
     const start = (page - 1) * PAGE_SIZE
-    return filteredItems.slice(start, start + PAGE_SIZE)
-  }, [filteredItems, page])
+    return items.slice(start, start + PAGE_SIZE)
+  }, [items, page])
 
-  useEffect(() => {
-    if (page > totalPages) {
-      setPage(totalPages)
-    }
-  }, [page, totalPages])
+  const totalQty = useMemo(() => items.reduce((s, x) => s + (x.qty || 0), 0), [items])
+  const totalQty2 = useMemo(() => items.reduce((s, x) => s + (x.qty2 || 0), 0), [items])
+  const totalAmount = useMemo(() => items.reduce((s, x) => s + (x.total_amount || 0), 0), [items])
 
-  const totalQty = useMemo(() => {
-    return filteredItems.reduce((acc, cur) => acc + (cur.qty || 0), 0)
-  }, [filteredItems])
+  const companyLabel = useMemo(() => {
+    if (companyCode === "ALL") return "ทุกบริษัท"
+    const found = companies.find((c) => c.code === companyCode)
+    return found ? `${found.code} — ${found.name}` : companyCode
+  }, [companyCode, companies])
 
-  const totalAmount = useMemo(() => {
-    return filteredItems.reduce((acc, cur) => acc + (cur.total_amount || 0), 0)
-  }, [filteredItems])
+  const branchLabel = useMemo(() => {
+    if (branchCode === "ALL") return "ทุกสาขา"
+    const found = branches.find((b) => b.code === branchCode && (companyCode === "ALL" || b.company_code === companyCode))
+    return found ? `${found.code} — ${found.name}` : branchCode
+  }, [branchCode, branches, companyCode])
 
-  // Isolated Hidden Iframe Printing (Rule 23)
-  const printViaIsolatedIframe = (elementId: string, title: string) => {
-    const printArea = document.getElementById(elementId)
-    if (!printArea) {
-      alert("ไม่พบส่วนที่ต้องการพิมพ์")
-      return
-    }
+  const periodLabel = useMemo(() => {
+    if (dateFrom.trim() && dateTo.trim()) return `ช่วงวันที่ ${dateFrom} ถึง ${dateTo}`
+    if (dateFrom.trim()) return `ตั้งแต่วันที่ ${dateFrom}`
+    if (dateTo.trim()) return `ถึงวันที่ ${dateTo}`
+    return "ทุกวันที่ (ข้อมูลทั้งหมด)"
+  }, [dateFrom, dateTo])
 
-    const iframe = document.createElement("iframe")
-    iframe.style.position = "fixed"
-    iframe.style.left = "-9999px"
-    iframe.style.top = "-9999px"
-    iframe.style.width = "1123px"
-    iframe.style.height = "794px"
-    iframe.style.border = "0"
-    document.body.appendChild(iframe)
+  const handleExit = useCallback(() => {
+    clearGuard()
+    router.push("/inventory")
+  }, [clearGuard, router])
 
-    const doc = iframe.contentWindow?.document
-    if (!doc) return
-
-    doc.open()
-    doc.write(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>${title}</title>
-          <style>
-            @page {
-              size: A4 landscape;
-              margin: 8mm 10mm;
-            }
-            * {
-              box-sizing: border-box;
-              -webkit-print-color-adjust: exact !important;
-              print-color-adjust: exact !important;
-              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-            }
-            body {
-              margin: 0;
-              padding: 0;
-              background: #fff;
-              color: #000;
-              font-size: 10px;
-            }
-            #print-report-area {
-              width: 100% !important;
-              min-height: 185mm !important;
-              padding: 0 !important;
-              border: none !important;
-              box-shadow: none !important;
-              display: flex;
-              flex-direction: column;
-              justify-content: space-between;
-            }
-            table {
-              width: 100%;
-              border-collapse: collapse;
-            }
-            th, td {
-              border: 1px solid #475569;
-              padding: 3px 5px;
-            }
-            th {
-              background-color: #f1f5f9 !important;
-              font-weight: bold;
-              text-align: center;
-            }
-            .text-center { text-align: center; }
-            .text-right { text-align: right; }
-            .text-left { text-align: left; }
-            .font-mono { font-family: monospace, Courier, monospace; }
-            .font-bold { font-weight: bold; }
-            .border-b { border-bottom: 1px solid #475569; }
-            .border-t-2 { border-top: 2px solid #0f172a; }
-            .border-b-2 { border-bottom: 2px solid #0f172a; }
-            .signatures { margin-top: 20px; page-break-inside: avoid; }
-            .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-          </style>
-        </head>
-        <body>
-          ${printArea.innerHTML}
-        </body>
-      </html>
-    `)
-    doc.close()
-
-    setTimeout(() => {
-      iframe.contentWindow?.focus()
-      iframe.contentWindow?.print()
-      setTimeout(() => {
-        if (document.body.contains(iframe)) {
-          document.body.removeChild(iframe)
-        }
-      }, 1500)
-    }, 400)
-  }
-
-  // Keyboard Shortcuts
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "F3") {
-        e.preventDefault()
-        if (printModalOpen) {
-          setPrintModalOpen(false)
-        } else {
-          router.push("/inventory")
-        }
-      } else if (e.key === "F5") {
-        e.preventDefault()
-        fetchData()
-      } else if (e.key === "F6") {
-        e.preventDefault()
-        handleExportExcel()
-      } else if (e.key === "F9") {
-        e.preventDefault()
-        setPrintModalOpen(true)
-      } else if (e.key === "Enter" && !printModalOpen) {
-        fetchData()
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [router, fetchData, printModalOpen])
-
-  // Export Excel
-  const handleExportExcel = () => {
+  const handleExportExcel = useCallback(() => {
     exportReportToExcel({
-      reportCode: "ICR130C",
-      reportTitle: "รายงานตรวจสอบการเคลื่อนไหวประจำวันระบบสินค้า (Daily Movements Audit)",
+      reportCode: "การเคลื่อนไหวประจำวัน",
+      reportTitle: "รายงานตรวจสอบการเคลื่อนไหวประจำวันระบบสินค้า",
       params: {
-        "บริษัท": `${companyCode} — บ.ระยองอีซูซุเซลส์ จก.`,
-        "สาขา": `${branchCode} — สำนักงานใหญ่`,
-        "ประจำวันที่": docDate || "ทั้งหมด",
-        "คลัง": fromWhFilter,
-        "รหัสเอกสาร": docCodeFilter,
-        "เรียงลำดับ": sortBy === "1" ? "ตามคลังสินค้า" : "ตามเลขที่เอกสาร",
+        "บริษัท": companyLabel,
+        "สาขา": branchLabel,
+        "ช่วงเวลา": periodLabel,
+        "การจัดเรียง": sortBy === "1" ? "ตามคลังสินค้า" : "ตามเลขที่เอกสาร",
+        "ประเภทเอกสาร": docCode === "ALL" ? "ทุกประเภท" : docCode,
       },
       headers: [
         "ลำดับ",
         "วันที่เอกสาร",
         "รหัสเอกสาร",
         "เลขที่เอกสาร",
-        "ประเภทเคลื่อนไหว",
+        "การเคลื่อนไหว",
         "รหัสสินค้า",
         "ชื่อสินค้า",
         "สี",
-        "เลขคัสซี / แชสซี",
         "เลขเครื่องยนต์",
+        "เลขตัวถัง / แชสซี",
         "คลังต้นทาง",
         "คลังปลายทาง",
-        "จำนวน",
+        "จำนวน #1",
+        "จำนวน #2",
         "หน่วย",
         "ต้นทุน/หน่วย",
-        "มูลค่ารวม (บาท)",
-        "หมายเหตุ",
+        "มูลค่าทุน (บาท)",
+        "รายละเอียด",
       ],
-      rows: filteredItems.map((r, idx) => [
+      rows: items.map((r, idx) => [
         idx + 1,
         r.doc_date_formatted,
         r.doc_code,
         r.doc_no,
-        `${r.mov_type} (${r.mov_name})`,
+        `${r.mov_type} — ${r.mov_name}`,
         r.item_code,
-        r.item_name || "-",
+        r.item_name,
         r.color_name || r.color_code || "-",
-        r.frame_no || "-",
         r.engine_no || "-",
-        `${r.from_whs} (${r.from_wh_name})`,
-        r.to_whs ? `${r.to_whs} (${r.to_wh_name})` : "-",
+        r.frame_no || "-",
+        `${r.from_whs}${r.from_wh_name ? ` (${r.from_wh_name})` : ""}`,
+        r.to_whs ? `${r.to_whs}${r.to_wh_name ? ` (${r.to_wh_name})` : ""}` : "-",
         r.qty,
+        r.qty2,
         r.unit,
         r.cost,
         r.total_amount,
         r.description || "-",
       ]),
       summary: {
-        "จำนวนรายการ": `${filteredItems.length} รายการ`,
-        "รวมจำนวนเคลื่อนไหว": `${totalQty} หน่วย`,
-        "มูลค่ารวมทั้งสิ้น": totalAmount,
+        "จำนวนรายการ": `${items.length} รายการ`,
+        "รวมจำนวน #1": `${totalQty.toLocaleString()}`,
+        "รวมจำนวน #2": `${totalQty2.toLocaleString()}`,
+        "มูลค่ารวมทั้งสิ้น": formatCurrency(totalAmount),
       },
     })
-  }
+  }, [companyLabel, branchLabel, periodLabel, sortBy, docCode, items, totalQty, totalQty2, totalAmount])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "F3") {
+        e.preventDefault()
+        if (printOpen) setPrintOpen(false)
+        else handleExit()
+      } else if (e.key === "F5") {
+        e.preventDefault()
+        fetchReport()
+      } else if (e.key === "F6") {
+        e.preventDefault()
+        if (items.length > 0) handleExportExcel()
+      } else if (e.key === "F8") {
+        e.preventDefault()
+        if (items.length > 0) setPrintOpen(true)
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [printOpen, handleExit, fetchReport, handleExportExcel, items.length])
 
   return (
-    <div className="flex flex-col h-[calc(100vh-3.5rem)] bg-slate-50/50 overflow-hidden select-none">
-      {/* ──────────────────────────────────────────────────────────── */}
-      {/* 1. AS/400 Parameter Header Bar (ICR13001 DSPF)                */}
-      {/* ──────────────────────────────────────────────────────────── */}
-      <div className="flex-none p-2.5 bg-white border-b border-slate-200 shadow-sm z-10 space-y-2">
-        {/* Title Bar & Quick Action Buttons */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
-              ICR130C
-            </span>
-            <span className="text-sm font-bold text-slate-800">
-              รายงานตรวจสอบการเคลื่อนไหวประจำวันระบบสินค้า (Listing Daily Stock Movement)
-            </span>
-            <span className="text-[11px] text-slate-500 font-mono hidden md:inline">
-              [AS/400: BIKIM2 ⨝ ICR130PT]
-            </span>
+    <div className="flex flex-col h-full bg-background overflow-hidden text-xs rounded-lg border border-border shadow-xs select-none">
+      {/* Zero-Action Header */}
+      <div className="shrink-0 bg-card border-b border-border px-4 py-2 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <div className="p-1.5 rounded-md bg-rose-50 dark:bg-rose-950/40 text-rose-600">
+            <Activity className="w-4 h-4" />
           </div>
-
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              onClick={() => setPrintModalOpen(true)}
-              className="h-7 px-3 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-sm"
-              title="ดูตัวอย่างรายงานและสั่งพิมพ์ A4 (F9)"
-            >
-              <Printer className="h-3.5 w-3.5 mr-1.5" />
-              พิมพ์รายงาน (F9)
-            </Button>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleExportExcel}
-              className="h-7 px-2.5 text-xs text-slate-700 border-slate-300 hover:bg-slate-50"
-              title="ส่งออกรายงานเป็นไฟล์ Excel (F6)"
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5 mr-1 text-emerald-600" />
-              ส่งออก Excel (F6)
-            </Button>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={fetchData}
-              className="h-7 px-2.5 text-xs text-slate-600 border-slate-200 hover:bg-slate-50"
-              title="รีเฟรชข้อมูล (F5)"
-            >
-              <RefreshCw className={cn("h-3.5 w-3.5 mr-1", loading && "animate-spin")} />
-              รีเฟรช (F5)
-            </Button>
-          </div>
-        </div>
-
-        {/* 2-Row Filter Bar matching DSPF ICR13001 */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2 pt-1 border-t border-slate-100 text-xs items-center">
-          {/* Company (CMP#) - Locked Red */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-500 font-medium whitespace-nowrap">บริษัท:</span>
-            <div className="flex-1 font-bold text-red-700 dark:text-red-400 bg-slate-50 border border-slate-200 rounded px-2 py-1 text-xs truncate">
-              99 — บ.ระยองอีซูซุเซลส์ จก.
-            </div>
-          </div>
-
-          {/* Branch (BRN#) */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-500 font-medium whitespace-nowrap">สาขา:</span>
-            <div className="flex-1 font-bold text-slate-700 bg-slate-50 border border-slate-200 rounded px-2 py-1 text-xs truncate">
-              00 — สำนักงานใหญ่
-            </div>
-          </div>
-
-          {/* Date Picker (IDT# - DMY) */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-500 font-medium whitespace-nowrap">วันที่:</span>
-            <div className="flex-1">
-              <AS400DatePicker
-                value={docDate}
-                onChange={(val) => {
-                  setDocDate(val)
-                  setPage(1)
-                }}
-                className="h-7 text-xs bg-slate-50 border-slate-200 font-mono font-bold"
-              />
-            </div>
-          </div>
-
-          {/* Warehouse (FWH#) */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-500 font-medium whitespace-nowrap">คลัง:</span>
-            <Select
-              value={fromWhFilter}
-              onValueChange={(val) => {
-                setFromWhFilter(val)
-                setPage(1)
-              }}
-            >
-              <SelectTrigger className="h-7 text-xs bg-slate-50 border-slate-200">
-                <SelectValue placeholder="คลังสินค้า" />
-              </SelectTrigger>
-              <SelectContent className="max-h-72 !bg-white dark:!bg-slate-900 border border-slate-300 shadow-2xl z-[9999]">
-                {WAREHOUSE_OPTIONS.map((w) => (
-                  <SelectItem key={w.code} value={w.code} className="text-xs">
-                    {w.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Document Code (DOC#) */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-500 font-medium whitespace-nowrap">รหัสเอกสาร:</span>
-            <Select
-              value={docCodeFilter}
-              onValueChange={(val) => {
-                setDocCodeFilter(val)
-                setPage(1)
-              }}
-            >
-              <SelectTrigger className="h-7 text-xs bg-slate-50 border-slate-200">
-                <SelectValue placeholder="ประเภทเอกสาร" />
-              </SelectTrigger>
-              <SelectContent className="max-h-72 !bg-white dark:!bg-slate-900 border border-slate-300 shadow-2xl z-[9999]">
-                {DOC_TYPE_OPTIONS.map((dt) => (
-                  <SelectItem key={dt.code} value={dt.code} className="text-xs">
-                    {dt.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Sort By (SORT) */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-500 font-medium whitespace-nowrap">จัดเรียง:</span>
-            <Select
-              value={sortBy}
-              onValueChange={(val) => {
-                setSortBy(val)
-                setPage(1)
-              }}
-            >
-              <SelectTrigger className="h-7 text-xs bg-slate-50 border-slate-200">
-                <SelectValue placeholder="การจัดเรียง" />
-              </SelectTrigger>
-              <SelectContent className="max-h-72 !bg-white dark:!bg-slate-900 border border-slate-300 shadow-2xl z-[9999]">
-                <SelectItem value="1" className="text-xs">1 — ตามคลังสินค้า (By Warehouse)</SelectItem>
-                <SelectItem value="2" className="text-xs">2 — ตามเลขที่เอกสาร (By Doc No.)</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        {/* Search Bar Row */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 text-xs">
-          <div className="flex items-center gap-2 flex-1 max-w-md">
-            <div className="relative w-full">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
-              <Input
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value)
-                  setPage(1)
-                }}
-                placeholder="ค้นหารหัสสินค้า, ชื่อสินค้า, แชสซี, เลขที่เอกสาร, หมายเหตุ..."
-                className="h-7 pl-8 text-xs bg-slate-50 border-slate-200 w-full"
-              />
-            </div>
-            {searchQuery && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setSearchQuery("")}
-                className="h-7 px-2 text-[11px] text-slate-500"
-              >
-                ล้าง
-              </Button>
-            )}
-          </div>
-
-          <div className="flex items-center gap-3 text-[11px] text-slate-500 font-medium">
-            <span>
-              💡 <strong>ทางลัด:</strong> กด <strong>Enter</strong> เพื่อค้นหา / <strong>F6</strong> ส่งออก Excel / <strong>F9</strong> พิมพ์รายงาน
-            </span>
+          <div>
+            <h1 className="text-sm font-bold text-slate-900 dark:text-white leading-tight">
+              การเคลื่อนไหวประจำวัน
+            </h1>
+            <p className="text-[11px] text-slate-500">
+              ทั้งหมด {items.length.toLocaleString()} รายการ · รวมจำนวน {totalQty.toLocaleString()} หน่วย · มูลค่าทุนรวม{" "}
+              <span className="font-bold text-emerald-700 dark:text-emerald-400">
+                {formatCurrency(totalAmount)} บาท
+              </span>
+            </p>
           </div>
         </div>
       </div>
 
-      {/* ──────────────────────────────────────────────────────────── */}
-      {/* 2. Main Subfile Table (Screen-Fit, Monospace, Sticky Header)  */}
-      {/* ──────────────────────────────────────────────────────────── */}
-      <div className="flex-1 p-2.5 overflow-hidden flex flex-col min-h-0">
-        <div className="flex-1 bg-white rounded border border-slate-200 shadow-sm overflow-auto">
-          <Table>
-            <TableHeader className="bg-slate-100/90 text-slate-700 sticky top-0 z-10 text-[11px] select-none">
-              <TableRow className="h-8">
-                <TableHead className="w-12 text-center font-bold">ลำดับ</TableHead>
-                <TableHead className="w-20 font-bold">วันที่</TableHead>
-                <TableHead className="w-24 font-bold">รหัส/เลขที่</TableHead>
-                <TableHead className="w-28 font-bold">การเคลื่อนไหว</TableHead>
-                <TableHead className="w-32 font-bold">รหัสสินค้า</TableHead>
-                <TableHead className="min-w-[160px] font-bold">ชื่อสินค้า</TableHead>
-                <TableHead className="w-20 font-bold">สี</TableHead>
-                <TableHead className="w-36 font-bold">เลขคัสซี / แชสซี</TableHead>
-                <TableHead className="w-40 font-bold">คลัง (ต้นทาง ➔ ปลายทาง)</TableHead>
-                <TableHead className="w-20 text-center font-bold">จำนวน</TableHead>
-                <TableHead className="w-28 text-right font-bold">ต้นทุน/หน่วย</TableHead>
-                <TableHead className="w-32 text-right font-bold">มูลค่ารวม (บาท)</TableHead>
-                <TableHead className="min-w-[140px] font-bold">หมายเหตุ</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody className="text-[12px] divide-y divide-slate-100">
-              {loading ? (
-                <TableRow>
-                  <TableCell colSpan={13} className="h-48 text-center text-slate-400">
-                    <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-slate-400" />
-                    กำลังดึงข้อมูลการเคลื่อนไหวสต็อกประจำวัน จาก AS/400 (BIKIM2)...
-                  </TableCell>
-                </TableRow>
-              ) : currentPageItems.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={13} className="h-48 text-center text-slate-400">
-                    ไม่พบข้อมูลการเคลื่อนไหวประจำวันตามเงื่อนไขที่ระบุ
-                  </TableCell>
-                </TableRow>
-              ) : (
-                currentPageItems.map((r, idx) => {
-                  const actualIdx = (page - 1) * PAGE_SIZE + idx
-                  const isSelected = selectedRowIndex === actualIdx
+      {/* Criteria Bar */}
+      <Icr130FilterBar
+        companies={companies}
+        branches={branches}
+        warehouses={warehouses}
+        docCodes={docCodes}
+        companyCode={companyCode}
+        onCompanyChange={(v) => {
+          setCompanyCode(v)
+          setBranchCode("ALL")
+        }}
+        branchCode={branchCode}
+        onBranchChange={setBranchCode}
+        dateFrom={dateFrom}
+        onDateFromChange={setDateFrom}
+        dateTo={dateTo}
+        onDateToChange={setDateTo}
+        onClearDates={() => {
+          setDateFrom("")
+          setDateTo("")
+        }}
+        sortBy={sortBy}
+        onSortByChange={setSortBy}
+        fromWhFrom={fromWhFrom}
+        onFromWhFromChange={setFromWhFrom}
+        fromWhTo={fromWhTo}
+        onFromWhToChange={setFromWhTo}
+        toWhFrom={toWhFrom}
+        onToWhFromChange={setToWhFrom}
+        toWhTo={toWhTo}
+        onToWhToChange={setToWhTo}
+        docCode={docCode}
+        onDocCodeChange={setDocCode}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+      />
 
-                  return (
-                    <TableRow
-                      key={`row-${r.company_code}-${r.branch_code}-${r.doc_code}-${r.doc_no}-${r.seq_no}-${actualIdx}`}
-                      onClick={() => setSelectedRowIndex(actualIdx)}
-                      className={cn(
-                        "h-8 py-1 px-2 cursor-pointer transition-colors select-none",
-                        isSelected
-                          ? "bg-blue-50/80 text-blue-900 border-l-2 border-l-blue-600 font-semibold"
-                          : "hover:bg-slate-50 text-slate-700"
-                      )}
+      {errorMsg && (
+        <div className="shrink-0 mx-4 mt-2 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {/* Bounded Table with Sticky Header & Sticky Footer Totals */}
+      <div className="flex-1 min-h-0 overflow-auto bg-card">
+        <table className="w-full border-collapse text-xs">
+          <thead className="sticky top-0 z-10 bg-slate-100/95 dark:bg-slate-900/95 border-b border-border text-[11px] text-slate-600 dark:text-slate-300">
+            <tr>
+              <th className="py-2 px-2 text-center font-semibold w-10">ลำดับ</th>
+              <th className="py-2 px-2 text-center font-semibold w-20">วันที่</th>
+              <th className="py-2 px-2 text-left font-semibold w-24">รหัส/เลขที่</th>
+              <th className="py-2 px-2 text-left font-semibold w-36">การเคลื่อนไหว</th>
+              <th className="py-2 px-2 text-left font-semibold w-24">รหัสสินค้า</th>
+              <th className="py-2 px-2 text-left font-semibold min-w-[140px]">ชื่อสินค้า</th>
+              <th className="py-2 px-2 text-left font-semibold w-20">สี</th>
+              <th className="py-2 px-2 text-left font-semibold w-28">
+                {sortBy === "1" ? "เลขเครื่องยนต์" : "หน่วยนับ / อัตราแปลง"}
+              </th>
+              <th className="py-2 px-2 text-left font-semibold w-36">เลขตัวถัง / แชสซี</th>
+              <th className="py-2 px-2 text-left font-semibold w-28">คลัง (ต้นทาง ➔ ปลายทาง)</th>
+              <th className="py-2 px-2 text-right font-semibold w-20">จำนวน</th>
+              <th className="py-2 px-2 text-right font-semibold w-24">ต้นทุน/หน่วย</th>
+              <th className="py-2 px-2 text-right font-semibold w-28">มูลค่าทุน (บาท)</th>
+              <th className="py-2 px-2 text-left font-semibold min-w-[120px]">รายละเอียด</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border/60">
+            {loading ? (
+              <tr>
+                <td colSpan={14} className="py-12 text-center text-slate-400">
+                  <Loader2 className="w-5 h-5 animate-spin mx-auto mb-1.5 text-blue-500" />
+                  กำลังโหลดรายงานการเคลื่อนไหวประจำวัน...
+                </td>
+              </tr>
+            ) : pagedItems.length === 0 ? (
+              <tr>
+                <td colSpan={14} className="py-12 text-center text-slate-400">
+                  ไม่พบรายการเคลื่อนไหวตามเงื่อนไขที่ระบุ
+                  {(dateFrom || dateTo) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDateFrom("")
+                        setDateTo("")
+                      }}
+                      className="ml-2 text-blue-600 hover:underline font-medium"
                     >
-                      {/* No. */}
-                      <TableCell className="text-center font-mono text-[11px] text-slate-500 py-1">
-                        {actualIdx + 1}
-                      </TableCell>
+                      ดูข้อมูลทุกวันที่
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ) : (
+              pagedItems.map((r, idx) => {
+                const actualIdx = (page - 1) * PAGE_SIZE + idx
+                const isSelected = selectedIdx === actualIdx
+                return (
+                  <tr
+                    key={`${r.company_code}-${r.branch_code}-${r.doc_code}-${r.doc_no}-${r.seq_no}-${actualIdx}`}
+                    onClick={() => setSelectedIdx(actualIdx)}
+                    className={cn(
+                      "cursor-pointer transition-colors",
+                      isSelected
+                        ? "bg-blue-50/80 dark:bg-blue-950/30 font-medium"
+                        : "hover:bg-blue-50/40 dark:hover:bg-blue-950/20"
+                    )}
+                  >
+                    <td className="py-1.5 px-2 text-center text-slate-500 font-mono">{actualIdx + 1}</td>
+                    <td className="py-1.5 px-2 text-center font-mono text-slate-600 dark:text-slate-400">{r.doc_date_formatted}</td>
+                    <td className="py-1.5 px-2 font-mono">
+                      <span className="font-bold text-blue-700 dark:text-blue-400">{r.doc_code}</span>
+                      <span className="text-slate-400 mx-0.5">/</span>
+                      <span className="font-semibold text-slate-900 dark:text-white">{r.doc_no}</span>
+                    </td>
+                    <td className="py-1.5 px-2 truncate max-w-[140px]" title={`${r.mov_type} — ${r.mov_name}`}>
+                      <Badge variant="outline" className="px-1 py-0 text-[10px] font-mono mr-1">
+                        {r.mov_type}
+                      </Badge>
+                      <span className="text-slate-700 dark:text-slate-300">{r.mov_name}</span>
+                    </td>
+                    <td className="py-1.5 px-2 font-mono font-bold text-slate-900 dark:text-white">{r.item_code}</td>
+                    <td className="py-1.5 px-2 truncate max-w-[160px] text-slate-700 dark:text-slate-200" title={r.item_name}>
+                      {r.item_name || "-"}
+                    </td>
+                    <td className="py-1.5 px-2 truncate max-w-[90px] text-slate-600 dark:text-slate-400" title={r.color_name}>
+                      {r.color_name || r.color_code || "-"}
+                    </td>
+                    <td className="py-1.5 px-2 font-mono text-slate-700 dark:text-slate-300">
+                      {sortBy === "1"
+                        ? r.engine_no || "-"
+                        : `${r.unit}${r.unit2 ? ` / ${r.unit2}` : ""}${r.cvt_qty > 1 ? ` (×${r.cvt_qty})` : ""}`}
+                    </td>
+                    <td className="py-1.5 px-2 font-mono font-semibold text-blue-700 dark:text-blue-400 truncate max-w-[145px]" title={r.frame_no}>
+                      {r.frame_no || "-"}
+                    </td>
+                    <td className="py-1.5 px-2 whitespace-nowrap font-mono">
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">{r.from_whs}</span>
+                      {r.to_whs && (
+                        <>
+                          <ArrowRight className="inline-block w-3 h-3 mx-1 text-slate-400" />
+                          <span className="font-semibold text-blue-700 dark:text-blue-400">{r.to_whs}</span>
+                        </>
+                      )}
+                    </td>
+                    <td className="py-1.5 px-2 text-right font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                      {r.qty.toLocaleString()} {r.unit}
+                      {r.qty2 !== 0 && ` / ${r.qty2.toLocaleString()} ${r.unit2}`}
+                    </td>
+                    <td className="py-1.5 px-2 text-right font-mono text-slate-700 dark:text-slate-300">{formatCurrency(r.cost)}</td>
+                    <td className="py-1.5 px-2 text-right font-mono font-bold text-slate-900 dark:text-white">{formatCurrency(r.total_amount)}</td>
+                    <td className="py-1.5 px-2 truncate max-w-[140px] text-slate-500" title={r.description}>
+                      {r.description || "-"}
+                    </td>
+                  </tr>
+                )
+              })
+            )}
+          </tbody>
+          {!loading && items.length > 0 && (
+            <tfoot className="sticky bottom-0 bg-slate-100 dark:bg-slate-900 border-t-2 border-slate-300 dark:border-slate-700 font-bold text-xs">
+              <tr>
+                <td colSpan={10} className="py-2 px-3 text-right text-slate-700 dark:text-slate-200">
+                  รวมทั้งสิ้น ({items.length.toLocaleString()} รายการ)
+                </td>
+                <td className="py-2 px-2 text-right font-mono text-blue-700 dark:text-blue-400">
+                  {totalQty.toLocaleString()}
+                  {totalQty2 !== 0 ? ` / ${totalQty2.toLocaleString()}` : ""}
+                </td>
+                <td className="py-2 px-2" />
+                <td className="py-2 px-2 text-right font-mono text-emerald-700 dark:text-emerald-400">
+                  {formatCurrency(totalAmount)}
+                </td>
+                <td className="py-2 px-2" />
+              </tr>
+            </tfoot>
+          )}
+        </table>
+      </div>
 
-                      {/* Date */}
-                      <TableCell className="font-mono text-[11px] text-slate-700 py-1">
-                        {r.doc_date_formatted}
-                      </TableCell>
-
-                      {/* Doc Code & No */}
-                      <TableCell className="py-1 font-mono text-[11px]">
-                        <span className="font-bold text-blue-700">{r.doc_code}</span>
-                        <span className="text-slate-400 mx-1">/</span>
-                        <span className="font-semibold text-slate-900">{r.doc_no}</span>
-                      </TableCell>
-
-                      {/* Movement Code & Name */}
-                      <TableCell className="py-1 text-[11px] truncate max-w-[120px]" title={`${r.mov_type} — ${r.mov_name}`}>
-                        <Badge variant="outline" className="px-1 py-0 text-[10px] font-mono mr-1">
-                          {r.mov_type}
-                        </Badge>
-                        <span className="text-slate-700">{r.mov_name}</span>
-                      </TableCell>
-
-                      {/* Item Code */}
-                      <TableCell className="py-1 font-mono text-[11px] font-bold text-slate-900">
-                        {r.item_code}
-                      </TableCell>
-
-                      {/* Item Name */}
-                      <TableCell className="py-1 text-[11px] text-slate-700 truncate max-w-[180px]" title={r.item_name}>
-                        {r.item_name || "-"}
-                      </TableCell>
-
-                      {/* Color */}
-                      <TableCell className="py-1 text-[11px] text-slate-600 truncate max-w-[80px]">
-                        {r.color_name || r.color_code || "-"}
-                      </TableCell>
-
-                      {/* Frame / Chassis */}
-                      <TableCell className="py-1 font-mono text-[11px] text-blue-700 font-bold truncate max-w-[150px]" title={r.frame_no}>
-                        {r.frame_no || "-"}
-                      </TableCell>
-
-                      {/* Warehouses */}
-                      <TableCell className="py-1 text-[11px] text-slate-700 truncate max-w-[160px]">
-                        <span className="font-semibold text-slate-900">{r.from_whs}</span>
-                        {r.to_whs && (
-                          <>
-                            <ArrowRight className="inline-block h-3 w-3 mx-1 text-slate-400" />
-                            <span className="font-semibold text-blue-700">{r.to_whs}</span>
-                          </>
-                        )}
-                      </TableCell>
-
-                      {/* Qty */}
-                      <TableCell className="text-center py-1 font-mono text-[11px] font-bold text-slate-900">
-                        {r.qty} {r.unit}
-                      </TableCell>
-
-                      {/* Unit Cost */}
-                      <TableCell className="text-right py-1 font-mono text-[11px] text-slate-700">
-                        {formatCurrency(r.cost)}
-                      </TableCell>
-
-                      {/* Total Amount */}
-                      <TableCell className="text-right py-1 font-mono text-[11px] font-bold text-slate-900">
-                        {formatCurrency(r.total_amount)}
-                      </TableCell>
-
-                      {/* Description */}
-                      <TableCell className="py-1 text-[11px] text-slate-500 truncate max-w-[140px]" title={r.description}>
-                        {r.description || "-"}
-                      </TableCell>
-                    </TableRow>
-                  )
-                })
-              )}
-            </TableBody>
-          </Table>
+      {/* Pagination Bar */}
+      <div className="shrink-0 bg-card border-t border-border px-4 py-1.5 flex items-center justify-between gap-2">
+        <div className="text-[11px] text-slate-600 dark:text-slate-400">
+          แสดง {items.length === 0 ? 0 : (page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, items.length)} จากทั้งหมด{" "}
+          <b>{items.length.toLocaleString()}</b> รายการ (หน้าละ {PAGE_SIZE} แถว)
         </div>
-
-        {/* ──────────────────────────────────────────────────────────── */}
-        {/* 3. Subfile Control Footer (Summary, Count, Pagination)       */}
-        {/* ──────────────────────────────────────────────────────────── */}
-        <div className="flex-none pt-2 flex flex-wrap items-center justify-between gap-3 text-xs select-none">
-          {/* Summary Badges */}
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-slate-600 font-medium">
-              เอกสารทั้งหมด: <strong className="font-mono text-slate-900">{filteredItems.length}</strong> รายการ
-            </span>
-            <span className="text-slate-300">|</span>
-            <span className="text-slate-600 font-medium">
-              รวมจำนวน: <strong className="font-mono text-blue-700">{totalQty.toLocaleString()}</strong> คัน/ชิ้น
-            </span>
-            <span className="text-slate-300">|</span>
-            <span className="text-slate-600 font-medium">
-              มูลค่ารวมทั้งสิ้น: <strong className="font-mono text-emerald-700 font-bold">{formatCurrency(totalAmount)}</strong> บาท
-            </span>
-          </div>
-
-          {/* Pagination Controls */}
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page <= 1}
-              onClick={() => {
-                setPage((p) => Math.max(1, p - 1))
-                setSelectedRowIndex(null)
-              }}
-              className="h-7 w-7 p-0 text-slate-600"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-
-            <span className="font-mono text-xs text-slate-700 font-semibold px-2">
-              หน้า {page} / {totalPages}
-            </span>
-
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page >= totalPages}
-              onClick={() => {
-                setPage((p) => Math.min(totalPages, p + 1))
-                setSelectedRowIndex(null)
-              }}
-              className="h-7 w-7 p-0 text-slate-600"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-
-            <Button
-              variant="default"
-              size="sm"
-              onClick={() => router.push("/inventory")}
-              className="h-7 px-3 text-xs bg-slate-800 hover:bg-slate-900 text-white font-medium ml-2"
-              title="ออกจากโปรแกรม กลับสู่เมนูสินค้าคงคลัง (F3)"
-            >
-              <LogOut className="h-3.5 w-3.5 mr-1" />
-              ออก (F3)
-            </Button>
-          </div>
+        <div className="flex items-center gap-1.5">
+          <span className="text-[11px] text-slate-500 mr-1">
+            หน้า {page} / {totalPages}
+          </span>
+          <Button variant="outline" size="icon" className="h-7 w-7" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
+            <ChevronLeft className="w-3.5 h-3.5" />
+          </Button>
+          <Button variant="outline" size="icon" className="h-7 w-7" disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </Button>
         </div>
       </div>
 
-      {/* ──────────────────────────────────────────────────────────── */}
-      {/* 4. A4 Landscape Print Preview Modal (ICR130PT)              */}
-      {/* ──────────────────────────────────────────────────────────── */}
-      <Dialog open={printModalOpen} onOpenChange={setPrintModalOpen}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto !bg-white dark:!bg-slate-900 border border-slate-300 shadow-2xl">
-          <DialogHeader className="flex flex-row items-center justify-between pb-2 border-b border-slate-200">
-            <DialogTitle className="text-sm font-bold text-slate-800">
-              ตัวอย่างรายงานตรวจสอบการเคลื่อนไหวประจำวันระบบสินค้า (ICR130PT - A4 Landscape)
-            </DialogTitle>
-            <Button
-              size="sm"
-              onClick={() => printViaIsolatedIframe("print-report-area", "รายงานการเคลื่อนไหวประจำวันระบบสินค้า_ICR130")}
-              className="h-7 px-3 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-sm mr-6"
-            >
-              <Printer className="h-3.5 w-3.5 mr-1.5" />
-              พิมพ์ออกเครื่องพิมพ์ (Print)
-            </Button>
-          </DialogHeader>
+      {/* Single-Row Sticky Footer Bar */}
+      <div className="shrink-0 bg-slate-50 dark:bg-slate-950 border-t border-border px-3 py-1.5 flex items-center justify-between gap-2 overflow-x-auto whitespace-nowrap">
+        <div className="flex items-center gap-1.5 shrink-0">
+          <Button size="sm" className="h-7 text-xs gap-1.5 bg-blue-600 hover:bg-blue-700 text-white" onClick={() => setPrintOpen(true)} disabled={items.length === 0}>
+            <Printer className="w-3.5 h-3.5" /> พิมพ์รายงาน (F8)
+          </Button>
+          <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5" onClick={handleExportExcel} disabled={items.length === 0}>
+            <Download className="w-3.5 h-3.5 text-emerald-600" /> ส่งออก Excel (F6)
+          </Button>
+          <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5" onClick={fetchReport} disabled={loading}>
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /> รีเฟรช (F5)
+          </Button>
+        </div>
+        <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5 shrink-0" onClick={handleExit}>
+          <ArrowLeft className="w-3.5 h-3.5" /> ออก (F3)
+        </Button>
+      </div>
 
-          {/* Printable Report Content */}
-          <div id="print-report-area" className="p-4 bg-white text-black font-sans text-xs">
-            {/* Report Header matching ICR130PT */}
-            <div className="flex justify-between items-start pb-2 border-b border-slate-800 mb-2">
-              <div>
-                <div className="text-[11px] font-mono text-slate-600">INVENT - ICR130</div>
-                <div className="text-sm font-bold text-slate-900">บริษัท ระยองอีซูซุเซลส์ จำกัด</div>
-                <div className="text-xs font-semibold text-slate-700">รายงาน ตรวจสอบการเคลื่อนไหวประจำวันระบบสินค้า (Listing Daily Stock Movement)</div>
-              </div>
-              <div className="text-right text-[11px] font-mono space-y-0.5">
-                <div>วันที่พิมพ์: {new Date().toLocaleDateString("th-TH")}</div>
-                <div>เวลา: {new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}</div>
-                <div>สาขา: 00 สำนักงานใหญ่</div>
-                <div>ประจำวันที่: {docDate || "ทั้งหมด"}</div>
-              </div>
-            </div>
-
-            {/* Filter Summary */}
-            <div className="flex justify-between items-center text-[10px] text-slate-600 pb-2 mb-2 border-b border-slate-300">
-              <div>คลัง: {fromWhFilter} | รหัสเอกสาร: {docCodeFilter} | การจัดเรียง: {sortBy === "1" ? "ตามคลังสินค้า" : "ตามเลขที่เอกสาร"}</div>
-              <div>จำนวนรวม: {filteredItems.length} รายการ</div>
-            </div>
-
-            {/* Report Table */}
-            <table className="w-full border-collapse text-[10px] mb-4">
-              <thead>
-                <tr className="bg-slate-100 border-y border-slate-800 text-slate-900 font-bold">
-                  <th className="p-1 text-center w-8">ลำดับ</th>
-                  <th className="p-1 text-center w-16">วันที่</th>
-                  <th className="p-1 text-left w-20">รหัส/เลขที่</th>
-                  <th className="p-1 text-left w-24">การเคลื่อนไหว</th>
-                  <th className="p-1 text-left w-28">รหัสสินค้า</th>
-                  <th className="p-1 text-left">ชื่อสินค้า</th>
-                  <th className="p-1 text-left w-28">คัสซี / แชสซี</th>
-                  <th className="p-1 text-center w-24">คลัง (ต้น ➔ ปลาย)</th>
-                  <th className="p-1 text-center w-14">จำนวน</th>
-                  <th className="p-1 text-right w-20">ต้นทุน/หน่วย</th>
-                  <th className="p-1 text-right w-24">มูลค่ารวม</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
-                {filteredItems.map((r, idx) => (
-                  <tr key={`print-row-${idx}`} className="hover:bg-slate-50">
-                    <td className="p-1 text-center font-mono">{idx + 1}</td>
-                    <td className="p-1 text-center font-mono">{r.doc_date_formatted}</td>
-                    <td className="p-1 font-mono font-semibold">{r.doc_code}/{r.doc_no}</td>
-                    <td className="p-1 truncate">{r.mov_type} {r.mov_name}</td>
-                    <td className="p-1 font-mono font-bold">{r.item_code}</td>
-                    <td className="p-1 truncate max-w-[180px]">{r.item_name}</td>
-                    <td className="p-1 font-mono">{r.frame_no || "-"}</td>
-                    <td className="p-1 text-center font-semibold">{r.from_whs} {r.to_whs ? `➔ ${r.to_whs}` : ""}</td>
-                    <td className="p-1 text-center font-mono font-bold">{r.qty} {r.unit}</td>
-                    <td className="p-1 text-right font-mono">{formatCurrency(r.cost)}</td>
-                    <td className="p-1 text-right font-mono font-bold">{formatCurrency(r.total_amount)}</td>
-                  </tr>
-                ))}
-                {/* Total Row */}
-                <tr className="border-t-2 border-b-2 border-slate-900 bg-slate-100 font-bold text-[11px]">
-                  <td colSpan={8} className="p-1.5 text-right">รวมทั้งสิ้น:</td>
-                  <td className="p-1.5 text-center font-mono">{totalQty} คัน/ชิ้น</td>
-                  <td className="p-1.5 text-right font-mono">-</td>
-                  <td className="p-1.5 text-right font-mono text-emerald-800">{formatCurrency(totalAmount)}</td>
-                </tr>
-              </tbody>
-            </table>
-
-            {/* Signatures */}
-            <div className="signatures grid grid-cols-3 gap-6 pt-6 text-center text-[10px] text-slate-700">
-              <div className="space-y-8">
-                <div>ลงชื่อ................................................... ผู้จัดทำ</div>
-                <div>( ................................................... )</div>
-              </div>
-              <div className="space-y-8">
-                <div>ลงชื่อ................................................... ผู้ตรวจสอบ</div>
-                <div>( ................................................... )</div>
-              </div>
-              <div className="space-y-8">
-                <div>ลงชื่อ................................................... ผู้มีอำนาจลงนาม</div>
-                <div>( ................................................... )</div>
-              </div>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <Icr130PrintModal
+        open={printOpen}
+        onClose={() => setPrintOpen(false)}
+        companyLabel={companyLabel}
+        branchLabel={branchLabel}
+        periodLabel={periodLabel}
+        sortBy={sortBy}
+        items={items}
+        totalQty={totalQty}
+        totalQty2={totalQty2}
+        totalAmount={totalAmount}
+      />
     </div>
   )
 }
