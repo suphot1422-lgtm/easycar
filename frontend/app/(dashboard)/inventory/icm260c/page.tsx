@@ -117,6 +117,8 @@ export default function Icm260InterbranchTransferInPage() {
   const [remarks2, setRemarks2] = useState("")
   const [description, setDescription] = useState("")
   const [items, setItems] = useState<PendingGd2ItemLine[]>([])
+  const [selectedVehicles, setSelectedVehicles] = useState<PendingGd2Vehicle[]>([])
+  const [originalEditVehicle, setOriginalEditVehicle] = useState<PendingGd2Vehicle | null>(null)
   const [glEntries, setGlEntries] = useState<Icm260GlLine[]>([])
 
   const [canEditCurrent, setCanEditCurrent] = useState(false)
@@ -284,6 +286,8 @@ export default function Icm260InterbranchTransferInPage() {
     setRemarks2("")
     setDescription("")
     setItems([])
+    setSelectedVehicles([])
+    setOriginalEditVehicle(null)
     setGlEntries([])
     setCanEditCurrent(false)
     setCanCancelCurrent(false)
@@ -330,115 +334,268 @@ export default function Icm260InterbranchTransferInPage() {
         setRemarks1(d.remarks_1 || "")
         setRemarks2(d.remarks_2 || "")
         setDescription(d.description || "")
-        setItems(Array.isArray(d.items) ? d.items : [])
+        const dItems = Array.isArray(d.items) ? d.items : []
+        const savedVehicle: PendingGd2Vehicle = {
+          company_code: d.company_code,
+          frame_no: d.frame_no,
+          engine_no: d.engine_no,
+          color_code: d.color_code,
+          color_name: d.color_name,
+          from_whs: d.from_whs,
+          from_whs_name: d.from_whs_name,
+          to_whs: d.to_whs,
+          to_whs_name: d.to_whs_name,
+          ref_doc_no: d.ref_doc_no,
+          ref_doc_date: d.ref_doc_date,
+          ref_doc_date_formatted: d.ref_doc_date_formatted,
+          freight_amount: Number(d.freight_amount || 0),
+          reserve_status: "",
+          total_qty: Number(d.total_qty || dItems.length || 1),
+          total_cost: Number(d.total_cost || 0),
+          items: dItems,
+        }
+        setItems(dItems)
+        setSelectedVehicles(d.frame_no ? [savedVehicle] : [])
+        setOriginalEditVehicle(d.frame_no ? savedVehicle : null)
         setGlEntries(Array.isArray(d.gl_entries) ? d.gl_entries : [])
         setCanEditCurrent(Boolean(d.can_edit))
         setCanCancelCurrent(Boolean(d.can_cancel))
         setLockReason(d.lock_reason || "")
         setCurrentRecordForCancel(rec)
         setIsPrinted(Boolean(d.is_printed))
-        setFormMode(targetMode === "EDIT" && d.can_edit ? "EDIT" : "VIEW")
+        const nextMode = targetMode === "EDIT" && d.can_edit ? "EDIT" : "VIEW"
+        setFormMode(nextMode)
         setActiveTab("ITEMS")
         setScreen("FORM")
+        if (nextMode === "EDIT") {
+          fetchPendingGd2(d.company_code, d.to_whs)
+        }
         if (openPrint) setPrintOpen(true)
       } catch {
         setListError("เกิดข้อผิดพลาดในการโหลดรายละเอียดเอกสาร")
       }
     },
-    []
+    [fetchPendingGd2]
   )
 
-  const applyPendingVehicle = useCallback((v: PendingGd2Vehicle) => {
+  const displayPendingVehicles = useMemo<PendingGd2Vehicle[]>(() => {
+    if (formMode === "EDIT" && originalEditVehicle) {
+      const origKey = originalEditVehicle.frame_no.trim().toUpperCase()
+      const rest = pendingVehicles.filter((v) => v.frame_no.trim().toUpperCase() !== origKey)
+      return [originalEditVehicle, ...rest]
+    }
+    return pendingVehicles
+  }, [formMode, originalEditVehicle, pendingVehicles])
+
+  const selectedTotals = useMemo(() => {
+    const count = selectedVehicles.length
+    const cost = selectedVehicles.reduce((s, v) => s + (Number(v.total_cost) || 0), 0)
+    const freight = selectedVehicles.reduce((s, v) => s + (Number(v.freight_amount) || 0), 0)
+    return {
+      count,
+      cost: Math.round(cost * 100) / 100,
+      freight: Math.round(freight * 100) / 100,
+    }
+  }, [selectedVehicles])
+
+  const syncHeaderFromSelection = useCallback((nextList: PendingGd2Vehicle[]) => {
     setErrorFields({})
     setFormError("")
-    setFrameNo(v.frame_no)
-    setEngineNo(v.engine_no)
-    setColorCode(v.color_code)
-    setFromWhs(v.from_whs)
-    setToWhs(v.to_whs)
-    setRefDocNo(v.ref_doc_no)
-    setRefDocDate(v.ref_doc_date_formatted)
-    setFreightAmount(Number(v.freight_amount || 0))
-    setDescription(`Rec. From ${v.to_whs},${v.from_whs}`)
-    setItems(v.items || [])
-  }, [])
-
-  const handleFrameNoBlur = useCallback(async () => {
-    const ser = frameNo.trim().toUpperCase()
-    if (!ser || isReadOnly) return
-    try {
-      const qs = new URLSearchParams({ company_code: companyCode, to_whs: toWhs })
-      const res = await fetch(`/api/v1/inv/icm260/chassis-gd2/${encodeURIComponent(ser)}?${qs.toString()}`)
-      const d = await res.json()
-      if (!res.ok) {
-        setErrorFields((prev) => ({ ...prev, frameNo: true }))
-        setFormError(d.detail || "ไม่พบเลขคัสซีรอรับโอนในคลังระหว่างทาง")
-        return
-      }
-      applyPendingVehicle(d as PendingGd2Vehicle)
-    } catch {
-      setFormError("ไม่สามารถตรวจสอบข้อมูลเลขคัสซีได้")
+    if (nextList.length === 0) {
+      setFrameNo("")
+      setEngineNo("")
+      setColorCode("")
+      setFromWhs("")
+      setRefDocNo("")
+      setRefDocDate("")
+      setFreightAmount(0)
+      setDescription("")
+      setItems([])
+      return
     }
-  }, [frameNo, isReadOnly, companyCode, toWhs, applyPendingVehicle])
+    const first = nextList[0]
+    const totalFreight = nextList.reduce((s, v) => s + (Number(v.freight_amount) || 0), 0)
+    setFrameNo(first.frame_no)
+    setEngineNo(first.engine_no)
+    setColorCode(first.color_code)
+    setFromWhs(first.from_whs)
+    if (first.to_whs) setToWhs(first.to_whs)
+    setRefDocNo(nextList.length === 1 ? first.ref_doc_no : `${nextList.length} คัน`)
+    setRefDocDate(nextList.length === 1 ? first.ref_doc_date_formatted : first.ref_doc_date_formatted || "")
+    setFreightAmount(Math.round(totalFreight * 100) / 100)
+    setDescription(
+      nextList.length === 1
+        ? `Rec. From ${first.to_whs},${first.from_whs}`
+        : `รับโอนระหว่างสาขาเข้าคลัง ${first.to_whs || toWhs}`
+    )
+    setItems(nextList.flatMap((v) => v.items || []))
+  }, [toWhs])
+
+  const handleToggleVehicle = useCallback(
+    (v: PendingGd2Vehicle) => {
+      if (isReadOnly) return
+      const key = v.frame_no.trim().toUpperCase()
+      setSelectedVehicles((prev) => {
+        const exists = prev.some((x) => x.frame_no.trim().toUpperCase() === key)
+        let next: PendingGd2Vehicle[]
+        if (formMode === "EDIT") {
+          next = exists ? [] : [v]
+        } else {
+          next = exists ? prev.filter((x) => x.frame_no.trim().toUpperCase() !== key) : [...prev, v]
+        }
+        syncHeaderFromSelection(next)
+        return next
+      })
+    },
+    [isReadOnly, formMode, syncHeaderFromSelection]
+  )
+
+  const handleToggleAllVisible = useCallback(
+    (visible: PendingGd2Vehicle[], checked: boolean) => {
+      if (isReadOnly || formMode === "EDIT") return
+      const visKeys = new Set(visible.map((v) => v.frame_no.trim().toUpperCase()))
+      setSelectedVehicles((prev) => {
+        let next: PendingGd2Vehicle[]
+        if (!checked) {
+          next = prev.filter((x) => !visKeys.has(x.frame_no.trim().toUpperCase()))
+        } else {
+          const curKeys = new Set(prev.map((x) => x.frame_no.trim().toUpperCase()))
+          next = [...prev, ...visible.filter((v) => !curKeys.has(v.frame_no.trim().toUpperCase()))]
+        }
+        syncHeaderFromSelection(next)
+        return next
+      })
+    },
+    [isReadOnly, formMode, syncHeaderFromSelection]
+  )
+
+  const applyPendingVehicle = useCallback(
+    (v: PendingGd2Vehicle) => {
+      if (isReadOnly) return
+      const key = v.frame_no.trim().toUpperCase()
+      setSelectedVehicles((prev) => {
+        const next =
+          formMode === "EDIT"
+            ? [v]
+            : prev.some((x) => x.frame_no.trim().toUpperCase() === key)
+              ? prev
+              : [...prev, v]
+        syncHeaderFromSelection(next)
+        return next
+      })
+    },
+    [isReadOnly, formMode, syncHeaderFromSelection]
+  )
 
 
   const handleSaveDocument = useCallback(async () => {
     const errs: Record<string, boolean> = {}
     if (!docDate.trim()) errs.docDate = true
     if (!period.trim()) errs.period = true
-    if (!frameNo.trim()) errs.frameNo = true
-    if (!colorCode.trim()) errs.colorCode = true
-    if (!fromWhs.trim()) errs.fromWhs = true
     if (Object.keys(errs).length > 0) {
       setErrorFields(errs)
-      setFormError("กรุณากรอกข้อมูลที่จำเป็นให้ครบถ้วน (วันที่, งวด, เลขคัสซี, สีรถ, คลังต้นทาง)")
+      setFormError("กรุณากรอกข้อมูลที่จำเป็นให้ครบถ้วน (วันที่รับเข้า, งวดบัญชี)")
       return
     }
-    if (items.length === 0) {
-      setErrorFields({ items: true, frameNo: true })
-      setFormError("ไม่พบรายการสินค้าในคลังระหว่างทางสำหรับเลขคัสซีนี้ กรุณาค้นหาและเลือกรถรอรับโอน")
+    if (selectedVehicles.length === 0) {
+      setErrorFields({ items: true })
+      setFormError("กรุณาติ๊กเลือกรถยนต์ค้างรับจากตารางด้านล่างอย่างน้อย 1 คัน")
       return
     }
 
     setSaving(true)
     setFormError("")
     try {
-      const payload = {
-        company_code: companyCode,
-        branch_code: branchCode,
-        doc_code: docCode,
-        period,
-        doc_date: docDate,
-        frame_no: frameNo.trim().toUpperCase(),
-        engine_no: engineNo.trim(),
-        color_code: colorCode.trim(),
-        from_whs: fromWhs.trim(),
-        to_whs: toWhs.trim(),
-        ref_doc_no: refDocNo.trim(),
-        ref_doc_date: refDocDate.trim(),
-        freight_amount: freightAmount,
-        remarks_1: remarks1.trim(),
-        remarks_2: remarks2.trim(),
-        description: description.trim() || `Rec. From ${toWhs},${fromWhs}`,
-      }
-      const url =
-        formMode === "EDIT"
-          ? `/api/v1/inv/icm260/${encodeURIComponent(docCode)}/${editingDocNo}`
-          : "/api/v1/inv/icm260"
-      const res = await fetch(url, {
-        method: formMode === "EDIT" ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      })
-      const d = await res.json()
-      if (!res.ok) {
-        setFormError(d.detail || "บันทึกเอกสารไม่สำเร็จ")
+      if (formMode === "EDIT") {
+        const v = selectedVehicles[0]
+        const payload = {
+          company_code: companyCode,
+          branch_code: branchCode,
+          doc_code: docCode,
+          period,
+          doc_date: docDate,
+          frame_no: v.frame_no.trim().toUpperCase(),
+          engine_no: (v.engine_no || "").trim(),
+          color_code: (v.color_code || colorCode).trim(),
+          from_whs: (v.from_whs || fromWhs).trim(),
+          to_whs: (v.to_whs || toWhs).trim(),
+          ref_doc_no: (v.ref_doc_no || "").trim(),
+          ref_doc_date: (v.ref_doc_date_formatted || "").trim(),
+          freight_amount: Number(v.freight_amount || 0),
+          remarks_1: remarks1.trim(),
+          remarks_2: remarks2.trim(),
+          description: description.trim() || `Rec. From ${v.to_whs || toWhs},${v.from_whs || fromWhs}`,
+        }
+        const res = await fetch(`/api/v1/inv/icm260/${encodeURIComponent(docCode)}/${editingDocNo}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        })
+        const d = await res.json()
+        if (!res.ok) {
+          setFormError(d.detail || "บันทึกการแก้ไขไม่สำเร็จ")
+          return
+        }
+        setListSuccess(d.message || "บันทึกการแก้ไขเอกสารสำเร็จแล้ว")
+        const savedNo = Number(d.doc_no || editingDocNo)
+        setEditingDocNo(savedNo)
+        setDocNoDisplay(formatDocNo(savedNo))
+        setScreen("LIST")
+        fetchVouchers(false)
         return
       }
-      setListSuccess(d.message || "บันทึกเอกสารสำเร็จแล้ว")
-      const savedNo = Number(d.doc_no || editingDocNo)
-      setEditingDocNo(savedNo)
-      setDocNoDisplay(formatDocNo(savedNo))
+
+      const savedDocNos: string[] = []
+      for (const v of selectedVehicles) {
+        const targetWhs = (v.to_whs || toWhs).trim()
+        const srcWhs = (v.from_whs || fromWhs).trim()
+        const payload = {
+          company_code: companyCode,
+          branch_code: branchCode,
+          doc_code: docCode,
+          period,
+          doc_date: docDate,
+          frame_no: v.frame_no.trim().toUpperCase(),
+          engine_no: (v.engine_no || "").trim(),
+          color_code: (v.color_code || "").trim(),
+          from_whs: srcWhs,
+          to_whs: targetWhs,
+          ref_doc_no: (v.ref_doc_no || "").trim(),
+          ref_doc_date: (v.ref_doc_date_formatted || "").trim(),
+          freight_amount: Number(v.freight_amount || 0),
+          remarks_1: remarks1.trim(),
+          remarks_2: remarks2.trim(),
+          description:
+            selectedVehicles.length === 1 && description.trim()
+              ? description.trim()
+              : `Rec. From ${targetWhs},${srcWhs}`,
+        }
+        const res = await fetch("/api/v1/inv/icm260", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        })
+        const d = await res.json()
+        if (!res.ok) {
+          setFormError(
+            savedDocNos.length > 0
+              ? `บันทึกสำเร็จแล้ว ${savedDocNos.length} คัน (${savedDocNos.join(", ")}) แต่คัสซี ${v.frame_no} ไม่สำเร็จ: ${d.detail || "เกิดข้อผิดพลาด"}`
+              : `คัสซี ${v.frame_no}: ${d.detail || "บันทึกเอกสารไม่สำเร็จ"}`
+          )
+          if (savedDocNos.length > 0) {
+            fetchVouchers(false)
+            fetchPendingGd2(companyCode, toWhs)
+          }
+          return
+        }
+        savedDocNos.push(formatDocNo(Number(d.doc_no || 0)))
+      }
+
+      setListSuccess(
+        savedDocNos.length === 1
+          ? `บันทึกรับโอนระหว่างสาขา เลขที่ ${savedDocNos[0]} สำเร็จแล้ว`
+          : `บันทึกรับโอนระหว่างสาขาสำเร็จ ${savedDocNos.length} คัน (เลขที่ ${savedDocNos.join(", ")})`
+      )
       setScreen("LIST")
       fetchVouchers(false)
     } catch {
@@ -447,9 +604,9 @@ export default function Icm260InterbranchTransferInPage() {
       setSaving(false)
     }
   }, [
-    docDate, period, frameNo, colorCode, fromWhs, items.length, companyCode, branchCode,
-    docCode, engineNo, toWhs, refDocNo, refDocDate, freightAmount, remarks1, remarks2,
-    description, formMode, editingDocNo, fetchVouchers,
+    docDate, period, selectedVehicles, companyCode, branchCode, docCode, colorCode,
+    fromWhs, toWhs, remarks1, remarks2, description, formMode, editingDocNo,
+    fetchVouchers, fetchPendingGd2,
   ])
 
   const handleConfirmCancel = useCallback(async () => {
@@ -530,7 +687,11 @@ export default function Icm260InterbranchTransferInPage() {
           handleExitProgram()
         }
       } else {
-        if (e.key === "F9" && !e.shiftKey && !isReadOnly && !saving) {
+        if (e.key === "F4" && !isReadOnly) {
+          e.preventDefault()
+          fetchPendingGd2(companyCode, toWhs)
+          setPendingModalOpen(true)
+        } else if (e.key === "F9" && !e.shiftKey && !isReadOnly && !saving) {
           e.preventDefault()
           handleSaveDocument()
         } else if (e.key === "F5" && isReadOnly && canEditCurrent) {
@@ -941,7 +1102,6 @@ export default function Icm260InterbranchTransferInPage() {
               companies={companies}
               branches={branchesForForm}
               warehouses={warehouses}
-              colors={colors}
               docCodes={docCodes}
               companyCode={companyCode}
               onCompanyChange={(v) => {
@@ -950,6 +1110,8 @@ export default function Icm260InterbranchTransferInPage() {
                 setBranchCode(firstBrn)
                 const tw = branchToWhs(firstBrn)
                 setToWhs(tw)
+                setSelectedVehicles([])
+                syncHeaderFromSelection([])
                 fetchNextDocPreview(v, firstBrn, docCode, docDate)
                 fetchPendingGd2(v, tw)
               }}
@@ -958,6 +1120,8 @@ export default function Icm260InterbranchTransferInPage() {
                 setBranchCode(v)
                 const tw = branchToWhs(v)
                 setToWhs(tw)
+                setSelectedVehicles([])
+                syncHeaderFromSelection([])
                 fetchNextDocPreview(companyCode, v, docCode, docDate)
                 fetchPendingGd2(companyCode, tw)
               }}
@@ -979,37 +1143,29 @@ export default function Icm260InterbranchTransferInPage() {
                 setPeriod(deriveGlPeriodFromDmy(v))
                 if (formMode === "CREATE") fetchNextDocPreview(companyCode, branchCode, docCode, v)
               }}
-              frameNo={frameNo}
-              onFrameNoChange={(v) => {
-                clearFieldError("frameNo")
-                setFrameNo(v)
-              }}
-              onFrameNoBlur={handleFrameNoBlur}
-              onClearFrame={() => {
-                clearFieldError("frameNo")
-                setFrameNo("")
-                setEngineNo("")
-                setColorCode("")
-                setFromWhs("")
-                setRefDocNo("")
-                setRefDocDate("")
-                setFreightAmount(0)
-                setDescription("")
-                setItems([])
-              }}
-              engineNo={engineNo}
-              colorCode={colorCode}
-              onColorCodeChange={(v) => {
-                clearFieldError("colorCode")
-                setColorCode(v)
-              }}
-              fromWhs={fromWhs}
-              onFromWhsChange={(v) => {
-                clearFieldError("fromWhs")
-                setFromWhs(v)
-              }}
+              fromWhsDisplay={
+                fromWhs
+                  ? (() => {
+                      const fn = warehouses.find((w) => w.code === fromWhs)?.name
+                      return fn && fn !== fromWhs ? `${fromWhs} — ${fn}` : fromWhs
+                    })()
+                  : "GD2 — คลังพักสินค้าระหว่างโอนสาขา"
+              }
               toWhs={toWhs}
-              refDocNo={refDocNo}
+              onToWhsChange={(v) => {
+                clearFieldError("toWhs")
+                setToWhs(v)
+                setSelectedVehicles([])
+                syncHeaderFromSelection([])
+                fetchPendingGd2(companyCode, v)
+              }}
+              refDocNoDisplay={
+                selectedVehicles.length > 1
+                  ? `หลายใบโอน (${selectedVehicles.length} คัน)`
+                  : refDocNo
+                    ? formatDocNo(refDocNo)
+                    : ""
+              }
               refDocDate={refDocDate}
               freightAmount={freightAmount}
               remarks1={remarks1}
@@ -1018,23 +1174,80 @@ export default function Icm260InterbranchTransferInPage() {
               onRemarks2Change={setRemarks2}
               description={description}
               onDescriptionChange={setDescription}
-              onOpenPendingModal={() => {
-                fetchPendingGd2(companyCode, toWhs)
-                setPendingModalOpen(true)
-              }}
-              onOpenWhsModal={() => setWhsModalOpen(true)}
               lockReason={lockReason}
               formError={formError}
               errorFields={errorFields}
             />
 
             <Icm260DetailTabs
+              mode={formMode}
+              isReadOnly={isReadOnly}
               activeTab={activeTab}
               onTabChange={setActiveTab}
-              items={items}
+              vehicles={displayPendingVehicles}
+              loadingPending={loadingPending}
+              selectedVehicles={selectedVehicles}
               glEntries={glEntries}
+              toWhs={toWhs}
+              onToggleVehicle={handleToggleVehicle}
+              onToggleAllVisible={handleToggleAllVisible}
+              onOpenPendingModal={() => {
+                fetchPendingGd2(companyCode, toWhs)
+                setPendingModalOpen(true)
+              }}
               hasItemsError={Boolean(errorFields.items)}
             />
+
+            {/* แถบสรุปยอดท้ายตาราง (สไตล์เดียวกับหน้า รับจากบริษัทขนส่ง) */}
+            <div className="rounded-md border bg-card px-4 py-2 shadow-xs flex flex-wrap items-center justify-between gap-4 text-xs shrink-0">
+              <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
+                <span>
+                  คลังต้นทาง:{" "}
+                  <strong className="text-slate-900 dark:text-slate-100">
+                    {fromWhs
+                      ? (() => {
+                          const fn = warehouses.find((w) => w.code === fromWhs)?.name
+                          return fn && fn !== fromWhs ? `${fromWhs} — ${fn}` : fromWhs
+                        })()
+                      : "GD2 — คลังพักระหว่างโอนสาขา"}
+                  </strong>
+                </span>
+                <span className="text-muted-foreground">→</span>
+                <span>
+                  คลังปลายทาง:{" "}
+                  <strong className="text-emerald-700 dark:text-emerald-400">
+                    {toWhs
+                      ? (() => {
+                          const tn = warehouses.find((w) => w.code === toWhs)?.name
+                          return tn && tn !== toWhs ? `${toWhs} — ${tn}` : toWhs
+                        })()
+                      : "-"}
+                  </strong>
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-4">
+                <div>
+                  <span className="text-muted-foreground mr-1">จำนวนรถ:</span>
+                  <span className="font-mono font-bold text-blue-700 dark:text-blue-400">
+                    {selectedTotals.count.toLocaleString("en-US")} คัน
+                  </span>
+                </div>
+                {selectedTotals.freight > 0 && (
+                  <div>
+                    <span className="text-muted-foreground mr-1">ค่าขนส่ง:</span>
+                    <span className="font-mono font-bold text-foreground">
+                      {formatCurrency(selectedTotals.freight)} บาท
+                    </span>
+                  </div>
+                )}
+                <div>
+                  <span className="text-muted-foreground mr-1">มูลค่าทุนรวม:</span>
+                  <span className="font-mono text-sm font-bold text-emerald-700 dark:text-emerald-400">
+                    {formatCurrency(selectedTotals.cost)} บาท
+                  </span>
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* แถบปุ่มคำสั่งด้านล่างแถวเดียวของหน้าจอที่ 2 */}
