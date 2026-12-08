@@ -24,6 +24,10 @@ export interface StockVehicleLookupItem {
   cost2: number
   unit_cost: number
   freight_amount: number
+  ref_po_no?: number
+  ref_po_no_formatted?: string
+  ref_po_date?: number
+  ref_po_date_formatted?: string
   is_approved_order: boolean
   in_transit_gd2: boolean
 }
@@ -84,6 +88,8 @@ export interface Icm250LineForm {
   description: string
   remarks_1: string
   remarks_2: string
+  ref_po_no_formatted?: string
+  ref_po_date_formatted?: string
 }
 
 export interface Icm250GlEntry {

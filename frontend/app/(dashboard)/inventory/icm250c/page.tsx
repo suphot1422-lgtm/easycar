@@ -98,11 +98,13 @@ export default function Icm250BranchTransferOutPage() {
   const [editingDocNo, setEditingDocNo] = useState<number | null>(null)
   const [destBranch, setDestBranch] = useState("")
   const [freightAmount, setFreightAmount] = useState(0)
+  const [freightEditedManually, setFreightEditedManually] = useState(false)
   const [description, setDescription] = useState("")
   const [descEditedManually, setDescEditedManually] = useState(false)
   const [remarks1, setRemarks1] = useState("")
   const [remarks2, setRemarks2] = useState("")
   const [items, setItems] = useState<Icm250LineForm[]>([])
+  const [originalEditVehicles, setOriginalEditVehicles] = useState<StockVehicleLookupItem[]>([])
   const [glEntries, setGlEntries] = useState<Icm250GlEntry[]>([])
   const [isEditableCurrent, setIsEditableCurrent] = useState(false)
   const [isCancellableCurrent, setIsCancellableCurrent] = useState(false)
@@ -273,6 +275,42 @@ export default function Icm250BranchTransferOutPage() {
     return { qty, cost: Math.round(cost * 100) / 100 }
   }, [items])
 
+  const displayStockVehicles = useMemo<StockVehicleLookupItem[]>(() => {
+    const byFrame = new Map<string, StockVehicleLookupItem>()
+    if (formMode === "EDIT") {
+      for (const v of originalEditVehicles) {
+        const k = v.frame_no.trim().toUpperCase()
+        if (k && !byFrame.has(k)) byFrame.set(k, v)
+      }
+    }
+    for (const v of stockVehicles) {
+      const k = v.frame_no.trim().toUpperCase()
+      if (!k) continue
+      const existing = byFrame.get(k)
+      if (!existing) {
+        byFrame.set(k, { ...v })
+      } else if (formMode !== "EDIT" || !originalEditVehicles.some((o) => o.frame_no.trim().toUpperCase() === k)) {
+        existing.unit_cost = Math.round((existing.unit_cost + (Number(v.unit_cost) || 0)) * 100) / 100
+      }
+    }
+    return Array.from(byFrame.values())
+  }, [formMode, originalEditVehicles, stockVehicles])
+
+  useEffect(() => {
+    if (isReadOnly || freightEditedManually) return
+    const selectedKeys = new Set(items.map((it) => it.frame_no.trim().toUpperCase()).filter(Boolean))
+    if (selectedKeys.size === 0) {
+      setFreightAmount(0)
+      return
+    }
+    const freightMap = new Map<string, number>()
+    for (const v of displayStockVehicles) {
+      freightMap.set(v.frame_no.trim().toUpperCase(), Number(v.freight_amount) || 0)
+    }
+    const sumFreight = Array.from(selectedKeys).reduce((s, k) => s + (freightMap.get(k) || 0), 0)
+    setFreightAmount(Math.round(sumFreight * 100) / 100)
+  }, [items, displayStockVehicles, isReadOnly, freightEditedManually])
+
   const handleExitProgram = useCallback(() => {
     clearGuard()
     router.push("/inventory")
@@ -293,11 +331,13 @@ export default function Icm250BranchTransferOutPage() {
     setEditingDocNo(null)
     setDestBranch("")
     setFreightAmount(0)
+    setFreightEditedManually(false)
     setDescription("")
     setDescEditedManually(false)
     setRemarks1("")
     setRemarks2("")
     setItems([])
+    setOriginalEditVehicles([])
     setGlEntries([])
     setIsEditableCurrent(false)
     setIsCancellableCurrent(false)
@@ -335,30 +375,57 @@ export default function Icm250BranchTransferOutPage() {
         setEditingDocNo(Number(d.doc_no))
         setDestBranch(d.dest_branch || "")
         setFreightAmount(Number(d.total_freight_amount) || 0)
+        setFreightEditedManually(true)
         setDescription(d.description || "")
         setDescEditedManually(true)
         setRemarks1(d.remarks_1 || "")
         setRemarks2(d.remarks_2 || "")
-        setItems(
-          (d.items || []).map((ln: Record<string, unknown>, i: number) => ({
-            id: `ln-${d.doc_no}-${i}`,
-            seq_no: Number(ln.seq_no) || (i + 1) * 10,
-            frame_no: String(ln.frame_no || ""),
-            engine_no: String(ln.engine_no || ""),
-            item_code: String(ln.item_code || ""),
-            item_name: String(ln.item_name || ""),
-            unit_name: String(ln.unit_name || "คัน"),
-            color_code: String(ln.color_code || ""),
-            color_name: String(ln.color_name || ""),
-            from_whs: String(ln.from_whs || d.from_whs || "W00"),
-            to_whs: String(ln.to_whs || "GD2"),
-            dest_branch: String(ln.dest_branch || d.dest_branch || ""),
-            qty: Number(ln.qty) || 1,
-            unit_cost: Number(ln.unit_cost) || 0,
-            freight_amount: Number(ln.freight_amount) || 0,
-            description: String(ln.description || ""),
-            remarks_1: String(ln.remarks_1 || ""),
-            remarks_2: String(ln.remarks_2 || ""),
+        const mappedItems: Icm250LineForm[] = (d.items || []).map((ln: Record<string, unknown>, i: number) => ({
+          id: `ln-${d.doc_no}-${i}`,
+          seq_no: Number(ln.seq_no) || (i + 1) * 10,
+          frame_no: String(ln.frame_no || ""),
+          engine_no: String(ln.engine_no || ""),
+          item_code: String(ln.item_code || ""),
+          item_name: String(ln.item_name || ""),
+          unit_name: String(ln.unit_name || "คัน"),
+          color_code: String(ln.color_code || ""),
+          color_name: String(ln.color_name || ""),
+          from_whs: String(ln.from_whs || d.from_whs || "W00"),
+          to_whs: String(ln.to_whs || "GD2"),
+          dest_branch: String(ln.dest_branch || d.dest_branch || ""),
+          qty: Number(ln.qty) || 1,
+          unit_cost: Number(ln.unit_cost) || 0,
+          freight_amount: Number(ln.freight_amount) || 0,
+          description: String(ln.description || ""),
+          remarks_1: String(ln.remarks_1 || ""),
+          remarks_2: String(ln.remarks_2 || ""),
+          ref_po_no_formatted: String(ln.ref_po_no_formatted || ""),
+          ref_po_date_formatted: String(ln.ref_po_date_formatted || ""),
+        }))
+        setItems(mappedItems)
+        setOriginalEditVehicles(
+          mappedItems.map((it) => ({
+            company_code: d.company_code || "99",
+            from_whs: it.from_whs || d.from_whs || "W00",
+            frame_no: it.frame_no,
+            engine_no: it.engine_no,
+            in_biksty: true,
+            item_code: it.item_code,
+            item_name: it.item_name,
+            unit_name: it.unit_name || "คัน",
+            itc_code: "",
+            color_code: it.color_code,
+            color_name: it.color_name,
+            qty1: it.qty || 1,
+            qty2: 0,
+            cost1: it.unit_cost,
+            cost2: 0,
+            unit_cost: it.unit_cost,
+            freight_amount: it.freight_amount || 0,
+            ref_po_no_formatted: it.ref_po_no_formatted || "",
+            ref_po_date_formatted: it.ref_po_date_formatted || "",
+            is_approved_order: false,
+            in_transit_gd2: false,
           }))
         )
         setGlEntries(Array.isArray(d.gl_entries) ? d.gl_entries : [])
@@ -402,39 +469,62 @@ export default function Icm250BranchTransferOutPage() {
   )
 
 
-  const handleFrameBlur = useCallback(
-    (idx: number) => {
-      const ser = (items[idx]?.frame_no || "").trim().toUpperCase()
-      if (!ser || isReadOnly) return
-      const matches = stockVehicles.filter((v) => v.frame_no.toUpperCase() === ser)
-      if (matches.length > 0) {
-        const first = matches[0]
-        const totalCost = matches.reduce((s, m) => s + (Number(m.unit_cost) || 0), 0)
-        setItems((prev) =>
-          prev.map((it, i) =>
-            i === idx
-              ? {
-                  ...it,
-                  frame_no: first.frame_no,
-                  engine_no: first.engine_no || it.engine_no,
-                  item_code: first.item_code,
-                  item_name: first.item_name,
-                  unit_name: first.unit_name || "คัน",
-                  color_code: first.color_code || it.color_code,
-                  color_name: first.color_name || it.color_name,
-                  qty: first.qty1 || 1,
-                  unit_cost: Math.round(totalCost * 100) / 100,
-                }
-              : it
-          )
-        )
-        if (freightAmount === 0 && first.freight_amount > 0) {
-          setFreightAmount(first.freight_amount)
-        }
-        clearFieldError("items")
-      }
+  const vehicleToLine = useCallback(
+    (v: StockVehicleLookupItem, seqNo: number): Icm250LineForm => ({
+      ...createEmptyIcm250Line(seqNo, v.from_whs || formFromWhs, destBranch),
+      id: `ln-${Date.now()}-${seqNo}-${v.frame_no}`,
+      seq_no: seqNo,
+      frame_no: v.frame_no,
+      engine_no: v.engine_no,
+      item_code: v.item_code,
+      item_name: v.item_name,
+      unit_name: v.unit_name || "คัน",
+      color_code: v.color_code,
+      color_name: v.color_name,
+      qty: v.qty1 || 1,
+      unit_cost: Math.round((Number(v.unit_cost) || 0) * 100) / 100,
+      freight_amount: Number(v.freight_amount) || 0,
+      ref_po_no_formatted: v.ref_po_no_formatted || "",
+      ref_po_date_formatted: v.ref_po_date_formatted || "",
+    }),
+    [formFromWhs, destBranch]
+  )
+
+  const handleToggleVehicle = useCallback(
+    (v: StockVehicleLookupItem) => {
+      if (isReadOnly) return
+      clearFieldError("items")
+      const key = v.frame_no.trim().toUpperCase()
+      setItems((prev) => {
+        const exists = prev.some((it) => it.frame_no.trim().toUpperCase() === key)
+        const next = exists
+          ? prev.filter((it) => it.frame_no.trim().toUpperCase() !== key)
+          : [...prev, vehicleToLine(v, (prev.length + 1) * 10)]
+        return next.map((it, idx) => ({ ...it, seq_no: (idx + 1) * 10 }))
+      })
     },
-    [items, isReadOnly, stockVehicles, freightAmount, clearFieldError]
+    [isReadOnly, clearFieldError, vehicleToLine]
+  )
+
+  const handleToggleAllVisible = useCallback(
+    (visible: StockVehicleLookupItem[], checked: boolean) => {
+      if (isReadOnly) return
+      clearFieldError("items")
+      const visKeys = new Set(visible.map((v) => v.frame_no.trim().toUpperCase()))
+      setItems((prev) => {
+        if (!checked) {
+          return prev
+            .filter((it) => !visKeys.has(it.frame_no.trim().toUpperCase()))
+            .map((it, idx) => ({ ...it, seq_no: (idx + 1) * 10 }))
+        }
+        const existingSet = new Set(prev.map((it) => it.frame_no.trim().toUpperCase()))
+        const additions = visible
+          .filter((v) => !existingSet.has(v.frame_no.trim().toUpperCase()))
+          .map((v, i) => vehicleToLine(v, (prev.length + i + 1) * 10))
+        return [...prev, ...additions].map((it, idx) => ({ ...it, seq_no: (idx + 1) * 10 }))
+      })
+    },
+    [isReadOnly, clearFieldError, vehicleToLine]
   )
 
   const handleSaveDocument = useCallback(async () => {
@@ -655,7 +745,12 @@ export default function Icm250BranchTransferOutPage() {
           handleExportExcel()
         }
       } else if (screen === "FORM") {
-        if (e.key === "F9" && !e.shiftKey && !isReadOnly) {
+        if (e.key === "F4" && !isReadOnly) {
+          e.preventDefault()
+          setLineTargetIdx(null)
+          setLookupKind("STOCK_VEHICLE")
+          loadStockVehicles(companyCode, branchCode, destBranch, formFromWhs)
+        } else if (e.key === "F9" && !e.shiftKey && !isReadOnly) {
           e.preventDefault()
           handleSaveDocument()
         } else if (
@@ -683,7 +778,8 @@ export default function Icm250BranchTransferOutPage() {
     lookupKind, cancelTarget, printOpen, screen, activeSelectedDoc, isReadOnly,
     formMode, isCancellableCurrent, currentRecForCancel, printData, handleExitProgram,
     handleOpenCreate, handleOpenDetail, fetchDocuments, handleOpenPrintPreview,
-    handleExportExcel, handleSaveDocument,
+    handleExportExcel, handleSaveDocument, loadStockVehicles, companyCode, branchCode,
+    destBranch, formFromWhs,
   ])
 
   return (
@@ -1092,7 +1188,10 @@ export default function Icm250BranchTransferOutPage() {
                 setLookupKind("DEST_WHS")
               }}
               freightAmount={freightAmount}
-              onFreightAmountChange={setFreightAmount}
+              onFreightAmountChange={(v) => {
+                setFreightEditedManually(true)
+                setFreightAmount(v)
+              }}
               description={description}
               onDescriptionChange={(v) => {
                 setDescEditedManually(true)
@@ -1107,58 +1206,63 @@ export default function Icm250BranchTransferOutPage() {
             />
 
             <Icm250DetailTable
+              mode={formMode}
               isReadOnly={isReadOnly}
-              items={items}
+              stockVehicles={displayStockVehicles}
+              loadingStock={loadingStock}
+              selectedItems={items}
               glEntries={glEntries}
               fromWhs={formFromWhs}
-              fromWhsName={formFromWhsName}
               destBranch={destBranch}
-              destBranchName={warehouses.find((w) => w.code === destBranch)?.name || destBranch}
-              onAddLine={() => {
+              onToggleVehicle={handleToggleVehicle}
+              onToggleAllVisible={handleToggleAllVisible}
+              onOpenStockLookup={() => {
                 setLineTargetIdx(null)
                 setLookupKind("STOCK_VEHICLE")
                 loadStockVehicles(companyCode, branchCode, destBranch, formFromWhs)
               }}
-              onRemoveLine={(idx) =>
-                setItems((prev) => prev.filter((_, i) => i !== idx))
-              }
-              onUpdateLine={(idx, key, val) => {
-                clearFieldError("items")
-                setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, [key]: val } : it)))
-              }}
-              onFrameBlur={handleFrameBlur}
-              onOpenLineFrameLookup={(idx) => {
-                setLineTargetIdx(idx)
-                setLookupKind("STOCK_VEHICLE")
-                loadStockVehicles(companyCode, branchCode, destBranch, formFromWhs)
-              }}
-              onOpenLineColorLookup={(idx) => {
-                setLineTargetIdx(idx)
-                setLookupKind("COLOR")
-              }}
               hasItemsError={Boolean(errorFields.items)}
             />
 
-            {/* แถบสรุปยอดท้ายตาราง */}
+            {/* แถบสรุปยอดท้ายตาราง (สไตล์เดียวกับหน้า รับจากบริษัทขนส่ง) */}
             <div className="rounded-md border bg-card px-4 py-2 shadow-xs flex flex-wrap items-center justify-between gap-4 text-xs shrink-0">
-              <div className="font-semibold text-slate-700 dark:text-slate-300">
-                จำนวนสินค้ารวม:{" "}
-                <span className="font-mono font-bold text-blue-700 dark:text-blue-400">
-                  {formTotals.qty.toLocaleString("en-US")}
-                </span>{" "}
-                รายการ
+              <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
+                <span>
+                  คลังต้นทาง:{" "}
+                  <strong className="text-slate-900 dark:text-slate-100">
+                    {formFromWhsName && formFromWhsName !== formFromWhs ? `${formFromWhs} — ${formFromWhsName}` : formFromWhs}
+                  </strong>
+                </span>
+                <span className="text-muted-foreground">→</span>
+                <span>
+                  คลังปลายทาง:{" "}
+                  <strong className="text-emerald-700 dark:text-emerald-400">
+                    {destBranch
+                      ? (() => {
+                          const dn = warehouses.find((w) => w.code === destBranch)?.name
+                          return dn && dn !== destBranch ? `${destBranch} — ${dn}` : destBranch
+                        })()
+                      : "ยังไม่ระบุ"}
+                  </strong>
+                </span>
               </div>
               <div className="flex flex-wrap items-center gap-4">
                 <div>
-                  <span className="text-muted-foreground mr-1.5">มูลค่าสินค้ารวม:</span>
+                  <span className="text-muted-foreground mr-1">จำนวนรถ:</span>
+                  <span className="font-mono font-bold text-blue-700 dark:text-blue-400">
+                    {formTotals.qty.toLocaleString("en-US")} คัน
+                  </span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground mr-1">มูลค่าทุนรวม:</span>
                   <span className="font-mono font-bold text-foreground">{formatCurrency(formTotals.cost)} บาท</span>
                 </div>
                 <div>
-                  <span className="text-muted-foreground mr-1.5">ค่าขนย้าย:</span>
+                  <span className="text-muted-foreground mr-1">ค่าขนย้าย:</span>
                   <span className="font-mono font-bold text-foreground">{formatCurrency(freightAmount)} บาท</span>
                 </div>
                 <div className="pl-3 border-l border-border">
-                  <span className="text-muted-foreground mr-1.5">มูลค่ารวมทั้งสิ้น:</span>
+                  <span className="text-muted-foreground mr-1">มูลค่ารวมทั้งสิ้น:</span>
                   <span className="font-mono text-sm font-bold text-emerald-700 dark:text-emerald-400">
                     {formatCurrency(formTotals.cost + (Number(freightAmount) || 0))} บาท
                   </span>

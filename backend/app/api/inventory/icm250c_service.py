@@ -401,6 +401,8 @@ def get_icm250_stock_vehicles(
             COALESCE(i."CT2IM1", 0) AS cost2,
             (COALESCE(i."CT1IM1", 0) + COALESCE(i."CT2IM1", 0)) AS unit_cost,
             COALESCE(shp."AMTSHP", 0) AS freight_amount,
+            COALESCE(pt1."DNOPT1", 0) AS ref_po_no,
+            COALESCE(pt1."DODPT1", 0) AS ref_po_date,
             EXISTS (
                 SELECT 1 FROM iszdta."BIKIM1" i2
                 JOIN iszdta."BIKOM3" m3
@@ -439,6 +441,15 @@ def get_icm250_stock_vehicles(
               AND TRIM(sp."TBNSHP") = :twh1
             LIMIT 1
         ) shp ON TRUE
+        LEFT JOIN LATERAL (
+            SELECT pt."DNOPT1", pt."DODPT1"
+            FROM iszdta."BIKPT1" pt
+            WHERE TRIM(pt."SERPT1") = TRIM(i."SERIM1")
+              AND TRIM(pt."PRDPT1") = TRIM(i."ITNIM1")
+              AND COALESCE(NULLIF(TRIM(pt."STSPT1"), ''), 'A') = 'A'
+            ORDER BY pt."DODPT1" DESC, pt."DNOPT1" DESC
+            LIMIT 1
+        ) pt1 ON TRUE
         WHERE TRIM(i."CMPIM1") = :cmp
           AND TRIM(i."WHSIM1") = :fwh
           AND TRIM(COALESCE(i."SERIM1", '')) != ''
@@ -467,6 +478,10 @@ def get_icm250_stock_vehicles(
             "cost2": _f(r["cost2"]),
             "unit_cost": _f(r["unit_cost"]),
             "freight_amount": _f(r["freight_amount"]),
+            "ref_po_no": int(_f(r["ref_po_no"])) if r["ref_po_no"] else 0,
+            "ref_po_no_formatted": format_doc_no_6(int(_f(r["ref_po_no"]))) if r["ref_po_no"] else "",
+            "ref_po_date": int(_f(r["ref_po_date"])) if r["ref_po_date"] else 0,
+            "ref_po_date_formatted": format_yymmdd_to_dmy(r["ref_po_date"]) if r["ref_po_date"] else "",
             "is_approved_order": bool(r["is_approved_order"]),
             "in_transit_gd2": bool(r["in_transit_gd2"]),
         }
@@ -1508,7 +1523,9 @@ def get_icm250_document_detail(
                 COALESCE(TRIM(t."RDNIT2"), '') AS ref_doc_no,
                 COALESCE(t."RDTIT2", 0) AS ref_doc_date,
                 COALESCE(TRIM(t."PRTIT2"), 'N') AS printed_flag,
-                COALESCE(TRIM(t."USRIT2"), '') AS user_id
+                COALESCE(TRIM(t."USRIT2"), '') AS user_id,
+                COALESCE(pt1."DNOPT1", 0) AS ref_po_no,
+                COALESCE(pt1."DODPT1", 0) AS ref_po_date
             FROM iszdta."BIKIT2" t
             LEFT JOIN iszdta."BIKSTY" s ON TRIM(t."SERIT2") = TRIM(s."SERSTY")
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(t."ITNIT2") = TRIM(p."ITNPM1")
@@ -1517,6 +1534,15 @@ def get_icm250_document_detail(
             LEFT JOIN iszdta."BIKCDE" c ON TRIM(c."CIDCDE") = 'IC' AND TRIM(c."CNOCDE") = TRIM(t."COLIT2")
             LEFT JOIN iszdta."BIKCDE" wf ON TRIM(wf."CIDCDE") = 'WH' AND TRIM(wf."CNOCDE") = TRIM(t."FWHIT2")
             LEFT JOIN iszdta."BIKCDE" wdest ON TRIM(wdest."CIDCDE") = 'WH' AND TRIM(wdest."CNOCDE") = TRIM(t."ABBIT2")
+            LEFT JOIN LATERAL (
+                SELECT pt."DNOPT1", pt."DODPT1"
+                FROM iszdta."BIKPT1" pt
+                WHERE TRIM(pt."SERPT1") = TRIM(t."SERIT2")
+                  AND TRIM(pt."PRDPT1") = TRIM(t."ITNIT2")
+                  AND COALESCE(NULLIF(TRIM(pt."STSPT1"), ''), 'A') = 'A'
+                ORDER BY pt."DODPT1" DESC, pt."DNOPT1" DESC
+                LIMIT 1
+            ) pt1 ON TRUE
             WHERE TRIM(t."CMPIT2") = :cmp AND TRIM(t."BRNIT2") = :brn
               AND TRIM(t."DCDIT2") = :dcd AND t."DNOIT2" = :dno
               AND TRIM(t."FOMIT2") = '2'
@@ -1571,6 +1597,10 @@ def get_icm250_document_detail(
                 "description": r["description"],
                 "remarks_1": r["remarks_1"],
                 "remarks_2": r["remarks_2"],
+                "ref_po_no": int(_f(r["ref_po_no"])) if r["ref_po_no"] else 0,
+                "ref_po_no_formatted": format_doc_no_6(int(_f(r["ref_po_no"]))) if r["ref_po_no"] else "",
+                "ref_po_date": int(_f(r["ref_po_date"])) if r["ref_po_date"] else 0,
+                "ref_po_date_formatted": format_yymmdd_to_dmy(r["ref_po_date"]) if r["ref_po_date"] else "",
             }
         )
 

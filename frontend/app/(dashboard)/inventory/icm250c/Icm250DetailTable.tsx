@@ -1,10 +1,9 @@
 "use client"
 
 import React, { useMemo, useState } from "react"
-import { Car, Plus, Search, Trash2 } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { BookOpen, Car, Loader2, Search } from "lucide-react"
 import { Input } from "@/components/ui/input"
-import { StandardGlTabButton, StandardGlTabEntry, StandardGlTabView } from "@/components/StandardGlTabView"
+import { Button } from "@/components/ui/button"
 import {
   Table,
   TableBody,
@@ -14,283 +13,415 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { cn, formatCurrency } from "@/lib/utils"
-import {
-  ERROR_INPUT_CLS,
-  Icm250GlEntry,
-  Icm250LineForm,
-  LOCKED_INPUT_CLS,
-} from "./types"
+import { Icm250GlEntry, Icm250LineForm, StockVehicleLookupItem } from "./types"
 
 interface Icm250DetailTableProps {
+  mode: "CREATE" | "EDIT" | "VIEW"
   isReadOnly: boolean
-  items: Icm250LineForm[]
+  stockVehicles: StockVehicleLookupItem[]
+  loadingStock: boolean
+  selectedItems: Icm250LineForm[]
   glEntries: Icm250GlEntry[]
-  fromWhs?: string
-  fromWhsName?: string
-  destBranch?: string
-  destBranchName?: string
-  onAddLine: () => void
-  onRemoveLine: (index: number) => void
-  onUpdateLine: <K extends keyof Icm250LineForm>(index: number, key: K, val: Icm250LineForm[K]) => void
-  onFrameBlur: (index: number) => void
-  onOpenLineFrameLookup: (index: number) => void
-  onOpenLineColorLookup: (index: number) => void
-  hasItemsError: boolean
+  fromWhs: string
+  destBranch: string
+  onToggleVehicle: (v: StockVehicleLookupItem) => void
+  onToggleAllVisible: (visible: StockVehicleLookupItem[], checked: boolean) => void
+  onOpenStockLookup: () => void
+  hasItemsError?: boolean
 }
 
-export function Icm250DetailTable(p: Icm250DetailTableProps) {
-  const [tab, setTab] = useState<"ITEMS" | "GL">("ITEMS")
+export function Icm250DetailTable({
+  mode,
+  isReadOnly,
+  stockVehicles,
+  loadingStock,
+  selectedItems,
+  glEntries,
+  fromWhs,
+  destBranch,
+  onToggleVehicle,
+  onToggleAllVisible,
+  onOpenStockLookup,
+  hasItemsError,
+}: Icm250DetailTableProps) {
+  const [activeTab, setActiveTab] = useState<"ITEMS" | "GL">("ITEMS")
+  const [filterText, setFilterText] = useState("")
 
-  const displayGlEntries: StandardGlTabEntry[] = useMemo(() => {
-    if (p.glEntries.length > 0) return p.glEntries
-    const activeItems = p.items.filter((it) => it.frame_no.trim().length > 0)
-    const totalCost = Math.round(activeItems.reduce((sum, it) => sum + (Number(it.unit_cost) || 0), 0) * 100) / 100
-    if (totalCost <= 0) return []
-    const fwh = (p.fromWhs || activeItems[0]?.from_whs || "W00").trim()
-    const fwhBrn = fwh.replace(/^W/i, "").slice(-2).padStart(2, "0")
-    const fwhPfx = `${fwhBrn}-01`
-    const fLabel = (p.fromWhsName || fwh).slice(0, 7)
-    const dLabel = (p.destBranchName || p.destBranch || "-").slice(0, 7)
-    const nar = `${fLabel} ส่งออก ${dLabel}`
-    return [
-      { seq_no: 1, prefix_code: "00-01", account_code: "0-7-21-02", account_name: "สินค้าระหว่างขนส่ง(ระหว่างสาขา)-รถยนต์", dcr: "D", amount: totalCost, narration: nar, status: "A" },
-      { seq_no: 2, prefix_code: "00-01", account_code: "9-1-21-02", account_name: "ส/ค ระหว่างขนส่ง(ระหว่างสาขา)-รถยนต์", dcr: "C", amount: totalCost, narration: nar, status: "A" },
-      { seq_no: 3, prefix_code: "00-01", account_code: "9-1-11-02", account_name: "ต/ทหลัก ระหว่างขนส่ง(ระหว่างสาขา)-รถยนต์", dcr: "D", amount: totalCost, narration: nar, status: "A" },
-      { seq_no: 4, prefix_code: fwhPfx, account_code: "9-1-21-00", account_name: "ต้นทุนสินค้าที่ขาย-สินค้าคงเหลือ*รถยนต์*", dcr: "D", amount: totalCost, narration: nar, status: "A" },
-      { seq_no: 5, prefix_code: fwhPfx, account_code: "0-7-21-00", account_name: "สินค้า-รถยนต์", dcr: "C", amount: totalCost, narration: nar, status: "A" },
-      { seq_no: 6, prefix_code: "00-01", account_code: "9-1-11-00", account_name: "ต้นทุนสินค้าที่ขาย-*รถยนต์*", dcr: "C", amount: totalCost, narration: nar, status: "A" },
-    ]
-  }, [p.glEntries, p.items, p.fromWhs, p.fromWhsName, p.destBranch, p.destBranchName])
+  const selectedSet = useMemo(
+    () => new Set(selectedItems.map((it) => it.frame_no.trim().toUpperCase()).filter(Boolean)),
+    [selectedItems]
+  )
+
+  // รวมรายการที่จะแสดง: โหมดดูใช้รายการในเอกสาร, โหมดสร้าง/แก้ไขใช้รถคงเหลือในคลังต้นทาง
+  const baseRows = useMemo<StockVehicleLookupItem[]>(() => {
+    if (isReadOnly) {
+      return selectedItems.map((it) => ({
+        company_code: "",
+        from_whs: it.from_whs || fromWhs,
+        frame_no: it.frame_no,
+        engine_no: it.engine_no,
+        in_biksty: true,
+        item_code: it.item_code,
+        item_name: it.item_name,
+        unit_name: it.unit_name || "คัน",
+        itc_code: "",
+        color_code: it.color_code,
+        color_name: it.color_name,
+        qty1: it.qty || 1,
+        qty2: 0,
+        cost1: it.unit_cost,
+        cost2: 0,
+        unit_cost: it.unit_cost,
+        freight_amount: it.freight_amount || 0,
+        ref_po_no_formatted: it.ref_po_no_formatted || "",
+        ref_po_date_formatted: it.ref_po_date_formatted || "",
+        is_approved_order: false,
+        in_transit_gd2: false,
+      }))
+    }
+    return stockVehicles
+  }, [isReadOnly, selectedItems, stockVehicles, fromWhs])
+
+  const filteredRows = useMemo(() => {
+    const q = filterText.trim().toLowerCase()
+    if (!q) return baseRows
+    return baseRows.filter((v) =>
+      [
+        v.frame_no,
+        v.engine_no,
+        v.item_code,
+        v.item_name,
+        v.color_code,
+        v.color_name,
+        v.ref_po_no_formatted || "",
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(q)
+    )
+  }, [baseRows, filterText])
+
+  const allVisibleSelected = useMemo(() => {
+    if (isReadOnly || filteredRows.length === 0) return false
+    return filteredRows.every((v) => selectedSet.has(v.frame_no.trim().toUpperCase()))
+  }, [isReadOnly, filteredRows, selectedSet])
+
+  const glTotals = useMemo(() => {
+    const dr = glEntries.reduce(
+      (s, g) => s + (g.dcr === "D" ? Number(g.debit ?? g.amount) || 0 : 0),
+      0
+    )
+    const cr = glEntries.reduce(
+      (s, g) => s + (g.dcr === "C" ? Number(g.credit ?? g.amount) || 0 : 0),
+      0
+    )
+    return { dr, cr }
+  }, [glEntries])
+
+  const destDisplay = destBranch || "GD2"
 
   return (
     <div
       className={cn(
-        "flex-1 min-h-0 flex flex-col rounded-md border bg-card shadow-xs overflow-hidden text-xs",
-        p.hasItemsError && "border-rose-400 ring-1 ring-rose-300"
+        "rounded-md border bg-card shadow-xs flex flex-col flex-1 min-h-0 overflow-hidden",
+        hasItemsError && "border-rose-400 ring-1 ring-rose-300 dark:border-rose-700"
       )}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 border-b bg-slate-50 dark:bg-slate-900 shrink-0">
+      {/* แถบแท็บด้านบนเหมือนหน้า รับจากบริษัทขนส่ง */}
+      <div className="px-3 py-1.5 border-b flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/40 shrink-0">
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => setTab("ITEMS")}
+            onClick={() => setActiveTab("ITEMS")}
             className={cn(
-              "px-3 py-1 rounded text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer",
-              tab === "ITEMS"
+              "h-7 px-3 rounded text-xs font-semibold inline-flex items-center gap-1.5 transition-colors",
+              activeTab === "ITEMS"
                 ? "bg-blue-600 text-white shadow-xs"
-                : "text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-800"
+                : "bg-white dark:bg-slate-800 border text-slate-600 dark:text-slate-300 hover:bg-slate-100"
             )}
           >
             <Car className="w-3.5 h-3.5" />
-            <span>2. รายการสินค้า / รถยนต์ที่โอนออก ({p.items.length})</span>
+            {isReadOnly
+              ? `2. รายการรถยนต์ที่โอนออก (${baseRows.length} คัน)`
+              : `2. เลือกรถยนต์ในคลังต้นทาง (${baseRows.length} คัน)`}
+            {!isReadOnly && (
+              <span
+                className={cn(
+                  "ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold",
+                  activeTab === "ITEMS"
+                    ? "bg-white/20 text-white"
+                    : "bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300"
+                )}
+              >
+                เลือกแล้ว {selectedSet.size}
+              </span>
+            )}
           </button>
 
-          <StandardGlTabButton
-            active={tab === "GL"}
-            count={displayGlEntries.length}
-            onClick={() => setTab("GL")}
-          />
+          <button
+            type="button"
+            onClick={() => setActiveTab("GL")}
+            className={cn(
+              "h-7 px-3 rounded text-xs font-semibold inline-flex items-center gap-1.5 transition-colors",
+              activeTab === "GL"
+                ? "bg-blue-600 text-white shadow-xs"
+                : "bg-white dark:bg-slate-800 border text-slate-600 dark:text-slate-300 hover:bg-slate-100"
+            )}
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            การลงบัญชีแยกประเภท
+            <span
+              className={cn(
+                "px-1.5 rounded-full text-[10px] font-bold",
+                activeTab === "GL"
+                  ? "bg-white/20 text-white"
+                  : "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200"
+              )}
+            >
+              {glEntries.length}
+            </span>
+          </button>
         </div>
 
-        {!p.isReadOnly && tab === "ITEMS" && (
-          <Button
-            type="button"
-            size="sm"
-            onClick={p.onAddLine}
-            className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            เพิ่มรายการสินค้า
-          </Button>
+        {activeTab === "ITEMS" && (
+          <div className="flex items-center gap-2">
+            <div className="relative w-52">
+              <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Input
+                value={filterText}
+                onChange={(e) => setFilterText(e.target.value)}
+                placeholder="กรองเลขคัสซี เลขเครื่อง รุ่นรถ สี..."
+                className="h-7 pl-7 pr-2 text-xs bg-white dark:bg-slate-800"
+              />
+            </div>
+            {!isReadOnly && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={onOpenStockLookup}
+                className="h-7 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1.5 shrink-0"
+              >
+                <Search className="w-3.5 h-3.5" />
+                ค้นหารถในคลัง (F4)
+              </Button>
+            )}
+          </div>
         )}
       </div>
 
-      {tab === "ITEMS" ? (
-        <div className="flex-1 min-h-0 overflow-auto bg-card">
-          <Table className="w-full text-xs border-collapse">
-            <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-xs">
-              <TableRow className="hover:bg-transparent text-[11px]">
-                <TableHead className="w-8 h-auto py-1 px-1 text-center font-bold">#</TableHead>
-                <TableHead className="min-w-[210px] h-auto py-1 px-1.5 font-bold border-l border-slate-200 dark:border-slate-700">
-                  เลขคัสซี / ตัวถัง <span className="text-rose-500">*</span>
+      {activeTab === "ITEMS" ? (
+        <div className="flex-1 overflow-auto min-h-0">
+          <Table>
+            <TableHeader className="sticky top-0 z-10 bg-slate-100/95 dark:bg-slate-900/95">
+              <TableRow className="text-[11px] hover:bg-transparent">
+                <TableHead className="w-12 text-center py-2 font-bold">
+                  {isReadOnly ? (
+                    "ลำดับ"
+                  ) : (
+                    <div className="flex items-center justify-center gap-1">
+                      <input
+                        type="checkbox"
+                        checked={allVisibleSelected}
+                        onChange={(e) => onToggleAllVisible(filteredRows, e.target.checked)}
+                        aria-label="เลือกทั้งหมด"
+                        className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer accent-blue-600"
+                      />
+                    </div>
+                  )}
                 </TableHead>
-                <TableHead className="min-w-[130px] h-auto py-1 px-1.5 font-bold border-l border-slate-200 dark:border-slate-700">
-                  เลขเครื่องยนต์ <span className="text-rose-500">*</span>
-                </TableHead>
-                <TableHead className="w-32 h-auto py-1 px-1.5 font-bold border-l border-slate-200 dark:border-slate-700">
-                  รหัสสี <span className="text-rose-500">*</span>
-                </TableHead>
-                <TableHead className="w-28 h-auto py-1 px-1.5 font-bold border-l border-slate-200 dark:border-slate-700">รหัสสินค้า</TableHead>
-                <TableHead className="min-w-[170px] h-auto py-1 px-1.5 font-bold border-l border-slate-200 dark:border-slate-700">ชื่อสินค้า / รุ่นรถ</TableHead>
-                <TableHead className="w-20 h-auto py-1 px-1 text-right font-bold border-l border-slate-200 dark:border-slate-700">จำนวน</TableHead>
-                <TableHead className="w-28 h-auto py-1 px-1.5 text-right font-bold border-l border-slate-200 dark:border-slate-700">มูลค่าสินค้า (บาท)</TableHead>
-                {!p.isReadOnly && (
-                  <TableHead className="w-8 h-auto py-1 px-1 text-center font-bold border-l border-slate-200 dark:border-slate-700">ลบ</TableHead>
-                )}
+                <TableHead className="py-2 font-bold">เลขเครื่องยนต์</TableHead>
+                <TableHead className="py-2 font-bold">รหัสสินค้า / รุ่นรถ</TableHead>
+                <TableHead className="py-2 font-bold">เลขคัสซี / ตัวถัง</TableHead>
+                <TableHead className="py-2 font-bold">สี</TableHead>
+                <TableHead className="py-2 font-bold text-right">มูลค่าทุน (บาท)</TableHead>
+                <TableHead className="py-2 font-bold text-center">ต้นทาง</TableHead>
+                <TableHead className="py-2 font-bold text-center">ปลายทาง</TableHead>
+                <TableHead className="py-2 font-bold text-center">เลขที่ใบรับ</TableHead>
+                <TableHead className="py-2 font-bold text-center">วันที่รับ</TableHead>
               </TableRow>
             </TableHeader>
+
             <TableBody>
-              {p.items.length === 0 ? (
+              {loadingStock && !isReadOnly && baseRows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={p.isReadOnly ? 8 : 9} className="h-36 text-center">
-                    <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground">
-                      <span>ยังไม่มีรายการสินค้า / รถยนต์ที่โอนออก</span>
-                      {!p.isReadOnly && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          onClick={p.onAddLine}
-                          className="h-7 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          กดเพื่อเลือกสินค้าจากคลังต้นทาง
-                        </Button>
-                      )}
-                    </div>
+                  <TableCell colSpan={10} className="py-12 text-center text-muted-foreground">
+                    <Loader2 className="w-5 h-5 animate-spin mx-auto mb-1.5 text-blue-600" />
+                    กำลังโหลดรายการรถยนต์คงเหลือในคลัง {fromWhs}...
+                  </TableCell>
+                </TableRow>
+              ) : filteredRows.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={10} className="py-12 text-center text-muted-foreground">
+                    {filterText.trim()
+                      ? `ไม่พบรถยนต์ที่ตรงกับ "${filterText.trim()}"`
+                      : `ไม่พบรถยนต์คงเหลือในคลัง ${fromWhs}`}
                   </TableCell>
                 </TableRow>
               ) : (
-                p.items.map((ln, idx) => (
-                <TableRow
-                  key={ln.id}
-                  className="h-8 align-middle border-b border-border/50 divide-x divide-slate-200/70 dark:divide-slate-700/70 hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
-                >
-                  <TableCell className="p-0.5 text-center font-mono text-muted-foreground">
-                    {idx + 1}
-                  </TableCell>
-                  <TableCell className="p-0.5">
-                    <div className="flex items-center gap-0.5">
-                      <Input
-                        maxLength={20}
-                        disabled={p.isReadOnly}
-                        value={ln.frame_no}
-                        onChange={(e) => p.onUpdateLine(idx, "frame_no", e.target.value.toUpperCase())}
-                        onBlur={() => p.onFrameBlur(idx)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault()
-                            p.onFrameBlur(idx)
-                          } else if ((e.key === "F2" || e.key === "F4") && !p.isReadOnly) {
-                            e.preventDefault()
-                            p.onOpenLineFrameLookup(idx)
-                          }
+                filteredRows.map((v, idx) => {
+                  const key = v.frame_no.trim().toUpperCase()
+                  const checked = selectedSet.has(key)
+                  return (
+                    <TableRow
+                      key={`${v.frame_no}-${v.item_code}-${idx}`}
+                      onClick={() => {
+                        if (!isReadOnly) onToggleVehicle(v)
+                      }}
+                      className={cn(
+                        "text-xs transition-colors",
+                        !isReadOnly && "cursor-pointer",
+                        checked && !isReadOnly
+                          ? "bg-blue-50/80 dark:bg-blue-950/40 hover:bg-blue-100/70 dark:hover:bg-blue-950/60"
+                          : "hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
+                      )}
+                    >
+                      <TableCell
+                        className="py-1.5 text-center"
+                        onClick={(e) => {
+                          if (!isReadOnly) e.stopPropagation()
                         }}
-                        className={cn(
-                          "h-7 flex-1 min-w-0 px-1.5 font-mono text-xs font-semibold",
-                          p.isReadOnly && LOCKED_INPUT_CLS,
-                          p.hasItemsError && !ln.frame_no.trim() && ERROR_INPUT_CLS
-                        )}
-                      />
-                      {!p.isReadOnly && (
-                        <button
-                          type="button"
-                          onMouseDown={(e) => e.preventDefault()}
-                          onClick={() => p.onOpenLineFrameLookup(idx)}
-                          className="h-7 px-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer"
-                        >
-                          <Search className="w-3 h-3" />
-                          ค้นหา
-                        </button>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell className="p-0.5">
-                    <Input
-                      maxLength={20}
-                      disabled={p.isReadOnly}
-                      value={ln.engine_no}
-                      onChange={(e) => p.onUpdateLine(idx, "engine_no", e.target.value.toUpperCase())}
-                      className={cn("h-7 px-1.5 font-mono text-xs", p.isReadOnly && LOCKED_INPUT_CLS)}
-                    />
-                  </TableCell>
-                  <TableCell className="p-0.5">
-                    <div className="flex items-center gap-0.5">
-                      <Input
-                        maxLength={4}
-                        disabled={p.isReadOnly}
-                        value={ln.color_code}
-                        onChange={(e) => p.onUpdateLine(idx, "color_code", e.target.value.toUpperCase())}
-                        onKeyDown={(e) => {
-                          if ((e.key === "F2" || e.key === "F4") && !p.isReadOnly) {
-                            e.preventDefault()
-                            p.onOpenLineColorLookup(idx)
-                          }
-                        }}
-                        className={cn(
-                          "h-7 w-14 px-1.5 font-mono text-xs font-semibold uppercase",
-                          p.isReadOnly && LOCKED_INPUT_CLS,
-                          p.hasItemsError && !ln.color_code.trim() && ERROR_INPUT_CLS
-                        )}
-                      />
-                      {!p.isReadOnly && (
-                        <button
-                          type="button"
-                          onMouseDown={(e) => e.preventDefault()}
-                          onClick={() => p.onOpenLineColorLookup(idx)}
-                          className="h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-[11px] shrink-0 cursor-pointer"
-                          title="ค้นหารหัสสี"
-                        >
-                          <Search className="w-3 h-3 text-emerald-600" />
-                        </button>
-                      )}
-                      {ln.color_name && (
-                        <span className="text-[11px] text-muted-foreground truncate max-w-[70px]" title={ln.color_name}>
-                          {ln.color_name}
-                        </span>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell className="p-0.5">
-                    <Input
-                      disabled
-                      value={ln.item_code}
-                      className={cn("h-7 px-1.5 font-mono text-xs", LOCKED_INPUT_CLS)}
-                    />
-                  </TableCell>
-                  <TableCell className="p-0.5">
-                    <Input
-                      disabled
-                      value={ln.item_name || ""}
-                      title={ln.item_name || ""}
-                      className={cn("h-7 w-full px-1.5 text-xs", LOCKED_INPUT_CLS)}
-                    />
-                  </TableCell>
-                  <TableCell className="p-0.5">
-                    <Input
-                      disabled
-                      value={ln.item_code ? `${ln.qty.toLocaleString("en-US")} ${ln.unit_name || "คัน"}` : "0"}
-                      className={cn("h-7 px-1.5 text-right font-mono text-xs", LOCKED_INPUT_CLS)}
-                    />
-                  </TableCell>
-                  <TableCell className="p-0.5">
-                    <Input
-                      disabled
-                      value={formatCurrency(ln.unit_cost)}
-                      className={cn("h-7 px-1.5 text-right font-mono text-xs", LOCKED_INPUT_CLS)}
-                    />
-                  </TableCell>
-                  {!p.isReadOnly && (
-                    <TableCell className="p-0.5 text-center">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => p.onRemoveLine(idx)}
-                        className="h-7 w-7 p-0 text-rose-600 hover:bg-rose-100"
-                        title="ลบรายการ"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </Button>
-                    </TableCell>
-                  )}
-                </TableRow>
-                ))
+                        {isReadOnly ? (
+                          <span className="font-mono text-muted-foreground">{idx + 1}</span>
+                        ) : (
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => onToggleVehicle(v)}
+                            aria-label={`เลือก ${v.frame_no}`}
+                            className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer accent-blue-600"
+                          />
+                        )}
+                      </TableCell>
+
+                      <TableCell className="py-1.5 font-mono text-slate-700 dark:text-slate-300">
+                        {v.engine_no || "-"}
+                      </TableCell>
+
+                      <TableCell className="py-1.5">
+                        <div className="font-mono font-bold text-slate-900 dark:text-slate-100 leading-tight">
+                          {v.item_code || "-"}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground truncate max-w-[200px]">
+                          {v.item_name || "-"}
+                        </div>
+                      </TableCell>
+
+                      <TableCell className="py-1.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-mono font-bold text-blue-700 dark:text-blue-400">
+                            {v.frame_no}
+                          </span>
+                          {!isReadOnly && v.is_approved_order && (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 text-[10px] font-semibold">
+                              จองแล้ว
+                            </span>
+                          )}
+                          {!isReadOnly && v.in_transit_gd2 && (
+                            <span className="px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-200 text-[10px] font-semibold">
+                              ระหว่างโอน
+                            </span>
+                          )}
+                        </div>
+                      </TableCell>
+
+                      <TableCell className="py-1.5">
+                        <span className="font-mono font-bold text-slate-800 dark:text-slate-200 mr-1.5">
+                          {v.color_code || "-"}
+                        </span>
+                        <span className="text-[11px] text-muted-foreground">
+                          {v.color_name && v.color_name !== v.color_code ? v.color_name : ""}
+                        </span>
+                      </TableCell>
+
+                      <TableCell className="py-1.5 text-right font-mono font-bold text-slate-900 dark:text-slate-100">
+                        {formatCurrency(v.unit_cost)}
+                      </TableCell>
+
+                      <TableCell className="py-1.5 text-center font-mono text-slate-700 dark:text-slate-300">
+                        {v.from_whs || fromWhs}
+                      </TableCell>
+
+                      <TableCell className="py-1.5 text-center font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                        {destDisplay}
+                      </TableCell>
+
+                      <TableCell className="py-1.5 text-center font-mono text-slate-700 dark:text-slate-300">
+                        {v.ref_po_no_formatted || "-"}
+                      </TableCell>
+
+                      <TableCell className="py-1.5 text-center font-mono text-slate-700 dark:text-slate-300">
+                        {v.ref_po_date_formatted || "-"}
+                      </TableCell>
+                    </TableRow>
+                  )
+                })
               )}
             </TableBody>
           </Table>
         </div>
       ) : (
-        <StandardGlTabView entries={displayGlEntries} isPreview={p.glEntries.length === 0} />
+        <div className="flex-1 overflow-auto min-h-0">
+          <Table>
+            <TableHeader className="sticky top-0 z-10 bg-slate-100/95 dark:bg-slate-900/95">
+              <TableRow className="text-[11px] hover:bg-transparent">
+                <TableHead className="w-12 text-center py-2 font-bold">ลำดับ</TableHead>
+                <TableHead className="py-2 font-bold">รหัสบัญชี</TableHead>
+                <TableHead className="py-2 font-bold">ชื่อบัญชี</TableHead>
+                <TableHead className="py-2 font-bold">คำอธิบาย</TableHead>
+                <TableHead className="py-2 font-bold text-right">เดบิต (บาท)</TableHead>
+                <TableHead className="py-2 font-bold text-right">เครดิต (บาท)</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {glEntries.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">
+                    {mode === "CREATE"
+                      ? "รายการลงบัญชีแยกประเภทจะสร้างอัตโนมัติเมื่อบันทึกเอกสาร"
+                      : "ไม่มีรายการลงบัญชีแยกประเภทสำหรับเอกสารนี้"}
+                  </TableCell>
+                </TableRow>
+              ) : (
+                <>
+                  {glEntries.map((g, i) => (
+                    <TableRow key={`${g.seq_no}-${i}`} className="text-xs">
+                      <TableCell className="py-1.5 text-center font-mono text-muted-foreground">
+                        {i + 1}
+                      </TableCell>
+                      <TableCell className="py-1.5 font-mono font-semibold text-blue-700 dark:text-blue-400">
+                        {g.account_code}
+                      </TableCell>
+                      <TableCell className="py-1.5 text-slate-800 dark:text-slate-200">
+                        {g.account_name || "-"}
+                      </TableCell>
+                      <TableCell className="py-1.5 text-muted-foreground">
+                        {g.narration || "-"}
+                      </TableCell>
+                      <TableCell className="py-1.5 text-right font-mono font-semibold">
+                        {g.dcr === "D" ? formatCurrency(g.debit ?? g.amount) : ""}
+                      </TableCell>
+                      <TableCell className="py-1.5 text-right font-mono font-semibold">
+                        {g.dcr === "C" ? formatCurrency(g.credit ?? g.amount) : ""}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  <TableRow className="bg-slate-50 dark:bg-slate-900/50 font-bold text-xs">
+                    <TableCell colSpan={4} className="py-2 text-right">
+                      รวมยอดเดบิต / เครดิต
+                    </TableCell>
+                    <TableCell className="py-2 text-right font-mono text-blue-700 dark:text-blue-400">
+                      {formatCurrency(glTotals.dr)}
+                    </TableCell>
+                    <TableCell className="py-2 text-right font-mono text-emerald-700 dark:text-emerald-400">
+                      {formatCurrency(glTotals.cr)}
+                    </TableCell>
+                  </TableRow>
+                </>
+              )}
+            </TableBody>
+          </Table>
+        </div>
       )}
     </div>
   )
