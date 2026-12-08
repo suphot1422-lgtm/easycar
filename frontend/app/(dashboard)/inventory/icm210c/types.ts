@@ -25,6 +25,8 @@ export interface ChassisStockItem {
   reserve_status: string
   ref_doc?: string
   ref_date_formatted?: string
+  receipt_doc_no_formatted?: string
+  receipt_date_formatted?: string
 }
 
 export interface Icm210Document {
@@ -83,6 +85,8 @@ export interface Icm210LineItem {
   unit_cost2: number
   transfer_amount: number
   description: string
+  receipt_doc_no_formatted?: string
+  receipt_date_formatted?: string
 }
 
 export interface Icm210GlLine {
