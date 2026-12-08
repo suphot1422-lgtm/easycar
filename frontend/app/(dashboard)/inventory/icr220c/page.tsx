@@ -1,689 +1,299 @@
 "use client"
 
-import { useState, useEffect, useMemo, useCallback, useRef } from "react"
+import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import {
-  Search,
-  RefreshCw,
-  Printer,
-  FileSpreadsheet,
-  LogOut,
+  AlertCircle,
+  ArrowLeft,
   ChevronLeft,
   ChevronRight,
-  TrendingUp,
+  Download,
+  FileBarChart2,
+  Loader2,
+  Printer,
+  RefreshCw,
 } from "lucide-react"
-import { formatCurrency, cn, as400SortCompare } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
+import { cn, formatCurrency } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
+import { useNavigationGuard } from "@/lib/navigation-guard"
+import { LookupOption } from "../_shared/report-utils"
+import { Icr220FilterBar } from "./Icr220FilterBar"
+import { Icr220Item, Icr220PrintModal } from "./Icr220PrintModal"
 
-const PAGE_SIZE = 14
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || ""
+const PAGE_SIZE = 10
 
-interface MovementSummaryItem {
-  item_code: string
-  item_name: string | null
-  warehouse: string
-  warehouse_name?: string
-  opening_qty: number
-  in_qty: number
-  out_qty: number
-  balance_qty: number
-  unit_cost: number
-  total_amount: number
-}
-
-const WAREHOUSE_OPTIONS = [
-  { code: "ALL", name: "-- ทุกคลังสินค้า (ALL) --" },
-  { code: "W00", name: "W00 — สำนักงานใหญ่ ระยอง" },
-  { code: "EXP", name: "EXP — ค่าใช้จ่าย" },
-  { code: "SVC", name: "SVC — ฝ่ายศูนย์บริการ" },
-  { code: "CEN", name: "CEN — ส่วนกลาง" },
-  { code: "SLS", name: "SLS — แผนกขาย" },
-  { code: "GD1", name: "GD1 — โกดัง 1 (บจก.ยานสยามขนส่ง)" },
-  { code: "GD2", name: "GD2 — โกดัง 2" },
-]
-
-export default function ICR220CPage() {
+export default function Icr220MonthlySummaryPage() {
   const router = useRouter()
-  const printIframeRef = useRef<HTMLIFrameElement>(null)
+  const { clearGuard } = useNavigationGuard()
 
-  // Parameters matching AS/400 ICR22001 DSPF
-  const companyCode = "99"
-  const companyName = "บ.ระยองอีซูซุเซลส์ จก."
-  const branchCode = "00"
-  const branchName = "สำนักงานใหญ่"
+  const [companies, setCompanies] = useState<LookupOption[]>([{ code: "99", name: "บ.ระยองอีซูซุเซลส์ จก." }])
+  const [warehouses, setWarehouses] = useState<LookupOption[]>([])
+  const [selectTypes, setSelectTypes] = useState<LookupOption[]>([
+    { code: "1", name: "1 — เรียงตามรหัสสินค้า" },
+    { code: "2", name: "2 — เรียงตามคลังสินค้า" },
+    { code: "3", name: "3 — เรียงตามเลขตัวถัง" },
+  ])
 
+  const [companyCode, setCompanyCode] = useState("99")
+  const [period, setPeriod] = useState("")
+  const [selectType, setSelectType] = useState("2")
+  const [lot, setLot] = useState("N")
   const [warehouseFilter, setWarehouseFilter] = useState("ALL")
-  const [period, setPeriod] = useState("10/26")
+  const [itemCode, setItemCode] = useState("")
   const [searchQuery, setSearchQuery] = useState("")
-  const [itemCodeInput, setItemCodeInput] = useState("")
 
-  // Data state
-  const [items, setItems] = useState<MovementSummaryItem[]>([])
+  const [items, setItems] = useState<Icr220Item[]>([])
   const [loading, setLoading] = useState(true)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [page, setPage] = useState(1)
-  const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(null)
-  const [printModalOpen, setPrintModalOpen] = useState(false)
+  const [expandedKey, setExpandedKey] = useState<string | null>(null)
+  const [printOpen, setPrintOpen] = useState(false)
 
-  const fetchData = useCallback(async () => {
+  useEffect(() => {
+    fetch(`${API_BASE}/api/v1/inv/icr220/options`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d) return
+        if (Array.isArray(d.companies) && d.companies.length > 0) setCompanies(d.companies)
+        if (Array.isArray(d.warehouses)) setWarehouses(d.warehouses)
+        if (Array.isArray(d.select_types) && d.select_types.length > 0) setSelectTypes(d.select_types)
+      })
+      .catch(() => {})
+  }, [])
+
+  const fetchReport = useCallback(async () => {
     setLoading(true)
+    setErrorMsg(null)
     try {
-      const url = new URL("/api/v1/inv/icr220", window.location.origin)
-      url.searchParams.set("company", companyCode)
-      if (warehouseFilter !== "ALL") {
-        url.searchParams.set("warehouse", warehouseFilter)
-      }
-      if (itemCodeInput.trim()) {
-        url.searchParams.set("item_code", itemCodeInput.trim())
-      }
-      if (period.trim()) {
-        url.searchParams.set("period", period.trim())
-      }
-      if (searchQuery.trim()) {
-        url.searchParams.set("search", searchQuery.trim())
-      }
-      url.searchParams.set("limit", "1000")
+      const qs = new URLSearchParams({ company_code: companyCode, select_type: selectType, lot, limit: "2000" })
+      if (period.trim()) qs.set("period", period.trim())
+      if (warehouseFilter !== "ALL") qs.set("warehouse", warehouseFilter)
+      if (itemCode.trim()) qs.set("item_code", itemCode.trim())
+      if (searchQuery.trim()) qs.set("search", searchQuery.trim())
 
-      const res = await fetch(url.toString())
-      if (!res.ok) throw new Error("Failed to fetch")
+      const res = await fetch(`${API_BASE}/api/v1/inv/icr220?${qs.toString()}`)
+      if (!res.ok) throw new Error("ไม่สามารถดึงข้อมูลสรุปเคลื่อนไหวประจำเดือนได้")
       const data = await res.json()
-      setItems(data.items || [])
-      setSelectedRowIndex(null)
+      setItems(Array.isArray(data.items) ? data.items : [])
+      setExpandedKey(null)
+      setPage(1)
     } catch (err) {
-      console.error(err)
       setItems([])
+      setErrorMsg(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการโหลดข้อมูล")
     } finally {
       setLoading(false)
     }
-  }, [warehouseFilter, itemCodeInput, period, searchQuery])
+  }, [companyCode, period, selectType, lot, warehouseFilter, itemCode, searchQuery])
 
   useEffect(() => {
-    fetchData()
-  }, [fetchData])
+    const t = setTimeout(() => { fetchReport() }, 150)
+    return () => clearTimeout(t)
+  }, [fetchReport])
 
-  const filteredItems = useMemo(() => {
-    let result = [...items]
-    if (warehouseFilter !== "ALL") {
-      result = result.filter((i) => i.warehouse === warehouseFilter)
-    }
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase().trim()
-      result = result.filter(
-        (i) =>
-          i.item_code.toLowerCase().includes(q) ||
-          (i.item_name && i.item_name.toLowerCase().includes(q)) ||
-          i.warehouse.toLowerCase().includes(q)
-      )
-    }
-    return result.sort((a, b) => as400SortCompare(a.item_code, b.item_code))
-  }, [items, warehouseFilter, searchQuery])
-
-  const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE))
-  const currentPageItems = useMemo(() => {
+  const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE))
+  const pagedItems = useMemo(() => {
     const start = (page - 1) * PAGE_SIZE
-    return filteredItems.slice(start, start + PAGE_SIZE)
-  }, [filteredItems, page])
+    return items.slice(start, start + PAGE_SIZE)
+  }, [items, page])
 
-  const totalOpening = useMemo(() => {
-    return filteredItems.reduce((acc, cur) => acc + (cur.opening_qty || 0), 0)
-  }, [filteredItems])
+  const totals = useMemo(() => ({
+    openQ: items.reduce((s, x) => s + (x.opening_qty || 0), 0),
+    inQ: items.reduce((s, x) => s + (x.in_qty || 0), 0),
+    outQ: items.reduce((s, x) => s + (x.out_qty || 0), 0),
+    balQ: items.reduce((s, x) => s + (x.balance_qty || 0), 0),
+    openC: items.reduce((s, x) => s + (x.opening_cost || 0), 0),
+    inC: items.reduce((s, x) => s + (x.in_cost || 0), 0),
+    outC: items.reduce((s, x) => s + (x.out_cost || 0), 0),
+    balC: items.reduce((s, x) => s + (x.balance_cost || 0), 0),
+  }), [items])
 
-  const totalIn = useMemo(() => {
-    return filteredItems.reduce((acc, cur) => acc + (cur.in_qty || 0), 0)
-  }, [filteredItems])
+  const companyLabel = useMemo(() => {
+    if (companyCode === "ALL") return "ทุกบริษัท"
+    const found = companies.find((c) => c.code === companyCode)
+    return found ? `${found.code} — ${found.name}` : companyCode
+  }, [companyCode, companies])
 
-  const totalOut = useMemo(() => {
-    return filteredItems.reduce((acc, cur) => acc + (cur.out_qty || 0), 0)
-  }, [filteredItems])
+  const handleExit = useCallback(() => { clearGuard(); router.push("/inventory") }, [clearGuard, router])
 
-  const totalBalance = useMemo(() => {
-    return filteredItems.reduce((acc, cur) => acc + (cur.balance_qty || 0), 0)
-  }, [filteredItems])
-
-  const totalAmount = useMemo(() => {
-    return filteredItems.reduce((acc, cur) => acc + (cur.total_amount || 0), 0)
-  }, [filteredItems])
-
-  // Keyboard Shortcuts (AS/400 Standards)
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "F3") {
-        e.preventDefault()
-        router.push("/inventory")
-      } else if (e.key === "F5") {
-        e.preventDefault()
-        fetchData()
-      } else if (e.key === "F6") {
-        e.preventDefault()
-        handleExportExcel()
-      } else if (e.key === "F9") {
-        e.preventDefault()
-        setPrintModalOpen(true)
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [router, fetchData, filteredItems])
-
-  // Export to Excel
-  const handleExportExcel = () => {
+  const handleExportExcel = useCallback(() => {
     exportReportToExcel({
-      reportCode: "ICR220C",
-      reportTitle: "รายงานสรุปการเคลื่อนไหวสินค้าประจำเดือน (Monthly Movement Summary)",
-      params: {
-        "บริษัท": `${companyCode} — ${companyName}`,
-        "สาขา": `${branchCode} — ${branchName}`,
-        "งวดเดือน/ปี": period,
-        "คลังสินค้า": warehouseFilter === "ALL" ? "ทุกคลังสินค้า" : warehouseFilter,
-      },
-      headers: [
-        "ลำดับ",
-        "รหัสสินค้า",
-        "ชื่อสินค้า",
-        "คลัง",
-        "ยอดยกมา",
-        "รับเข้า",
-        "จ่ายออก",
-        "ยอดคงเหลือ",
-        "ต้นทุน/หน่วย",
-        "มูลค่าคงเหลือ (บาท)",
-      ],
-      rows: filteredItems.map((r, idx) => [
-        idx + 1,
-        r.item_code,
-        r.item_name || "-",
-        r.warehouse,
-        r.opening_qty,
-        r.in_qty,
-        r.out_qty,
-        r.balance_qty,
-        r.unit_cost,
-        r.total_amount,
+      reportCode: "สรุปเคลื่อนไหวประจำเดือน",
+      reportTitle: "รายงานสรุปความเคลื่อนไหวสินค้าประจำเดือน",
+      params: { "บริษัท": companyLabel, "งวดเดือน": period || "ทั้งหมด", "รูปแบบ": selectType },
+      headers: ["ลำดับ", "คลัง", "เลขตัวถัง", "รหัสสินค้า", "ชื่อสินค้า", "สี", "หน่วย", "ยกมา", "มูลค่ายกมา", "รับเข้า", "มูลค่ารับ", "เบิกออก", "มูลค่าเบิก", "คงเหลือ", "มูลค่าคงเหลือ"],
+      rows: items.map((r, i) => [
+        i + 1, r.warehouse || "-", r.frame_no || "-", r.item_code, r.item_name, r.color_name || r.color_code || "-",
+        r.unit, r.opening_qty, r.opening_cost, r.in_qty, r.in_cost, r.out_qty, r.out_cost, r.balance_qty, r.balance_cost,
       ]),
-      summary: {
-        "จำนวนรายการ": `${filteredItems.length} รายการ`,
-        "รวมยอดยกมา": totalOpening,
-        "รวมรับเข้า": totalIn,
-        "รวมจ่ายออก": totalOut,
-        "รวมคงเหลือ": totalBalance,
-        "มูลค่าคงเหลือรวม": totalAmount,
-      },
+      summary: { "จำนวนรายการ": `${items.length} รายการ`, "คงเหลือรวม": totals.balQ.toLocaleString(), "มูลค่าคงเหลือรวม": formatCurrency(totals.balC) },
     })
-  }
+  }, [companyLabel, period, selectType, items, totals])
 
-  // Print Handling (A4 Landscape Isolated Iframe)
-  const handlePrint = () => {
-    if (!printIframeRef.current) return
-    const iframe = printIframeRef.current
-    const doc = iframe.contentWindow?.document
-    if (!doc) return
-
-    const now = new Date()
-    const thaiDate = now.toLocaleDateString("th-TH", {
-      day: "2-digit",
-      month: "2-digit",
-      year: "2-digit",
-    })
-    const thaiTime = now.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", second: "2-digit" })
-
-    doc.open()
-    doc.write(`
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <title>ICR220C - รายงานสรุปการเคลื่อนไหวสินค้าประจำเดือน</title>
-        <style>
-          @page { size: A4 landscape; margin: 10mm; }
-          body { font-family: monospace, sans-serif; font-size: 11px; margin: 0; color: #111; }
-          .header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 8px; }
-          .title { font-size: 16px; font-weight: bold; }
-          .meta { display: flex; justify-content: space-between; font-size: 10px; margin-top: 4px; }
-          table { width: 100%; border-collapse: collapse; margin-top: 4px; }
-          th { border-top: 1px solid #000; border-bottom: 1px solid #000; padding: 4px 6px; font-weight: bold; }
-          td { padding: 4px 6px; border-bottom: 1px dashed #ccc; }
-          .text-right { text-align: right; }
-          .text-center { text-align: center; }
-          .font-bold { font-weight: bold; }
-          .totals-row td { border-top: 1px solid #000; border-bottom: 2px solid #000; font-weight: bold; }
-        </style>
-      </head>
-      <body>
-        <div class="header">
-          <div class="title">${companyCode} — ${companyName}</div>
-          <div style="font-size: 13px; font-weight: bold; margin-top: 2px;">
-            รายงานสรุปการเคลื่อนไหวสินค้าประจำเดือน (ICR220C / ICR220PT)
-          </div>
-          <div class="meta">
-            <div>สาขา: ${branchCode} — ${branchName} | ประจำงวด: ${period} | คลัง: ${warehouseFilter === "ALL" ? "ทุกคลังสินค้า" : warehouseFilter}</div>
-            <div>พิมพ์เมื่อ: ${thaiDate} ${thaiTime} | หน้า: 1/1</div>
-          </div>
-        </div>
-
-        <table>
-          <thead>
-            <tr>
-              <th class="text-center" style="width: 40px;">ลำดับ</th>
-              <th style="width: 120px;">รหัสสินค้า</th>
-              <th>ชื่อสินค้า</th>
-              <th class="text-center" style="width: 60px;">คลัง</th>
-              <th class="text-right" style="width: 80px;">ยอดยกมา</th>
-              <th class="text-right" style="width: 80px;">รับเข้า</th>
-              <th class="text-right" style="width: 80px;">จ่ายออก</th>
-              <th class="text-right" style="width: 80px;">ยอดคงเหลือ</th>
-              <th class="text-right" style="width: 90px;">ต้นทุน/หน่วย</th>
-              <th class="text-right" style="width: 110px;">มูลค่าคงเหลือ (บาท)</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${filteredItems
-              .map(
-                (r, idx) => `
-              <tr>
-                <td class="text-center">${idx + 1}</td>
-                <td class="font-bold">${r.item_code}</td>
-                <td>${r.item_name || "-"}</td>
-                <td class="text-center font-bold">${r.warehouse}</td>
-                <td class="text-right">${r.opening_qty.toLocaleString()}</td>
-                <td class="text-right text-emerald-700 font-bold">+${r.in_qty.toLocaleString()}</td>
-                <td class="text-right text-rose-700 font-bold">-${r.out_qty.toLocaleString()}</td>
-                <td class="text-right font-bold">${r.balance_qty.toLocaleString()}</td>
-                <td class="text-right">${r.unit_cost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                <td class="text-right font-bold">${r.total_amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-              </tr>
-            `
-              )
-              .join("")}
-            <tr class="totals-row">
-              <td colspan="4" class="text-right font-bold">รวมยอดทั้งสิ้น (${filteredItems.length} รายการ):</td>
-              <td class="text-right font-bold">${totalOpening.toLocaleString()}</td>
-              <td class="text-right font-bold text-emerald-700">+${totalIn.toLocaleString()}</td>
-              <td class="text-right font-bold text-rose-700">-${totalOut.toLocaleString()}</td>
-              <td class="text-right font-bold text-blue-700">${totalBalance.toLocaleString()}</td>
-              <td></td>
-              <td class="text-right font-bold text-rose-700">${totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-            </tr>
-          </tbody>
-        </table>
-      </body>
-      </html>
-    `)
-    doc.close()
-
-    setTimeout(() => {
-      iframe.contentWindow?.focus()
-      iframe.contentWindow?.print()
-    }, 300)
-  }
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "F3") { e.preventDefault(); if (printOpen) setPrintOpen(false); else handleExit() }
+      else if (e.key === "F5") { e.preventDefault(); fetchReport() }
+      else if (e.key === "F6") { e.preventDefault(); if (items.length > 0) handleExportExcel() }
+      else if (e.key === "F8") { e.preventDefault(); if (items.length > 0) setPrintOpen(true) }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [printOpen, handleExit, fetchReport, handleExportExcel, items.length])
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-3.5rem)] bg-slate-50/50">
-      {/* ── AS/400 Header Card & Parameter Bar (SCRN01) ── */}
-      <div className="p-3 bg-white border-b border-slate-200 shadow-sm sticky top-0 z-10">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {/* Title & Badge */}
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
-              ICR220C
-            </span>
-            <span className="text-sm font-bold text-slate-800">
-              รายงานสรุปการเคลื่อนไหวสินค้าประจำเดือน (Monthly Movement Summary)
-            </span>
-            <span className="text-[11px] text-slate-500 font-mono hidden sm:inline">
-              [AS/400: BIKIM1 ⨝ BIKIM2]
-            </span>
+    <div className="flex flex-col h-full bg-background overflow-hidden text-xs rounded-lg border border-border shadow-xs select-none">
+      <div className="shrink-0 bg-card border-b border-border px-4 py-2 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <div className="p-1.5 rounded-md bg-rose-50 dark:bg-rose-950/40 text-rose-600">
+            <FileBarChart2 className="w-4 h-4" />
           </div>
-
-          {/* Locked Company & Branch */}
-          <div className="flex items-center gap-3 text-xs bg-slate-50 px-2.5 py-1 rounded border border-slate-200">
-            <div className="flex items-center gap-1">
-              <span className="text-slate-500 font-medium">บริษัท:</span>
-              <span className="font-bold text-red-700 dark:text-red-400">
-                {companyCode} — {companyName}
-              </span>
-            </div>
-            <span className="text-slate-300">|</span>
-            <div className="flex items-center gap-1">
-              <span className="text-slate-500 font-medium">สาขา:</span>
-              <span className="font-bold text-red-700 dark:text-red-400">
-                {branchCode} — {branchName}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* AS/400 Filter Bar */}
-        <div className="mt-2.5 flex flex-wrap items-center gap-2.5 text-xs pt-2 border-t border-slate-100">
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-600 font-medium">คลังสินค้า:</span>
-            <select
-              value={warehouseFilter}
-              onChange={(e) => {
-                setWarehouseFilter(e.target.value)
-                setPage(1)
-              }}
-              className="h-7 px-2 text-xs bg-white border border-slate-300 rounded font-medium text-slate-800"
-            >
-              {WAREHOUSE_OPTIONS.map((w) => (
-                <option key={w.code} value={w.code}>
-                  {w.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-600 font-medium">ประจำงวด (MM/YY):</span>
-            <Input
-              value={period}
-              onChange={(e) => setPeriod(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && fetchData()}
-              className="h-7 w-20 text-xs font-mono bg-white border-slate-300 text-center font-bold"
-              maxLength={5}
-            />
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-600 font-medium">รหัสสินค้า:</span>
-            <Input
-              value={itemCodeInput}
-              onChange={(e) => setItemCodeInput(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && fetchData()}
-              className="h-7 w-28 text-xs font-mono bg-white border-slate-300 uppercase"
-              maxLength={20}
-            />
-          </div>
-
-          <div className="flex items-center gap-1.5 ml-auto">
-            <Search className="h-3.5 w-3.5 text-slate-400" />
-            <Input
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value)
-                setPage(1)
-              }}
-              className="h-7 w-44 text-xs bg-white border-slate-300"
-            />
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={fetchData}
-              className="h-7 px-2.5 text-xs text-slate-600 border-slate-300"
-              title="รีเฟรชข้อมูล (F5)"
-            >
-              <RefreshCw className={cn("h-3.5 w-3.5 mr-1", loading && "animate-spin")} />
-              รีเฟรช
-            </Button>
+          <div>
+            <h1 className="text-sm font-bold text-slate-900 dark:text-white leading-tight">สรุปเคลื่อนไหวประจำเดือน</h1>
+            <p className="text-[11px] text-slate-500">
+              ทั้งหมด {items.length.toLocaleString()} รายการ · ยกมา {totals.openQ.toLocaleString()} · รับเข้า {totals.inQ.toLocaleString()} · เบิกออก {totals.outQ.toLocaleString()} · คงเหลือ {totals.balQ.toLocaleString()} หน่วย · มูลค่าคงเหลือ{" "}
+              <span className="font-bold text-emerald-700 dark:text-emerald-400">{formatCurrency(totals.balC)} บาท</span>
+            </p>
           </div>
         </div>
       </div>
 
-      {/* ── Main Data Table ── */}
-      <div className="flex-1 p-3 overflow-auto">
-        <div className="bg-white rounded border border-slate-200 shadow-sm overflow-hidden">
-          <Table>
-            <TableHeader className="bg-slate-100/90 text-slate-700 sticky top-0 z-10 text-[11px]">
-              <TableRow className="h-8">
-                <TableHead className="w-12 text-center font-bold">ลำดับ</TableHead>
-                <TableHead className="w-32 font-bold">รหัสสินค้า</TableHead>
-                <TableHead className="min-w-[200px] font-bold">รายละเอียดสินค้า</TableHead>
-                <TableHead className="w-20 text-center font-bold">คลัง</TableHead>
-                <TableHead className="w-24 text-right font-bold">ยอดยกมา</TableHead>
-                <TableHead className="w-24 text-right font-bold text-emerald-700">รับเข้า</TableHead>
-                <TableHead className="w-24 text-right font-bold text-rose-700">จ่ายออก</TableHead>
-                <TableHead className="w-24 text-right font-bold">ยอดคงเหลือ</TableHead>
-                <TableHead className="w-28 text-right font-bold">ต้นทุน/หน่วย</TableHead>
-                <TableHead className="w-36 text-right font-bold">มูลค่าคงเหลือ (บาท)</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody className="text-[12px] divide-y divide-slate-100">
-              {loading ? (
-                <TableRow>
-                  <TableCell colSpan={10} className="h-32 text-center text-slate-400">
-                    <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2 text-slate-400" />
-                    กำลังประมวลผลสรุปการเคลื่อนไหวสินค้าจาก AS/400 (BIKIM2)...
-                  </TableCell>
-                </TableRow>
-              ) : currentPageItems.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={10} className="h-32 text-center text-slate-400">
-                    ไม่พบข้อมูลการเคลื่อนไหวตามเงื่อนไขที่เลือก
-                  </TableCell>
-                </TableRow>
-              ) : (
-                currentPageItems.map((r, idx) => {
-                  const actualIdx = (page - 1) * PAGE_SIZE + idx
-                  const isSelected = selectedRowIndex === actualIdx
-                  return (
-                    <TableRow
-                      key={`row-${actualIdx}`}
-                      onClick={() => setSelectedRowIndex(actualIdx)}
-                      className={cn(
-                        "h-8 py-1 px-2.5 cursor-pointer transition-colors",
-                        isSelected
-                          ? "bg-blue-50 text-blue-900 border-l-2 border-l-blue-600 font-semibold"
-                          : "hover:bg-slate-50 text-slate-700"
-                      )}
+      <Icr220FilterBar
+        companies={companies} warehouses={warehouses} selectTypes={selectTypes}
+        companyCode={companyCode} onCompanyChange={setCompanyCode}
+        period={period} onPeriodChange={setPeriod}
+        selectType={selectType} onSelectTypeChange={setSelectType}
+        lot={lot} onLotChange={setLot}
+        warehouseFilter={warehouseFilter} onWarehouseChange={setWarehouseFilter}
+        itemCode={itemCode} onItemCodeChange={setItemCode}
+        searchQuery={searchQuery} onSearchChange={setSearchQuery}
+      />
+
+      {errorMsg && (
+        <div className="shrink-0 mx-4 mt-2 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      <div className="flex-1 min-h-0 overflow-auto bg-card">
+        <table className="w-full border-collapse text-xs">
+          <thead className="sticky top-0 z-10 bg-slate-100/95 dark:bg-slate-900/95 border-b border-border text-[11px] text-slate-600 dark:text-slate-300">
+            <tr>
+              <th className="py-2 px-2 text-center font-semibold w-10">ลำดับ</th>
+              {selectType === "2" && <th className="py-2 px-2 text-center font-semibold w-16">คลัง</th>}
+              {selectType === "3" && <th className="py-2 px-2 text-left font-semibold w-36">เลขตัวถัง</th>}
+              <th className="py-2 px-2 text-left font-semibold w-24">รหัสสินค้า</th>
+              <th className="py-2 px-2 text-left font-semibold min-w-[140px]">ชื่อสินค้า</th>
+              <th className="py-2 px-2 text-left font-semibold w-20">สี</th>
+              <th className="py-2 px-2 text-right font-semibold w-16">ยกมา</th>
+              <th className="py-2 px-2 text-right font-semibold w-24">มูลค่ายกมา</th>
+              <th className="py-2 px-2 text-right font-semibold w-16 text-emerald-700">รับเข้า</th>
+              <th className="py-2 px-2 text-right font-semibold w-24 text-emerald-700">มูลค่ารับ</th>
+              <th className="py-2 px-2 text-right font-semibold w-16 text-rose-700">เบิกออก</th>
+              <th className="py-2 px-2 text-right font-semibold w-24 text-rose-700">มูลค่าเบิก</th>
+              <th className="py-2 px-2 text-right font-semibold w-18">คงเหลือ</th>
+              <th className="py-2 px-2 text-right font-semibold w-28">มูลค่าคงเหลือ</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border/60">
+            {loading ? (
+              <tr><td colSpan={14} className="py-12 text-center text-slate-400"><Loader2 className="w-5 h-5 animate-spin mx-auto mb-1.5 text-blue-500" />กำลังโหลดสรุปเคลื่อนไหวประจำเดือน...</td></tr>
+            ) : pagedItems.length === 0 ? (
+              <tr><td colSpan={14} className="py-12 text-center text-slate-400">ไม่พบข้อมูลสรุปเคลื่อนไหวตามเงื่อนไขที่ระบุ</td></tr>
+            ) : (
+              pagedItems.map((r, idx) => {
+                const actualIdx = (page - 1) * PAGE_SIZE + idx
+                const rowKey = `${r.warehouse}-${r.frame_no}-${r.item_code}-${r.color_code}-${actualIdx}`
+                const isOpen = expandedKey === rowKey
+                return (
+                  <React.Fragment key={rowKey}>
+                    <tr
+                      onClick={() => setExpandedKey(isOpen ? null : rowKey)}
+                      className={cn("cursor-pointer transition-colors", isOpen ? "bg-blue-50/80 dark:bg-blue-950/30 font-medium" : "hover:bg-blue-50/40 dark:hover:bg-blue-950/20")}
+                      title="คลิกเพื่อดูรายละเอียดแยกตามประเภทการเคลื่อนไหว"
                     >
-                      <TableCell className="text-center font-mono text-[11px] text-slate-500 py-1">
-                        {actualIdx + 1}
-                      </TableCell>
-                      <TableCell className="font-mono text-[11px] font-bold text-blue-700 py-1">
-                        {r.item_code}
-                      </TableCell>
-                      <TableCell
-                        className="py-1 font-medium text-slate-900 truncate max-w-[220px]"
-                        title={r.item_name || r.item_code}
-                      >
-                        {r.item_name || r.item_code}
-                      </TableCell>
-                      <TableCell className="text-center font-mono text-[11px] font-bold text-emerald-700 py-1">
-                        {r.warehouse}
-                      </TableCell>
-                      <TableCell className="text-right font-mono text-[11px] text-slate-700 py-1">
-                        {r.opening_qty.toLocaleString()}
-                      </TableCell>
-                      <TableCell className="text-right font-mono text-[11px] font-bold text-emerald-700 py-1">
-                        {r.in_qty > 0 ? `+${r.in_qty.toLocaleString()}` : "0"}
-                      </TableCell>
-                      <TableCell className="text-right font-mono text-[11px] font-bold text-rose-700 py-1">
-                        {r.out_qty > 0 ? `-${r.out_qty.toLocaleString()}` : "0"}
-                      </TableCell>
-                      <TableCell className="text-right font-mono text-[11px] font-bold text-slate-900 py-1">
-                        {r.balance_qty.toLocaleString()}
-                      </TableCell>
-                      <TableCell className="text-right font-mono text-[11px] text-slate-700 py-1">
-                        {formatCurrency(r.unit_cost)}
-                      </TableCell>
-                      <TableCell className="text-right font-mono text-[11px] font-bold text-rose-700 py-1">
-                        {formatCurrency(r.total_amount)}
-                      </TableCell>
-                    </TableRow>
-                  )
-                })
-              )}
-            </TableBody>
-          </Table>
-        </div>
+                      <td className="py-1.5 px-2 text-center text-slate-500 font-mono">{actualIdx + 1}</td>
+                      {selectType === "2" && <td className="py-1.5 px-2 text-center font-mono font-semibold">{r.warehouse}</td>}
+                      {selectType === "3" && <td className="py-1.5 px-2 font-mono text-blue-700 dark:text-blue-400">{r.frame_no || "-"}</td>}
+                      <td className="py-1.5 px-2 font-mono font-bold text-slate-900 dark:text-white">{r.item_code}</td>
+                      <td className="py-1.5 px-2 truncate max-w-[160px]" title={r.item_name}>{r.item_name || "-"}</td>
+                      <td className="py-1.5 px-2 truncate max-w-[85px] text-slate-600 dark:text-slate-400">{r.color_name || r.color_code || "-"}</td>
+                      <td className="py-1.5 px-2 text-right font-mono">{r.opening_qty.toLocaleString()}</td>
+                      <td className="py-1.5 px-2 text-right font-mono">{formatCurrency(r.opening_cost)}</td>
+                      <td className="py-1.5 px-2 text-right font-mono text-emerald-700 dark:text-emerald-400">{r.in_qty.toLocaleString()}</td>
+                      <td className="py-1.5 px-2 text-right font-mono text-emerald-700 dark:text-emerald-400">{formatCurrency(r.in_cost)}</td>
+                      <td className="py-1.5 px-2 text-right font-mono text-rose-700 dark:text-rose-400">{r.out_qty.toLocaleString()}</td>
+                      <td className="py-1.5 px-2 text-right font-mono text-rose-700 dark:text-rose-400">{formatCurrency(r.out_cost)}</td>
+                      <td className="py-1.5 px-2 text-right font-mono font-bold text-slate-900 dark:text-white">{r.balance_qty.toLocaleString()}</td>
+                      <td className="py-1.5 px-2 text-right font-mono font-bold text-slate-900 dark:text-white">{formatCurrency(r.balance_cost)}</td>
+                    </tr>
+                    {isOpen && r.movements.length > 0 && (
+                      <tr className="bg-slate-50/80 dark:bg-slate-900/50">
+                        <td colSpan={14} className="px-6 py-2">
+                          <div className="text-[11px] font-semibold text-slate-600 mb-1">รายละเอียดแยกตามรหัสเคลื่อนไหว ({r.movements.length} รายการ)</div>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5">
+                            {r.movements.map((mv, mi) => (
+                              <div key={mi} className="flex items-center justify-between bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded px-2.5 py-1 text-[11px]">
+                                <span>
+                                  <strong className="font-mono">[{mv.mov_type}]</strong> {mv.mov_name}
+                                  {mv.frame_no ? ` · ${mv.frame_no}` : ""}
+                                  {mv.warehouse ? ` · คลัง ${mv.warehouse}` : ""}
+                                </span>
+                                <span className={cn("font-mono font-semibold", mv.sign === "IN" ? "text-emerald-700" : "text-rose-700")}>
+                                  {mv.sign === "IN" ? "+" : "-"}{mv.qty1.toLocaleString()} ({formatCurrency(mv.cost)} บ.)
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>
+                )
+              })
+            )}
+          </tbody>
+          {!loading && items.length > 0 && (
+            <tfoot className="sticky bottom-0 bg-slate-100 dark:bg-slate-900 border-t-2 border-slate-300 dark:border-slate-700 font-bold text-xs">
+              <tr>
+                <td colSpan={selectType === "1" ? 4 : 5} className="py-2 px-3 text-right">รวมทั้งสิ้น ({items.length.toLocaleString()} รายการ)</td>
+                <td className="py-2 px-2 text-right font-mono">{totals.openQ.toLocaleString()}</td>
+                <td className="py-2 px-2 text-right font-mono">{formatCurrency(totals.openC)}</td>
+                <td className="py-2 px-2 text-right font-mono text-emerald-700">{totals.inQ.toLocaleString()}</td>
+                <td className="py-2 px-2 text-right font-mono text-emerald-700">{formatCurrency(totals.inC)}</td>
+                <td className="py-2 px-2 text-right font-mono text-rose-700">{totals.outQ.toLocaleString()}</td>
+                <td className="py-2 px-2 text-right font-mono text-rose-700">{formatCurrency(totals.outC)}</td>
+                <td className="py-2 px-2 text-right font-mono text-blue-700 dark:text-blue-400">{totals.balQ.toLocaleString()}</td>
+                <td className="py-2 px-2 text-right font-mono text-emerald-700 dark:text-emerald-400">{formatCurrency(totals.balC)}</td>
+              </tr>
+            </tfoot>
+          )}
+        </table>
       </div>
 
-      {/* ── Sticky Single-Line Footer ── */}
-      <div className="sticky bottom-0 z-20 bg-white border-t border-slate-200 px-4 py-2 shadow-md flex items-center justify-between gap-4 text-xs">
-        {/* Left: Summary Totals */}
-        <div className="flex items-center gap-4 text-slate-600">
-          <span>
-            จำนวน: <strong className="text-slate-900 font-mono">{filteredItems.length}</strong> รายการ
-          </span>
-          <span>
-            รับเข้า: <strong className="text-emerald-700 font-mono">+{totalIn.toLocaleString()}</strong>
-          </span>
-          <span>
-            จ่ายออก: <strong className="text-rose-700 font-mono">-{totalOut.toLocaleString()}</strong>
-          </span>
-          <span>
-            คงเหลือ: <strong className="text-blue-700 font-mono">{totalBalance.toLocaleString()}</strong> หน่วย
-          </span>
-          <span>
-            มูลค่าคงเหลือ: <strong className="text-rose-700 font-mono">{formatCurrency(totalAmount)}</strong> บาท
-          </span>
+      <div className="shrink-0 bg-card border-t border-border px-4 py-1.5 flex items-center justify-between gap-2">
+        <div className="text-[11px] text-slate-600 dark:text-slate-400">
+          แสดง {items.length === 0 ? 0 : (page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, items.length)} จากทั้งหมด <b>{items.length.toLocaleString()}</b> รายการ (หน้าละ {PAGE_SIZE} แถว)
         </div>
-
-        {/* Center: Pagination */}
         <div className="flex items-center gap-1.5">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            disabled={page <= 1}
-            className="h-7 w-7 p-0 text-slate-600"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <span className="text-xs font-mono text-slate-600 px-2">
-            {page} / {totalPages}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            disabled={page >= totalPages}
-            className="h-7 w-7 p-0 text-slate-600"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-        </div>
-
-        {/* Right: Actions */}
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setPrintModalOpen(true)}
-            className="h-7 px-3 text-xs text-slate-700 border-slate-300"
-          >
-            <Printer className="h-3.5 w-3.5 mr-1 text-slate-500" />
-            พิมพ์รายงาน (F9)
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleExportExcel}
-            className="h-7 px-3 text-xs text-emerald-700 border-emerald-300 hover:bg-emerald-50"
-          >
-            <FileSpreadsheet className="h-3.5 w-3.5 mr-1 text-emerald-600" />
-            ส่งออก Excel (.xlsx) (F6)
-          </Button>
-          <Button
-            size="sm"
-            onClick={() => router.push("/inventory")}
-            className="h-7 px-3 text-xs bg-slate-800 hover:bg-slate-900 text-white"
-          >
-            <LogOut className="h-3.5 w-3.5 mr-1" />
-            ออก (F3)
-          </Button>
+          <span className="text-[11px] text-slate-500 mr-1">หน้า {page} / {totalPages}</span>
+          <Button variant="outline" size="icon" className="h-7 w-7" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}><ChevronLeft className="w-3.5 h-3.5" /></Button>
+          <Button variant="outline" size="icon" className="h-7 w-7" disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}><ChevronRight className="w-3.5 h-3.5" /></Button>
         </div>
       </div>
 
-      {/* ── Print Preview Dialog Modal ── */}
-      <Dialog open={printModalOpen} onOpenChange={setPrintModalOpen}>
-        <DialogContent className="max-w-4xl max-h-[85vh] flex flex-col p-4 bg-white">
-          <DialogHeader className="border-b pb-2">
-            <DialogTitle className="flex items-center gap-2 text-sm font-bold text-slate-800">
-              <Printer className="h-4 w-4 text-blue-700" />
-              ตัวอย่างก่อนพิมพ์: ICR220C รายงานสรุปการเคลื่อนไหวสินค้าประจำเดือน
-            </DialogTitle>
-          </DialogHeader>
+      <div className="shrink-0 bg-slate-50 dark:bg-slate-950 border-t border-border px-3 py-1.5 flex items-center justify-between gap-2 overflow-x-auto whitespace-nowrap">
+        <div className="flex items-center gap-1.5 shrink-0">
+          <Button size="sm" className="h-7 text-xs gap-1.5 bg-blue-600 hover:bg-blue-700 text-white" onClick={() => setPrintOpen(true)} disabled={items.length === 0}><Printer className="w-3.5 h-3.5" /> พิมพ์รายงาน (F8)</Button>
+          <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5" onClick={handleExportExcel} disabled={items.length === 0}><Download className="w-3.5 h-3.5 text-emerald-600" /> ส่งออก Excel (F6)</Button>
+          <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5" onClick={fetchReport} disabled={loading}><RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /> รีเฟรช (F5)</Button>
+        </div>
+        <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5 shrink-0" onClick={handleExit}><ArrowLeft className="w-3.5 h-3.5" /> ออก (F3)</Button>
+      </div>
 
-          <div className="flex-1 overflow-auto p-4 bg-slate-100 rounded border border-slate-200 font-mono text-[11px]">
-            <div className="bg-white p-6 shadow-sm min-w-[700px]">
-              <div className="text-center font-bold text-sm">{companyCode} — {companyName}</div>
-              <div className="text-center font-bold text-xs mt-1">
-                รายงานสรุปการเคลื่อนไหวสินค้าประจำเดือน (ICR220C / ICR220PT)
-              </div>
-              <div className="flex justify-between text-[10px] text-slate-600 border-b pb-1 mt-2">
-                <span>สาขา: {branchCode} — {branchName} | งวด: {period} | คลัง: {warehouseFilter === "ALL" ? "ทุกคลังสินค้า" : warehouseFilter}</span>
-                <span>พิมพ์: {new Date().toLocaleDateString("th-TH")}</span>
-              </div>
-
-              <table className="w-full mt-2 text-[10px] border-collapse">
-                <thead>
-                  <tr className="border-b border-t border-slate-800 text-left font-bold">
-                    <th className="py-1">ลำดับ</th>
-                    <th>รหัสสินค้า</th>
-                    <th>ชื่อสินค้า</th>
-                    <th className="text-center">คลัง</th>
-                    <th className="text-right">ยอดยกมา</th>
-                    <th className="text-right">รับเข้า</th>
-                    <th className="text-right">จ่ายออก</th>
-                    <th className="text-right">ยอดคงเหลือ</th>
-                    <th className="text-right">ต้นทุน/หน่วย</th>
-                    <th className="text-right">มูลค่ารวม (บาท)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filteredItems.slice(0, 50).map((r, i) => (
-                    <tr key={i} className="h-6">
-                      <td>{i + 1}</td>
-                      <td className="font-bold">{r.item_code}</td>
-                      <td>{r.item_name || "-"}</td>
-                      <td className="text-center">{r.warehouse}</td>
-                      <td className="text-right">{r.opening_qty.toLocaleString()}</td>
-                      <td className="text-right font-bold text-emerald-700">+{r.in_qty.toLocaleString()}</td>
-                      <td className="text-right font-bold text-rose-700">-{r.out_qty.toLocaleString()}</td>
-                      <td className="text-right font-bold">{r.balance_qty.toLocaleString()}</td>
-                      <td className="text-right">{formatCurrency(r.unit_cost)}</td>
-                      <td className="text-right font-bold text-rose-700">{formatCurrency(r.total_amount)}</td>
-                    </tr>
-                  ))}
-                  {filteredItems.length > 50 && (
-                    <tr>
-                      <td colSpan={10} className="text-center py-2 text-slate-400 italic">
-                        ... แสดงตัวอย่าง 50 รายการแรกจากทั้งหมด {filteredItems.length} รายการ (พิมพ์จริงจะพิมพ์ครบทุกรายการ) ...
-                      </td>
-                    </tr>
-                  )}
-                  <tr className="border-t border-b-2 border-slate-800 font-bold bg-slate-50">
-                    <td colSpan={4} className="text-right py-1">รวมทั้งสิ้น ({filteredItems.length} รายการ):</td>
-                    <td className="text-right">{totalOpening.toLocaleString()}</td>
-                    <td className="text-right text-emerald-700">+{totalIn.toLocaleString()}</td>
-                    <td className="text-right text-rose-700">-{totalOut.toLocaleString()}</td>
-                    <td className="text-right text-blue-700 font-bold">{totalBalance.toLocaleString()}</td>
-                    <td></td>
-                    <td className="text-right text-rose-700">{formatCurrency(totalAmount)}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-3 border-t">
-            <Button variant="outline" size="sm" onClick={() => setPrintModalOpen(false)}>
-              ปิดหน้าต่าง
-            </Button>
-            <Button size="sm" onClick={handlePrint} className="bg-blue-700 hover:bg-blue-800 text-white">
-              <Printer className="h-4 w-4 mr-1.5" />
-              พิมพ์รายงาน (A4 แนวนอน)
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Hidden Iframe for Direct A4 Landscape Printing */}
-      <iframe ref={printIframeRef} className="hidden" title="Print Iframe" />
+      <Icr220PrintModal open={printOpen} onClose={() => setPrintOpen(false)} companyLabel={companyLabel} period={period} selectType={selectType} items={items} totals={totals} />
     </div>
   )
 }

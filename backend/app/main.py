@@ -53,6 +53,13 @@ from app.api.inventory.icm270c_router import router as icm270c_router      # ✅
 from app.api.inventory.icr110c_router import router as icr110c_router      # ✅ INVSRC — ICR110C (Print Stock Vouchers)
 from app.api.inventory.icr120c_router import router as icr120c_router      # ✅ DAYSRC — ICR120C (Cross-File Reconciliation)
 from app.api.inventory.icr130c_router import router as icr130c_router      # ✅ DAYSRC — ICR130C (Daily Stock Movement)
+from app.api.inventory.icr210c_router import router as icr210c_router      # ✅ INVSRC — ICR210C (Stock On Hand)
+from app.api.inventory.icr220c_router import router as icr220c_router      # ✅ INVSRC — ICR220C (Monthly Movement Summary)
+from app.api.inventory.icr230c_router import router as icr230c_router      # ✅ INVSRC — ICR230C (Stock Card / Monthly Detail)
+from app.api.inventory.icr240c_router import router as icr240c_router      # ✅ INVSRC — ICR240C (WH Transfer & Raw Material Usage)
+from app.api.inventory.icr250c_router import router as icr250c_router      # ✅ INVSRC — ICR250C (Stock Age Analysis)
+from app.api.inventory.icr260c_router import router as icr260c_router      # ✅ INVSRC — ICR260C (Month-End Stock Analysis)
+from app.api.inventory.icr270c_router import router as icr270c_router      # ✅ INVSRC — ICR270C (GD1/W00/W01/Sales Received Summary)
 from app.api.legacy.kb import router as kb_router                     # ✅ KBSRC — Kick Back & Commission (KBM110, KBM210)
 from app.api.legacy.monthly import router as monthly_router           # ✅ MONSRC — Monthly Operations & EOM (ICM200, ICP120)
 from app.api.legacy.payroll import router as payroll_router           # ✅ PAYSRC — Payroll & Compensation (PRM110, PRC201)
@@ -262,6 +269,9 @@ app.include_router(icr120c_router, prefix="/api/v1/inv")
 app.include_router(icr120c_router, prefix="/api/inv")
 app.include_router(icr130c_router, prefix="/api/v1/inv")
 app.include_router(icr130c_router, prefix="/api/inv")
+for _icr2_r in (icr210c_router, icr220c_router, icr230c_router, icr240c_router, icr250c_router, icr260c_router, icr270c_router):
+    app.include_router(_icr2_r, prefix="/api/v1/inv")
+    app.include_router(_icr2_r, prefix="/api/inv")
 app.include_router(inv_router, prefix="/api/v1/inv", tags=["Inventory Control (INVSRC)"]) # ✅ ICM120, ICQ110
 app.include_router(inv_router, prefix="/api/inv", tags=["Inventory Control Alias"])
 app.include_router(kb_router, prefix="/api/v1/kb", tags=["Kick Back Control (KBSRC)"]) # ✅ KBM110, KBM210
