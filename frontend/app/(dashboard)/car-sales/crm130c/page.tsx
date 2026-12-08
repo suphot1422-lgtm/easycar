@@ -111,6 +111,10 @@ export default function CRM130CPage() {
   const [lookupResults, setLookupResults] = useState<AccessoryLookupItem[]>([])
   const [isLookupLoading, setIsLookupLoading] = useState<boolean>(false)
 
+  // Delete Confirm Modal
+  const [deleteTarget, setDeleteTarget] = useState<FreeGiftItem | null>(null)
+  const [isDeleting, setIsDeleting] = useState<boolean>(false)
+
   // Show notification helper
   const showToast = (message: string, type: "success" | "error" = "success") => {
     setNotification({ type, message })
@@ -219,15 +223,22 @@ export default function CRM130CPage() {
     setIsModalOpen(true)
   }
 
-  // Delete Item
-  const handleDeleteItem = async (item: FreeGiftItem) => {
-    if (!confirm(`ยืนยันการลบรายการ ${item.item_code} (ลำดับที่ ${item.seq_no})?`)) return
+  // Delete Item — open in-app confirmation modal (no browser confirm())
+  const handleDeleteItem = (item: FreeGiftItem) => {
+    setDeleteTarget(item)
+  }
+
+  const confirmDeleteItem = async () => {
+    if (!deleteTarget) return
+    setIsDeleting(true)
     try {
-      const res = await fetch(`/api/v1/car/free-gifts/${encodeURIComponent(item.model_code)}/${item.seq_no}`, {
-        method: "DELETE",
-      })
+      const res = await fetch(
+        `/api/v1/car/free-gifts/${encodeURIComponent(deleteTarget.model_code)}/${deleteTarget.seq_no}`,
+        { method: "DELETE" }
+      )
       if (res.ok) {
-        showToast(`ลบรายการ ${item.item_code} สำเร็จ`)
+        showToast(`ลบรายการ ${deleteTarget.item_code} สำเร็จ`)
+        setDeleteTarget(null)
         loadItems(selectedModel, searchQuery)
         loadModels()
       } else {
@@ -236,6 +247,8 @@ export default function CRM130CPage() {
       }
     } catch {
       showToast("เชื่อมต่อระบบขัดข้อง", "error")
+    } finally {
+      setIsDeleting(false)
     }
   }
 
@@ -458,9 +471,6 @@ export default function CRM130CPage() {
       {/* 1. Header Bar */}
       <div className="shrink-0 px-4 py-2 border-b border-slate-200 bg-slate-50/80 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <span className="px-2 py-0.5 text-[11px] font-bold bg-red-600 text-white rounded font-mono shadow-xs">
-            CRM130C
-          </span>
           <h1 className="text-sm font-bold text-slate-900">
             บันทึก/แก้ไข การจัดของแถมตามสินค้ารถยนต์
           </h1>
@@ -694,9 +704,6 @@ export default function CRM130CPage() {
           <div className="bg-white border border-slate-200 rounded-lg shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 text-xs">
             <div className="bg-slate-50 px-4 py-2.5 flex items-center justify-between border-b border-slate-200">
               <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 text-[11px] font-bold bg-red-600 text-white rounded font-mono">
-                  CRM130C
-                </span>
                 <h2 className="text-sm font-bold text-slate-900">
                   {modalMode === "add" ? "เพิ่มรายการของแถม/อุปกรณ์" : `แก้ไขรายการของแถมลำดับที่ ${editForm.seq_no}`}
                 </h2>
@@ -1071,6 +1078,47 @@ export default function CRM130CPage() {
                 className="h-7 px-3 rounded border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
               >
                 ปิด (Esc)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal 4: In-App Delete Confirmation Modal */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-[70] bg-black/50 backdrop-blur-xs flex items-center justify-center p-3">
+          <div className="bg-white border border-slate-200 rounded-lg shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 text-xs">
+            <div className="bg-rose-50 px-4 py-2.5 border-b border-rose-200 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <h2 className="text-sm font-bold text-rose-900">ยืนยันการลบรายการของแถม</h2>
+            </div>
+            <div className="p-4 space-y-2 text-slate-700">
+              <p>
+                ต้องการลบรายการ <strong className="font-mono text-rose-700">{deleteTarget.item_code}</strong>{" "}
+                {deleteTarget.item_name_thai ? `(${deleteTarget.item_name_thai})` : ""} ลำดับที่{" "}
+                <strong>{deleteTarget.seq_no}</strong> ออกจากรุ่นรถ{" "}
+                <strong className="font-mono">{deleteTarget.model_code}</strong> ใช่หรือไม่?
+              </p>
+              <p className="text-[11px] text-slate-500">
+                การลบจะมีผลทันทีและไม่สามารถย้อนคืนได้
+              </p>
+            </div>
+            <div className="bg-slate-50 px-4 py-2.5 border-t border-slate-200 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setDeleteTarget(null)}
+                className="h-7 px-3 rounded border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer disabled:opacity-50"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={confirmDeleteItem}
+                className="h-7 px-3.5 rounded bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+              >
+                {isDeleting ? "กำลังลบ..." : "ยืนยันการลบ"}
               </button>
             </div>
           </div>
