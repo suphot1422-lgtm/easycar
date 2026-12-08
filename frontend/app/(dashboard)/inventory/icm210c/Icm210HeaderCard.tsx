@@ -211,21 +211,18 @@ export function Icm210HeaderCard(p: Icm210HeaderCardProps) {
         </div>
 
         <div className="md:col-span-4 flex items-center gap-2 min-w-0">
-          <span className={LBL}>
-            คลังปลายทาง <span className="text-rose-500">*</span>
-          </span>
-          <select
-            disabled={p.isReadOnly}
-            value={p.toWhs}
-            onChange={(e) => p.onToWhsChange(e.target.value)}
-            className={cn(
-              SEL,
-              p.isReadOnly && HEADER_LOCKED_CLS,
-              p.errorFields.toWhs && ERROR_INPUT_CLS
-            )}
-          >
-            <option value="W99">W99 — สินค้าระหว่างทาง</option>
-          </select>
+          <span className={LBL}>คลังปลายทาง</span>
+          <Input
+            disabled
+            value={
+              (() => {
+                const code = p.toWhs || "W99"
+                const name = p.warehouses.find((w) => w.code === code)?.name
+                return name && name !== code ? `${code} — ${name}` : `${code} — สินค้าระหว่างทาง`
+              })()
+            }
+            className={cn("h-7 flex-1 min-w-0 text-xs", HEADER_LOCKED_CLS)}
+          />
         </div>
 
         <div className="md:col-span-4 flex items-center gap-2 min-w-0">
