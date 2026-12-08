@@ -23,6 +23,8 @@ export interface ChassisStockItem {
   unit_cost: number
   unit_cost2: number
   reserve_status: string
+  receipt_doc_no_formatted?: string
+  receipt_date_formatted?: string
 }
 
 export interface Icm220Document {
@@ -85,6 +87,8 @@ export interface Icm220LineItem {
   unit_cost2: number
   transfer_amount: number
   description: string
+  receipt_doc_no_formatted?: string
+  receipt_date_formatted?: string
 }
 
 export interface Icm220GlLine {

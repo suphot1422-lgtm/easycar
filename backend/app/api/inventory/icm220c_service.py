@@ -343,11 +343,22 @@ def lookup_chassis_stock(
             COALESCE(im1."QT2IM1", 0) AS qty2,
             COALESCE(im1."CT1IM1", 0) AS unit_cost,
             COALESCE(im1."CT2IM1", 0) AS unit_cost2,
-            TRIM(COALESCE(im1."RSSIM1", '')) AS reserve_status
+            TRIM(COALESCE(im1."RSSIM1", '')) AS reserve_status,
+            COALESCE(pt1."DNOPT1", 0) AS receipt_doc_no,
+            COALESCE(pt1."DODPT1", 0) AS receipt_date
         FROM iszdta."BIKIM1" im1
         LEFT JOIN iszdta."BIKSTY" sty ON TRIM(im1."SERIM1") = TRIM(sty."SERSTY")
         LEFT JOIN iszdta."BIKPM1" pm ON TRIM(im1."ITNIM1") = TRIM(pm."ITNPM1")
         LEFT JOIN iszdta."BIKCDE" ic ON ic."CIDCDE" = 'IC' AND TRIM(ic."CNOCDE") = TRIM(COALESCE(im1."COLIM1", ''))
+        LEFT JOIN LATERAL (
+            SELECT "DNOPT1", "DODPT1"
+            FROM iszdta."BIKPT1"
+            WHERE TRIM("CMPPT1") = TRIM(im1."CMPIM1")
+              AND TRIM("SERPT1") = TRIM(im1."SERIM1")
+              AND COALESCE(NULLIF(TRIM("STSPT1"), ''), 'A') = 'A'
+            ORDER BY "DODPT1" DESC, "DNOPT1" DESC
+            LIMIT 1
+        ) pt1 ON TRUE
         WHERE {where_sql}
         ORDER BY {_ebcdic_order_sql('im1."SERIM1"')}, im1."ITNIM1" ASC
         LIMIT :limit
@@ -359,6 +370,10 @@ def lookup_chassis_stock(
         d["qty2"] = float(d["qty2"])
         d["unit_cost"] = float(d["unit_cost"])
         d["unit_cost2"] = float(d["unit_cost2"])
+        rcpt_no = int(d.get("receipt_doc_no") or 0)
+        d["receipt_doc_no_formatted"] = str(rcpt_no).zfill(6) if rcpt_no > 0 else ""
+        rcpt_dt = int(d.get("receipt_date") or 0)
+        d["receipt_date_formatted"] = _fmt_ymd_to_dmy(rcpt_dt) if rcpt_dt > 0 else ""
         items.append(d)
     return {"total": len(items), "items": items}
 

@@ -120,7 +120,8 @@ export default function Icm220WorkshopTransferOutPage() {
   const [isPrinted, setIsPrinted] = useState(false)
   const [currentDocForCancel, setCurrentDocForCancel] = useState<Icm220Document | null>(null)
 
-  const [items, setItems] = useState<Icm220LineItem[]>(() => [createEmptyIcm220Line(1, "W00", "GD3")])
+  const [items, setItems] = useState<Icm220LineItem[]>([])
+  const [originalEditVehicles, setOriginalEditVehicles] = useState<ChassisStockItem[]>([])
   const [glEntries, setGlEntries] = useState<Icm220GlLine[]>([])
   const [chassisStock, setChassisStock] = useState<ChassisStockItem[]>([])
   const [loadingChassis, setLoadingChassis] = useState(false)
@@ -345,7 +346,8 @@ export default function Icm220WorkshopTransferOutPage() {
     setCanCancelCurrent(false)
     setIsPrinted(false)
     setCurrentDocForCancel(null)
-    setItems([createEmptyIcm220Line(1, defFrom, "GD3")])
+    setItems([])
+    setOriginalEditVehicles([])
     setGlEntries([])
     setFormError("")
     setErrorFields({})
@@ -394,26 +396,48 @@ export default function Icm220WorkshopTransferOutPage() {
         setCanCancelCurrent(Boolean(h.can_cancel))
         setIsPrinted(Boolean(h.is_printed))
         setCurrentDocForCancel(doc)
-        setItems(
-          (d.items || []).map((ln: Record<string, unknown>, idx: number) => ({
-            id: `ln-${h.doc_no}-${idx}`,
-            seq_no: Number(ln.seq_no) || (idx + 1) * 10,
-            frame_no: String(ln.frame_no || ""),
-            engine_no: String(ln.engine_no || ""),
-            item_code: String(ln.item_code || ""),
-            item_name: String(ln.item_name || ""),
-            unit_name: String(ln.unit_name || "คัน"),
-            item_type: String(ln.item_type || ""),
-            color_code: String(ln.color_code || ""),
-            color_name: String(ln.color_name || ""),
-            from_whs: String(ln.from_whs || h.from_whs || "W00"),
-            to_whs: String(ln.to_whs || h.to_whs || "GD3"),
-            qty: Number(ln.qty) || 1,
-            qty2: Number(ln.qty2) || 0,
-            unit_cost: Number(ln.unit_cost) || 0,
-            unit_cost2: Number(ln.unit_cost2) || 0,
-            transfer_amount: Number(ln.transfer_amount) || 0,
-            description: String(ln.description || ""),
+        const mappedLines: Icm220LineItem[] = (d.items || []).map((ln: Record<string, unknown>, idx: number) => ({
+          id: `ln-${h.doc_no}-${idx}`,
+          seq_no: Number(ln.seq_no) || (idx + 1) * 10,
+          frame_no: String(ln.frame_no || ""),
+          engine_no: String(ln.engine_no || ""),
+          item_code: String(ln.item_code || ""),
+          item_name: String(ln.item_name || ""),
+          unit_name: String(ln.unit_name || "คัน"),
+          item_type: String(ln.item_type || ""),
+          color_code: String(ln.color_code || ""),
+          color_name: String(ln.color_name || ""),
+          from_whs: String(ln.from_whs || h.from_whs || "W00"),
+          to_whs: String(ln.to_whs || h.to_whs || "GD3"),
+          qty: Number(ln.qty) || 1,
+          qty2: Number(ln.qty2) || 0,
+          unit_cost: Number(ln.unit_cost) || 0,
+          unit_cost2: Number(ln.unit_cost2) || 0,
+          transfer_amount: Number(ln.transfer_amount) || 0,
+          description: String(ln.description || ""),
+          receipt_doc_no_formatted: String(h.ref_doc || ""),
+          receipt_date_formatted: String(h.ref_date_formatted || ""),
+        }))
+        setItems(mappedLines)
+        setOriginalEditVehicles(
+          mappedLines.map((ln) => ({
+            company_code: h.company_code || "99",
+            warehouse: ln.from_whs || h.from_whs || "W00",
+            frame_no: ln.frame_no,
+            engine_no: ln.engine_no,
+            item_code: ln.item_code,
+            item_name: ln.item_name,
+            unit_name: ln.unit_name || "คัน",
+            color_code: ln.color_code,
+            color_name: ln.color_name,
+            item_type: ln.item_type,
+            qty: ln.qty || 1,
+            qty2: ln.qty2 || 0,
+            unit_cost: ln.unit_cost,
+            unit_cost2: ln.unit_cost2,
+            reserve_status: "",
+            receipt_doc_no_formatted: h.ref_doc || "",
+            receipt_date_formatted: h.ref_date_formatted || "",
           }))
         )
         setGlEntries(Array.isArray(d.gl_entries) ? d.gl_entries : [])
@@ -482,6 +506,103 @@ export default function Icm220WorkshopTransferOutPage() {
       "VIEW"
     )
   }, [quickJumpDocNo, companyCode, branchCode, docCode, fromWhs, toWhs, destWhs, handleOpenDetail])
+
+  const displayStockVehicles = useMemo<ChassisStockItem[]>(() => {
+    const byFrame = new Map<string, ChassisStockItem>()
+    if (formMode === "EDIT") {
+      for (const v of originalEditVehicles) {
+        const k = v.frame_no.trim().toUpperCase()
+        if (k && !byFrame.has(k)) byFrame.set(k, { ...v })
+      }
+    }
+    for (const v of chassisStock) {
+      const k = v.frame_no.trim().toUpperCase()
+      if (!k) continue
+      const existing = byFrame.get(k)
+      if (!existing) {
+        byFrame.set(k, { ...v })
+      } else if (formMode !== "EDIT" || !originalEditVehicles.some((o) => o.frame_no.trim().toUpperCase() === k)) {
+        existing.unit_cost = Math.round(((Number(existing.unit_cost) || 0) + (Number(v.unit_cost) || 0)) * 100) / 100
+        existing.unit_cost2 = Math.round(((Number(existing.unit_cost2) || 0) + (Number(v.unit_cost2) || 0)) * 100) / 100
+      }
+    }
+    return Array.from(byFrame.values())
+  }, [formMode, originalEditVehicles, chassisStock])
+
+  const stockToLines = useCallback(
+    (v: ChassisStockItem, startIdx: number): Icm220LineItem[] => {
+      const key = v.frame_no.trim().toUpperCase()
+      const allMatches = chassisStock.filter((x) => x.frame_no.trim().toUpperCase() === key)
+      const sourceRows = allMatches.length > 0 ? allMatches : [v]
+      return sourceRows.map((m, i) => ({
+        ...createEmptyIcm220Line(startIdx + i + 1, m.warehouse || fromWhs, toWhs),
+        id: `ln-${Date.now()}-${startIdx + i}-${m.frame_no}-${m.item_code}`,
+        frame_no: m.frame_no,
+        engine_no: m.engine_no,
+        item_code: m.item_code,
+        item_name: m.item_name,
+        unit_name: m.unit_name || "คัน",
+        item_type: m.item_type || "",
+        color_code: m.color_code,
+        color_name: m.color_name,
+        from_whs: m.warehouse || fromWhs,
+        to_whs: toWhs,
+        qty: m.qty || 1,
+        qty2: m.qty2 || 0,
+        unit_cost: m.unit_cost || 0,
+        unit_cost2: m.unit_cost2 || 0,
+        receipt_doc_no_formatted: m.receipt_doc_no_formatted || "",
+        receipt_date_formatted: m.receipt_date_formatted || "",
+      }))
+    },
+    [chassisStock, fromWhs, toWhs]
+  )
+
+  const handleToggleVehicle = useCallback(
+    (v: ChassisStockItem) => {
+      if (isReadOnly) return
+      clearFieldError("items")
+      const key = v.frame_no.trim().toUpperCase()
+      setItems((prev) => {
+        const exists = prev.some((it) => it.frame_no.trim().toUpperCase() === key)
+        if (exists) {
+          return prev
+            .filter((it) => it.frame_no.trim().toUpperCase() !== key)
+            .map((it, idx) => ({ ...it, seq_no: (idx + 1) * 10 }))
+        }
+        if (!refDoc && v.receipt_doc_no_formatted) setRefDoc(v.receipt_doc_no_formatted)
+        if (!refDate && v.receipt_date_formatted) setRefDate(v.receipt_date_formatted)
+        const added = stockToLines(v, prev.length)
+        return [...prev, ...added].map((it, idx) => ({ ...it, seq_no: (idx + 1) * 10 }))
+      })
+    },
+    [isReadOnly, clearFieldError, refDoc, refDate, stockToLines]
+  )
+
+  const handleToggleAllVisible = useCallback(
+    (visible: ChassisStockItem[], checked: boolean) => {
+      if (isReadOnly) return
+      clearFieldError("items")
+      const visKeys = new Set(visible.map((v) => v.frame_no.trim().toUpperCase()))
+      setItems((prev) => {
+        if (!checked) {
+          return prev
+            .filter((it) => !visKeys.has(it.frame_no.trim().toUpperCase()))
+            .map((it, idx) => ({ ...it, seq_no: (idx + 1) * 10 }))
+        }
+        const existingSet = new Set(prev.map((it) => it.frame_no.trim().toUpperCase()))
+        const next = [...prev]
+        for (const v of visible) {
+          const k = v.frame_no.trim().toUpperCase()
+          if (existingSet.has(k)) continue
+          existingSet.add(k)
+          next.push(...stockToLines(v, next.length))
+        }
+        return next.map((it, idx) => ({ ...it, seq_no: (idx + 1) * 10 }))
+      })
+    },
+    [isReadOnly, clearFieldError, stockToLines]
+  )
 
   const applyStockItemToRow = useCallback(
     (idx: number, matched: ChassisStockItem, extras: ChassisStockItem[] = []) => {
@@ -1235,7 +1356,7 @@ export default function Icm220WorkshopTransferOutPage() {
               onFromWhsChange={(v) => {
                 clearFieldError("fromWhs")
                 setFromWhs(v)
-                setItems([createEmptyIcm220Line(1, v, toWhs)])
+                setItems([])
               }}
               toWhs={toWhs}
               onToWhsChange={(v) => {
@@ -1267,26 +1388,22 @@ export default function Icm220WorkshopTransferOutPage() {
             />
 
             <Icm220DetailTabs
+              mode={formMode}
               activeTab={activeTab}
               onTabChange={setActiveTab}
               isReadOnly={isReadOnly}
-              items={items}
-              onAddEmptyLine={() =>
-                setItems((prev) => [...prev, createEmptyIcm220Line(prev.length + 1, fromWhs, toWhs)])
-              }
-              onUpdateItem={(idx, key, val) => {
-                clearFieldError("items")
-                setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, [key]: val } : it)))
-              }}
-              onRemoveItem={(idx) =>
-                setItems((prev) => (prev.length <= 1 ? prev : prev.filter((_, i) => i !== idx)))
-              }
-              onFrameBlur={handleFrameBlur}
-              onOpenLineFrameLookup={(idx) => setChassisModalIdx(idx)}
+              stockVehicles={displayStockVehicles}
+              loadingStock={loadingChassis}
+              selectedItems={items}
+              onToggleVehicle={handleToggleVehicle}
+              onToggleAllVisible={handleToggleAllVisible}
+              onOpenStockLookup={() => setChassisModalIdx(0)}
               glEntries={glEntries}
               fromWhs={fromWhs}
+              fromWhsName={warehouses.find((w) => w.code === fromWhs)?.name || fromWhs}
               toWhs={toWhs}
               destWhs={destWhs}
+              destWhsName={warehouses.find((w) => w.code === destWhs)?.name || destWhs}
               headerTransferAmount={transferAmount}
               hasItemsError={Boolean(errorFields.items)}
             />
@@ -1378,13 +1495,10 @@ export default function Icm220WorkshopTransferOutPage() {
         chassisStock={chassisStock}
         loading={loadingChassis}
         onSelectChassis={(chosen) => {
-          if (chassisModalIdx === null) return
-          const sameFrameExtras = chassisStock.filter(
-            (x) =>
-              x.frame_no === chosen.frame_no &&
-              (x.item_code !== chosen.item_code || x.color_code !== chosen.color_code)
-          )
-          applyStockItemToRow(chassisModalIdx, chosen, sameFrameExtras)
+          const key = chosen.frame_no.trim().toUpperCase()
+          const already = items.some((it) => it.frame_no.trim().toUpperCase() === key)
+          if (!already) handleToggleVehicle(chosen)
+          setChassisModalIdx(null)
         }}
       />
 
