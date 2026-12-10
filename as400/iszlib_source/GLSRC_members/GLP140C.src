@@ -43,11 +43,6 @@
             CHGDTAARA DTAARA(*LDA (14 15)) VALUE(&ENDPRDC)
             IF        (&IN03 *EQ &TRUE)  GOTO EXIT2
   /* */
-  /*         CPYF       FROMFILE(ISZDTA/GSKGMM) TOFILE(ISZDTA/GMM) +      */
-  /*                    FROMMBR(*FIRST) TOMBR(*FIRST) +                   */
-  /*                    MBROPT(*REPLACE) CRTFILE(*YES) +                  */
-  /*                    OUTFMT(*CHAR)                                     */
-  /* */
                       OVRDBF   FILE(GSKGMM)   SHARE(*YES)
                       OVRDBF   FILE(GSKDTE)   SHARE(*YES)
                       OVRDBF   FILE(GSKDTE51) SHARE(*YES)
@@ -55,42 +50,6 @@
                       CALL     (GLP141)
                       MONMSG   MSGID(CPF0000)
                       DLTOVR   FILE(GSKGMM  GSKDTE  GSKDTE51)
-  /* */
-                      OVRDBF   FILE(GSKTYY)   SHARE(*YES)
-                      OVRDBF   FILE(GSKDTE51) SHARE(*YES)
-                      CHGVAR   VAR(&STS)      VALUE('0')
-                      CALL     (GLP140)
-                      MONMSG   MSGID(CPF0000)
-                      DLTOVR   FILE(GSKTYY  GSKDTE51)
-  /* */
-  START: IF  (&STRPRD *GT 11)  GOTO EXIT1
-                      OVRDBF   FILE(GSKTYY52) SHARE(*YES)
-                      OVRDBF   FILE(GSKDTE)   SHARE(*YES)
-                      OVRDBF   FILE(GSKDTE51) SHARE(*YES)
-                      OVRDBF   FILE(GSKGMM)   SHARE(*YES)
-                      OVRDBF   FILE(GSKAC1)   SHARE(*YES)
-                      CHGVAR   VAR(&STS) VALUE('0')
-                      CALL     PGM(GLP142)
-                      MONMSG   MSGID(CPF0000)
-                      DLTOVR   FILE(GSKTYY52  GSKDTE GSKGMM GSKDTE51 GSKAC1)
-  /* */
-  /*     IF  (&STRPRD *GE &ENDPRD)  GOTO EXIT1                   */
-  /*     IF  (&STRPRD *GT &ENDACT)  GOTO EXIT1                   */
-                      OVRDBF   FILE(GSKGMM55) SHARE(*YES)
-                      OVRDBF   FILE(GSKAC1)   SHARE(*YES)
-                      OVRDBF   FILE(GSKTYY)   SHARE(*YES)
-                      OVRDBF   FILE(GSKDTE51) SHARE(*YES)
-            CHGVAR    VAR(&PRD)   VALUE(&STRPRD+1)
-            CHGVAR    VAR(&PRDC)  VALUE(&PRD)
-                      CALL     PGM(GLP143)
-                      MONMSG   MSGID(CPF0000)
-                      DLTOVR   FILE(GSKGMM55 GSKAC1 GSKTYY GSKDTE51)
- /*    */
-            CHGVAR    VAR(&STRPRD)   VALUE(&STRPRD+1)
-            CHGVAR    VAR(&STRPRDC)  VALUE(&STRPRD)
-            CHGDTAARA DTAARA(*LDA (1 2)) VALUE(&STRPRDC)
-  /* */
-                      GOTO START
   /* */
   EXIT1:
   /*    EXIT1:    DLTF      FILE(GMM)                       */
