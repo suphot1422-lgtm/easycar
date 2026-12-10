@@ -41,6 +41,7 @@ from app.api.car_sales.crm290c_router import router as crm290c_router      # ✅
 from app.api.general_sales.billing import router as billing_router           # ✅ CUSSRC — Customer Orders & Billing (ARM110-250)
 from app.api.legacy.daily import router as daily_router               # ✅ DAYSRC — Daily Operations & EOD (BIL120, APR120)
 from app.api.gl.gl import router as gl_router                     # ✅ GLSRC — General Ledger (GLM110, GLM130, GLQ110)
+from app.api.gl.glp110c_router import router as glp110c_router    # ✅ GLSRC — GLP110C / GLP111 (Month End B/F Fiscal Year)
 from app.api.legacy.idea import router as idea_router                 # ✅ IDEASRC — Subcontractors & Service Jobs (IDM110)
 from app.api.inventory.inv import router as inv_router                   # ✅ INVSRC — Inventory Control (ICM120, ICQ110)
 from app.api.inventory.icm110c_router import router as icm110c_router      # ✅ INVSRC — ICM110C (Stock Adjustment/Issue/Transfer)
@@ -256,6 +257,7 @@ app.include_router(billing_router, prefix="/api/general-sales", tags=["General S
 app.include_router(daily_router, prefix="/api/v1/daily", tags=["Daily Operations (DAYSRC)"]) # ✅ BIL120, APR120
 app.include_router(gl_router, prefix="/api/v1/gl", tags=["General Ledger (GLSRC)"]) # ✅ GLM110, GLM130, GLQ110
 app.include_router(gl_router, prefix="/api/gl", tags=["General Ledger Alias"])
+app.include_router(glp110c_router)                               # ✅ prefix built-in: /api/v1/gl/glp110c
 app.include_router(idea_router, prefix="/api/v1/idea", tags=["Service & Ideas (IDEASRC)"]) # ✅ IDM110, IDP110
 app.include_router(icm110c_router)
 app.include_router(icm210c_router)
