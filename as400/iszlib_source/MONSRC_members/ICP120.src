@@ -1,6 +1,5 @@
      H DFTNAME(ICP120)
      FBIKIM652  IP   E           K DISK
-     FBIKIM262  UF A E           K DISK
      FBIKIM5    UF A E           K DISK
      D**
      D                UDS
@@ -24,16 +23,6 @@
      C                   KFLD                    KCOL              4
      C                   KFLD                    KSER             20
      C                   KFLD                    KWHS              3
-     C     KIM2          KLIST
-     C                   KFLD                    CMPIM6
-     C                   KFLD                    BRNIM6            2
-     C                   KFLD                    WHSIM6
-     C*                    KFLD           ITCIM6
-     C                   KFLD                    ITNIM6
-     C                   KFLD                    COLIM6
-     C                   KFLD                    SERIM6
-     C                   KFLD                    MOVCDE            2
-     C                   MOVE      '00'          MOVCDE
      C*
      C     LMONTH        IFNE      MONIM6
      C                   GOTO      END120
@@ -54,34 +43,6 @@
      C   10CT4IM6        COMP      0                                      10
      C*
      C     *IN10         IFEQ      '0'
-     C*
-     C                   SETOFF                                       51
-     C     KIM2          CHAIN     RIM2                               51
-     C                   MOVE      STSIM6        STSIM2
-     C                   MOVE      CMPIM6        CMPIM2
-     C                   MOVE      '00'          BRNIM2
-     C*                    MOVE ITCIM6    ITCIM2
-     C                   MOVEL     ITNIM6        ITNIM2
-     C                   MOVEL     COLIM6        COLIM2
-     C                   MOVE      SERIM6        SERIM2
-     C                   MOVE      BFDATE        BDATE
-     C                   MOVE      BDATE         IDTIM2
-     C                   MOVE      BDD           IDTIM2
-     C                   MOVEL     BYY           IDTIM2
-     C                   MOVE      '00'          MOVIM2
-     C                   MOVE      '000'         DCDIM2
-     C                   Z-ADD     IM2DNO        DNOIM2
-     C                   Z-ADD     WSEQ          SEQIM2
-     C                   MOVE      WHSIM6        FWHIM2
-     C*                    MOVE 'B'       STKIM2
-     C                   Z-ADD     QT3IM6        QT1IM2
-     C                   Z-ADD     QT4IM6        QT2IM2
-     C                   Z-ADD     CT3IM6        CT1IM2
-     C                   Z-ADD     CT4IM6        CT2IM2
-     C*                    MOVE 'B'       SALIM2
-     C                   ADD       1             WSEQ
-     C  N51              UPDATE    RIM2
-     C   51              WRITE     RIM2
      C*
      C                   MOVE      CMPIM6        KCMP
      C                   MOVEL     LMM           KCMY
