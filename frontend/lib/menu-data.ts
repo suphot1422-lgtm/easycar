@@ -908,6 +908,19 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "href": "/inventory/icq110c"
           }
         ]
+      },
+      {
+        "id": "inventory-cat-5",
+        "name": "การปิดสิ้นเดือน",
+        "items": [
+          {
+            "id": "inventory-cat-5-item-1",
+            "label": "ปิดสิ้นเดือนและยกยอดสินค้าคงคลัง",
+            "fullLabel": "ปิดสิ้นเดือนและยกยอดสินค้าคงคลัง (ICP120C)",
+            "code": "ICP120C",
+            "href": "/inventory/icp120c"
+          }
+        ]
       }
     ]
   },
