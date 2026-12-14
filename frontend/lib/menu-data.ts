@@ -1372,6 +1372,13 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "href": "/registration/rgm260c"
           },
           {
+            "id": "registration-cat-1-item-3b",
+            "label": "บันทึก เบิกเงินทดรองจ่าย",
+            "fullLabel": "บันทึก เบิกเงินทดรองจ่าย (RGM210C)",
+            "code": "RGM210C",
+            "href": "/registration/rgm210c"
+          },
+          {
             "id": "registration-cat-1-item-4",
             "label": "บันทึก/แก้ไข เคลียร์เงินทะเบียน",
             "fullLabel": "บันทึก/แก้ไข เคลียร์เงินทะเบียน (RGM220C)",
@@ -1379,11 +1386,31 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "href": "/registration/rgm220c"
           },
           {
+            "id": "registration-cat-1-item-4b",
+            "label": "ยกเลิก เบิกเงินทดรองจ่าย",
+            "fullLabel": "ยกเลิก เบิกเงินทดรองจ่าย (RGM280C)",
+            "code": "RGM280C",
+            "href": "/registration/rgm280c"
+          },
+          {
             "id": "registration-cat-1-item-5",
             "label": "บันทึก/แก้ไข เช็คหักบัญชีธนาคาร ตามเลขที่เช็ค",
             "fullLabel": "บันทึก/แก้ไข เช็คหักบัญชีธนาคาร ตามเลขที่เช็ค (RGM270C)",
             "code": "RGM270C",
             "href": "/registration/rgm270c"
+          }
+        ]
+      },
+      {
+        "id": "registration-cat-inquiry",
+        "name": "สอบถามข้อมูล",
+        "items": [
+          {
+            "id": "registration-cat-inquiry-item-1",
+            "label": "สอบถามข้อมูลสถานะงานจดทะเบียน",
+            "fullLabel": "สอบถามข้อมูลสถานะงานจดทะเบียน (RGQ110C)",
+            "code": "RGQ110C",
+            "href": "/registration/rgq110c"
           }
         ]
       },
