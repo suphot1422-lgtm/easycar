@@ -1,357 +1,212 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { useRouter } from "next/navigation"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import {
-  Play,
-  RotateCcw,
-  ArrowLeft,
-  CheckCircle2,
-  AlertCircle,
-  FileText,
-  Calculator,
-  Layers,
-  BookOpen,
-  DollarSign,
-} from "lucide-react"
-import { formatCurrency, cn } from "@/lib/utils"
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog"
+import { CheckCircle2, LogOut } from "lucide-react"
+import { Glp610ParamForm } from "./Glp610ParamForm"
+import { Glp610ListingView } from "./Glp610ListingView"
+import { Glp610Result, Glp610Status, getDefaultGlp610Period } from "./types"
 
 export default function GLP610CPage() {
   const router = useRouter()
+  const init = getDefaultGlp610Period()
   const [companyCode, setCompanyCode] = useState("99")
-  const [period, setPeriod] = useState("01/26")
-  const [periodNum, setPeriodNum] = useState(1)
-  const [processType, setProcessType] = useState("2") // 1: Issue Report, 2: Update GL
-  const [reportLang, setReportLang] = useState("1") // 1: Thai, 2: Eng, 3: Both
-  const [reUpdate, setReUpdate] = useState("N")
-  const [isProcessing, setIsProcessing] = useState(false)
-  const [result, setResult] = useState<any | null>(null)
+  const [period, setPeriod] = useState(init.period)
+  const [monthNum, setMonthNum] = useState(init.month)
+  const [processType, setProcessType] = useState<"1" | "2">("1")
+  const [reportLang, setReportLang] = useState<"1" | "2" | "3">("1")
+  const [reUpdate, setReUpdate] = useState<"N" | "Y">("N")
 
-  // Keyboard shortcut listener for F3
+  const [statusInfo, setStatusInfo] = useState<Glp610Status | null>(null)
+  const [processing, setProcessing] = useState(false)
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [result, setResult] = useState<Glp610Result | null>(null)
+  const [toastMsg, setToastMsg] = useState<string | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
+
+  const loadStatus = useCallback(async () => {
+    try {
+      const q = new URLSearchParams({ company_code: companyCode, period })
+      const res = await fetch(`/api/v1/assets/glp610/status?${q.toString()}`)
+      if (!res.ok) return
+      setStatusInfo(await res.json())
+    } catch (err) {
+      console.error("Load glp610 status error:", err)
+    }
+  }, [companyCode, period])
+
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
+    loadStatus()
+  }, [loadStatus])
+
+  const handleMonthSelect = (m: number) => {
+    setMonthNum(m)
+    const yy = period.split("/")[1] || String(init.year).padStart(2, "0")
+    setPeriod(`${String(m).padStart(2, "0")}/${yy}`)
+    setFormError(null)
+  }
+
+  const handlePeriodChange = (val: string) => {
+    setPeriod(val)
+    const mm = Number(val.split("/")[0])
+    if (mm >= 1 && mm <= 12) setMonthNum(mm)
+    setFormError(null)
+  }
+
+  const handlePreview = async () => {
+    setFormError(null)
+    setToastMsg(null)
+    setProcessing(true)
+    try {
+      const res = await fetch("/api/v1/assets/glp610/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ company_code: companyCode, period, report_lang: reportLang }),
+      })
+      const json = await res.json()
+      if (!res.ok) {
+        const det = json.detail
+        setFormError(typeof det === "object" ? det.message : det || "ไม่สามารถประมวลผลรายงานได้")
+        return
+      }
+      setResult(json)
+    } catch (err: any) {
+      setFormError(`เกิดข้อผิดพลาด: ${err.message}`)
+    } finally {
+      setProcessing(false)
+    }
+  }
+
+  const handleConfirmPost = async () => {
+    setFormError(null)
+    setToastMsg(null)
+    setProcessing(true)
+    try {
+      const res = await fetch("/api/v1/assets/glp610/post", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ company_code: companyCode, period, re_update: reUpdate }),
+      })
+      const json = await res.json()
+      if (!res.ok) {
+        const det = json.detail
+        setFormError(typeof det === "object" ? det.message : det || "ผ่านรายการไม่สำเร็จ")
+        setConfirmOpen(false)
+        return
+      }
+      setConfirmOpen(false)
+      setResult(json)
+      setToastMsg(json.message)
+      setTimeout(() => setToastMsg(null), 6000)
+      loadStatus()
+    } catch (err: any) {
+      setFormError(`เกิดข้อผิดพลาด: ${err.message}`)
+      setConfirmOpen(false)
+    } finally {
+      setProcessing(false)
+    }
+  }
+
+  const handleSubmit = () => {
+    if (processType === "1") {
+      handlePreview()
+    } else {
+      setConfirmOpen(true)
+    }
+  }
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
       if (e.key === "F3") {
         e.preventDefault()
         router.push("/assets")
       }
     }
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
   }, [router])
 
-  const handleExecute = async () => {
-    setIsProcessing(true)
-    setResult(null)
-
-    try {
-      const res = await fetch(`/api/v1/assets/monthly-posting?period=${periodNum}&company_code=${companyCode}`, {
-        method: "POST",
-      })
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const data = await res.json()
-      setResult(data)
-    } catch (err) {
-      console.error("Posting error:", err)
-      setResult({
-        status: "error",
-        message: "เกิดข้อผิดพลาดในการประมวลผลผ่านรายการค่าเสื่อมราคา",
-      })
-    } finally {
-      setIsProcessing(false)
-    }
-  }
-
   return (
-    <div className="flex flex-col min-h-[calc(100vh-3.5rem)] bg-slate-50 dark:bg-slate-950 font-sans">
-      {/* ── Screen Header ── */}
-      <header className="bg-slate-900 text-white px-4 py-2 flex items-center justify-between border-b border-slate-800 shrink-0">
-        <div className="flex items-center gap-2">
-          <h1 className="text-sm font-semibold tracking-wide text-slate-100">
-            ประมวลผลระบบทรัพย์สินเข้าระบบบัญชี - สิ้นเดือน
-          </h1>
-        </div>
-      </header>
-
-      {/* ── Main Form Content ── */}
-      <div className="p-6 max-w-4xl mx-auto w-full space-y-6 flex-1">
-        <Card className="border-slate-200 dark:border-slate-800 shadow-xs">
-          <CardHeader className="bg-slate-100/60 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 pb-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Calculator className="h-4 w-4 text-rose-500" />
-                <CardTitle className="text-sm font-bold text-slate-800 dark:text-slate-200">
-                  พารามิเตอร์การประมวลผลค่าเสื่อมราคาสิ้นเดือน
-                </CardTitle>
-              </div>
-              <Badge className="bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-400 border border-rose-200 dark:border-rose-800 text-[11px]">
-                ประมวลผลสิ้นเดือน
-              </Badge>
-            </div>
-            <CardDescription className="text-xs text-slate-500">
-              คำนวณยอดค่าเสื่อมราคาทรัพย์สินประจำงวดและสรุปรายการเตรียมผ่านบัญชีแยกประเภททั่วไป
-            </CardDescription>
-          </CardHeader>
-
-          <CardContent className="p-6 space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Company Code */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  รหัสบริษัท
-                </label>
-                <select
-                  value={companyCode}
-                  onChange={(e) => setCompanyCode(e.target.value)}
-                  className="w-full h-8 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 font-medium text-slate-800 dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-rose-500"
-                >
-                  <option value="99">99 — บริษัท ระยองอีซูซุเซลส์ จำกัด</option>
-                  <option value="77">77 — บริษัทระยองอีซูซุ บอดี้แอนด์เพ้นท์ จำกัด</option>
-                  <option value="11">11 — บริษัท เอ.ที.พร็อพเพอตี้ แลนด์ จำกัด</option>
-                </select>
-              </div>
-
-              {/* Period As Month */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  ประจำงวด / เดือน
-                </label>
-                <div className="flex gap-2">
-                  <Input
-                    value={period}
-                    onChange={(e) => setPeriod(e.target.value)}
-                    className="h-8 text-xs font-mono font-bold text-slate-800 dark:text-slate-200"
-                    maxLength={5}
-                  />
-                  <select
-                    value={periodNum}
-                    onChange={(e) => {
-                      const num = Number(e.target.value)
-                      setPeriodNum(num)
-                      setPeriod(`${num.toString().padStart(2, "0")}/26`)
-                    }}
-                    className="h-8 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 font-medium text-slate-800 dark:text-slate-200"
-                  >
-                    {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                      <option key={m} value={m}>
-                        งวดที่ {m} ({m.toString().padStart(2, "0")}/26)
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Process Type */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  ประเภทการประมวลผล
-                </label>
-                <div className="flex items-center gap-4 pt-1">
-                  <label className="flex items-center gap-1.5 text-xs cursor-pointer">
-                    <input
-                      type="radio"
-                      name="processType"
-                      value="1"
-                      checked={processType === "1"}
-                      onChange={() => setProcessType("1")}
-                      className="text-rose-600 focus:ring-rose-500"
-                    />
-                    <span>1 — ออกรายงานตรวจสอบ</span>
-                  </label>
-                  <label className="flex items-center gap-1.5 text-xs cursor-pointer">
-                    <input
-                      type="radio"
-                      name="processType"
-                      value="2"
-                      checked={processType === "2"}
-                      onChange={() => setProcessType("2")}
-                      className="text-rose-600 focus:ring-rose-500"
-                    />
-                    <span>2 — บันทึกผ่านรายการลงบัญชี</span>
-                  </label>
-                </div>
-              </div>
-
-              {/* Re-Update Flag */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  ประมวลผลซ้ำ
-                </label>
-                <div className="flex items-center gap-4 pt-1">
-                  <label className="flex items-center gap-1.5 text-xs cursor-pointer">
-                    <input
-                      type="radio"
-                      name="reUpdate"
-                      value="N"
-                      checked={reUpdate === "N"}
-                      onChange={() => setReUpdate("N")}
-                      className="text-rose-600 focus:ring-rose-500"
-                    />
-                    <span>ประมวลผลรอบปกติ</span>
-                  </label>
-                  <label className="flex items-center gap-1.5 text-xs cursor-pointer">
-                    <input
-                      type="radio"
-                      name="reUpdate"
-                      value="Y"
-                      checked={reUpdate === "Y"}
-                      onChange={() => setReUpdate("Y")}
-                      className="text-rose-600 focus:ring-rose-500"
-                    />
-                    <span>ยืนยันประมวลผลซ้ำทับงวดเดิม</span>
-                  </label>
-                </div>
-              </div>
-            </div>
-
-            {/* Action Bar */}
-            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex justify-between items-center">
-              <div className="text-xs text-slate-500 flex items-center gap-1.5">
-                <AlertCircle className="h-4 w-4 text-amber-500" />
-                <span>ระบบจะสรุปยอดค่าเสื่อมราคาประจำงวดที่เลือกจากทะเบียนทรัพย์สินจริงรายหมวด</span>
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setResult(null)}
-                  disabled={isProcessing}
-                  className="h-8 text-xs"
-                >
-                  <RotateCcw className="h-3.5 w-3.5 mr-1" />
-                  ล้างหน้าจอ
-                </Button>
-                <Button
-                  size="sm"
-                  onClick={handleExecute}
-                  disabled={isProcessing}
-                  className="h-8 text-xs bg-rose-600 hover:bg-rose-700 text-white font-medium"
-                >
-                  <Play className={cn("h-3.5 w-3.5 mr-1", isProcessing && "animate-spin")} />
-                  {isProcessing ? "กำลังประมวลผล..." : "เริ่มประมวลผล (Enter)"}
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* ── Result Card ── */}
-        {result && (
-          <Card className={cn(
-            "border shadow-xs transition-all",
-            result.status === "success"
-              ? "border-emerald-200 dark:border-emerald-900 bg-emerald-50/20 dark:bg-emerald-950/10"
-              : "border-rose-200 dark:border-rose-900 bg-rose-50/20 dark:bg-rose-950/10"
-          )}>
-            <CardHeader className="py-3 px-5 border-b border-emerald-100 dark:border-emerald-900/60">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-                  <CardTitle className="text-sm font-bold text-emerald-900 dark:text-emerald-200">
-                    ผลการคำนวณค่าเสื่อมราคาประจำงวด
-                  </CardTitle>
-                </div>
-                <Badge variant="outline" className="font-mono text-xs border-emerald-300 text-emerald-800 bg-emerald-100/50">
-                  {result.voucher_no}
-                </Badge>
-              </div>
-            </CardHeader>
-
-            <CardContent className="p-5 space-y-4 text-xs">
-              {result.is_preview_only && (
-                <div className="rounded border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-800 dark:text-amber-200 font-medium flex items-center gap-2">
-                  <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" />
-                  <span>โหมดตรวจสอบยอดคำนวณรายหมวดประจำงวด (ยังไม่ผ่านรายการลงสมุดรายวันแยกประเภทจริง)</span>
-                </div>
-              )}
-
-              <p className="text-slate-700 dark:text-slate-300 font-medium">
-                {result.message}
-              </p>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="bg-white dark:bg-slate-900 p-3 rounded border border-slate-200 dark:border-slate-800">
-                  <span className="text-[10px] text-slate-500 block">จำนวนทรัพย์สินที่คิดค่าเสื่อม:</span>
-                  <span className="text-base font-bold font-mono text-slate-900 dark:text-white mt-1 block">
-                    {result.total_active_assets} รายการ
-                  </span>
-                </div>
-                <div className="bg-white dark:bg-slate-900 p-3 rounded border border-slate-200 dark:border-slate-800">
-                  <span className="text-[10px] text-slate-500 block">ราคาทุนรวมทรัพย์สิน:</span>
-                  <span className="text-base font-bold font-mono text-slate-900 dark:text-white mt-1 block">
-                    ฿{formatCurrency(result.total_cost)}
-                  </span>
-                </div>
-                <div className="bg-white dark:bg-slate-900 p-3 rounded border border-slate-200 dark:border-slate-800">
-                  <span className="text-[10px] text-slate-500 block">ยอดค่าเสื่อมราคาประจำงวด:</span>
-                  <span className="text-base font-bold font-mono text-rose-600 dark:text-rose-400 mt-1 block">
-                    ฿{formatCurrency(result.total_depreciation_amount)}
-                  </span>
-                </div>
-              </div>
-
-              {/* Journal Voucher Preview Table */}
-              {result.voucher_lines && (
-                <div className="border border-slate-200 dark:border-slate-800 rounded overflow-hidden mt-3">
-                  <div className="bg-slate-100 dark:bg-slate-800/80 px-3 py-1.5 font-bold text-[11px] text-slate-700 dark:text-slate-300">
-                    ตัวอย่างรายการสรุปค่าเสื่อมราคาแยกตามหมวดทรัพย์สิน
-                  </div>
-                  <Table>
-                    <TableHeader className="bg-slate-50 dark:bg-slate-900">
-                      <TableRow className="h-6 text-[10px]">
-                        <TableHead className="w-10 text-center">#</TableHead>
-                        <TableHead className="w-24">รหัสหมวด</TableHead>
-                        <TableHead>รายการ</TableHead>
-                        <TableHead className="w-28 text-right">เดบิต</TableHead>
-                        <TableHead className="w-28 text-right">เครดิต</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {result.voucher_lines.map((vl: any) => (
-                        <TableRow key={vl.seq} className="h-7 text-xs">
-                          <TableCell className="text-center font-mono text-slate-400">{vl.seq}</TableCell>
-                          <TableCell className="font-mono font-bold text-slate-800 dark:text-slate-200">{vl.account_code}</TableCell>
-                          <TableCell className="text-slate-700 dark:text-slate-300">{vl.account_name}</TableCell>
-                          <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-white">
-                            {vl.debit > 0 ? formatCurrency(vl.debit) : "-"}
-                          </TableCell>
-                          <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-white">
-                            {vl.credit > 0 ? formatCurrency(vl.credit) : "-"}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        )}
+    <div className="p-4 md:p-6 space-y-4 max-w-6xl mx-auto pb-24">
+      <div className="border-b border-slate-200 dark:border-slate-800 pb-3">
+        <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">
+          ประมวลผลค่าเสื่อมราคาสิ้นเดือนเข้าบัญชีแยกประเภท
+        </h1>
+        <p className="text-[11px] text-slate-500">
+          พิมพ์รายงานตรวจสอบการโอนค่าเสื่อมราคา และผ่านรายการบัญชีค่าเสื่อมราคาประจำเดือนเข้าบัญชีแยกประเภททั่วไป
+        </p>
       </div>
 
-      {/* ── Single-line Sticky Footer ── */}
-      <footer className="sticky bottom-0 z-20 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 py-2 flex items-center justify-between text-xs shrink-0 shadow-lg">
-        <div className="flex items-center gap-3 text-slate-600 dark:text-slate-400">
-          <span>บริษัท: <strong className="text-slate-900 dark:text-white">99 — บ.ระยองอีซูซุเซลส์ จก.</strong></span>
-          <span>งวดปัจจุบัน: <strong className="font-mono text-slate-900 dark:text-white">{period}</strong></span>
+      {toastMsg && (
+        <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 p-2.5 rounded-lg flex items-center gap-2 text-xs text-emerald-800 font-semibold">
+          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+          <span>{toastMsg}</span>
         </div>
-        <Button
-          variant="default"
-          size="sm"
-          onClick={() => router.push("/assets")}
-          className="h-7 px-3 bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white text-xs font-mono font-medium"
-        >
+      )}
+
+      <Glp610ParamForm
+        companyCode={companyCode}
+        onCompanyChange={(c) => { setCompanyCode(c); setFormError(null) }}
+        companies={statusInfo?.companies || []}
+        period={period}
+        onPeriodChange={handlePeriodChange}
+        monthNum={monthNum}
+        onMonthSelect={handleMonthSelect}
+        processType={processType}
+        onProcessTypeChange={setProcessType}
+        reportLang={reportLang}
+        onReportLangChange={setReportLang}
+        reUpdate={reUpdate}
+        onReUpdateChange={setReUpdate}
+        statusInfo={statusInfo}
+        processing={processing}
+        formError={formError}
+        onSubmit={handleSubmit}
+      />
+
+      {result && <Glp610ListingView result={result} reportLang={reportLang} />}
+
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent showClose={false} className="max-w-md bg-white dark:bg-slate-900">
+          <DialogHeader>
+            <DialogTitle className="text-sm font-bold text-rose-700">
+              ยืนยันการผ่านรายการค่าเสื่อมราคาเข้าบัญชีแยกประเภท
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2 text-xs text-slate-600 dark:text-slate-300">
+            <p>
+              ต้องการผ่านรายการค่าเสื่อมราคาของบริษัท <strong className="font-mono">{companyCode}</strong> ประจำงวด{" "}
+              <strong className="font-mono">{period}</strong> เข้าสมุดรายวันบัญชีแยกประเภทใช่หรือไม่?
+            </p>
+            {reUpdate === "Y" && (
+              <p className="rounded border border-rose-300 bg-rose-50 px-2.5 py-1.5 text-rose-700 font-semibold">
+                คำเตือน: ท่านเลือกโหมดลบรายการเดิมทั้งงวดแล้วผ่านรายการใหม่ ข้อมูลค่าเสื่อมที่เคยผ่านเข้าบัญชีในงวดนี้จะถูกแทนที่ทั้งหมด
+              </p>
+            )}
+          </div>
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setConfirmOpen(false)} className="h-8 text-xs">
+              ยกเลิก
+            </Button>
+            <Button type="button" size="sm" disabled={processing} onClick={handleConfirmPost} className="h-8 text-xs bg-rose-700 text-white">
+              {processing ? "กำลังผ่านรายการ..." : "ยืนยันผ่านรายการ"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <footer className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 border-t px-4 py-2 flex items-center justify-between shadow-lg">
+        <span className="text-xs text-slate-500">ระบบประมวลผลค่าเสื่อมราคาสิ้นเดือนพร้อมใช้งาน</span>
+        <Button type="button" variant="outline" size="sm" onClick={() => router.push("/assets")} className="h-8 px-3 text-xs">
+          <LogOut className="h-3.5 w-3.5 mr-1.5" />
           ออก (F3)
         </Button>
       </footer>
