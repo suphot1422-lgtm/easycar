@@ -22,10 +22,12 @@ from app.api.red_plates.red_common import (
     yymmdd_to_ddmmyy,
 )
 from app.api.red_plates.rpm110c_router import router as rpm110c_router
+from app.api.red_plates.rpm210c_router import router as rpm210c_router
 from app.api.red_plates.rpr_reports_router import router as rpr_reports_router
 
 router = APIRouter()
 router.include_router(rpm110c_router)
+router.include_router(rpm210c_router)
 router.include_router(rpr_reports_router)
 
 
@@ -79,19 +81,6 @@ class RedPlateCreateRequest(BaseModel):
     book_no: Optional[str] = None
     branch_code: str = "00"
     is_available: bool = True
-
-
-class RedPlateDepositCreateRequest(BaseModel):
-    company_code: str = "99"
-    branch_code: str = "00"
-    customer_code: str
-    order_no: Optional[str] = "0"
-    chassis_no: Optional[str] = ""
-    deposit_date: Optional[str] = None
-    amount: float = 3000.0
-    payment_type: str = "L"  # L=Cash, C=Cheque, T=Transfer
-    bank_code: Optional[str] = "SSR"
-    cheque_no: Optional[str] = None
 
 
 class RedPlateAdvanceCreateRequest(BaseModel):
@@ -321,168 +310,7 @@ def lookup_gl_accounts(
     return {"items": items, "total": len(items)}
 
 
-# ─── 2. RPM210C: บันทึก/แก้ไข รับเงินมัดจำป้ายแดง (BIKYM4 - 27 rows) ───────────
-@router.get("/deposits")
-def list_red_plate_deposits(
-    search: Optional[str] = Query(None),
-    customer_code: Optional[str] = Query(None),
-    payment_type: Optional[str] = Query(None),
-    from_date: Optional[str] = Query(None),
-    to_date: Optional[str] = Query(None),
-    limit: int = Query(500, ge=1, le=1000),
-    offset: int = Query(0, ge=0),
-    db: Session = Depends(get_db),
-):
-    """
-    RPM210C / RPR340C: รับเงินมัดจำป้ายแดง และ รายงานสถานะใบรับเงินมัดจำป้ายแดง
-    Source: BIKYM4 joined with BIKCM1 (27 rows)
-    """
-    conditions = ["1=1"]
-    params: Dict[str, Any] = {"limit": limit, "offset": offset}
 
-    if isinstance(customer_code, str) and customer_code.strip():
-        conditions.append('TRIM(m."CNOYM4") ILIKE :cust')
-        params["cust"] = f"%{customer_code.strip()}%"
-
-    if isinstance(payment_type, str) and payment_type.strip() and payment_type.strip() != "ALL":
-        conditions.append('TRIM(m."PAYYM4") = :pt')
-        params["pt"] = payment_type.strip().upper()
-
-    f_date = parse_date_to_as400(from_date if isinstance(from_date, str) else None)
-    if f_date:
-        conditions.append('m."IDTYM4" >= :f_date')
-        params["f_date"] = f_date
-
-    t_date = parse_date_to_as400(to_date if isinstance(to_date, str) else None)
-    if t_date:
-        conditions.append('m."IDTYM4" <= :t_date')
-        params["t_date"] = t_date
-
-    if isinstance(search, str) and search.strip():
-        s = f"%{search.strip()}%"
-        conditions.append('(m."DNOYM4"::text ILIKE :s OR m."CNOYM4" ILIKE :s OR c."TNMCM1" ILIKE :s OR m."SERYM4" ILIKE :s OR m."NTEYM4" ILIKE :s)')
-        params["s"] = s
-
-    where_clause = " AND ".join(conditions)
-
-    sql_count = text(f"""
-        SELECT COUNT(*) as total_count, COALESCE(SUM(m."AMTYM4"), 0) as total_amount
-        FROM iszdta."BIKYM4" m
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOYM4") = TRIM(c."CNOCM1")
-        WHERE {where_clause}
-    """)
-    totals = db.execute(sql_count, params).mappings().first()
-    total_count = totals["total_count"] if totals else 0
-    total_amount = float(totals["total_amount"]) if totals else 0.0
-
-    sql = text(f"""
-        SELECT 
-            m."DNOYM4" as doc_no,
-            TRIM(COALESCE(m."DCDYM4", '120')) as doc_code,
-            TRIM(m."CNOYM4") as customer_code,
-            COALESCE(TRIM(c."TNMCM1"), 'ลูกค้าทั่วไป (' || TRIM(m."CNOYM4") || ')') as customer_name,
-            m."IDTYM4" as deposit_date_num,
-            COALESCE(m."AMTYM4", 0) as amount,
-            COALESCE(m."BALYM4", 0) as balance_amount,
-            TRIM(COALESCE(m."PAYYM4", 'L')) as payment_type,
-            TRIM(COALESCE(m."BNKYM4", '')) as bank_code,
-            TRIM(COALESCE(m."NTEYM4", '')) as cheque_no,
-            TRIM(COALESCE(m."SERYM4", '')) as chassis_no,
-            m."ORDYM4" as order_no
-        FROM iszdta."BIKYM4" m
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOYM4") = TRIM(c."CNOCM1")
-        WHERE {where_clause}
-        ORDER BY 
-            (CASE WHEN TRIM(m."CNOYM4") ~ '^[0-9]' THEN 2 ELSE 1 END),
-            TRIM(m."CNOYM4") ASC,
-            m."DNOYM4" DESC
-        LIMIT :limit OFFSET :offset
-    """)
-    rows = db.execute(sql, params).mappings().fetchall()
-
-    pay_names = {"L": "เงินสด", "C": "เช็ค", "T": "โอนเงิน"}
-
-    items = []
-    for r in rows:
-        pt = r["payment_type"]
-        bal = float(r["balance_amount"])
-        items.append({
-            "doc_no": str(int(r["doc_no"])) if r["doc_no"] is not None else "",
-            "doc_code": r["doc_code"],
-            "customer_code": r["customer_code"],
-            "customer_name": r["customer_name"],
-            "deposit_date": format_as400_date(r["deposit_date_num"]),
-            "amount": float(r["amount"]),
-            "balance_amount": bal,
-            "payment_type": pt,
-            "payment_type_name": pay_names.get(pt, pt),
-            "bank_code": r["bank_code"],
-            "cheque_no": r["cheque_no"],
-            "chassis_no": r["chassis_no"] or "-",
-            "order_no": str(int(r["order_no"])) if r["order_no"] is not None else "",
-            "status": "ยังไม่คืนมัดจำ" if bal > 0 else "คืนมัดจำแล้ว",
-        })
-
-    return {
-        "items": items,
-        "total": total_count,
-        "total_amount": total_amount,
-        "limit": limit,
-        "offset": offset,
-    }
-
-
-@router.post("/deposits")
-def create_red_plate_deposit(
-    req: RedPlateDepositCreateRequest,
-    db: Session = Depends(get_db),
-):
-    """
-    RPM210C: บันทึกรับเงินมัดจำป้ายแดง
-    """
-    sql_seq = text('SELECT COALESCE(MAX("DNOYM4"), 10000) FROM iszdta."BIKYM4"')
-    max_no = db.execute(sql_seq).scalar() or 10000
-    new_doc_no = int(max_no) + 1
-
-    d_date = parse_date_to_as400(req.deposit_date) or int(datetime.now().strftime("%y%m%d"))
-    amt = Decimal(str(req.amount))
-    ord_no = int(req.order_no) if (req.order_no and req.order_no.isdigit()) else 0
-
-    sql_insert = text("""
-        INSERT INTO iszdta."BIKYM4" (
-            "CMPYM4", "BRNYM4", "YARYM4", "CNOYM4", "DCDYM4",
-            "DNOYM4", "SEQYM4", "IDTYM4", "AMTYM4", "BALYM4",
-            "PAYYM4", "BNKYM4", "NTEYM4", "SERYM4", "ORDYM4",
-            "FLGYM4", "PRTYM4"
-        ) VALUES (
-            :cmp, :brn, :yar, :cno, '120',
-            :dno, 0, :dt, :amt, :amt,
-            :pay, :bnk, :nte, :ser, :ord,
-            'Y', 'Y'
-        )
-    """)
-    db.execute(sql_insert, {
-        "cmp": req.company_code[:2],
-        "brn": req.branch_code[:2],
-        "yar": int(str(d_date)[:2]),
-        "cno": req.customer_code.strip()[:7],
-        "dno": new_doc_no,
-        "dt": d_date,
-        "amt": amt,
-        "pay": req.payment_type[:1].upper(),
-        "bnk": (req.bank_code or "")[:3],
-        "nte": (req.cheque_no or "")[:20],
-        "ser": (req.chassis_no or "")[:20],
-        "ord": ord_no,
-    })
-    db.commit()
-
-    return {
-        "success": True,
-        "doc_no": str(new_doc_no),
-        "amount": float(amt),
-        "message": f"บันทึกรับเงินมัดจำป้ายแดงเลขที่ {new_doc_no} สำเร็จ",
-    }
 
 
 # ─── 3. RPM220C: บันทึก/แก้ไข เบิกเงินทดรองจ่าย เงินมัดจำป้ายแดง (BIKYM5 ATP='D') ──
