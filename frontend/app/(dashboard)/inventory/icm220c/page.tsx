@@ -505,34 +505,30 @@ export default function Icm220WorkshopTransferOutPage() {
     )
   }, [quickJumpDocNo, companyCode, branchCode, docCode, fromWhs, toWhs, destWhs, handleOpenDetail])
 
+  const makeItemKey = (frameNo?: string, itemCode?: string) =>
+    `${(frameNo || "").trim().toUpperCase()}|${(itemCode || "").trim().toUpperCase()}`
+
   const displayStockVehicles = useMemo<ChassisStockItem[]>(() => {
-    const byFrame = new Map<string, ChassisStockItem>()
+    const byItem = new Map<string, ChassisStockItem>()
     if (formMode === "EDIT") {
       for (const v of originalEditVehicles) {
-        const k = v.frame_no.trim().toUpperCase()
-        if (k && !byFrame.has(k)) byFrame.set(k, { ...v })
+        const k = makeItemKey(v.frame_no, v.item_code)
+        if (v.frame_no.trim() && !byItem.has(k)) byItem.set(k, { ...v })
       }
     }
     for (const v of chassisStock) {
-      const k = v.frame_no.trim().toUpperCase()
-      if (!k) continue
-      const existing = byFrame.get(k)
-      if (!existing) {
-        byFrame.set(k, { ...v })
-      } else if (formMode !== "EDIT" || !originalEditVehicles.some((o) => o.frame_no.trim().toUpperCase() === k)) {
-        existing.unit_cost = Math.round(((Number(existing.unit_cost) || 0) + (Number(v.unit_cost) || 0)) * 100) / 100
-        existing.unit_cost2 = Math.round(((Number(existing.unit_cost2) || 0) + (Number(v.unit_cost2) || 0)) * 100) / 100
+      const k = makeItemKey(v.frame_no, v.item_code)
+      if (!v.frame_no.trim()) continue
+      if (!byItem.has(k)) {
+        byItem.set(k, { ...v })
       }
     }
-    return Array.from(byFrame.values())
+    return Array.from(byItem.values())
   }, [formMode, originalEditVehicles, chassisStock])
 
   const stockToLines = useCallback(
     (v: ChassisStockItem, startIdx: number): Icm220LineItem[] => {
-      const key = v.frame_no.trim().toUpperCase()
-      const allMatches = chassisStock.filter((x) => x.frame_no.trim().toUpperCase() === key)
-      const sourceRows = allMatches.length > 0 ? allMatches : [v]
-      return sourceRows.map((m, i) => ({
+      return [v].map((m, i) => ({
         ...createEmptyIcm220Line(startIdx + i + 1, m.warehouse || fromWhs, toWhs),
         id: `ln-${Date.now()}-${startIdx + i}-${m.frame_no}-${m.item_code}`,
         frame_no: m.frame_no,
@@ -553,19 +549,19 @@ export default function Icm220WorkshopTransferOutPage() {
         receipt_date_formatted: m.receipt_date_formatted || "",
       }))
     },
-    [chassisStock, fromWhs, toWhs]
+    [fromWhs, toWhs]
   )
 
   const handleToggleVehicle = useCallback(
     (v: ChassisStockItem) => {
       if (isReadOnly) return
       clearFieldError("items")
-      const key = v.frame_no.trim().toUpperCase()
+      const key = makeItemKey(v.frame_no, v.item_code)
       setItems((prev) => {
-        const exists = prev.some((it) => it.frame_no.trim().toUpperCase() === key)
+        const exists = prev.some((it) => makeItemKey(it.frame_no, it.item_code) === key)
         if (exists) {
           return prev
-            .filter((it) => it.frame_no.trim().toUpperCase() !== key)
+            .filter((it) => makeItemKey(it.frame_no, it.item_code) !== key)
             .map((it, idx) => ({ ...it, seq_no: (idx + 1) * 10 }))
         }
         if (!refDoc && v.receipt_doc_no_formatted) setRefDoc(v.receipt_doc_no_formatted)
@@ -581,17 +577,17 @@ export default function Icm220WorkshopTransferOutPage() {
     (visible: ChassisStockItem[], checked: boolean) => {
       if (isReadOnly) return
       clearFieldError("items")
-      const visKeys = new Set(visible.map((v) => v.frame_no.trim().toUpperCase()))
+      const visKeys = new Set(visible.map((v) => makeItemKey(v.frame_no, v.item_code)))
       setItems((prev) => {
         if (!checked) {
           return prev
-            .filter((it) => !visKeys.has(it.frame_no.trim().toUpperCase()))
+            .filter((it) => !visKeys.has(makeItemKey(it.frame_no, it.item_code)))
             .map((it, idx) => ({ ...it, seq_no: (idx + 1) * 10 }))
         }
-        const existingSet = new Set(prev.map((it) => it.frame_no.trim().toUpperCase()))
+        const existingSet = new Set(prev.map((it) => makeItemKey(it.frame_no, it.item_code)))
         const next = [...prev]
         for (const v of visible) {
-          const k = v.frame_no.trim().toUpperCase()
+          const k = makeItemKey(v.frame_no, v.item_code)
           if (existingSet.has(k)) continue
           existingSet.add(k)
           next.push(...stockToLines(v, next.length))
@@ -1493,8 +1489,8 @@ export default function Icm220WorkshopTransferOutPage() {
         chassisStock={chassisStock}
         loading={loadingChassis}
         onSelectChassis={(chosen) => {
-          const key = chosen.frame_no.trim().toUpperCase()
-          const already = items.some((it) => it.frame_no.trim().toUpperCase() === key)
+          const key = makeItemKey(chosen.frame_no, chosen.item_code)
+          const already = items.some((it) => makeItemKey(it.frame_no, it.item_code) === key)
           if (!already) handleToggleVehicle(chosen)
           setChassisModalIdx(null)
         }}

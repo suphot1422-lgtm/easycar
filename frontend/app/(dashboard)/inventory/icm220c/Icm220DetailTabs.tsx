@@ -42,13 +42,16 @@ interface Icm220DetailTabsProps {
 export function Icm220DetailTabs(p: Icm220DetailTabsProps) {
   const [filterText, setFilterText] = useState("")
 
+  const makeItemKey = (frameNo?: string, itemCode?: string) =>
+    `${(frameNo || "").trim().toUpperCase()}|${(itemCode || "").trim().toUpperCase()}`
+
   const activeLines = useMemo(
     () => p.selectedItems.filter((it) => it.frame_no.trim().length > 0),
     [p.selectedItems]
   )
 
   const selectedSet = useMemo(
-    () => new Set(activeLines.map((it) => it.frame_no.trim().toUpperCase())),
+    () => new Set(activeLines.map((it) => makeItemKey(it.frame_no, it.item_code))),
     [activeLines]
   )
 
@@ -98,7 +101,7 @@ export function Icm220DetailTabs(p: Icm220DetailTabsProps) {
 
   const allVisibleSelected = useMemo(() => {
     if (p.isReadOnly || filteredRows.length === 0) return false
-    return filteredRows.every((v) => selectedSet.has(v.frame_no.trim().toUpperCase()))
+    return filteredRows.every((v) => selectedSet.has(makeItemKey(v.frame_no, v.item_code)))
   }, [p.isReadOnly, filteredRows, selectedSet])
 
   const totalQty = useMemo(
@@ -290,7 +293,7 @@ export function Icm220DetailTabs(p: Icm220DetailTabsProps) {
                 </TableRow>
               ) : (
                 filteredRows.map((v, idx) => {
-                  const key = v.frame_no.trim().toUpperCase()
+                  const key = makeItemKey(v.frame_no, v.item_code)
                   const checked = selectedSet.has(key)
                   const totalUnitCost = Math.round(((Number(v.unit_cost) || 0) + (Number(v.unit_cost2) || 0)) * 100) / 100
                   return (
