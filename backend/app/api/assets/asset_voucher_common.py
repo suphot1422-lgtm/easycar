@@ -138,7 +138,9 @@ def peek_monthly_doc_no(db: Session, yar: int, cmp: str, brn: str, dcd: str, mon
     return int(val) + 1
 
 
-def allocate_monthly_doc_no(db: Session, yar: int, cmp: str, brn: str, dcd: str, month: int) -> int:
+def allocate_monthly_doc_no(
+    db: Session, yar: int, cmp: str, brn: str, dcd: str, month: int, auto_create: bool = False
+) -> int:
     col = f"N{month:02d}NB1"
     row = db.execute(text(f"""
         UPDATE iszdta."BIKNB1"
@@ -146,12 +148,27 @@ def allocate_monthly_doc_no(db: Session, yar: int, cmp: str, brn: str, dcd: str,
         WHERE "YARNB1" = :yar AND "CMPNB1" = :cmp AND "BRNNB1" = :brn AND TRIM("DCDNB1") = :dcd
         RETURNING "{col}"
     """), {"yar": yar, "cmp": cmp, "brn": brn, "dcd": dcd}).fetchone()
-    if not row:
-        raise HTTPException(
-            status_code=400,
-            detail={"message": f"ไม่พบทะเบียนคุมเลขที่เอกสารประเภท {dcd} ปี {yar:02d} สาขา {brn}", "field": "branch_code"},
-        )
-    return int(row[0])
+    if row:
+        return int(row[0])
+    if auto_create:
+        init_val = month * 10000 + 1
+        month_vals = {f"n{m:02d}": (init_val if m == month else m * 10000) for m in range(1, 13)}
+        db.execute(text("""
+            INSERT INTO iszdta."BIKNB1" (
+                "STSNB1", "CMPNB1", "BRNNB1", "DCDNB1", "YARNB1",
+                "N01NB1", "N02NB1", "N03NB1", "N04NB1", "N05NB1", "N06NB1",
+                "N07NB1", "N08NB1", "N09NB1", "N10NB1", "N11NB1", "N12NB1"
+            ) VALUES (
+                'A', :cmp, :brn, :dcd, :yar,
+                :n01, :n02, :n03, :n04, :n05, :n06,
+                :n07, :n08, :n09, :n10, :n11, :n12
+            )
+        """), {"cmp": cmp, "brn": brn, "dcd": dcd, "yar": yar, **month_vals})
+        return init_val
+    raise HTTPException(
+        status_code=400,
+        detail={"message": f"ไม่พบทะเบียนคุมเลขที่เอกสารประเภท {dcd} ปี {yar:02d} สาขา {brn}", "field": "branch_code"},
+    )
 
 
 def simulate_accumulated_depreciation(
@@ -477,8 +494,9 @@ def delete_gl_voucher_lines(
     prd: int,
     dno: int,
     ref_dcd: Optional[str] = None,
+    gl_dcd: str = "429",
 ) -> None:
-    params: Dict[str, Any] = {"yar": yar, "cmp": cmp, "brn": brn, "prd": prd, "dno": dno}
+    params: Dict[str, Any] = {"yar": yar, "cmp": cmp, "brn": brn, "prd": prd, "dno": dno, "gl_dcd": gl_dcd.strip()}
     rcd_gt1 = ""
     rcd_gmm = ""
     if ref_dcd:
@@ -487,11 +505,11 @@ def delete_gl_voucher_lines(
         rcd_gmm = ' AND TRIM("RCDGMM")=:rcd'
     db.execute(text(f"""
         DELETE FROM iszdta."GSKGT1"
-        WHERE "YARGT1"=:yar AND "CMPGT1"=:cmp AND "BRNGT1"=:brn AND "PRDGT1"=:prd AND TRIM("DCDGT1")='429' AND "DNOGT1"=:dno{rcd_gt1}
+        WHERE "YARGT1"=:yar AND "CMPGT1"=:cmp AND "BRNGT1"=:brn AND "PRDGT1"=:prd AND TRIM("DCDGT1")=:gl_dcd AND "DNOGT1"=:dno{rcd_gt1}
     """), params)
     db.execute(text(f"""
         DELETE FROM iszdta."GSKGMM"
-        WHERE "YARGMM"=:yar AND "CMPGMM"=:cmp AND "BRNGMM"=:brn AND "PRDGMM"=:prd AND TRIM("DCDGMM")='429' AND "DNOGMM"=:dno{rcd_gmm}
+        WHERE "YARGMM"=:yar AND "CMPGMM"=:cmp AND "BRNGMM"=:brn AND "PRDGMM"=:prd AND TRIM("DCDGMM")=:gl_dcd AND "DNOGMM"=:dno{rcd_gmm}
     """), params)
 
 
@@ -505,7 +523,9 @@ def write_gl_voucher_lines(
     ddt: int,
     ref_dcd: str,
     gl_lines: List[Dict[str, Any]],
+    gl_dcd: str = "429",
 ) -> List[Dict[str, Any]]:
+    g_dcd = gl_dcd.strip() or "429"
     active_lines = [l for l in gl_lines if (l.get("status") or "A") == "A"]
     if not active_lines:
         raise HTTPException(status_code=400, detail={"message": "ต้องมีรายการลงบัญชีอย่างน้อย 1 บรรทัด", "field": "gl_lines"})
@@ -518,7 +538,7 @@ def write_gl_voucher_lines(
             detail={"message": f"ยอดเดบิต ({tot_dr:,.2f}) และยอดเครดิต ({tot_cr:,.2f}) ไม่สมดุลกัน", "field": "gl_lines"},
         )
 
-    delete_gl_voucher_lines(db, yar, cmp, brn, prd, dno, ref_dcd=ref_dcd)
+    delete_gl_voucher_lines(db, yar, cmp, brn, prd, dno, ref_dcd=ref_dcd, gl_dcd=g_dcd)
     now = datetime.now()
     udt = int(f"{now.day:02d}{now.month:02d}{str(now.year)[-2:]}")
     tim = int(now.strftime("%H%M%S"))
@@ -549,13 +569,13 @@ def write_gl_voucher_lines(
                     "PFX{sfx}", "AGP{sfx}", "ASG{sfx}", "ATP{sfx}", "ARN{sfx}", "DCR{sfx}", "AMT{sfx}",
                     "CHQ{sfx}", "BNO{sfx}", "VAT{sfx}", "LNK{sfx}", "USR{sfx}", "UDT{sfx}", "TIM{sfx}"
                 ) VALUES (
-                    :sts, :yar, :cmp, :brn, :prd, '429', :dno, :seq,
+                    :sts, :yar, :cmp, :brn, :prd, :gl_dcd, :dno, :seq,
                     0, :ddt, :nar, :rvc, :rcd, :rno, 1, :ddt,
                     :pfx, :agp, :asg, :atp, :arn, :dcr, :amt,
                     :chq, 0, 'N', 'N', 'WEBUSER', :udt, :tim
                 )
             """), {
-                "sts": sts, "yar": yar, "cmp": cmp, "brn": brn, "prd": prd, "dno": dno, "seq": idx,
+                "sts": sts, "yar": yar, "cmp": cmp, "brn": brn, "prd": prd, "gl_dcd": g_dcd, "dno": dno, "seq": idx,
                 "ddt": ddt, "nar": nar, "rvc": rvc, "rcd": ref_dcd, "rno": str(dno),
                 "pfx": pfx, "agp": acc[0], "asg": acc[1], "atp": acc[2:4], "arn": acc[4:7],
                 "dcr": dcr, "amt": amt, "chq": chq, "udt": udt, "tim": tim,
@@ -572,8 +592,9 @@ def load_gl_voucher_lines(
     prd: int,
     dno: int,
     ref_dcd: Optional[str] = None,
+    gl_dcd: str = "429",
 ) -> List[Dict[str, Any]]:
-    params: Dict[str, Any] = {"yar": yar, "cmp": cmp, "brn": brn, "prd": prd, "dno": dno}
+    params: Dict[str, Any] = {"yar": yar, "cmp": cmp, "brn": brn, "prd": prd, "dno": dno, "gl_dcd": gl_dcd.strip()}
     rcd_filter = ""
     if ref_dcd:
         params["rcd"] = ref_dcd.strip()
@@ -588,7 +609,7 @@ def load_gl_voucher_lines(
             ON a."CMPAC1" = g."CMPGT1" AND a."AGPAC1" = g."AGPGT1" AND a."ASGAC1" = g."ASGGT1"
            AND a."ATPAC1" = g."ATPGT1" AND TRIM(a."ARNAC1") = TRIM(g."ARNGT1")
         WHERE g."YARGT1"=:yar AND g."CMPGT1"=:cmp AND g."BRNGT1"=:brn AND g."PRDGT1"=:prd
-          AND TRIM(g."DCDGT1")='429' AND g."DNOGT1"=:dno{rcd_filter}
+          AND TRIM(g."DCDGT1")=:gl_dcd AND g."DNOGT1"=:dno{rcd_filter}
         ORDER BY g."SEQGT1" ASC
     """), params).mappings().fetchall()
     return [{
@@ -603,3 +624,52 @@ def load_gl_voucher_lines(
         "cheque_no": str(r["cheque_no"] or "").strip(),
         "ref_vendor": str(r["ref_vendor"] or "").strip(),
     } for r in rows]
+
+
+def get_asset_vat_rate(db: Session, vat_code: str = "5") -> Decimal:
+    row = db.execute(text("""
+        SELECT COALESCE("VA2CDE", 7.00) FROM iszdta."BIKCDE"
+        WHERE TRIM("CIDCDE") = 'VA' AND TRIM("CNOCDE") = :c
+        LIMIT 1
+    """), {"c": vat_code.strip()}).fetchone()
+    if row and row[0] is not None and Decimal(str(row[0])) > 0:
+        return Decimal(str(row[0])).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return Decimal("7.00")
+
+
+def resolve_org_prefix(db: Session, cmp: str, desired_pfx: str, fallback_pfx: str = "0000") -> str:
+    for candidate in (desired_pfx, fallback_pfx, "0000"):
+        clean = (candidate or "").replace("-", "").strip()
+        if len(clean) < 4:
+            continue
+        div, dep, sec = clean[:2], clean[2:4], clean[4:6].strip()
+        row = db.execute(text("""
+            SELECT 1 FROM iszdta."GSKORG"
+            WHERE "CMPORG" = :cmp AND "DIVORG" = :div AND "DEPORG" = :dep
+              AND (:sec = '' AND ("SECORG" IS NULL OR TRIM("SECORG") = '') OR "SECORG" = :sec)
+            LIMIT 1
+        """), {"cmp": cmp, "div": div, "dep": dep, "sec": sec}).fetchone()
+        if row:
+            return clean.ljust(6)[:6]
+    return "0000  "
+
+
+def search_customers_for_voucher(
+    db: Session,
+    search: Optional[str] = None,
+    limit: int = 100,
+) -> List[Dict[str, Any]]:
+    where = ['COALESCE(NULLIF(TRIM("STSCM1"), \'\'), \'A\') != \'I\'']
+    params: Dict[str, Any] = {"limit": limit}
+    if search and search.strip():
+        params["s"] = f"%{search.strip().lower()}%"
+        where.append('(LOWER("CNOCM1") LIKE :s OR LOWER("TNMCM1") LIKE :s)')
+    rows = db.execute(text(f"""
+        SELECT TRIM("CNOCM1") AS code, TRIM("TNMCM1") AS name,
+               TRIM(COALESCE("TA1CM1", '')) AS address1, TRIM(COALESCE("TA2CM1", '')) AS address2
+        FROM iszdta."BIKCM1"
+        WHERE {' AND '.join(where)}
+        ORDER BY code
+        LIMIT :limit
+    """), params).mappings().fetchall()
+    return [dict(r) for r in rows]

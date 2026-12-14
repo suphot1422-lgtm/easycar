@@ -1,459 +1,467 @@
 "use client"
 
-import { useState, useEffect, useCallback, useMemo } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { useRouter } from "next/navigation"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import {
-  ArrowLeft,
-  CircleDollarSign,
-  CheckCircle2,
-  RefreshCw,
-  TrendingUp,
-  TrendingDown,
-  AlertCircle,
-} from "lucide-react"
-import { formatCurrency, cn } from "@/lib/utils"
-import { AS400DatePicker } from "@/components/ui/as400-date-picker"
-import { AssetCardModal } from "../components/AssetCardModal"
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog"
+import { CheckCircle2, ArrowLeft, LogOut, Plus } from "lucide-react"
+import { cn } from "@/lib/utils"
+import { AssetPickerModal, ActiveAssetCandidate } from "../components/AssetPickerModal"
+import { AssetVoucherGlStep, GlJournalLine } from "../components/AssetVoucherGlStep"
+import { CustomerPickerModal } from "./CustomerPickerModal"
+import { Glm330ListStep } from "./Glm330ListStep"
+import { Glm330EntryStep } from "./Glm330EntryStep"
+import { Glm330PrintModal } from "./Glm330PrintModal"
+import { Glm330VoucherItem, Glm330DraftLine, getMonthDateRangeAS400 } from "./types"
+
+const PAGE_SIZE = 10
 
 export default function GLM330CPage() {
   const router = useRouter()
+  const initRange = getMonthDateRangeAS400()
+  const [step, setStep] = useState<1 | 2 | 3>(1)
   const [companyCode, setCompanyCode] = useState("99")
-  const [docDate, setDocDate] = useState("26/09/26")
-  const [customerCode, setCustomerCode] = useState("")
-  const [invoiceNo, setInvoiceNo] = useState("")
-  const [salePriceInput, setSalePriceInput] = useState<string>("0.00")
+  const [branchCode, setBranchCode] = useState("00")
+  const [filterBranch, setFilterBranch] = useState("")
+  const [dateFrom, setDateFrom] = useState(initRange.dateFrom)
+  const [dateTo, setDateTo] = useState(initRange.dateTo)
+  const [search, setSearch] = useState("")
+  const [page, setPage] = useState(1)
 
-  const [assetList, setAssetList] = useState<any[]>([])
-  const [selectedAssetCode, setSelectedAssetCode] = useState("")
-  const [submitting, setSubmitting] = useState(false)
+  const [vouchers, setVouchers] = useState<Glm330VoucherItem[]>([])
+  const [total, setTotal] = useState(0)
+  const [loading, setLoading] = useState(false)
+
+  const [companies, setCompanies] = useState<{ code: string; name: string }[]>([])
+  const [branches, setBranches] = useState<{ code: string; name: string }[]>([])
+  const [accounts, setAccounts] = useState<{ code: string; name: string }[]>([])
+  const [activeAssets, setActiveAssets] = useState<ActiveAssetCandidate[]>([])
+
+  const [period, setPeriod] = useState(initRange.period)
+  const [docDate, setDocDate] = useState(initRange.dateTo)
+  const [customerCode, setCustomerCode] = useState("")
+  const [customerName, setCustomerName] = useState("")
+  const [description, setDescription] = useState("")
+  const [description1, setDescription1] = useState("")
+  const [description2, setDescription2] = useState("")
+  const [lines, setLines] = useState<Glm330DraftLine[]>([
+    { barcode: "", asset_name: "", cost: 0, acc_dep: 0, nbv: 0, sale_price: 0 },
+  ])
+  const [glLines, setGlLines] = useState<GlJournalLine[]>([])
+  const [nextDocNo, setNextDocNo] = useState<number>(0)
+
+  const [pickerRowIdx, setPickerRowIdx] = useState<number | null>(null)
+  const [customerPickerOpen, setCustomerPickerOpen] = useState(false)
+  const [loadingPreview, setLoadingPreview] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [toastMsg, setToastMsg] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
 
-  // Recent sales (live from BIKAS2)
-  const [recentSales, setRecentSales] = useState<any[]>([])
-  const [loadingSales, setLoadingSales] = useState(false)
+  const [printOpen, setPrintOpen] = useState(false)
+  const [selectedVoucher, setSelectedVoucher] = useState<any | null>(null)
+  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
 
-  // Asset Card Preview Modal
-  const [isPreviewOpen, setIsPreviewOpen] = useState(false)
-  const [previewItem, setPreviewItem] = useState<any | null>(null)
+  const companyName = companies.find((c) => c.code === companyCode)?.name || "บริษัท ระยองอีซูซุเซลส์ จำกัด"
 
-  const loadAssets = useCallback(async () => {
+  const loadVouchers = useCallback(async () => {
+    setLoading(true)
     try {
-      const res = await fetch(`/api/v1/assets/items?company_code=${companyCode}&limit=1000`)
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const json = await res.json()
-      const items = (json.items || []).filter((a: any) => a.status === "A")
-      setAssetList(items)
-      if (items.length > 0 && !selectedAssetCode) {
-        setSelectedAssetCode(items[0].asset_code)
-      }
-    } catch (err) {
-      console.error("Error loading assets:", err)
-    }
-  }, [companyCode, selectedAssetCode])
-
-  const loadRecentSales = useCallback(async () => {
-    setLoadingSales(true)
-    try {
-      const res = await fetch(`/api/v1/assets/transactions?company_code=${companyCode}&rcd_type=604&limit=20`)
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const json = await res.json()
-      setRecentSales(json.items || [])
-    } catch (err) {
-      console.error("Error loading recent sales:", err)
-      setRecentSales([])
-    } finally {
-      setLoadingSales(false)
-    }
-  }, [companyCode])
-
-  useEffect(() => {
-    loadAssets()
-    loadRecentSales()
-  }, [loadAssets, loadRecentSales])
-
-  // Keyboard shortcut listener for F3
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "F3") {
-        e.preventDefault()
-        router.push("/assets")
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [router])
-
-  const selectedAsset = assetList.find((a) => a.asset_code === selectedAssetCode)
-
-  const salePrice = parseFloat(salePriceInput) || 0
-  const nbv = selectedAsset ? selectedAsset.net_book_value : 0
-  const gainLoss = salePrice - nbv
-
-  const handleSubmit = async () => {
-    if (!selectedAsset) return
-    setFormError(null)
-    setSubmitting(true)
-    try {
-      const payload = {
+      const q = new URLSearchParams({
         company_code: companyCode,
-        asset_code: selectedAsset.asset_code,
-        sale_date: docDate,
-        sale_price: salePrice,
-        customer_code: customerCode,
-        invoice_no: invoiceNo,
-      }
+        branch_code: filterBranch,
+        date_from: dateFrom,
+        date_to: dateTo,
+        search,
+        page: String(page),
+        limit: String(PAGE_SIZE),
+      })
+      const res = await fetch(`/api/v1/assets/glm330/vouchers?${q.toString()}`)
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const json = await res.json()
+      setVouchers(json.items || [])
+      setTotal(json.total || 0)
+    } catch (err) {
+      console.error("Load glm330 vouchers error:", err)
+      setVouchers([])
+    } finally {
+      setLoading(false)
+    }
+  }, [companyCode, filterBranch, dateFrom, dateTo, search, page])
 
-      const res = await fetch("/api/v1/assets/sale", {
+  const loadActiveAssets = useCallback(async () => {
+    try {
+      const q = new URLSearchParams({ company_code: companyCode, branch_code: branchCode, doc_date: docDate })
+      const res = await fetch(`/api/v1/assets/glm330/assets?${q.toString()}`)
+      if (!res.ok) return
+      const json = await res.json()
+      setCompanies(json.companies || [])
+      setBranches(json.branches || [])
+      setAccounts(json.accounts || [])
+      setActiveAssets(json.items || [])
+    } catch (err) {
+      console.error("Load glm330 assets error:", err)
+    }
+  }, [companyCode, branchCode, docDate])
+
+  useEffect(() => {
+    loadVouchers()
+  }, [loadVouchers])
+
+  useEffect(() => {
+    loadActiveAssets()
+  }, [loadActiveAssets])
+
+  const handleStartNew = useCallback(() => {
+    setFormError(null)
+    const r = getMonthDateRangeAS400()
+    setPeriod(r.period)
+    setDocDate(r.dateTo)
+    setCustomerCode("")
+    setCustomerName("")
+    setDescription("")
+    setDescription1("")
+    setDescription2("")
+    setLines([{ barcode: "", asset_name: "", cost: 0, acc_dep: 0, nbv: 0, sale_price: 0 }])
+    setGlLines([])
+    setStep(2)
+  }, [])
+
+  const handleProceedToGl = async () => {
+    setFormError(null)
+    if (!customerCode.trim()) {
+      setFormError("กรุณาเลือกรหัสผู้ซื้อ / ลูกค้า (F2)")
+      return
+    }
+    const validLines = lines.filter((l) => l.barcode.trim())
+    if (validLines.length === 0) {
+      setFormError("กรุณาเลือกทรัพย์สินที่ต้องการขายอย่างน้อย 1 รายการ")
+      return
+    }
+    setLoadingPreview(true)
+    try {
+      const res = await fetch("/api/v1/assets/glm330/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          company_code: companyCode,
+          branch_code: branchCode,
+          period,
+          doc_date: docDate,
+          customer_code: customerCode.trim(),
+          description,
+          description1,
+          description2,
+          lines: validLines.map((l) => ({ barcode: l.barcode, sale_price: Number(l.sale_price) || 0 })),
+        }),
       })
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const json = await res.json()
-
-      setToastMsg(json.message || "บันทึกการขายทรัพย์สินเรียบร้อยแล้ว")
-      setSalePriceInput("0.00")
-      setCustomerCode("")
-      setInvoiceNo("")
-      loadRecentSales()
-      loadAssets()
-      setTimeout(() => setToastMsg(null), 4000)
-    } catch (err) {
-      console.error("Sale error:", err)
-      setFormError("เกิดข้อผิดพลาดในการบันทึกการขายทรัพย์สิน กรุณาตรวจสอบข้อมูลแล้วลองใหม่อีกครั้ง")
+      if (!res.ok) {
+        const det = json.detail
+        setFormError(typeof det === "object" ? det.message : det || "ข้อมูลไม่ถูกต้อง")
+        return
+      }
+      setNextDocNo(json.next_doc_no || 0)
+      setGlLines(json.gl_lines || [])
+      setStep(3)
+    } catch (err: any) {
+      setFormError(`เกิดข้อผิดพลาด: ${err.message}`)
     } finally {
-      setSubmitting(false)
+      setLoadingPreview(false)
     }
   }
 
-  return (
-    <div className="flex flex-col min-h-[calc(100vh-3.5rem)] bg-slate-50 dark:bg-slate-950 font-sans">
-      {/* ── Screen Header ── */}
-      <header className="bg-slate-900 text-white px-4 py-2 flex items-center justify-between border-b border-slate-800 shrink-0">
-        <div className="flex items-center gap-2">
-          <h1 className="text-sm font-semibold tracking-wide text-slate-100">
-            บันทึก/แก้ไข การขายทรัพย์สิน
-          </h1>
-        </div>
-      </header>
+  const handleSave = async () => {
+    setFormError(null)
+    setSaving(true)
+    try {
+      const validLines = lines.filter((l) => l.barcode.trim())
+      const res = await fetch("/api/v1/assets/glm330/vouchers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          company_code: companyCode,
+          branch_code: branchCode,
+          period,
+          doc_date: docDate,
+          customer_code: customerCode.trim(),
+          description,
+          description1,
+          description2,
+          lines: validLines.map((l) => ({ barcode: l.barcode, sale_price: Number(l.sale_price) || 0 })),
+          gl_lines: glLines,
+        }),
+      })
+      const json = await res.json()
+      if (!res.ok) {
+        const det = json.detail
+        setFormError(typeof det === "object" ? det.message : det || "บันทึกไม่สำเร็จ")
+        return
+      }
+      setToastMsg(json.message)
+      setTimeout(() => setToastMsg(null), 5000)
+      setStep(1)
+      loadVouchers()
+      loadActiveAssets()
+    } catch (err: any) {
+      setFormError(`เกิดข้อผิดพลาดในการบันทึก: ${err.message}`)
+    } finally {
+      setSaving(false)
+    }
+  }
 
-      {/* ── Success Toast ── */}
+  const handleOpenVoucher = async (v: Glm330VoucherItem) => {
+    try {
+      const res = await fetch(`/api/v1/assets/glm330/vouchers/${v.doc_no}?company_code=${companyCode}&branch_code=${v.branch_code}`)
+      if (!res.ok) return
+      setSelectedVoucher(await res.json())
+      setFormError(null)
+      setPrintOpen(true)
+    } catch (err) {
+      console.error("Open glm330 voucher error:", err)
+    }
+  }
+
+  const handleConfirmCancel = async () => {
+    if (!selectedVoucher?.header) return
+    setCancelling(true)
+    try {
+      const h = selectedVoucher.header
+      const res = await fetch(`/api/v1/assets/glm330/vouchers/${h.doc_no}/cancel?company_code=${h.company_code}&branch_code=${h.branch_code}`, {
+        method: "POST",
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.detail || "ยกเลิกไม่สำเร็จ")
+      setCancelConfirmOpen(false)
+      setPrintOpen(false)
+      setToastMsg(json.message)
+      setTimeout(() => setToastMsg(null), 5000)
+      loadVouchers()
+      loadActiveAssets()
+    } catch (err: any) {
+      setFormError(err.message)
+    } finally {
+      setCancelling(false)
+    }
+  }
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "F1" && step === 1) {
+        e.preventDefault()
+        handleStartNew()
+      } else if (e.key === "F3") {
+        e.preventDefault()
+        if (step > 1) setStep(1)
+        else router.push("/assets")
+      } else if (e.key === "F12") {
+        e.preventDefault()
+        if (customerPickerOpen) setCustomerPickerOpen(false)
+        else if (pickerRowIdx !== null) setPickerRowIdx(null)
+        else if (printOpen) setPrintOpen(false)
+        else if (step === 3) setStep(2)
+        else if (step === 2) setStep(1)
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [step, router, handleStartNew, pickerRowIdx, customerPickerOpen, printOpen])
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+
+  return (
+    <div className="p-4 md:p-6 space-y-4 max-w-7xl mx-auto pb-24">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div>
+          <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">บันทึก/แก้ไข การขายทรัพย์สินถาวร</h1>
+          <p className="text-[11px] text-slate-500">จัดทำใบขายทรัพย์สิน คำนวณค่าเสื่อมสะสม ภาษีขาย 7% กำไร/ขาดทุน และลงบัญชีแยกประเภท</p>
+        </div>
+        <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg text-xs">
+          {[1, 2, 3].map((n) => (
+            <button
+              key={n}
+              type="button"
+              onClick={() => {
+                if (n === 1) setStep(1)
+                else if (n === 2 && step >= 2) setStep(2)
+                else if (n === 3 && glLines.length > 0) setStep(3)
+              }}
+              className={cn("px-3 py-1 rounded font-medium", step === n ? "bg-white dark:bg-slate-900 text-rose-700 shadow-xs font-bold" : "text-slate-500")}
+            >
+              {n === 1 ? "1. รายการใบขาย" : n === 2 ? "2. บันทึกข้อมูลการขาย" : "3. ตรวจสอบคู่บัญชี"}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {toastMsg && (
-        <div className="bg-emerald-600 text-white px-4 py-1.5 text-xs flex items-center justify-between transition-all shrink-0">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4" />
-            <span>{toastMsg}</span>
-          </div>
-          <button onClick={() => setToastMsg(null)} className="text-white hover:underline text-xs">
-            ปิด
-          </button>
+        <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 p-2.5 rounded-lg flex items-center gap-2 text-xs text-emerald-800 font-semibold">
+          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+          <span>{toastMsg}</span>
         </div>
       )}
 
-      {/* ── Main Content Grid ── */}
-      <div className="flex-1 overflow-auto p-4 max-w-6xl mx-auto w-full space-y-4">
-        {/* Form Card */}
-        <Card className="border-slate-200 dark:border-slate-800 shadow-xs">
-          <CardHeader className="bg-slate-100/60 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 py-2.5 px-4 flex flex-row items-center justify-between">
-            <div className="flex items-center gap-2">
-              <CircleDollarSign className="h-4 w-4 text-emerald-600" />
-              <CardTitle className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                แบบฟอร์มบันทึกการขายทรัพย์สิน
-              </CardTitle>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-500">บริษัท:</span>
-              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                99 — บ.ระยองอีซูซุเซลส์ จก.
-              </span>
-            </div>
-          </CardHeader>
+      {step === 1 && (
+        <Glm330ListStep
+          companyCode={companyCode}
+          onCompanyChange={(c) => { setCompanyCode(c); setPage(1) }}
+          companies={companies}
+          branchCode={filterBranch}
+          onBranchChange={(b) => { setFilterBranch(b); setPage(1) }}
+          branches={branches}
+          dateFrom={dateFrom}
+          onDateFromChange={(d) => { setDateFrom(d); setPage(1) }}
+          dateTo={dateTo}
+          onDateToChange={(d) => { setDateTo(d); setPage(1) }}
+          search={search}
+          onSearchChange={(s) => { setSearch(s); setPage(1) }}
+          vouchers={vouchers}
+          total={total}
+          loading={loading}
+          page={page}
+          totalPages={totalPages}
+          pageSize={PAGE_SIZE}
+          onPageChange={setPage}
+          onRefresh={loadVouchers}
+          onNewVoucher={handleStartNew}
+          onOpenVoucher={handleOpenVoucher}
+        />
+      )}
 
-          <CardContent className="p-4 space-y-4">
-            {/* Header Dates and Customer */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div>
-                <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                  วันที่ขาย (Sale Date)
-                </label>
-                <AS400DatePicker value={docDate} onChange={setDocDate} />
-              </div>
+      {step === 2 && (
+        <Glm330EntryStep
+          companyCode={companyCode}
+          companyName={companyName}
+          branchCode={branchCode}
+          onBranchChange={setBranchCode}
+          branches={branches}
+          period={period}
+          onPeriodChange={setPeriod}
+          docDate={docDate}
+          onDocDateChange={setDocDate}
+          customerCode={customerCode}
+          customerName={customerName}
+          onCustomerCodeChange={(c) => { setCustomerCode(c); setCustomerName("") }}
+          onOpenCustomerPicker={() => setCustomerPickerOpen(true)}
+          description={description}
+          onDescriptionChange={setDescription}
+          description1={description1}
+          onDescription1Change={setDescription1}
+          description2={description2}
+          onDescription2Change={setDescription2}
+          lines={lines}
+          setLines={setLines}
+          onOpenAssetPicker={setPickerRowIdx}
+          loadingPreview={loadingPreview}
+          formError={formError}
+          onClearError={() => setFormError(null)}
+          onBack={() => setStep(1)}
+          onProceedToGl={handleProceedToGl}
+        />
+      )}
 
-              <div>
-                <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                  เลขที่ใบกำกับภาษีขาย (Tax Invoice No)
-                </label>
-                <Input
-                  value={invoiceNo}
-                  onChange={(e) => setInvoiceNo(e.target.value)}
-                  className="h-8 text-xs font-mono font-bold"
-                />
-              </div>
+      {step === 3 && (
+        <AssetVoucherGlStep
+          title="ใบสำคัญขายทรัพย์สินถาวร"
+          docNoLabel={`604-${nextDocNo || "ใหม่"}`}
+          docDate={docDate}
+          description={description}
+          glLines={glLines}
+          setGlLines={setGlLines}
+          accounts={accounts}
+          saving={saving}
+          formError={formError}
+          onBack={() => setStep(2)}
+          onConfirmSave={handleSave}
+        />
+      )}
 
-              <div>
-                <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                  ผู้ซื้อ / ลูกค้า (Customer)
-                </label>
-                <Input
-                  value={customerCode}
-                  onChange={(e) => setCustomerCode(e.target.value)}
-                  className="h-8 text-xs"
-                />
-              </div>
-            </div>
-
-            {/* Asset Driver Key Auto-lookup */}
-            <div className="space-y-2 border-t border-slate-200 dark:border-slate-800 pt-3">
-              <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block">
-                เลือกรหัสทรัพย์สินที่จะขาย (Driver Key Asset Lookup)
-              </label>
-              <select
-                value={selectedAssetCode}
-                onChange={(e) => setSelectedAssetCode(e.target.value)}
-                className="w-full h-8 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 font-mono"
-              >
-                {assetList.map((a) => (
-                  <option key={a.asset_code} value={a.asset_code}>
-                    {a.asset_code} — {a.asset_name} (ทุน: ฿{formatCurrency(a.cost)} / มูลค่าสุทธิ: ฿{formatCurrency(a.net_book_value)})
-                  </option>
-                ))}
-              </select>
-
-              {/* Locked Asset Attributes (Red Read-only) */}
-              {selectedAsset && (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-slate-50 dark:bg-slate-800/60 p-3 rounded border border-slate-200 dark:border-slate-700 text-xs">
-                  <div>
-                    <span className="text-[10px] text-slate-500 block">รหัสทรัพย์สิน:</span>
-                    <span className="font-mono font-bold text-red-700 dark:text-red-400">
-                      {selectedAsset.asset_code}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-500 block">ชื่อทรัพย์สิน:</span>
-                    <span className="font-medium text-slate-800 dark:text-slate-200">
-                      {selectedAsset.asset_name}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-500 block">ราคาทุนตามบัญชี:</span>
-                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                      ฿{formatCurrency(selectedAsset.cost)}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-500 block">มูลค่าตามบัญชี (NBV):</span>
-                    <span className="font-mono font-bold text-red-700 dark:text-red-400">
-                      ฿{formatCurrency(selectedAsset.net_book_value)}
-                    </span>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Sale Price & Live Gain/Loss Calculation */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-slate-200 dark:border-slate-800 pt-3">
-              <div>
-                <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                  ราคาที่ตกลงขาย (Sale Price - Baht)
-                </label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  value={salePriceInput}
-                  onChange={(e) => setSalePriceInput(e.target.value)}
-                  onFocus={(e) => e.target.select()}
-                  className="h-9 text-sm font-mono font-bold text-slate-900 dark:text-white"
-                />
-              </div>
-
-              {/* Real-time Gain/Loss Display */}
-              <div className="bg-slate-50 dark:bg-slate-800/60 p-3 rounded border border-slate-200 dark:border-slate-700 flex items-center justify-between">
-                <div>
-                  <span className="text-[10px] text-slate-500 block">ผลการขาย (Gain / Loss):</span>
-                  <div className="flex items-center gap-1.5 mt-0.5">
-                    {gainLoss > 0 ? (
-                      <>
-                        <TrendingUp className="h-4 w-4 text-emerald-600" />
-                        <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">กำไรจากการขาย</span>
-                      </>
-                    ) : gainLoss < 0 ? (
-                      <>
-                        <TrendingDown className="h-4 w-4 text-rose-600" />
-                        <span className="text-xs font-bold text-rose-700 dark:text-rose-400">ขาดทุนจากการขาย</span>
-                      </>
-                    ) : (
-                      <span className="text-xs font-bold text-slate-600">เท่าทุน</span>
-                    )}
-                  </div>
-                </div>
-                <div className="text-right">
-                  <span className="text-[10px] text-slate-400 block">ส่วนต่างกำไร/ขาดทุน</span>
-                  <span className={cn(
-                    "text-base font-mono font-bold",
-                    gainLoss > 0 ? "text-emerald-600 dark:text-emerald-400" : gainLoss < 0 ? "text-rose-600 dark:text-rose-400" : "text-slate-600"
-                  )}>
-                    {gainLoss >= 0 ? "+" : ""}{formatCurrency(gainLoss)} ฿
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {formError && (
-              <div className="mt-1.5 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                <span>{formError}</span>
-              </div>
-            )}
-
-            <div className="flex justify-end pt-2">
-              <Button
-                onClick={handleSubmit}
-                disabled={submitting || !selectedAsset}
-                className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-medium"
-              >
-                {submitting ? "กำลังบันทึก..." : "ยืนยันการขายทรัพย์สิน (Enter)"}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Recent Sales Live Table */}
-        <Card className="border-slate-200 dark:border-slate-800 shadow-xs">
-          <CardHeader className="bg-slate-100/60 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 py-2.5 px-4 flex flex-row items-center justify-between">
-            <CardTitle className="text-xs font-bold text-slate-800 dark:text-slate-200">
-              ประวัติการขายทรัพย์สินล่าสุด
-            </CardTitle>
-            <span className="text-[11px] text-slate-400">
-              * ดับเบิลคลิกเพื่อดูตัวอย่างใบสำคัญการขาย
-            </span>
-          </CardHeader>
-          <CardContent className="p-0">
-            <Table>
-              <TableHeader className="bg-slate-50 dark:bg-slate-800/80">
-                <TableRow className="h-7 text-[11px]">
-                  <TableHead className="w-10 text-center">#</TableHead>
-                  <TableHead className="w-28">เลขที่เอกสาร</TableHead>
-                  <TableHead className="w-20 text-center">วันที่</TableHead>
-                  <TableHead className="w-28">รหัสทรัพย์สิน</TableHead>
-                  <TableHead>ชื่อทรัพย์สิน</TableHead>
-                  <TableHead className="w-24 text-right">ราคาทุน</TableHead>
-                  <TableHead className="w-24 text-right">ราคาที่ขายได้</TableHead>
-                  <TableHead className="w-28 text-right">กำไร/(ขาดทุน)</TableHead>
-                  <TableHead className="w-24 text-center">ผลการขาย</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loadingSales ? (
-                  <TableRow>
-                    <TableCell colSpan={9} className="h-20 text-center text-xs text-slate-500">
-                      กำลังโหลดประวัติ...
-                    </TableCell>
-                  </TableRow>
-                ) : recentSales.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={9} className="h-20 text-center text-xs text-slate-400">
-                      ยังไม่มีรายการขายทรัพย์สินในระบบสำหรับบริษัท 99
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  recentSales.map((r, idx) => (
-                    <TableRow
-                      key={r.doc_no || idx}
-                      onDoubleClick={() => {
-                        setPreviewItem({
-                          asset_code: r.asset_code,
-                          asset_name: r.asset_name,
-                          cost: r.cost,
-                          accumulated_depreciation: r.acc_dep,
-                          net_book_value: r.book_value,
-                          status: "S",
-                          start_date: r.date,
-                        })
-                        setIsPreviewOpen(true)
-                      }}
-                      title="ดับเบิลคลิกเพื่อดูตัวอย่างใบสำคัญการขาย"
-                      className="h-8 text-xs cursor-pointer hover:bg-rose-50/40 dark:hover:bg-rose-950/20"
-                    >
-                      <TableCell className="text-center font-mono text-[10px] text-slate-400">
-                        {idx + 1}
-                      </TableCell>
-                      <TableCell className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                        {r.doc_no}
-                      </TableCell>
-                      <TableCell className="text-center font-mono">{r.date}</TableCell>
-                      <TableCell className="font-mono font-bold text-red-700 dark:text-red-400">
-                        {r.asset_code}
-                      </TableCell>
-                      <TableCell className="font-medium">{r.asset_name}</TableCell>
-                      <TableCell className="text-right font-mono font-bold">
-                        {formatCurrency(r.cost)}
-                      </TableCell>
-                      <TableCell className="text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                        {formatCurrency(r.sale_price)}
-                      </TableCell>
-                      <TableCell className={cn(
-                        "text-right font-mono font-bold",
-                        r.gain_loss > 0 ? "text-emerald-600 dark:text-emerald-400" : r.gain_loss < 0 ? "text-rose-600 dark:text-rose-400" : "text-slate-600"
-                      )}>
-                        {r.gain_loss >= 0 ? "+" : ""}{formatCurrency(r.gain_loss)}
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            "text-[10px] px-1.5 py-0",
-                            r.gain_loss > 0 && "bg-emerald-50 text-emerald-700 border-emerald-300",
-                            r.gain_loss < 0 && "bg-rose-50 text-rose-700 border-rose-300",
-                            r.gain_loss === 0 && "bg-slate-100 text-slate-600 border-slate-300"
-                          )}
-                        >
-                          {r.gain_loss_type || "ขายแล้ว"}
-                        </Badge>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* ── Single-line Sticky Footer ── */}
-      <footer className="sticky bottom-0 z-20 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 py-2 flex items-center justify-between text-xs shrink-0 shadow-lg">
-        <div className="flex items-center gap-3 text-slate-600 dark:text-slate-400">
-          <span>บริษัท: <strong className="text-slate-900 dark:text-white">99 — บ.ระยองอีซูซุเซลส์ จก.</strong></span>
-          <span>พร้อมขาย: <strong className="font-mono text-slate-900 dark:text-white">{assetList.length}</strong> รายการ</span>
-        </div>
-        <Button
-          variant="default"
-          size="sm"
-          onClick={() => router.push("/assets")}
-          className="h-7 px-3 bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white text-xs font-mono font-medium"
-        >
-          ออก (F3)
-        </Button>
-      </footer>
-
-      {/* ── Asset Card Modal ── */}
-      <AssetCardModal
-        open={isPreviewOpen}
-        onOpenChange={setIsPreviewOpen}
-        asset={previewItem}
+      <AssetPickerModal
+        open={pickerRowIdx !== null}
+        onOpenChange={(o) => !o && setPickerRowIdx(null)}
+        assets={activeAssets}
+        onSelect={(asset) => {
+          if (pickerRowIdx !== null) {
+            setLines((prev) =>
+              prev.map((r, i) =>
+                i === pickerRowIdx
+                  ? { ...r, barcode: asset.barcode, asset_name: asset.asset_name, cost: asset.cost, acc_dep: asset.acc_dep, nbv: asset.nbv }
+                  : r
+              )
+            )
+            setFormError(null)
+          }
+        }}
       />
+
+      <CustomerPickerModal
+        open={customerPickerOpen}
+        onOpenChange={setCustomerPickerOpen}
+        onSelect={(c) => {
+          setCustomerCode(c.code)
+          setCustomerName(c.name)
+          setFormError(null)
+        }}
+      />
+
+      <Glm330PrintModal
+        open={printOpen}
+        onOpenChange={setPrintOpen}
+        voucher={selectedVoucher}
+        onRequestCancel={() => setCancelConfirmOpen(true)}
+      />
+
+      <Dialog open={cancelConfirmOpen} onOpenChange={setCancelConfirmOpen}>
+        <DialogContent showClose={false} className="max-w-md bg-white dark:bg-slate-900">
+          <DialogHeader>
+            <DialogTitle className="text-sm font-bold text-rose-700">ยืนยันการยกเลิกใบสำคัญขายทรัพย์สิน</DialogTitle>
+          </DialogHeader>
+          <p className="text-xs text-slate-600">
+            ต้องการยกเลิกใบขายเลขที่ <strong className="font-mono">604-{selectedVoucher?.header?.doc_no}</strong> และคืนสถานะทรัพย์สินพร้อมลบลูกหนี้ ภาษีขาย และรายการบัญชีใช่หรือไม่?
+          </p>
+          {formError && (
+            <div className="rounded border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs text-rose-700 font-semibold">
+              {formError}
+            </div>
+          )}
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setCancelConfirmOpen(false)} className="h-8 text-xs">
+              ไม่ใช่
+            </Button>
+            <Button type="button" size="sm" disabled={cancelling} onClick={handleConfirmCancel} className="h-8 text-xs bg-rose-600 text-white">
+              {cancelling ? "กำลังยกเลิก..." : "ยืนยันยกเลิก"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <footer className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 border-t px-4 py-2 flex items-center justify-between shadow-lg">
+        <span className="text-xs text-slate-500">ระบบขายทรัพย์สินถาวรพร้อมใช้งาน</span>
+        <div className="flex items-center gap-2">
+          {step === 1 && (
+            <Button type="button" size="sm" onClick={handleStartNew} className="h-8 px-3 text-xs bg-rose-700 text-white">
+              <Plus className="h-3.5 w-3.5 mr-1" />
+              เพิ่มเอกสาร (F1)
+            </Button>
+          )}
+          {step > 1 && (
+            <Button type="button" variant="outline" size="sm" onClick={() => (step === 3 ? setStep(2) : setStep(1))} className="h-8 px-3 text-xs">
+              <ArrowLeft className="h-3.5 w-3.5 mr-1" />
+              กลับ (F12)
+            </Button>
+          )}
+          <Button type="button" variant="outline" size="sm" onClick={() => (step > 1 ? setStep(1) : router.push("/assets"))} className="h-8 px-3 text-xs">
+            <LogOut className="h-3.5 w-3.5 mr-1.5" />
+            ออก (F3)
+          </Button>
+        </div>
+      </footer>
     </div>
   )
 }

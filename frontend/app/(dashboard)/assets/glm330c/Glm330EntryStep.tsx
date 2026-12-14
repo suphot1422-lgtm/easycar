@@ -1,0 +1,278 @@
+"use client"
+
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { ArrowLeft, ArrowRight, Plus, Search, Trash2, AlertCircle } from "lucide-react"
+import { formatCurrency } from "@/lib/utils"
+import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { Glm330DraftLine } from "./types"
+
+interface Glm330EntryStepProps {
+  companyCode: string
+  companyName: string
+  branchCode: string
+  onBranchChange: (b: string) => void
+  branches: { code: string; name: string }[]
+  period: string
+  onPeriodChange: (p: string) => void
+  docDate: string
+  onDocDateChange: (d: string) => void
+  customerCode: string
+  customerName: string
+  onCustomerCodeChange: (c: string) => void
+  onOpenCustomerPicker: () => void
+  description: string
+  onDescriptionChange: (s: string) => void
+  description1: string
+  onDescription1Change: (s: string) => void
+  description2: string
+  onDescription2Change: (s: string) => void
+  lines: Glm330DraftLine[]
+  setLines: React.Dispatch<React.SetStateAction<Glm330DraftLine[]>>
+  onOpenAssetPicker: (rowIdx: number) => void
+  loadingPreview: boolean
+  formError: string | null
+  onClearError: () => void
+  onBack: () => void
+  onProceedToGl: () => void
+}
+
+export function Glm330EntryStep({
+  companyCode,
+  companyName,
+  branchCode,
+  onBranchChange,
+  branches,
+  period,
+  onPeriodChange,
+  docDate,
+  onDocDateChange,
+  customerCode,
+  customerName,
+  onCustomerCodeChange,
+  onOpenCustomerPicker,
+  description,
+  onDescriptionChange,
+  description1,
+  onDescription1Change,
+  description2,
+  onDescription2Change,
+  lines,
+  setLines,
+  onOpenAssetPicker,
+  loadingPreview,
+  formError,
+  onClearError,
+  onBack,
+  onProceedToGl,
+}: Glm330EntryStepProps) {
+  const addLine = () => {
+    if (lines.length >= 20) return
+    onClearError()
+    setLines((prev) => [...prev, { barcode: "", asset_name: "", cost: 0, acc_dep: 0, nbv: 0, sale_price: 0 }])
+  }
+
+  const updateLine = (idx: number, patch: Partial<Glm330DraftLine>) => {
+    onClearError()
+    setLines((prev) => prev.map((r, i) => (i === idx ? { ...r, ...patch } : r)))
+  }
+
+  const removeLine = (idx: number) => {
+    onClearError()
+    if (lines.length <= 1) {
+      setLines([{ barcode: "", asset_name: "", cost: 0, acc_dep: 0, nbv: 0, sale_price: 0 }])
+      return
+    }
+    setLines((prev) => prev.filter((_, i) => i !== idx))
+  }
+
+  const totalPrice = lines.reduce((s, l) => s + (Number(l.sale_price) || 0), 0)
+  const totalVat = Math.round(totalPrice * 0.07 * 100) / 100
+  const grandTotal = Math.round((totalPrice + totalVat) * 100) / 100
+  const totalCost = lines.reduce((s, l) => s + (Number(l.cost) || 0), 0)
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3 shadow-xs">
+        <div className="text-xs font-bold text-slate-800 dark:text-slate-100 border-b border-slate-200 dark:border-slate-800 pb-2">
+          1. ข้อมูลหัวเอกสารขายทรัพย์สินและผู้ซื้อ
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+          <div>
+            <label className="font-semibold text-slate-600 block mb-1">บริษัท</label>
+            <Input value={`${companyCode} — ${companyName}`} readOnly className="h-8 text-xs bg-slate-100 dark:bg-slate-800 font-semibold" />
+          </div>
+
+          <div>
+            <label className="font-semibold text-slate-600 block mb-1">สาขา *</label>
+            <select
+              value={branchCode}
+              onChange={(e) => { onClearError(); onBranchChange(e.target.value) }}
+              className="w-full h-8 px-2 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
+            >
+              {(branches.length > 0 ? branches : [{ code: "00", name: "สำนักงานใหญ่" }]).map((b) => (
+                <option key={b.code} value={b.code}>
+                  {b.code} — {b.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="font-semibold text-slate-600 block mb-1">งวดบัญชี (ดด/ปป) *</label>
+            <Input
+              value={period}
+              onChange={(e) => { onClearError(); onPeriodChange(e.target.value) }}
+              maxLength={5}
+              className="h-8 text-xs font-mono"
+            />
+          </div>
+
+          <div>
+            <label className="font-semibold text-slate-600 block mb-1">วันที่ขาย *</label>
+            <AS400DatePicker value={docDate} onChange={(d) => { onClearError(); onDocDateChange(d) }} />
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="font-semibold text-slate-600 block mb-1">ผู้ซื้อ / ลูกค้า *</label>
+            <div className="flex items-center gap-1.5">
+              <Input
+                value={customerCode}
+                onChange={(e) => { onClearError(); onCustomerCodeChange(e.target.value) }}
+                maxLength={7}
+                className="h-8 w-32 text-xs font-mono"
+              />
+              <Button type="button" variant="outline" size="sm" onClick={onOpenCustomerPicker} title="ค้นหาผู้ซื้อ (F2)" className="h-8 px-2.5 shrink-0">
+                <Search className="h-3.5 w-3.5" />
+              </Button>
+              <Input value={customerName} readOnly className="h-8 text-xs bg-slate-100 dark:bg-slate-800 flex-1" />
+            </div>
+          </div>
+
+          <div>
+            <label className="font-semibold text-slate-600 block mb-1">คำอธิบายรายการ (บรรทัดที่ 1)</label>
+            <Input value={description} onChange={(e) => { onClearError(); onDescriptionChange(e.target.value) }} maxLength={30} className="h-8 text-xs" />
+          </div>
+
+          <div>
+            <label className="font-semibold text-slate-600 block mb-1">รายละเอียดเพิ่มเติม (บรรทัดที่ 2)</label>
+            <Input value={description1} onChange={(e) => { onClearError(); onDescription1Change(e.target.value) }} maxLength={30} className="h-8 text-xs" />
+          </div>
+
+          <div className="md:col-span-4">
+            <label className="font-semibold text-slate-600 block mb-1">หมายเหตุเพิ่มเติม (บรรทัดที่ 3)</label>
+            <Input value={description2} onChange={(e) => { onClearError(); onDescription2Change(e.target.value) }} maxLength={30} className="h-8 text-xs" />
+          </div>
+        </div>
+
+        {formError && (
+          <div className="mt-1.5 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{formError}</span>
+          </div>
+        )}
+      </div>
+
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3 shadow-xs">
+        <div className="flex items-center justify-between">
+          <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
+            2. รายการทรัพย์สินที่ขาย ({lines.length}/20 รายการ)
+          </div>
+          <Button type="button" size="sm" variant="outline" onClick={addLine} disabled={lines.length >= 20} className="h-7 text-xs">
+            <Plus className="h-3.5 w-3.5 mr-1" />
+            เพิ่มแถว
+          </Button>
+        </div>
+
+        <div className="border border-slate-200 dark:border-slate-800 rounded overflow-hidden">
+          <Table>
+            <TableHeader className="bg-slate-100 dark:bg-slate-800">
+              <TableRow className="h-8 text-[11px] font-bold">
+                <TableHead className="w-8 text-center">#</TableHead>
+                <TableHead className="w-52">รหัสทรัพย์สิน *</TableHead>
+                <TableHead>ชื่อทรัพย์สิน</TableHead>
+                <TableHead className="w-24 text-right">ราคาทุน</TableHead>
+                <TableHead className="w-24 text-right">ค่าเสื่อมสะสม</TableHead>
+                <TableHead className="w-24 text-right">มูลค่าบัญชี</TableHead>
+                <TableHead className="w-32 text-right">ราคาขายก่อนภาษี *</TableHead>
+                <TableHead className="w-24 text-right">กำไร/(ขาดทุน)</TableHead>
+                <TableHead className="w-10 text-center">ลบ</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {lines.map((row, idx) => {
+                const gl = (Number(row.sale_price) || 0) - (Number(row.nbv) || 0)
+                return (
+                  <TableRow key={idx} className="h-9 text-xs">
+                    <TableCell className="text-center font-mono text-slate-400">{idx + 1}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1">
+                        <Input value={row.barcode} onChange={(e) => updateLine(idx, { barcode: e.target.value })} className="h-7 text-xs font-mono" />
+                        <Button type="button" variant="outline" size="sm" onClick={() => onOpenAssetPicker(idx)} title="ค้นหาทรัพย์สิน (F2)" className="h-7 px-2 shrink-0">
+                          <Search className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                    <TableCell className="truncate max-w-44">{row.asset_name || "-"}</TableCell>
+                    <TableCell className="text-right font-mono">{formatCurrency(row.cost)}</TableCell>
+                    <TableCell className="text-right font-mono">{formatCurrency(row.acc_dep)}</TableCell>
+                    <TableCell className="text-right font-mono">{formatCurrency(row.nbv)}</TableCell>
+                    <TableCell>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={row.sale_price || ""}
+                        onChange={(e) => updateLine(idx, { sale_price: parseFloat(e.target.value) || 0 })}
+                        className="h-7 text-xs text-right font-mono"
+                      />
+                    </TableCell>
+                    <TableCell className={`text-right font-mono font-semibold ${gl >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
+                      {formatCurrency(gl)}
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <Button type="button" variant="ghost" size="sm" onClick={() => removeLine(idx)} className="h-7 px-1.5 text-rose-600">
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
+              <TableRow className="bg-slate-50 dark:bg-slate-800/50 font-bold text-xs">
+                <TableCell colSpan={3} className="text-right">รวมทั้งหมด</TableCell>
+                <TableCell className="text-right font-mono">{formatCurrency(totalCost)}</TableCell>
+                <TableCell colSpan={2} />
+                <TableCell className="text-right font-mono">{formatCurrency(totalPrice)}</TableCell>
+                <TableCell colSpan={2} />
+              </TableRow>
+            </TableBody>
+          </Table>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
+          <Button type="button" variant="outline" size="sm" onClick={onBack} className="h-8 text-xs">
+            <ArrowLeft className="h-3.5 w-3.5 mr-1" />
+            กลับหน้ารายการ (F12)
+          </Button>
+          <div className="flex items-center gap-4 text-xs">
+            <span className="text-slate-600">ภาษีขาย 7%: <strong className="font-mono">{formatCurrency(totalVat)}</strong></span>
+            <span className="text-rose-700 font-bold">ยอดรวมสุทธิ: <span className="font-mono">{formatCurrency(grandTotal)}</span></span>
+            <Button type="button" onClick={onProceedToGl} disabled={loadingPreview} className="h-8 px-4 text-xs bg-rose-700 hover:bg-rose-800 text-white font-semibold">
+              {loadingPreview ? "กำลังคำนวณภาษี & คู่บัญชี..." : "ถัดไป: ตรวจสอบคู่บัญชีขายทรัพย์สิน"}
+              <ArrowRight className="h-3.5 w-3.5 ml-1" />
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -41,11 +41,15 @@ from app.api.assets.assets_common import (
 from app.api.assets.glm190_router import router as glm190_router
 from app.api.assets.glm310_router import router as glm310_router
 from app.api.assets.glm320_router import router as glm320_router
+from app.api.assets.glm330_router import router as glm330_router
+from app.api.assets.glm340_router import router as glm340_router
 
 router = APIRouter()
 router.include_router(glm190_router)
 router.include_router(glm310_router)
 router.include_router(glm320_router)
+router.include_router(glm330_router)
+router.include_router(glm340_router)
 
 
 
