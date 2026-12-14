@@ -23,11 +23,15 @@ from app.api.red_plates.red_common import (
 )
 from app.api.red_plates.rpm110c_router import router as rpm110c_router
 from app.api.red_plates.rpm210c_router import router as rpm210c_router
+from app.api.red_plates.rpm220c_router import router as rpm220c_router
+from app.api.red_plates.rpm240c_router import router as rpm240c_router
 from app.api.red_plates.rpr_reports_router import router as rpr_reports_router
 
 router = APIRouter()
 router.include_router(rpm110c_router)
 router.include_router(rpm210c_router)
+router.include_router(rpm220c_router)
+router.include_router(rpm240c_router)
 router.include_router(rpr_reports_router)
 
 
@@ -83,18 +87,6 @@ class RedPlateCreateRequest(BaseModel):
     is_available: bool = True
 
 
-class RedPlateAdvanceCreateRequest(BaseModel):
-    company_code: str = "99"
-    branch_code: str = "00"
-    customer_code: str
-    advance_date: Optional[str] = None
-    amount: float = 3000.0
-    chassis_no: Optional[str] = ""
-    payment_type: str = "L"
-    bank_code: Optional[str] = "SSR"
-    cheque_no: Optional[str] = None
-
-
 class RedPlateRefundCreateRequest(BaseModel):
     company_code: str = "99"
     branch_code: str = "00"
@@ -109,19 +101,6 @@ class RedPlateRefundCreateRequest(BaseModel):
     payment_type: str = "L"
     bank_code: Optional[str] = "SSR"
     cheque_no: Optional[str] = None
-
-
-class RedPlateChequeClearRequest(BaseModel):
-    cheque_no: Optional[str] = None
-    cheque_nos: Optional[List[str]] = None
-    clear_date: Optional[str] = None
-    bank_code: str = "SCB"
-
-
-class RedPlateChequeCancelClearRequest(BaseModel):
-    cheque_no: Optional[str] = None
-    cheque_nos: Optional[List[str]] = None
-    cancel_date: Optional[str] = None
 
 
 # ─── Prompt F4 Lookup Endpoints ──────────────────────────────────────────────
@@ -313,200 +292,15 @@ def lookup_gl_accounts(
 
 
 
-# ─── 3. RPM220C: บันทึก/แก้ไข เบิกเงินทดรองจ่าย เงินมัดจำป้ายแดง (BIKYM5 ATP='D') ──
-@router.get("/advances")
-def list_red_plate_advances(
-    search: Optional[str] = Query(None),
-    customer_code: Optional[str] = Query(None),
-    from_date: Optional[str] = Query(None),
-    to_date: Optional[str] = Query(None),
-    limit: int = Query(500, ge=1, le=1000),
-    offset: int = Query(0, ge=0),
-    db: Session = Depends(get_db),
-):
-    """
-    RPM220C: บันทึก/แก้ไข เบิกเงินทดรองจ่าย เงินมัดจำป้ายแดง
-    Source: BIKYM5 where ATPYM5 = 'D'
-    """
-    params: Dict[str, Any] = {"limit": limit, "offset": offset}
-    sql_check_d = text("SELECT COUNT(*) FROM iszdta.\"BIKYM5\" WHERE TRIM(\"ATPYM5\") = 'D'")
-    has_d = (db.execute(sql_check_d).scalar() or 0) > 0
-
-    if has_d:
-        conditions = ["TRIM(m.\"ATPYM5\") = 'D'"]
-        if customer_code:
-            conditions.append('TRIM(m."CNOYM5") ILIKE :cust')
-            params["cust"] = f"%{customer_code.strip()}%"
-        f_date = parse_date_to_as400(from_date)
-        if f_date:
-            conditions.append('m."IDTYM5" >= :f_date')
-            params["f_date"] = f_date
-        t_date = parse_date_to_as400(to_date)
-        if t_date:
-            conditions.append('m."IDTYM5" <= :t_date')
-            params["t_date"] = t_date
-        if search:
-            s = f"%{search.strip()}%"
-            conditions.append('(m."DNOYM5"::text ILIKE :s OR m."CNOYM5" ILIKE :s OR c."TNMCM1" ILIKE :s OR m."SERYM5" ILIKE :s)')
-            params["s"] = s
-        where_clause = " AND ".join(conditions)
-
-        sql_count = text(f"""
-            SELECT COUNT(*) as total_count, COALESCE(SUM(m."AMTYM5"), 0) as total_amount
-            FROM iszdta."BIKYM5" m
-            LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOYM5") = TRIM(c."CNOCM1")
-            WHERE {where_clause}
-        """)
-        totals = db.execute(sql_count, params).mappings().first()
-        total_count = totals["total_count"] if totals else 0
-        total_amount = float(totals["total_amount"]) if totals else 0.0
-
-        sql = text(f"""
-            SELECT 
-                m."DNOYM5" as doc_no,
-                TRIM(COALESCE(m."DCDYM5", '172')) as doc_code,
-                TRIM(m."CNOYM5") as customer_code,
-                COALESCE(TRIM(c."TNMCM1"), 'ลูกค้าทั่วไป (' || TRIM(m."CNOYM5") || ')') as customer_name,
-                m."IDTYM5" as advance_date_num,
-                COALESCE(m."AMTYM5", 0) as amount,
-                COALESCE(m."BALYM5", 0) as balance_amount,
-                TRIM(COALESCE(m."PAYYM5", 'L')) as payment_type,
-                TRIM(COALESCE(m."BNKYM5", '')) as bank_code,
-                TRIM(COALESCE(m."NTEYM5", '')) as cheque_no,
-                TRIM(COALESCE(m."SERYM5", '')) as chassis_no
-            FROM iszdta."BIKYM5" m
-            LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOYM5") = TRIM(c."CNOCM1")
-            WHERE {where_clause}
-            ORDER BY m."DNOYM5" DESC
-            LIMIT :limit OFFSET :offset
-        """)
-        rows = db.execute(sql, params).mappings().fetchall()
-    else:
-        # Fallback to BIKAM6 (Red Plate advances in AS/400)
-        conditions = ["1=1"]
-        if customer_code:
-            conditions.append('TRIM(m."CNOAM6") ILIKE :cust')
-            params["cust"] = f"%{customer_code.strip()}%"
-        f_date = parse_date_to_as400(from_date)
-        if f_date:
-            conditions.append('m."IDTAM6" >= :f_date')
-            params["f_date"] = f_date
-        t_date = parse_date_to_as400(to_date)
-        if t_date:
-            conditions.append('m."IDTAM6" <= :t_date')
-            params["t_date"] = t_date
-        if search:
-            s = f"%{search.strip()}%"
-            conditions.append('(m."DNOAM6"::text ILIKE :s OR m."CNOAM6" ILIKE :s OR c."TNMCM1" ILIKE :s OR m."SERAM6" ILIKE :s)')
-            params["s"] = s
-        where_clause = " AND ".join(conditions)
-
-        sql_count = text(f"""
-            SELECT COUNT(*) as total_count, COALESCE(SUM(m."ARGAM6"), 0) as total_amount
-            FROM iszdta."BIKAM6" m
-            LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOAM6") = TRIM(c."CNOCM1")
-            WHERE {where_clause}
-        """)
-        totals = db.execute(sql_count, params).mappings().first()
-        total_count = totals["total_count"] if totals else 0
-        total_amount = float(totals["total_amount"]) if totals else 0.0
-
-        sql = text(f"""
-            SELECT 
-                m."DNOAM6" as doc_no,
-                TRIM(COALESCE(m."DCDAM6", '423')) as doc_code,
-                TRIM(m."CNOAM6") as customer_code,
-                COALESCE(TRIM(c."TNMCM1"), 'ลูกค้าทั่วไป (' || TRIM(m."CNOAM6") || ')') as customer_name,
-                m."IDTAM6" as advance_date_num,
-                COALESCE(m."ARGAM6", 0) as amount,
-                COALESCE(m."ABLAM6", 0) as balance_amount,
-                'L' as payment_type,
-                'SSR' as bank_code,
-                '' as cheque_no,
-                TRIM(COALESCE(m."SERAM6", '')) as chassis_no
-            FROM iszdta."BIKAM6" m
-            LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOAM6") = TRIM(c."CNOCM1")
-            WHERE {where_clause}
-            ORDER BY m."DNOAM6" DESC
-            LIMIT :limit OFFSET :offset
-        """)
-        rows = db.execute(sql, params).mappings().fetchall()
-
-    items = []
-    for r in rows:
-        items.append({
-            "doc_no": str(int(r["doc_no"])) if r["doc_no"] is not None else "",
-            "doc_code": r["doc_code"],
-            "customer_code": r["customer_code"],
-            "customer_name": r["customer_name"],
-            "advance_date": format_as400_date(r["advance_date_num"]),
-            "amount": float(r["amount"]),
-            "balance_amount": float(r["balance_amount"]),
-            "payment_type": r["payment_type"],
-            "bank_code": r["bank_code"],
-            "cheque_no": r["cheque_no"],
-            "chassis_no": r["chassis_no"] or "-",
-            "status": "เบิกทดรองจ่ายแล้ว",
-        })
-
-    return {
-        "items": items,
-        "total": total_count,
-        "total_amount": total_amount,
-        "limit": limit,
-        "offset": offset,
-    }
+# (RPM220C endpoints mounted via rpm220c_router)
 
 
-@router.post("/advances")
-def create_red_plate_advance(
-    req: RedPlateAdvanceCreateRequest,
-    db: Session = Depends(get_db),
-):
-    """
-    RPM220C: บันทึกเบิกเงินทดรองจ่าย เงินมัดจำป้ายแดง
-    """
-    sql_seq = text('SELECT COALESCE(MAX("DNOYM5"), 10000) FROM iszdta."BIKYM5"')
-    max_no = db.execute(sql_seq).scalar() or 10000
-    new_doc_no = int(max_no) + 1
 
-    d_date = parse_date_to_as400(req.advance_date) or int(datetime.now().strftime("%y%m%d"))
-    amt = Decimal(str(req.amount))
 
-    sql_insert = text("""
-        INSERT INTO iszdta."BIKYM5" (
-            "CMPYM5", "BRNYM5", "YARYM5", "CNOYM5", "DCDYM5",
-            "DNOYM5", "SEQYM5", "IDTYM5", "AMTYM5", "BALYM5",
-            "PAYYM5", "BNKYM5", "NTEYM5", "SERYM5", "ATPYM5",
-            "FLGYM5", "PRTYM5"
-        ) VALUES (
-            :cmp, :brn, :yar, :cno, '172',
-            :dno, 1, :dt, :amt, :amt,
-            :pay, :bnk, :nte, :ser, 'D',
-            'Y', 'Y'
-        )
-    """)
-    db.execute(sql_insert, {
-        "cmp": req.company_code[:2],
-        "brn": req.branch_code[:2],
-        "yar": int(str(d_date)[:2]),
-        "cno": req.customer_code.strip()[:7],
-        "dno": new_doc_no,
-        "dt": d_date,
-        "amt": amt,
-        "pay": req.payment_type[:1].upper(),
-        "bnk": (req.bank_code or "")[:3],
-        "nte": (req.cheque_no or "")[:20],
-        "ser": (req.chassis_no or "")[:20],
-    })
-    db.commit()
 
-    return {
-        "success": True,
-        "doc_no": str(new_doc_no),
-        "amount": float(amt),
-        "message": f"บันทึกเบิกเงินทดรองจ่ายมัดจำป้ายแดงเลขที่ {new_doc_no} สำเร็จ",
-    }
+
+
+
 
 
 # ─── 4. RPM230C: บันทึก/แก้ไข คืนเงินทดรองจ่าย เงินมัดจำป้ายแดง (BIKYM5 ATP='C') ──
@@ -779,189 +573,16 @@ def create_red_plate_refund(
     }
 
 
-# ─── 5. RPM240C / RPR370C: เช็คหักบัญชีธนาคาร ตามเลขที่เช็ค (BIKRT7 - 37 rows) ──
-@router.get("/cheques")
-def list_red_plate_cheques(
-    search: Optional[str] = Query(None),
-    bank_code: Optional[str] = Query(None),
-    status_filter: Optional[str] = Query("ALL", description="ALL, PENDING, CLEARED"),
-    from_date: Optional[str] = Query(None),
-    to_date: Optional[str] = Query(None),
-    limit: int = Query(500, ge=1, le=1000),
-    offset: int = Query(0, ge=0),
-    db: Session = Depends(get_db),
-):
-    """
-    RPM240C / RPR370C: บันทึก/แก้ไข และรายงานเช็คหักบัญชีธนาคารป้ายแดง
-    Source: BIKRT7 (37 rows)
-    """
-    conditions = ["1=1"]
-    params: Dict[str, Any] = {"limit": limit, "offset": offset}
-
-    if isinstance(bank_code, str) and bank_code.strip() and bank_code.strip() != "ALL":
-        conditions.append('TRIM(m."BAKRT7") = :bnk')
-        params["bnk"] = bank_code.strip()
-
-    status_val = status_filter.strip() if isinstance(status_filter, str) else "ALL"
-    if status_val == "PENDING":
-        conditions.append('(m."STSRT7" IS NULL OR TRIM(m."STSRT7") != \'C\')')
-    elif status_val == "CLEARED":
-        conditions.append('TRIM(m."STSRT7") = \'C\'')
-
-    if from_date:
-        f_num = parse_date_to_as400(from_date)
-        if f_num:
-            conditions.append('m."DDTRT7" >= :from_date')
-            params["from_date"] = f_num
-
-    if to_date:
-        t_num = parse_date_to_as400(to_date)
-        if t_num:
-            conditions.append('m."DDTRT7" <= :to_date')
-            params["to_date"] = t_num
-
-    if search:
-        s = f"%{search.strip()}%"
-        conditions.append('(m."DNORT7"::text ILIKE :s OR m."CNORT7" ILIKE :s OR c."TNMCM1" ILIKE :s OR m."BAKRT7" ILIKE :s OR y."SERYM5" ILIKE :s OR a."SERAM6" ILIKE :s)')
-        params["s"] = s
-
-    where_clause = " AND ".join(conditions)
-
-    sql_count = text(f"""
-        SELECT COUNT(DISTINCT m."DNORT7") as total_count, COALESCE(SUM(m."AMTRT7"), 0) as total_amount
-        FROM iszdta."BIKRT7" m
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNORT7") = TRIM(c."CNOCM1")
-        LEFT JOIN iszdta."BIKYM5" y ON TRIM(m."CNORT7") = TRIM(y."CNOYM5")
-        LEFT JOIN iszdta."BIKAM6" a ON TRIM(m."CNORT7") = TRIM(a."CNOAM6")
-        WHERE {where_clause}
-    """)
-    totals = db.execute(sql_count, params).mappings().first()
-    total_count = totals["total_count"] if totals else 0
-    total_amount = float(totals["total_amount"]) if totals else 0.0
-
-    sql = text(f"""
-        SELECT DISTINCT ON (m."DNORT7")
-            m."CMPRT7" as company_code,
-            m."BRNRT7" as branch_code,
-            m."DNORT7" as cheque_no,
-            m."IDTRT7" as cheque_date_num,
-            m."DDTRT7" as due_date_num,
-            TRIM(COALESCE(m."BAKRT7", '')) as bank_code,
-            TRIM(m."CNORT7") as customer_code,
-            COALESCE(
-                NULLIF(TRIM(c."TNMCM1"), ''),
-                (SELECT TRIM(REGEXP_REPLACE(rt."NARRT4", '^รับเงินค่า[^\\s]+\\s+', '')) FROM iszdta."BIKRT4" rt WHERE TRIM(rt."CNORT4") = TRIM(m."CNORT7") AND rt."NARRT4" IS NOT NULL LIMIT 1),
-                (SELECT TRIM(mas."FNMMAS") || ' ' || TRIM(mas."LNMMAS") FROM iszdta."BIKMAS" mas WHERE mas."EPNMAS"::text = TRIM(m."CNORT7") LIMIT 1),
-                'ลูกค้าทั่วไป (' || TRIM(m."CNORT7") || ')'
-            ) as customer_name,
-            COALESCE(m."CATRT7", m."AMTRT7", 0) as amount,
-            TRIM(COALESCE(m."STSRT7", 'A')) as status,
-            COALESCE(m."RGDRT7", 0) as adv_doc_no,
-            COALESCE(NULLIF(TRIM(y."SERYM5"), ''), NULLIF(TRIM(a."SERAM6"), ''), '-') as chassis_no,
-            COALESCE(NULLIF(TRIM(a."STYAM6"), ''), '-') as engine_no
-        FROM iszdta."BIKRT7" m
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNORT7") = TRIM(c."CNOCM1")
-        LEFT JOIN iszdta."BIKYM5" y ON TRIM(m."CNORT7") = TRIM(y."CNOYM5")
-        LEFT JOIN iszdta."BIKAM6" a ON TRIM(m."CNORT7") = TRIM(a."CNOAM6")
-        WHERE {where_clause}
-        ORDER BY 
-            m."DNORT7" DESC
-        LIMIT :limit OFFSET :offset
-    """)
-    rows = db.execute(sql, params).mappings().fetchall()
-
-    items = []
-    for r in rows:
-        is_cleared = r["status"] == "C"
-        items.append({
-            "cheque_no": str(int(r["cheque_no"])) if r["cheque_no"] is not None else "",
-            "cheque_date": format_as400_date(r["cheque_date_num"]),
-            "due_date": format_as400_date(r["due_date_num"]),
-            "bank_code": r["bank_code"] or "SCB",
-            "customer_code": r["customer_code"],
-            "customer_name": r["customer_name"],
-            "amount": float(r["amount"]),
-            "adv_doc_no": str(int(r["adv_doc_no"])) if r["adv_doc_no"] else "-",
-            "chassis_no": r["chassis_no"],
-            "engine_no": r["engine_no"],
-            "status": "หักบัญชีแล้ว" if is_cleared else "รอหักบัญชี",
-            "raw_status": "C" if is_cleared else "A",
-            "is_cleared": is_cleared,
-        })
-
-    return {
-        "items": items,
-        "total": total_count,
-        "total_amount": total_amount,
-        "limit": limit,
-        "offset": offset,
-    }
+# (RPM240C endpoints mounted via rpm240c_router)
 
 
-@router.post("/cheques/clear")
-def clear_red_plate_cheque(
-    req: RedPlateChequeClearRequest,
-    db: Session = Depends(get_db),
-):
-    """
-    RPM240C Action: บันทึกหักบัญชีเช็คธนาคาร (รองรับทั้งรายการเดี่ยวและกลุ่ม)
-    """
-    chks = []
-    if req.cheque_nos:
-        chks = [c.strip() for c in req.cheque_nos if c.strip()]
-    elif req.cheque_no:
-        chks = [req.cheque_no.strip()]
-
-    if not chks:
-        return {"success": False, "message": "กรุณาระบุเลขที่เช็ค"}
-
-    sql_upd = text("""
-        UPDATE iszdta."BIKRT7"
-        SET "STSRT7" = 'C'
-        WHERE "DNORT7"::text = ANY(:chks)
-    """)
-    res = db.execute(sql_upd, {"chks": chks})
-    db.commit()
-
-    return {
-        "success": True,
-        "message": f"บันทึกหักบัญชีเช็คจำนวน {len(chks)} ฉบับ สำเร็จ",
-        "rows_affected": res.rowcount,
-        "cleared_cheques": chks,
-    }
 
 
-@router.post("/cheques/cancel-clear")
-def cancel_clear_red_plate_cheque(
-    req: RedPlateChequeCancelClearRequest,
-    db: Session = Depends(get_db),
-):
-    """
-    RPM240C Action (F5 Cancel Clear Date): ยกเลิกการหักบัญชีเช็ค คืนสถานะรอหักบัญชี
-    """
-    chks = []
-    if req.cheque_nos:
-        chks = [c.strip() for c in req.cheque_nos if c.strip()]
-    elif req.cheque_no:
-        chks = [req.cheque_no.strip()]
 
-    if not chks:
-        return {"success": False, "message": "กรุณาระบุเลขที่เช็คที่ต้องการยกเลิก"}
 
-    sql_upd = text("""
-        UPDATE iszdta."BIKRT7"
-        SET "STSRT7" = NULL
-        WHERE "DNORT7"::text = ANY(:chks)
-    """)
-    res = db.execute(sql_upd, {"chks": chks})
-    db.commit()
 
-    return {
-        "success": True,
-        "message": f"ยกเลิกการหักบัญชีเช็คจำนวน {len(chks)} ฉบับ คืนสถานะรอหักบัญชีสำเร็จ",
-        "rows_affected": res.rowcount,
-        "unmarked_cheques": chks,
-    }
+
+
 
 
 # ─── 12. System 11 Summary KPIs ──────────────────────────────────────────────
