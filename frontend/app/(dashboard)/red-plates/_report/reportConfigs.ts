@@ -1,0 +1,361 @@
+import { RedFilterState, RedReportColumn, RedReportConfig } from "./types"
+
+const RPR310_COLS: RedReportColumn[] = [
+  { key: "branch_code", header: "สาขา", align: "center", width: "65px", hideOnRepeat: true },
+  { key: "status_label", header: "สถานะ", align: "center", width: "115px", format: "badge" },
+  { key: "seq_in_group", header: "ลำดับ", align: "center", width: "55px", format: "number" },
+  { key: "plate_no_full", header: "เลขที่ป้ายแดง", align: "center", width: "95px", format: "mono" },
+  { key: "province_name", header: "จังหวัด", width: "105px" },
+  { key: "last_use_no", header: "เลขที่ใช้ล่าสุด", align: "center", width: "95px", format: "mono" },
+  { key: "last_use_date", header: "วันที่ใช้ล่าสุด", align: "center", width: "90px", format: "mono" },
+  { key: "engine_no", header: "เลขเครื่อง", width: "90px", format: "mono" },
+  { key: "customer_name", header: "ชื่อลูกค้า", width: "165px" },
+  { key: "department", header: "แผนก", align: "center", width: "60px", format: "mono" },
+  { key: "salesman_name", header: "ที่ปรึกษาการขาย", width: "140px" },
+  { key: "clear_adv_no", header: "เลขที่คืนทดรอง", align: "center", width: "95px", format: "mono" },
+  { key: "reg_white_no", header: "ทะเบียนป้ายขาว", align: "center", width: "95px", format: "mono" },
+]
+
+const RPR311_COLS: RedReportColumn[] = [
+  { key: "branch_code", header: "สาขา", align: "center", width: "65px", hideOnRepeat: true },
+  { key: "status_label", header: "สถานะ", align: "center", width: "115px", format: "badge" },
+  { key: "seq_in_group", header: "ลำดับ", align: "center", width: "55px", format: "number" },
+  { key: "plate_no_full", header: "เลขที่ป้ายแดง", align: "center", width: "95px", format: "mono" },
+  { key: "province_name", header: "จังหวัด", width: "105px" },
+  { key: "last_use_no", header: "เลขที่ใช้ล่าสุด", align: "center", width: "95px", format: "mono" },
+  { key: "last_use_date", header: "วันที่ใช้ล่าสุด", align: "center", width: "90px", format: "mono" },
+  { key: "customer_name", header: "ชื่อลูกค้า", width: "165px" },
+  { key: "id_card", header: "เลขบัตร / ผู้เสียภาษี", width: "125px", format: "mono" },
+  { key: "chassis_no", header: "เลขตัวถัง", width: "145px", format: "mono" },
+  { key: "engine_no", header: "เลขเครื่อง", width: "90px", format: "mono" },
+  { key: "color_code", header: "สี", align: "center", width: "55px", format: "mono" },
+  { key: "co_no", header: "เลขที่ใบสั่งขาย", align: "center", width: "95px", format: "mono" },
+  { key: "co_date", header: "วันที่สั่งขาย", align: "center", width: "90px", format: "mono" },
+  { key: "address", header: "ที่อยู่ลูกค้า", width: "220px" },
+  { key: "telephone", header: "เบอร์โทร", width: "105px", format: "mono" },
+]
+
+const RPR312_COLS: RedReportColumn[] = [
+  { key: "branch_code", header: "สาขา", align: "center", width: "65px", hideOnRepeat: true },
+  { key: "status_label", header: "สถานะ", align: "center", width: "115px", format: "badge" },
+  { key: "seq_in_group", header: "ลำดับ", align: "center", width: "55px", format: "number" },
+  { key: "salesman_name", header: "ที่ปรึกษาการขาย", width: "140px" },
+  { key: "last_use_date", header: "วันที่ใช้ล่าสุด", align: "center", width: "90px", format: "mono" },
+  { key: "last_use_no", header: "เลขที่ใช้ล่าสุด", align: "center", width: "95px", format: "mono" },
+  { key: "plate_no_full", header: "เลขที่ป้ายแดง", align: "center", width: "95px", format: "mono" },
+  { key: "province_name", header: "จังหวัด", width: "105px" },
+  { key: "engine_no", header: "เลขเครื่อง", width: "90px", format: "mono" },
+  { key: "customer_name", header: "ชื่อลูกค้า", width: "165px" },
+  { key: "clear_adv_no", header: "เลขที่คืนทดรอง", align: "center", width: "95px", format: "mono" },
+  { key: "reg_white_no", header: "ทะเบียนป้ายขาว", align: "center", width: "95px", format: "mono" },
+]
+
+const RPR313_COLS: RedReportColumn[] = [
+  { key: "branch_code", header: "สาขา", align: "center", width: "65px", hideOnRepeat: true },
+  { key: "status_label", header: "สถานะ", align: "center", width: "115px", format: "badge" },
+  { key: "seq_in_group", header: "ลำดับ", align: "center", width: "55px", format: "number" },
+  { key: "last_use_date", header: "วันที่ใช้ล่าสุด", align: "center", width: "90px", format: "mono" },
+  { key: "last_use_no", header: "เลขที่ใช้ล่าสุด", align: "center", width: "95px", format: "mono" },
+  { key: "plate_no_full", header: "เลขที่ป้ายแดง", align: "center", width: "95px", format: "mono" },
+  { key: "province_name", header: "จังหวัด", width: "105px" },
+  { key: "department", header: "แผนก", align: "center", width: "60px", format: "mono" },
+  { key: "engine_no", header: "เลขเครื่อง", width: "90px", format: "mono" },
+  { key: "customer_name", header: "ชื่อลูกค้า", width: "165px" },
+  { key: "salesman_name", header: "ที่ปรึกษาการขาย", width: "140px" },
+  { key: "clear_adv_no", header: "เลขที่คืนทดรอง", align: "center", width: "95px", format: "mono" },
+  { key: "reg_white_no", header: "ทะเบียนป้ายขาว", align: "center", width: "95px", format: "mono" },
+]
+
+const RPR320_COLS: RedReportColumn[] = [
+  { key: "branch_code", header: "สาขา", align: "center", width: "60px", hideOnRepeat: true },
+  { key: "plate_no_full", header: "เลขที่ป้ายแดง", align: "center", width: "95px", format: "mono", hideOnRepeat: true },
+  { key: "province_code", header: "รหัส จว.", align: "center", width: "60px", format: "mono", hideOnRepeat: true },
+  { key: "province_name", header: "จังหวัด", width: "100px", hideOnRepeat: true },
+  { key: "doc_date", header: "วันที่รับเงิน", align: "center", width: "85px", format: "mono" },
+  { key: "doc_no", header: "เลขที่ใบรับเงิน", align: "center", width: "90px", format: "mono" },
+  { key: "co_no", header: "เลขที่ใบสั่งขาย", align: "center", width: "90px", format: "mono" },
+  { key: "co_date", header: "วันที่สั่งขาย", align: "center", width: "85px", format: "mono" },
+  { key: "customer_code", header: "รหัสลูกค้า", align: "center", width: "85px", format: "mono" },
+  { key: "customer_name", header: "ชื่อลูกค้า", width: "165px" },
+  { key: "salesman_name", header: "ที่ปรึกษาการขาย", width: "135px" },
+  { key: "engine_no", header: "เลขเครื่อง", width: "90px", format: "mono" },
+  { key: "chassis_no", header: "เลขตัวถัง", width: "145px", format: "mono" },
+  { key: "refund_date", header: "วันที่คืนป้าย", align: "center", width: "85px", format: "mono" },
+  { key: "refund_no", header: "เลขที่ใบคืน", align: "center", width: "90px", format: "mono" },
+  { key: "days_used", header: "จำนวนวัน", align: "right", width: "65px", format: "number" },
+  { key: "plate_status_label", header: "สถานะ", align: "center", width: "105px", format: "badge" },
+]
+
+const RPR321_COLS: RedReportColumn[] = [
+  ...RPR320_COLS.slice(0, 10),
+  { key: "address", header: "ที่อยู่ลูกค้า", width: "210px" },
+  ...RPR320_COLS.slice(10),
+]
+
+const RPR330_COLS: RedReportColumn[] = [
+  { key: "branch_code", header: "สาขา", align: "center", width: "60px", hideOnRepeat: true },
+  { key: "doc_date", header: "วันที่เบิก", align: "center", width: "85px", format: "mono", hideOnRepeat: true },
+  { key: "doc_no", header: "เลขที่ใบเบิก", align: "center", width: "90px", format: "mono", hideOnRepeat: true },
+  { key: "seq_no", header: "ลำดับ", align: "center", width: "55px", format: "number" },
+  { key: "co_no", header: "เลขที่ใบสั่งขาย", align: "center", width: "90px", format: "mono" },
+  { key: "tax_inv_no", header: "ใบกำกับภาษี", align: "center", width: "90px", format: "mono" },
+  { key: "tax_inv_date", header: "วันที่ใบกำกับ", align: "center", width: "85px", format: "mono" },
+  { key: "product_name", header: "รุ่นรถ", width: "140px" },
+  { key: "engine_no", header: "เลขเครื่อง", width: "90px", format: "mono" },
+  { key: "chassis_no", header: "เลขตัวถัง", width: "145px", format: "mono" },
+  { key: "customer_name", header: "ชื่อลูกค้า", width: "165px" },
+  { key: "plate_no", header: "เลขที่ป้ายแดง", align: "center", width: "90px", format: "mono" },
+  { key: "province_code", header: "รหัส จว.", align: "center", width: "60px", format: "mono" },
+  { key: "province_name", header: "จังหวัด", width: "100px" },
+  { key: "advance_amt", header: "ยอดเบิกทดรอง", align: "right", width: "110px", format: "money" },
+]
+
+const RPR331_COLS: RedReportColumn[] = [
+  { key: "branch_code", header: "สาขา", align: "center", width: "60px", hideOnRepeat: true },
+  { key: "doc_code", header: "ประเภทรายการ", align: "center", width: "95px", format: "badge" },
+  { key: "doc_no", header: "เลขที่เอกสาร", align: "center", width: "110px", format: "mono" },
+  { key: "doc_date", header: "วันที่เอกสาร", align: "center", width: "85px", format: "mono" },
+  { key: "units", header: "จำนวนคัน", align: "right", width: "75px", format: "number" },
+  { key: "debit_amt", header: "ยอดเบิก (เดบิต)", align: "right", width: "115px", format: "money" },
+  { key: "credit_amt", header: "ยอดคืน (เครดิต)", align: "right", width: "115px", format: "money" },
+  { key: "bal_units", header: "คงเหลือ (คัน)", align: "right", width: "85px", format: "number" },
+  { key: "bal_amt", header: "คงเหลือ (บาท)", align: "right", width: "115px", format: "blank_zero_money" },
+  { key: "plate_no", header: "เลขที่ป้ายแดง", align: "center", width: "90px", format: "mono" },
+  { key: "province_name", header: "จังหวัด", width: "100px" },
+  { key: "receipt_no", header: "เลขที่ใบรับเงิน", align: "center", width: "95px", format: "mono" },
+  { key: "customer_name", header: "ชื่อลูกค้า", width: "165px" },
+  { key: "chassis_no", header: "เลขตัวถัง", width: "145px", format: "mono" },
+  { key: "engine_no", header: "เลขเครื่อง", width: "90px", format: "mono" },
+]
+
+const RPR332_COLS: RedReportColumn[] = [
+  { key: "branch_code", header: "สาขา", align: "center", width: "60px", hideOnRepeat: true },
+  { key: "doc_no", header: "เลขที่เอกสาร", align: "center", width: "110px", format: "mono" },
+  { key: "doc_date", header: "วันที่เอกสาร", align: "center", width: "85px", format: "mono" },
+  { key: "debit_amt", header: "ยอดเบิก (เดบิต)", align: "right", width: "115px", format: "money" },
+  { key: "credit_amt", header: "ยอดคืน (เครดิต)", align: "right", width: "115px", format: "money" },
+  { key: "plate_no", header: "เลขที่ป้ายแดง", align: "center", width: "90px", format: "mono" },
+  { key: "province_name", header: "จังหวัด", width: "100px" },
+  { key: "receipt_no", header: "เลขที่ใบรับเงิน", align: "center", width: "95px", format: "mono" },
+  { key: "customer_name", header: "ชื่อลูกค้า", width: "165px" },
+  { key: "engine_no", header: "เลขเครื่อง", width: "90px", format: "mono" },
+]
+
+const RPR340_COLS: RedReportColumn[] = [
+  { key: "status_label", header: "สถานะ", align: "center", width: "130px", format: "badge", hideOnRepeat: true },
+  { key: "branch_code", header: "สาขา", align: "center", width: "60px" },
+  { key: "receipt_no", header: "เลขที่ใบรับเงิน", align: "center", width: "95px", format: "mono" },
+  { key: "receipt_date", header: "วันที่รับเงิน", align: "center", width: "85px", format: "mono" },
+  { key: "seq_no", header: "ลำดับ", align: "center", width: "55px", format: "number" },
+  { key: "co_no", header: "เลขที่ใบสั่งขาย", align: "center", width: "90px", format: "mono" },
+  { key: "co_date", header: "วันที่สั่งขาย", align: "center", width: "85px", format: "mono" },
+  { key: "product_name", header: "รุ่นรถ", width: "140px" },
+  { key: "engine_no", header: "เลขเครื่อง", width: "90px", format: "mono" },
+  { key: "chassis_no", header: "เลขตัวถัง", width: "145px", format: "mono" },
+  { key: "customer_name", header: "ชื่อลูกค้า", width: "165px" },
+  { key: "plate_no", header: "เลขที่ป้ายแดง", align: "center", width: "90px", format: "mono" },
+  { key: "province_code", header: "รหัส จว.", align: "center", width: "60px", format: "mono" },
+  { key: "province_name", header: "จังหวัด", width: "100px" },
+  { key: "amount", header: "ยอดเงินมัดจำ", align: "right", width: "110px", format: "money" },
+]
+
+const RPR350_COLS: RedReportColumn[] = [
+  { key: "branch_code", header: "สาขา", align: "center", width: "60px", hideOnRepeat: true },
+  { key: "receipt_no", header: "เลขที่ใบรับเงิน", align: "center", width: "95px", format: "mono", hideOnRepeat: true },
+  { key: "receipt_date", header: "วันที่รับเงิน", align: "center", width: "85px", format: "mono", hideOnRepeat: true },
+  { key: "customer_code", header: "รหัสลูกค้า", align: "center", width: "85px", format: "mono", hideOnRepeat: true },
+  { key: "customer_name", header: "ชื่อลูกค้า", width: "160px", hideOnRepeat: true },
+  { key: "co_no", header: "เลขที่ใบสั่งขาย", align: "center", width: "90px", format: "mono", hideOnRepeat: true },
+  { key: "co_date", header: "วันที่สั่งขาย", align: "center", width: "85px", format: "mono", hideOnRepeat: true },
+  { key: "product_name", header: "รุ่นรถ", width: "130px", hideOnRepeat: true },
+  { key: "engine_no", header: "เลขเครื่อง", width: "90px", format: "mono", hideOnRepeat: true },
+  { key: "chassis_no", header: "เลขตัวถัง", width: "145px", format: "mono", hideOnRepeat: true },
+  { key: "plate_no", header: "เลขที่ป้ายแดง", align: "center", width: "90px", format: "mono", hideOnRepeat: true },
+  { key: "province_name", header: "จังหวัด", width: "95px", hideOnRepeat: true },
+  { key: "move_code", header: "เคลื่อนไหว", align: "center", width: "90px", format: "badge" },
+  { key: "move_doc_no", header: "เลขที่เอกสาร", align: "center", width: "105px", format: "mono" },
+  { key: "move_date", header: "วันที่เอกสาร", align: "center", width: "85px", format: "mono" },
+  { key: "dr_amt", header: "เดบิต", align: "right", width: "105px", format: "money" },
+  { key: "cr_amt", header: "เครดิต", align: "right", width: "105px", format: "money" },
+  { key: "balance_amt", header: "คงเหลือ", align: "right", width: "105px", format: "blank_zero_money" },
+]
+
+const RPR370_COLS: RedReportColumn[] = [
+  { key: "branch_code", header: "สาขา", align: "center", width: "60px", hideOnRepeat: true },
+  { key: "clear_date", header: "วันที่ตัดบัญชี", align: "center", width: "90px", format: "mono", hideOnRepeat: true },
+  { key: "clear_no", header: "เลขที่ใบเคลียร์เช็ค", align: "center", width: "105px", format: "mono" },
+  { key: "adv_no", header: "เลขที่ใบเบิกทดรอง", align: "center", width: "105px", format: "mono" },
+  { key: "adv_date", header: "วันที่เบิกทดรอง", align: "center", width: "90px", format: "mono" },
+  { key: "customer_code", header: "รหัสลูกค้า", align: "center", width: "85px", format: "mono" },
+  { key: "customer_name", header: "ชื่อลูกค้า", width: "165px" },
+  { key: "salesman_name", header: "ที่ปรึกษาการขาย", width: "135px" },
+  { key: "engine_no", header: "เลขเครื่อง", width: "90px", format: "mono" },
+  { key: "chassis_no", header: "เลขตัวถัง", width: "145px", format: "mono" },
+  { key: "bank_code", header: "รหัสธนาคาร", align: "center", width: "80px", format: "mono" },
+  { key: "cheque_no", header: "เลขที่เช็ค", align: "center", width: "105px", format: "mono" },
+  { key: "amount", header: "จำนวนเงิน", align: "right", width: "110px", format: "money" },
+  { key: "receipt_no", header: "เลขที่ใบรับเงิน", align: "center", width: "95px", format: "mono" },
+  { key: "receipt_date", header: "วันที่รับเงิน", align: "center", width: "85px", format: "mono" },
+]
+
+const RPR371_COLS: RedReportColumn[] = RPR370_COLS.filter((c) => c.key !== "clear_no")
+
+export const RPR310_CONFIG: RedReportConfig = {
+  id: "rpr310",
+  title: "รายงาน ทะเบียนป้ายแดงคงเหลือ",
+  endpoint: "/api/v1/red-plates/reports/rpr310",
+  excelPrefix: "ทะเบียนป้ายแดงคงเหลือ",
+  defaultCompanyCode: "ALL",
+  useCompany: true,
+  useBranch: true,
+  useAsOfDate: true,
+  asOfDateLabel: "ณ วันที่",
+  defaultAsOfToday: true,
+  useSortOption: true,
+  sortOptionLabel: "เรียงตาม",
+  sortOptions: [
+    { value: "1", label: "1 — เลขที่ป้ายแดง" },
+    { value: "2", label: "2 — ชื่อที่ปรึกษาการขาย" },
+    { value: "3", label: "3 — วันที่รับเงินป้ายแดง" },
+  ],
+  useShowAddress: true,
+  showAddressLabel: "แสดงที่อยู่",
+  useLang: true,
+  useGroupShading: true,
+  getColumns: (f: RedFilterState) => {
+    if (f.showAddress === "Y") return RPR311_COLS
+    if (f.option === "2") return RPR312_COLS
+    if (f.option === "3") return RPR313_COLS
+    return RPR310_COLS
+  },
+  summaryDefs: [
+    { key: "total_records", label: "ทั้งหมด", format: "count", unit: "ป้าย" },
+    { key: "on_hand_count", label: "พร้อมใช้งาน", format: "count", unit: "ป้าย" },
+    { key: "used_count", label: "กำลังใช้งาน", format: "count", unit: "ป้าย" },
+  ],
+}
+
+export const RPR320_CONFIG: RedReportConfig = {
+  id: "rpr320",
+  title: "รายงาน ประวัติการใช้งาน ทะเบียนป้ายแดง",
+  endpoint: "/api/v1/red-plates/reports/rpr320",
+  excelPrefix: "ประวัติการใช้งานป้ายแดง",
+  defaultCompanyCode: "ALL",
+  useCompany: true,
+  useBranch: true,
+  useDateRange: true,
+  dateRangeLabel: "ช่วงวันที่รับมัดจำ",
+  defaultDateRangeCurrentMonth: true,
+  usePlateRange: true,
+  useShowAddress: true,
+  showAddressLabel: "แสดงที่อยู่ลูกค้า",
+  useGroupShading: true,
+  getColumns: (f: RedFilterState) => (f.showAddress === "Y" ? RPR321_COLS : RPR320_COLS),
+  summaryDefs: [
+    { key: "total_records", label: "จำนวนรายการ", format: "count", unit: "รายการ" },
+    { key: "on_hand_count", label: "คืนป้ายแล้ว", format: "count", unit: "ป้าย" },
+    { key: "used_count", label: "กำลังใช้งาน", format: "count", unit: "ป้าย" },
+    { key: "total_amount", label: "ยอดเงินมัดจำรวม", format: "money" },
+  ],
+}
+
+export const RPR330_CONFIG: RedReportConfig = {
+  id: "rpr330",
+  title: "รายงาน เงินมัดจำป้ายแดงที่ยังไม่คืนเงินทดรองจ่าย",
+  endpoint: "/api/v1/red-plates/reports/rpr330",
+  excelPrefix: "เงินมัดจำยังไม่คืนเงินทดรอง",
+  defaultCompanyCode: "ALL",
+  useCompany: true,
+  useBranch: true,
+  useDateRange: true,
+  dateRangeLabel: "ช่วงวันที่เอกสาร",
+  defaultDateRangeCurrentMonth: true,
+  useAsOfDate: true,
+  asOfDateLabel: "ณ วันที่",
+  defaultAsOfToday: true,
+  modeLabel: "รูปแบบรายงาน",
+  modes: [
+    { value: "1", label: "1 — รายการคงค้าง" },
+    { value: "2", label: "2 — รายการเคลื่อนไหว (แบบเต็ม)" },
+    { value: "3", label: "3 — รายการเคลื่อนไหว (แบบย่อ)" },
+  ],
+  useGroupShading: true,
+  getColumns: (f: RedFilterState) =>
+    f.selectMode === "2" ? RPR331_COLS : f.selectMode === "3" ? RPR332_COLS : RPR330_COLS,
+  summaryDefs: [
+    { key: "total_records", label: "จำนวนรายการ", format: "count", unit: "รายการ" },
+    { key: "total_advance_amt", label: "ยอดเบิกทดรองรวม", format: "money" },
+    { key: "total_debit", label: "ยอดเบิกสะสม", format: "money" },
+    { key: "total_credit", label: "ยอดคืนสะสม", format: "money" },
+    { key: "total_balance", label: "คงเหลือค้างคืน", format: "money" },
+  ],
+}
+
+export const RPR340_CONFIG: RedReportConfig = {
+  id: "rpr340",
+  title: "รายงาน สถานะใบรับเงินมัดจำป้ายแดง",
+  endpoint: "/api/v1/red-plates/reports/rpr340",
+  excelPrefix: "สถานะใบรับเงินมัดจำป้ายแดง",
+  defaultCompanyCode: "ALL",
+  useCompany: true,
+  useBranch: true,
+  useAsOfDate: true,
+  asOfDateLabel: "ณ วันที่",
+  defaultAsOfToday: true,
+  useGroupShading: true,
+  getColumns: () => RPR340_COLS,
+  summaryDefs: [
+    { key: "total_records", label: "ทั้งหมด", format: "count", unit: "รายการ" },
+    { key: "waiting_advance_count", label: "รอเบิกเงินทดรอง", format: "count", unit: "รายการ" },
+    { key: "waiting_clear_count", label: "รอเคลียร์เงินทดรอง", format: "count", unit: "รายการ" },
+    { key: "total_amt", label: "ยอดเงินมัดจำรวม", format: "money" },
+  ],
+}
+
+export const RPR350_CONFIG: RedReportConfig = {
+  id: "rpr350",
+  title: "รายงาน เคลื่อนไหวเงินมัดจำป้ายแดง",
+  endpoint: "/api/v1/red-plates/reports/rpr350",
+  excelPrefix: "เคลื่อนไหวเงินมัดจำป้ายแดง",
+  defaultCompanyCode: "ALL",
+  useCompany: true,
+  useBranch: true,
+  useDateRange: true,
+  dateRangeLabel: "ช่วงวันที่ใบรับเงิน",
+  defaultDateRangeCurrentMonth: true,
+  useAsOfDate: true,
+  asOfDateLabel: "ณ วันที่",
+  defaultAsOfToday: true,
+  useGroupShading: true,
+  getColumns: () => RPR350_COLS,
+  summaryDefs: [
+    { key: "total_receipts", label: "จำนวนใบรับเงิน", format: "count", unit: "ใบ" },
+    { key: "total_dr", label: "ยอดเดบิตรวม", format: "money" },
+    { key: "total_cr", label: "ยอดเครดิตรวม", format: "money" },
+    { key: "total_balance", label: "ยอดคงเหลือสุทธิ", format: "money" },
+  ],
+}
+
+export const RPR370_CONFIG: RedReportConfig = {
+  id: "rpr370",
+  title: "รายงาน การเคลื่อนไหวเอกสาร เช็คหักบัญชีธนาคาร",
+  endpoint: "/api/v1/red-plates/reports/rpr370",
+  excelPrefix: "เคลื่อนไหวเช็คหักบัญชีธนาคาร",
+  defaultCompanyCode: "ALL",
+  useCompany: true,
+  useBranch: true,
+  useDateRange: true,
+  dateRangeLabel: "ช่วงวันที่ตัดบัญชี",
+  defaultDateRangeCurrentMonth: true,
+  modeLabel: "รูปแบบรายงาน",
+  modes: [
+    { value: "1", label: "1 — ตามใบเคลียร์เช็ค" },
+    { value: "2", label: "2 — ตามใบเบิกทดรอง" },
+  ],
+  useGroupShading: true,
+  getColumns: (f: RedFilterState) => (f.selectMode === "2" ? RPR371_COLS : RPR370_COLS),
+  summaryDefs: [
+    { key: "total_records", label: "จำนวนรายการ", format: "count", unit: "รายการ" },
+    { key: "total_amount", label: "ยอดเงินรวมทั้งสิ้น", format: "money" },
+  ],
+}

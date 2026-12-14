@@ -12,8 +12,21 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.database import get_db
+from app.api.red_plates.red_common import (
+    get_red_plate_options,
+    load_bikcde_map,
+    load_customer_cache,
+    load_product_map,
+    s as _s,
+    search_gskac1,
+    yymmdd_to_ddmmyy,
+)
+from app.api.red_plates.rpm110c_router import router as rpm110c_router
+from app.api.red_plates.rpr_reports_router import router as rpr_reports_router
 
 router = APIRouter()
+router.include_router(rpm110c_router)
+router.include_router(rpr_reports_router)
 
 
 def format_as400_date(num_date: Optional[Any]) -> str:
@@ -163,267 +176,149 @@ def lookup_customers(
     }
 
 
+@router.get("/lookup/options")
+def lookup_options(db: Session = Depends(get_db)):
+    """ตัวเลือกบริษัท สาขา จังหวัด แผนก ธนาคาร จากฐานข้อมูลกลาง"""
+    return get_red_plate_options(db)
+
+
+@router.get("/lookup/provinces")
+def lookup_provinces(
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """ค้นหารหัสจังหวัด (BIKCDE CID='AC')"""
+    ac_map = load_bikcde_map(db, "AC")
+    q = _s(search).lower()
+    items = [
+        {"code": k, "name": v["tnm"], "eng_name": v["enm"]}
+        for k, v in sorted(ac_map.items())
+        if not q or q in k.lower() or q in v["tnm"].lower() or q in v["enm"].lower()
+    ]
+    return {"items": items, "total": len(items)}
+
+
 @router.get("/lookup/chassis")
 def lookup_chassis(
     search: Optional[str] = Query(None),
+    company_code: Optional[str] = Query("ALL"),
+    branch_code: Optional[str] = Query("ALL"),
     limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
 ):
-    """
-    Prompt F4 Lookup: ค้นหาเลขคัสซี / ตัวถัง (BIKSTY / BIKST3 / BIKYM4)
-    """
-    conditions = ["1=1"]
+    """ค้นหาเลขตัวถัง / ใบสั่งขายรถยนต์ (BIKOM5 DCD='102' + BIKPM1)"""
+    conds = ['TRIM(COALESCE(o."DCDOM5", \'\')) = \'102\'', 'COALESCE(o."SEQOM5", 0) = 0', 'TRIM(COALESCE(o."SEROM5", \'\')) != \'\'']
     params: Dict[str, Any] = {"limit": limit}
+    if company_code and company_code not in ("ALL", ""):
+        conds.append('TRIM(o."CMPOM5") = :cmp')
+        params["cmp"] = _s(company_code)
+    if branch_code and branch_code not in ("ALL", ""):
+        conds.append('TRIM(o."BRNOM5") = :brn')
+        params["brn"] = _s(branch_code)
     if search and isinstance(search, str) and search.strip():
-        s = f"%{search.strip()}%"
-        conditions.append('(TRIM(s."SERSTY") ILIKE :s OR TRIM(s."CNOSTY") ILIKE :s)')
-        params["s"] = s
-    where_clause = " AND ".join(conditions)
-
-    sql = text(f"""
-        SELECT DISTINCT ON (TRIM(s."SERSTY"))
-            TRIM(s."SERSTY") as chassis_no,
-            TRIM(COALESCE(s."CNOSTY", '')) as customer_code,
-            COALESCE(TRIM(c."TNMCM1"), '') as customer_name
-        FROM iszdta."BIKSTY" s
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(s."CNOSTY") = TRIM(c."CNOCM1")
-        WHERE {where_clause} AND TRIM(s."SERSTY") != ''
-        ORDER BY TRIM(s."SERSTY") ASC
+        params["s"] = f"%{search.strip()}%"
+        conds.append('(TRIM(o."SEROM5") ILIKE :s OR TRIM(o."STYOM5") ILIKE :s OR TRIM(o."CNOOM5") ILIKE :s OR CAST(o."ORDOM5" AS TEXT) ILIKE :s)')
+    rows = db.execute(text(f"""
+        SELECT TRIM(o."CMPOM5") AS cmp, TRIM(o."BRNOM5") AS brn, o."YAROM5" AS yar,
+               o."ORDOM5" AS ord_no, o."ODTOM5" AS ord_dt, TRIM(COALESCE(o."CNOOM5", '')) AS cno,
+               TRIM(COALESCE(o."SEROM5", '')) AS ser, TRIM(COALESCE(o."STYOM5", '')) AS sty,
+               TRIM(COALESCE(o."PRDOM5", '')) AS prd
+        FROM iszdta."BIKOM5" o
+        WHERE {" AND ".join(conds)}
+        ORDER BY o."ODTOM5" DESC, o."ORDOM5" DESC
         LIMIT :limit
-    """)
-    rows = db.execute(sql, params).mappings().fetchall()
-    return {
-        "items": [
-            {
-                "chassis_no": r["chassis_no"],
-                "customer_code": r["customer_code"],
-                "customer_name": r["customer_name"],
-            }
-            for r in rows
-        ]
-    }
+    """), params).mappings().fetchall()
+    prd_map = load_product_map(db)
+    cust_resolve = load_customer_cache(db)
+    items = []
+    for r in rows:
+        cust = cust_resolve(r["cno"], r["brn"])
+        items.append({
+            "company_code": r["cmp"], "branch_code": r["brn"],
+            "order_year": int(r["yar"] or 0), "order_no": str(int(r["ord_no"] or 0)),
+            "order_date": yymmdd_to_ddmmyy(r["ord_dt"]),
+            "chassis_no": r["ser"], "engine_no": r["sty"],
+            "product_code": r["prd"], "product_name": prd_map.get(r["prd"], r["prd"]),
+            "customer_code": r["cno"], "customer_name": cust["name"] or r["cno"],
+        })
+    return {"items": items, "total": len(items)}
 
 
 @router.get("/lookup/available-plates")
 def lookup_available_plates(
     search: Optional[str] = Query(None),
+    company_code: Optional[str] = Query("ALL"),
+    branch_code: Optional[str] = Query("ALL"),
     limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
 ):
-    """
-    Prompt F4 Lookup: ดึงรายการป้ายแดงที่ว่าง พร้อมใช้งาน (BIKRM1 where AVLRM1='Y')
-    """
-    conditions = ['r."AVLRM1" = \'Y\'']
+    """ค้นหาป้ายแดงที่ว่าง พร้อมใช้งาน (BIKRM1 AVLRM1='Y' และไม่ถูกยกเลิก)"""
+    conds = ['COALESCE(TRIM(r."STSRM1"), \'\') != \'I\'', 'TRIM(COALESCE(r."AVLRM1", \'\')) = \'Y\'']
     params: Dict[str, Any] = {"limit": limit}
+    if company_code and company_code not in ("ALL", ""):
+        conds.append('TRIM(r."CMPRM1") = :cmp')
+        params["cmp"] = _s(company_code)
+    if branch_code and branch_code not in ("ALL", ""):
+        conds.append('TRIM(r."BRNRM1") = :brn')
+        params["brn"] = _s(branch_code)
     if search and isinstance(search, str) and search.strip():
-        s = f"%{search.strip()}%"
-        conditions.append('(TRIM(r."REGRM1") ILIKE :s OR CAST(r."RGNRM1" AS TEXT) ILIKE :s)')
-        params["s"] = s
-    where_clause = " AND ".join(conditions)
-
-    sql = text(f"""
-        SELECT 
-            TRIM(r."REGRM1") as prefix,
-            r."RGNRM1" as plate_no,
-            TRIM(COALESCE(r."PRVRM1", '01')) as province_code,
-            COALESCE(r."PATRM1", 3000) as deposit_amount,
-            TRIM(COALESCE(r."PMNRM1", '')) as book_no
+        params["s"] = f"%{search.strip()}%"
+        conds.append('(TRIM(r."REGRM1") ILIKE :s OR CAST(r."RGNRM1" AS TEXT) ILIKE :s OR TRIM(COALESCE(r."PMNRM1", \'\')) ILIKE :s)')
+    rows = db.execute(text(f"""
+        SELECT TRIM(r."CMPRM1") AS cmp, TRIM(r."BRNRM1") AS brn,
+               TRIM(r."REGRM1") AS prefix, r."RGNRM1" AS plate_no,
+               TRIM(COALESCE(r."PRVRM1", '01')) AS province_code,
+               COALESCE(r."PATRM1", 0) AS deposit_amount,
+               COALESCE(r."OATRM1", 0) AS other_amount,
+               TRIM(COALESCE(r."PMNRM1", '')) AS book_no
         FROM iszdta."BIKRM1" r
-        WHERE {where_clause}
+        WHERE {" AND ".join(conds)}
         ORDER BY TRIM(r."REGRM1") ASC, r."RGNRM1" ASC
         LIMIT :limit
-    """)
-    rows = db.execute(sql, params).mappings().fetchall()
-    return {
-        "items": [
-            {
-                "prefix": r["prefix"],
-                "plate_no": str(int(r["plate_no"])),
-                "full_plate": f"{r['prefix']} {int(r['plate_no'])}",
-                "province_code": r["province_code"],
-                "deposit_amount": float(r["deposit_amount"]),
-                "book_no": r["book_no"] or "-",
-            }
-            for r in rows
-        ]
-    }
+    """), params).mappings().fetchall()
+    ac_map = load_bikcde_map(db, "AC")
+    items = [
+        {
+            "company_code": r["cmp"], "branch_code": r["brn"],
+            "prefix": r["prefix"], "plate_no": str(int(r["plate_no"])),
+            "full_plate": f"{r['prefix']}-{int(r['plate_no'])}",
+            "province_code": r["province_code"],
+            "province_name": ac_map.get(r["province_code"], {}).get("tnm", r["province_code"]),
+            "deposit_amount": float(r["deposit_amount"]),
+            "other_amount": float(r["other_amount"]),
+            "book_no": r["book_no"] or "-",
+        }
+        for r in rows
+    ]
+    return {"items": items, "total": len(items)}
 
 
 @router.get("/lookup/banks")
-def lookup_banks():
-    """
-    Prompt F4 Lookup: รหัสธนาคารมาตรฐาน
-    """
-    return {
-        "items": [
-            {"code": "SCB", "name": "ธนาคารไทยพาณิชย์ (SCB)"},
-            {"code": "BBL", "name": "ธนาคารกรุงเทพ (BBL)"},
-            {"code": "KBANK", "name": "ธนาคารกสิกรไทย (KBANK)"},
-            {"code": "KTB", "name": "ธนาคารกรุงไทย (KTB)"},
-            {"code": "BAY", "name": "ธนาคารกรุงศรีอยุธยา (BAY)"},
-            {"code": "TTB", "name": "ธนาคารทหารไทยธนชาต (TTB)"},
-            {"code": "GSB", "name": "ธนาคารออมสิน (GSB)"},
-            {"code": "SSR", "name": "เงินสดย่อยสำนักงาน (SSR)"},
-        ]
-    }
-
-
-# ─── 1. RPM110C: กำหนดค่าเริ่มต้นทะเบียนป้ายแดง (Master BIKRM1 - 574 rows) ─────
-@router.get("/plates")
-def list_red_plates_master(
+def lookup_banks(
     search: Optional[str] = Query(None),
-    available_only: Optional[str] = Query(None, description="Y or N"),
-    prefix: Optional[str] = Query(None),
-    limit: int = Query(500, ge=1, le=1000),
-    offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
-    """
-    RPM110C / RPR310C: กำหนดค่าเริ่มต้น และรายงานทะเบียนป้ายแดงคงเหลือ
-    Source: BIKRM1 (574 rows)
-    """
-    conditions = ["1=1"]
-    params: Dict[str, Any] = {"limit": limit, "offset": offset}
-
-    if available_only:
-        conditions.append('TRIM(r."AVLRM1") = :avl')
-        params["avl"] = available_only.strip().upper()
-
-    if prefix and prefix != "ALL":
-        conditions.append('TRIM(r."REGRM1") = :pfx')
-        params["pfx"] = prefix.strip()
-
-    if search:
-        s = f"%{search.strip()}%"
-        conditions.append('(TRIM(r."REGRM1") ILIKE :s OR CAST(r."RGNRM1" AS TEXT) ILIKE :s OR TRIM(r."PMNRM1") ILIKE :s)')
-        params["s"] = s
-
-    where_clause = " AND ".join(conditions)
-
-    sql_count = text(f"""
-        SELECT COUNT(*) as total_count, COALESCE(SUM(r."PATRM1"), 0) as total_deposit
-        FROM iszdta."BIKRM1" r
-        WHERE {where_clause}
-    """)
-    totals = db.execute(sql_count, params).mappings().first()
-    total_count = totals["total_count"] if totals else 0
-    total_deposit = float(totals["total_deposit"]) if totals else 0.0
-
-    sql = text(f"""
-        SELECT 
-            TRIM(COALESCE(r."STSRM1", 'A')) as status,
-            TRIM(COALESCE(r."CMPRM1", '99')) as company_code,
-            TRIM(COALESCE(r."BRNRM1", '00')) as branch_code,
-            TRIM(COALESCE(r."DEPRM1", '01')) as department,
-            TRIM(COALESCE(r."REGRM1", '')) as plate_prefix,
-            r."RGNRM1" as plate_no,
-            TRIM(COALESCE(r."PRVRM1", '01')) as province_code,
-            r."PDTRM1" as purchase_date_num,
-            COALESCE(r."PATRM1", 0) as deposit_amount,
-            COALESCE(r."OATRM1", 0) as fee_amount,
-            TRIM(COALESCE(r."AVLRM1", 'Y')) as available_flag,
-            TRIM(COALESCE(r."PMNRM1", '')) as book_no
-        FROM iszdta."BIKRM1" r
-        WHERE {where_clause}
-        ORDER BY 
-            (CASE WHEN TRIM(r."REGRM1") ~ '^[0-9]' THEN 2 ELSE 1 END),
-            TRIM(r."REGRM1") ASC,
-            r."RGNRM1" ASC
-        LIMIT :limit OFFSET :offset
-    """)
-    rows = db.execute(sql, params).mappings().fetchall()
-
-    items = []
-    for r in rows:
-        pnum = int(r["plate_no"]) if r["plate_no"] is not None else 0
-        pfx = r["plate_prefix"]
-        full_plate = f"{pfx} {pnum}".strip()
-        avl = (r["available_flag"] == "Y")
-        items.append({
-            "company_code": r["company_code"],
-            "branch_code": r["branch_code"],
-            "plate_prefix": pfx,
-            "plate_no": str(pnum),
-            "full_plate_number": full_plate,
-            "province_code": r["province_code"],
-            "deposit_amount": float(r["deposit_amount"]),
-            "fee_amount": float(r["fee_amount"]),
-            "total_value": float(r["deposit_amount"]) + float(r["fee_amount"]),
-            "purchase_date": format_as400_date(r["purchase_date_num"]),
-            "available_flag": r["available_flag"],
-            "is_available": avl,
-            "status": "พร้อมใช้งาน (ว่าง)" if avl else "กำลังใช้งาน (ยืม)",
-            "book_no": r["book_no"] or "-",
-        })
-
-    return {
-        "items": items,
-        "total": total_count,
-        "total_deposit": total_deposit,
-        "limit": limit,
-        "offset": offset,
-    }
+    """ค้นหารหัสธนาคาร / บัญชีเงินสด (BIKCDE CID='BK')"""
+    bk_map = load_bikcde_map(db, "BK")
+    q = _s(search).lower()
+    items = [
+        {"code": k, "name": v["tnm"], "eng_name": v["enm"], "abb": v["abb"]}
+        for k, v in sorted(bk_map.items())
+        if not q or q in k.lower() or q in v["tnm"].lower() or q in v["enm"].lower() or q in v["abb"].lower()
+    ]
+    return {"items": items, "total": len(items)}
 
 
-@router.post("/plates")
-def create_or_update_red_plate(
-    req: RedPlateCreateRequest,
+@router.get("/lookup/gl-accounts")
+def lookup_gl_accounts(
+    company_code: Optional[str] = Query("99"),
+    search: Optional[str] = Query(None),
+    limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
 ):
-    """
-    RPM110C: บันทึก/ปรับปรุงข้อมูลทะเบียนป้ายแดง
-    """
-    sql_check = text('SELECT COUNT(*) FROM iszdta."BIKRM1" WHERE TRIM("REGRM1") = :pfx AND "RGNRM1" = :num')
-    exists = db.execute(sql_check, {"pfx": req.plate_prefix.strip(), "num": req.plate_no}).scalar() or 0
-
-    avl = "Y" if req.is_available else "N"
-
-    if exists > 0:
-        sql_update = text("""
-            UPDATE iszdta."BIKRM1"
-            SET "PATRM1" = :pat, "OATRM1" = :oat, "AVLRM1" = :avl, "PMNRM1" = :pmn, "PRVRM1" = :prv
-            WHERE TRIM("REGRM1") = :pfx AND "RGNRM1" = :num
-        """)
-        db.execute(sql_update, {
-            "pat": req.deposit_amount,
-            "oat": req.fee_amount,
-            "avl": avl,
-            "pmn": (req.book_no or "")[:20],
-            "prv": req.province_code[:2],
-            "pfx": req.plate_prefix.strip(),
-            "num": req.plate_no,
-        })
-        msg = f"แก้ไขข้อมูลทะเบียนป้ายแดง {req.plate_prefix} {req.plate_no} เรียบร้อยแล้ว"
-    else:
-        now_dt = int(datetime.now().strftime("%y%m%d"))
-        sql_insert = text("""
-            INSERT INTO iszdta."BIKRM1" (
-                "STSRM1", "CMPRM1", "BRNRM1", "DEPRM1", "WHSRM1",
-                "REGRM1", "RGNRM1", "PRVRM1", "PDTRM1", "PATRM1",
-                "OATRM1", "AVLRM1", "PMNRM1", "PMDRM1"
-            ) VALUES (
-                'A', :cmp, :brn, '01', '00',
-                :pfx, :num, :prv, :pdt, :pat,
-                :oat, :avl, :pmn, :pmd
-            )
-        """)
-        db.execute(sql_insert, {
-            "cmp": (req.company_code or "99")[:2],
-            "brn": req.branch_code[:2],
-            "pfx": req.plate_prefix[:3],
-            "num": req.plate_no,
-            "prv": req.province_code[:2],
-            "pdt": now_dt,
-            "pat": req.deposit_amount,
-            "oat": req.fee_amount,
-            "avl": avl,
-            "pmn": (req.book_no or "")[:20],
-            "pmd": now_dt,
-        })
-        msg = f"เพิ่มทะเบียนป้ายแดง {req.plate_prefix} {req.plate_no} สำเร็จ"
-
-    db.commit()
-    return {"success": True, "message": msg}
+    """ค้นหาผังบัญชี (GSKAC1)"""
+    items = search_gskac1(db, cmp_code=company_code, q=search, limit=limit)
+    return {"items": items, "total": len(items)}
 
 
 # ─── 2. RPM210C: บันทึก/แก้ไข รับเงินมัดจำป้ายแดง (BIKYM4 - 27 rows) ───────────
@@ -1239,343 +1134,6 @@ def cancel_clear_red_plate_cheque(
         "rows_affected": res.rowcount,
         "unmarked_cheques": chks,
     }
-
-
-# ─── 6. RPR310C: ทะเบียนป้ายแดงคงเหลือ (BIKRM1 where AVLRM1='Y') ───────────────
-@router.get("/reports/available")
-def report_available_red_plates(
-    search: Optional[str] = Query(None),
-    prefix: Optional[str] = Query(None),
-    limit: int = Query(500, ge=1, le=1000),
-    offset: int = Query(0, ge=0),
-    db: Session = Depends(get_db),
-):
-    """
-    RPR310C: รายงาน ทะเบียนป้ายแดงคงเหลือ
-    Source: BIKRM1 where AVLRM1 = 'Y'
-    """
-    return list_red_plates_master(
-        search=search,
-        available_only="Y",
-        prefix=prefix,
-        limit=limit,
-        offset=offset,
-        db=db,
-    )
-
-
-# ─── 7. RPR320C: รายงาน ประวัติการใช้งาน ทะเบียนป้ายแดง (BIKYM1 / BIKRM1) ──────
-@router.get("/reports/history")
-def report_red_plate_usage_history(
-    search: Optional[str] = Query(None),
-    from_date: Optional[str] = Query(None),
-    to_date: Optional[str] = Query(None),
-    limit: int = Query(500, ge=1, le=1000),
-    offset: int = Query(0, ge=0),
-    db: Session = Depends(get_db),
-):
-    """
-    RPR320C: รายงาน ประวัติการใช้งาน ทะเบียนป้ายแดง
-    Source: BIKYM1 (266 rows)
-    """
-    conditions = ["1=1"]
-    params: Dict[str, Any] = {"limit": limit, "offset": offset}
-
-    f_date = parse_date_to_as400(from_date)
-    if f_date:
-        conditions.append('m."IDTYM1" >= :f_date')
-        params["f_date"] = f_date
-
-    t_date = parse_date_to_as400(to_date)
-    if t_date:
-        conditions.append('m."IDTYM1" <= :t_date')
-        params["t_date"] = t_date
-
-    if search:
-        s = f"%{search.strip()}%"
-        conditions.append('(m."DNOYM1"::text ILIKE :s OR m."VNOYM1" ILIKE :s OR m."SERYM1" ILIKE :s OR m."REGYM1" ILIKE :s)')
-        params["s"] = s
-
-    where_clause = " AND ".join(conditions)
-
-    sql_count = text(f"""
-        SELECT COUNT(*) as total_count, COALESCE(SUM(m."AMTYM1"), 0) as total_amount
-        FROM iszdta."BIKYM1" m
-        WHERE {where_clause}
-    """)
-    totals = db.execute(sql_count, params).mappings().first()
-    total_count = totals["total_count"] if totals else 0
-    total_amount = float(totals["total_amount"]) if totals else 0.0
-
-    sql = text(f"""
-        SELECT 
-            m."DNOYM1" as doc_no,
-            m."VNOYM1" as plate_or_vendor,
-            m."IDTYM1" as doc_date_num,
-            m."DDTYM1" as due_date_num,
-            COALESCE(m."AMTYM1", 0) as amount,
-            COALESCE(m."BALYM1", 0) as balance_amount,
-            TRIM(COALESCE(m."SERYM1", '')) as chassis_no,
-            TRIM(COALESCE(m."REGYM1", '')) as plate_no,
-            TRIM(COALESCE(m."STSYM1", 'A')) as status
-        FROM iszdta."BIKYM1" m
-        WHERE {where_clause}
-        ORDER BY m."IDTYM1" DESC, m."DNOYM1" DESC
-        LIMIT :limit OFFSET :offset
-    """)
-    rows = db.execute(sql, params).mappings().fetchall()
-
-    items = []
-    for r in rows:
-        items.append({
-            "doc_no": str(r["doc_no"] or ""),
-            "plate_ref": str(r["plate_or_vendor"] or ""),
-            "doc_date": format_as400_date(r["doc_date_num"]),
-            "due_date": format_as400_date(r["due_date_num"]),
-            "amount": float(r["amount"]),
-            "balance_amount": float(r["balance_amount"]),
-            "chassis_no": r["chassis_no"] or "-",
-            "plate_no": r["plate_no"] or "-",
-            "status": "บันทึกการใช้" if r["status"] == "A" else "ยกเลิก",
-        })
-
-    return {
-        "items": items,
-        "total": total_count,
-        "total_amount": total_amount,
-        "limit": limit,
-        "offset": offset,
-    }
-
-
-# ─── 8. RPR330C: รายงาน เงินมัดจำป้ายแดงที่ยังไม่คืนเงินทดรองจ่าย ──────────────
-@router.get("/reports/pending-advances")
-def report_pending_deposit_advances(
-    search: Optional[str] = Query(None),
-    limit: int = Query(500, ge=1, le=1000),
-    offset: int = Query(0, ge=0),
-    db: Session = Depends(get_db),
-):
-    """
-    RPR330C: รายงาน เงินมัดจำป้ายแดงที่ยังไม่คืนเงินทดรองจ่าย
-    Source: BIKAM6 (11 rows) joined with BIKCM1
-    """
-    conditions = ["1=1"]
-    params: Dict[str, Any] = {"limit": limit, "offset": offset}
-
-    if search:
-        s = f"%{search.strip()}%"
-        conditions.append('(m."DNOAM6"::text ILIKE :s OR m."CNOAM6" ILIKE :s OR c."TNMCM1" ILIKE :s OR m."SERAM6" ILIKE :s)')
-        params["s"] = s
-
-    where_clause = " AND ".join(conditions)
-
-    sql_count = text(f"""
-        SELECT COUNT(*) as total_count, COALESCE(SUM(m."ARGAM6"), 0) as total_amount
-        FROM iszdta."BIKAM6" m
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOAM6") = TRIM(c."CNOCM1")
-        WHERE {where_clause}
-    """)
-    totals = db.execute(sql_count, params).mappings().first()
-    total_count = totals["total_count"] if totals else 0
-    total_amount = float(totals["total_amount"]) if totals else 0.0
-
-    sql = text(f"""
-        SELECT 
-            m."DNOAM6" as advance_no,
-            TRIM(COALESCE(m."DCDAM6", '423')) as doc_code,
-            TRIM(m."CNOAM6") as customer_code,
-            COALESCE(TRIM(c."TNMCM1"), 'ลูกค้าทั่วไป (' || TRIM(m."CNOAM6") || ')') as customer_name,
-            TRIM(COALESCE(m."SERAM6", '')) as chassis_no,
-            TRIM(COALESCE(m."STYAM6", '')) as model_code,
-            m."ORDAM6" as order_no,
-            m."IDTAM6" as doc_date_num,
-            COALESCE(m."ARSAM6", 0) as expense_amount,
-            COALESCE(m."ARGAM6", 0) as advance_amount,
-            COALESCE(m."ABLAM6", 0) as balance_amount
-        FROM iszdta."BIKAM6" m
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOAM6") = TRIM(c."CNOCM1")
-        WHERE {where_clause}
-        ORDER BY 
-            (CASE WHEN TRIM(m."CNOAM6") ~ '^[0-9]' THEN 2 ELSE 1 END),
-            TRIM(m."CNOAM6") ASC,
-            m."DNOAM6" ASC
-        LIMIT :limit OFFSET :offset
-    """)
-    rows = db.execute(sql, params).mappings().fetchall()
-
-    items = []
-    for r in rows:
-        items.append({
-            "advance_no": str(int(r["advance_no"])) if r["advance_no"] is not None else "",
-            "doc_code": r["doc_code"],
-            "customer_code": r["customer_code"],
-            "customer_name": r["customer_name"],
-            "chassis_no": r["chassis_no"],
-            "model_code": r["model_code"],
-            "order_no": str(int(r["order_no"])) if r["order_no"] is not None else "",
-            "doc_date": format_as400_date(r["doc_date_num"]),
-            "expense_amount": float(r["expense_amount"]),
-            "advance_amount": float(r["advance_amount"]),
-            "balance_amount": float(r["balance_amount"]),
-            "status": "ยังไม่คืนเงินทดรอง",
-        })
-
-    return {
-        "items": items,
-        "total": total_count,
-        "total_amount": total_amount,
-        "limit": limit,
-        "offset": offset,
-    }
-
-
-# ─── 9. RPR340C: รายงาน สถานะใบรับเงินมัดจำป้ายแดง ───────────────────────────
-@router.get("/reports/deposit-status")
-def report_red_plate_deposit_status(
-    search: Optional[str] = Query(None),
-    customer_code: Optional[str] = Query(None),
-    payment_type: Optional[str] = Query(None),
-    from_date: Optional[str] = Query(None),
-    to_date: Optional[str] = Query(None),
-    limit: int = Query(500, ge=1, le=1000),
-    offset: int = Query(0, ge=0),
-    db: Session = Depends(get_db),
-):
-    """
-    RPR340C: รายงาน สถานะใบรับเงินมัดจำป้ายแดง
-    Source: BIKYM4
-    """
-    return list_red_plate_deposits(
-        search=search,
-        customer_code=customer_code,
-        payment_type=payment_type,
-        from_date=from_date,
-        to_date=to_date,
-        limit=limit,
-        offset=offset,
-        db=db,
-    )
-
-
-# ─── 10. RPR350C: รายงาน เคลื่อนไหวเงินมัดจำป้ายแดง ──────────────────────────
-@router.get("/reports/movements")
-def report_red_plate_movements(
-    search: Optional[str] = Query(None),
-    customer_code: Optional[str] = Query(None),
-    from_date: Optional[str] = Query(None),
-    to_date: Optional[str] = Query(None),
-    limit: int = Query(500, ge=1, le=1000),
-    offset: int = Query(0, ge=0),
-    db: Session = Depends(get_db),
-):
-    """
-    RPR350C: รายงาน เคลื่อนไหวเงินมัดจำป้ายแดง (เบิกและคืนเงินทดรองจ่าย)
-    Source: BIKYM5 (32 rows)
-    """
-    conditions = ["1=1"]
-    params: Dict[str, Any] = {"limit": limit, "offset": offset}
-
-    if customer_code:
-        conditions.append('TRIM(m."CNOYM5") ILIKE :cust')
-        params["cust"] = f"%{customer_code.strip()}%"
-
-    f_date = parse_date_to_as400(from_date)
-    if f_date:
-        conditions.append('m."IDTYM5" >= :f_date')
-        params["f_date"] = f_date
-
-    t_date = parse_date_to_as400(to_date)
-    if t_date:
-        conditions.append('m."IDTYM5" <= :t_date')
-        params["t_date"] = t_date
-
-    if search:
-        s = f"%{search.strip()}%"
-        conditions.append('(m."DNOYM5"::text ILIKE :s OR m."CNOYM5" ILIKE :s OR c."TNMCM1" ILIKE :s OR m."SERYM5" ILIKE :s)')
-        params["s"] = s
-
-    where_clause = " AND ".join(conditions)
-
-    sql_count = text(f"""
-        SELECT COUNT(*) as total_count, COALESCE(SUM(m."AMTYM5"), 0) as total_amount
-        FROM iszdta."BIKYM5" m
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOYM5") = TRIM(c."CNOCM1")
-        WHERE {where_clause}
-    """)
-    totals = db.execute(sql_count, params).mappings().first()
-    total_count = totals["total_count"] if totals else 0
-    total_amount = float(totals["total_amount"]) if totals else 0.0
-
-    sql = text(f"""
-        SELECT 
-            m."DNOYM5" as doc_no,
-            TRIM(COALESCE(m."DCDYM5", '172')) as doc_code,
-            TRIM(m."CNOYM5") as customer_code,
-            COALESCE(TRIM(c."TNMCM1"), 'ลูกค้าทั่วไป (' || TRIM(m."CNOYM5") || ')') as customer_name,
-            m."IDTYM5" as doc_date_num,
-            COALESCE(m."AMTYM5", 0) as amount,
-            TRIM(COALESCE(m."ATPYM5", 'D')) as trans_type,
-            TRIM(COALESCE(m."PAYYM5", 'L')) as payment_type,
-            TRIM(COALESCE(m."BNKYM5", '')) as bank_code,
-            TRIM(COALESCE(m."NTEYM5", '')) as cheque_no,
-            TRIM(COALESCE(m."SERYM5", '')) as chassis_no
-        FROM iszdta."BIKYM5" m
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOYM5") = TRIM(c."CNOCM1")
-        WHERE {where_clause}
-        ORDER BY m."IDTYM5" DESC, m."DNOYM5" DESC
-        LIMIT :limit OFFSET :offset
-    """)
-    rows = db.execute(sql, params).mappings().fetchall()
-
-    items = []
-    for r in rows:
-        tt = r["trans_type"]
-        items.append({
-            "doc_no": str(int(r["doc_no"])) if r["doc_no"] is not None else "",
-            "doc_code": r["doc_code"],
-            "customer_code": r["customer_code"],
-            "customer_name": r["customer_name"],
-            "doc_date": format_as400_date(r["doc_date_num"]),
-            "amount": float(r["amount"]),
-            "trans_type": tt,
-            "trans_type_name": "เบิกเงินทดรอง (Debit)" if tt == "D" else "คืนเงินทดรอง (Credit)",
-            "payment_type": r["payment_type"],
-            "bank_code": r["bank_code"],
-            "cheque_no": r["cheque_no"],
-            "chassis_no": r["chassis_no"] or "-",
-            "status": "บันทึกแล้ว",
-        })
-
-    return {
-        "items": items,
-        "total": total_count,
-        "total_amount": total_amount,
-        "limit": limit,
-        "offset": offset,
-    }
-
-
-# ─── 11. RPR370C: รายงาน การเคลื่อนไหวเอกสาร เช็คหักบัญชีธนาคาร ───────────────
-@router.get("/reports/cheques")
-def report_red_plate_cheques_movement(
-    search: Optional[str] = Query(None),
-    bank_code: Optional[str] = Query(None),
-    limit: int = Query(500, ge=1, le=1000),
-    offset: int = Query(0, ge=0),
-    db: Session = Depends(get_db),
-):
-    """
-    RPR370C: รายงาน การเคลื่อนไหวเอกสาร เช็คหักบัญชีธนาคาร
-    Source: BIKRT7
-    """
-    return list_red_plate_cheques(
-        search=search,
-        bank_code=bank_code,
-        limit=limit,
-        offset=offset,
-        db=db,
-    )
 
 
 # ─── 12. System 11 Summary KPIs ──────────────────────────────────────────────
