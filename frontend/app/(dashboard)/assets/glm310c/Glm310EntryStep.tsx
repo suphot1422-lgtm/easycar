@@ -1,0 +1,259 @@
+"use client"
+
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { ArrowLeft, ArrowRight, Plus, Search, Trash2, AlertCircle } from "lucide-react"
+import { formatCurrency } from "@/lib/utils"
+import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { Glm310DraftLine } from "./types"
+
+interface Glm310EntryStepProps {
+  companyCode: string
+  companyName: string
+  branchCode: string
+  onBranchChange: (b: string) => void
+  branches: { code: string; name: string }[]
+  departments: { code: string; name: string }[]
+  period: string
+  onPeriodChange: (p: string) => void
+  docDate: string
+  onDocDateChange: (d: string) => void
+  description: string
+  onDescriptionChange: (s: string) => void
+  lines: Glm310DraftLine[]
+  setLines: React.Dispatch<React.SetStateAction<Glm310DraftLine[]>>
+  onOpenAssetPicker: (rowIdx: number) => void
+  loadingPreview: boolean
+  formError: string | null
+  onClearError: () => void
+  onBack: () => void
+  onProceedToGl: () => void
+}
+
+export function Glm310EntryStep({
+  companyCode,
+  companyName,
+  branchCode,
+  onBranchChange,
+  branches,
+  departments,
+  period,
+  onPeriodChange,
+  docDate,
+  onDocDateChange,
+  description,
+  onDescriptionChange,
+  lines,
+  setLines,
+  onOpenAssetPicker,
+  loadingPreview,
+  formError,
+  onClearError,
+  onBack,
+  onProceedToGl,
+}: Glm310EntryStepProps) {
+  const addLine = () => {
+    if (lines.length >= 20) return
+    onClearError()
+    const defToBrn = branches.find((b) => b.code !== branchCode)?.code || "01"
+    const defToDep = departments[0]?.code || "00"
+    setLines((prev) => [
+      ...prev,
+      { from_barcode: "", asset_name: "", cost: 0, acc_dep: 0, nbv: 0, to_branch: defToBrn, to_dept: defToDep },
+    ])
+  }
+
+  const updateLine = (idx: number, patch: Partial<Glm310DraftLine>) => {
+    onClearError()
+    setLines((prev) => prev.map((r, i) => (i === idx ? { ...r, ...patch } : r)))
+  }
+
+  const removeLine = (idx: number) => {
+    onClearError()
+    if (lines.length <= 1) {
+      setLines([{ from_barcode: "", asset_name: "", cost: 0, acc_dep: 0, nbv: 0, to_branch: "01", to_dept: "00" }])
+      return
+    }
+    setLines((prev) => prev.filter((_, i) => i !== idx))
+  }
+
+  const totalCost = lines.reduce((s, l) => s + (Number(l.cost) || 0), 0)
+  const totalDep = lines.reduce((s, l) => s + (Number(l.acc_dep) || 0), 0)
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3 shadow-xs">
+        <div className="border-b border-slate-100 dark:border-slate-800 pb-2 text-xs font-bold text-slate-900 dark:text-slate-100">
+          1. ข้อมูลหัวใบสำคัญโอนย้ายทรัพย์สิน
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 text-xs">
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600 mb-1">บริษัท</label>
+            <Input value={`${companyCode} — ${companyName}`} disabled className="h-8 text-xs font-bold text-red-700 bg-slate-50 [&:disabled]:[-webkit-text-fill-color:currentColor]" />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600 mb-1">สาขาต้นทาง *</label>
+            <select
+              value={branchCode}
+              onChange={(e) => {
+                onClearError()
+                onBranchChange(e.target.value)
+              }}
+              className="h-8 w-full px-2 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
+            >
+              {(branches.length > 0 ? branches : [{ code: "00", name: "สำนักงานใหญ่" }]).map((b) => (
+                <option key={b.code} value={b.code}>
+                  {b.code} — {b.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600 mb-1">งวดบัญชี (MM/YY) *</label>
+            <Input
+              value={period}
+              onChange={(e) => {
+                onClearError()
+                onPeriodChange(e.target.value)
+              }}
+              maxLength={5}
+              className="h-8 text-xs font-mono font-bold"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600 mb-1">วันที่โอนย้าย *</label>
+            <AS400DatePicker
+              value={docDate}
+              onChange={(d) => {
+                onClearError()
+                onDocDateChange(d)
+              }}
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600 mb-1">คำอธิบาย / หมายเหตุ</label>
+            <Input
+              value={description}
+              onChange={(e) => {
+                onClearError()
+                onDescriptionChange(e.target.value)
+              }}
+              maxLength={30}
+              className="h-8 text-xs"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden shadow-xs">
+        <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <span className="text-xs font-bold">2. รายการทรัพย์สินที่โอนย้าย ({lines.length} / 20 รายการ)</span>
+          <Button type="button" size="sm" variant="outline" onClick={addLine} disabled={lines.length >= 20} className="h-7 text-xs">
+            <Plus className="h-3.5 w-3.5 mr-1" />
+            เพิ่มรายการ
+          </Button>
+        </div>
+
+        <Table>
+          <TableHeader className="bg-slate-100/70 dark:bg-slate-800/70">
+            <TableRow className="h-8 text-[11px] font-bold">
+              <TableHead className="w-10 text-center">#</TableHead>
+              <TableHead className="w-56">รหัสบาร์โค้ดทรัพย์สิน *</TableHead>
+              <TableHead>ชื่อทรัพย์สิน</TableHead>
+              <TableHead className="w-40">สาขาปลายทาง *</TableHead>
+              <TableHead className="w-44">แผนกปลายทาง *</TableHead>
+              <TableHead className="w-28 text-right">ราคาทุน</TableHead>
+              <TableHead className="w-28 text-right">ค่าเสื่อมสะสม</TableHead>
+              <TableHead className="w-12 text-center">ลบ</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {lines.map((ln, idx) => (
+              <TableRow key={idx} className="h-9 text-xs">
+                <TableCell className="text-center font-mono text-slate-400">{idx + 1}</TableCell>
+                <TableCell>
+                  <div className="flex gap-1">
+                    <Input
+                      value={ln.from_barcode}
+                      onChange={(e) => updateLine(idx, { from_barcode: e.target.value.toUpperCase() })}
+                      className="h-7 text-xs font-mono font-bold"
+                    />
+                    <Button type="button" variant="outline" size="sm" onClick={() => onOpenAssetPicker(idx)} className="h-7 px-2 text-xs" title="ค้นหาทรัพย์สิน (F2)">
+                      <Search className="h-3 w-3 mr-0.5" />
+                      F2
+                    </Button>
+                  </div>
+                </TableCell>
+                <TableCell className="truncate max-w-[200px] font-medium">{ln.asset_name || "-"}</TableCell>
+                <TableCell>
+                  <select
+                    value={ln.to_branch}
+                    onChange={(e) => updateLine(idx, { to_branch: e.target.value })}
+                    className="h-7 w-full px-1.5 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+                  >
+                    {(branches.length > 0 ? branches : [{ code: "00", name: "สำนักงานใหญ่" }]).map((b) => (
+                      <option key={b.code} value={b.code}>
+                        {b.code} — {b.name}
+                      </option>
+                    ))}
+                  </select>
+                </TableCell>
+                <TableCell>
+                  <select
+                    value={ln.to_dept}
+                    onChange={(e) => updateLine(idx, { to_dept: e.target.value })}
+                    className="h-7 w-full px-1.5 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+                  >
+                    {(departments.length > 0 ? departments : [{ code: "00", name: "ส่วนกลาง" }]).map((d) => (
+                      <option key={d.code} value={d.code}>
+                        {d.code} — {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </TableCell>
+                <TableCell className="text-right font-mono">{formatCurrency(ln.cost)}</TableCell>
+                <TableCell className="text-right font-mono text-rose-600">{formatCurrency(ln.acc_dep)}</TableCell>
+                <TableCell className="text-center">
+                  <Button type="button" variant="ghost" size="sm" onClick={() => removeLine(idx)} className="h-7 px-1.5 text-rose-600">
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+
+        <div className="bg-slate-50 dark:bg-slate-800/60 border-t px-4 py-2.5 flex justify-end gap-6 text-xs">
+          <span>ราคาทุนรวม: <strong className="font-mono">฿{formatCurrency(totalCost)}</strong></span>
+          <span>ค่าเสื่อมสะสมรวม: <strong className="font-mono text-rose-600">฿{formatCurrency(totalDep)}</strong></span>
+        </div>
+      </div>
+
+      {formError && (
+        <div className="rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{formError}</span>
+        </div>
+      )}
+
+      <div className="flex items-center justify-between pt-2">
+        <Button type="button" variant="outline" size="sm" onClick={onBack} className="h-8 px-4 text-xs">
+          <ArrowLeft className="h-3.5 w-3.5 mr-1" />
+          กลับ (F12)
+        </Button>
+        <Button type="button" size="sm" onClick={onProceedToGl} disabled={loadingPreview} className="h-8 px-4 text-xs bg-rose-700 hover:bg-rose-800 text-white font-semibold">
+          {loadingPreview ? "กำลังคำนวณคู่บัญชี..." : "ตรวจสอบคู่บัญชีแยกประเภท (Enter)"}
+          <ArrowRight className="h-3.5 w-3.5 ml-1" />
+        </Button>
+      </div>
+    </div>
+  )
+}
