@@ -1,0 +1,227 @@
+"use client"
+
+import React, { useCallback, useEffect, useMemo, useState } from "react"
+import { useRouter } from "next/navigation"
+import {
+  AlertCircle,
+  Ban,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  LogOut,
+  RefreshCw,
+  Search,
+} from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
+import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { Rgm280CancelModal } from "./Rgm280CancelModal"
+import {
+  fmtMoney,
+  getMonthStartDmy,
+  getTodayDmy,
+  Rgm280Options,
+  Rgm280VoucherDetail,
+  Rgm280VoucherRow,
+} from "./types"
+
+const PAGE_SIZE = 12
+
+export default function RGM280CPage() {
+  const router = useRouter()
+  const [options, setOptions] = useState<Rgm280Options>({
+    companies: [],
+    branches: [],
+    reg_types: [{ code: "1", name: "บริษัทจ่าย" }, { code: "2", name: "ลูกค้าจ่าย" }],
+    lock_date: "",
+  })
+
+  const [branchCode, setBranchCode] = useState("ALL")
+  const [regType, setRegType] = useState("ALL")
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "CANCELLABLE" | "CANCELLED">("ALL")
+  const [dateFrom, setDateFrom] = useState(getMonthStartDmy)
+  const [dateTo, setDateTo] = useState(getTodayDmy)
+  const [searchText, setSearchText] = useState("")
+
+  const [rows, setRows] = useState<Rgm280VoucherRow[]>([])
+  const [loading, setLoading] = useState(false)
+  const [page, setPage] = useState(1)
+  const [banner, setBanner] = useState<{ type: "ok" | "err"; text: string } | null>(null)
+  const [selectedDetail, setSelectedDetail] = useState<Rgm280VoucherDetail | null>(null)
+
+  useEffect(() => {
+    fetch("/api/v1/registration/rgm280c/options")
+      .then((r) => r.json())
+      .then((d) => setOptions(d))
+      .catch(() => {})
+  }, [])
+
+  const fetchVouchers = useCallback(async () => {
+    setLoading(true)
+    setBanner(null)
+    try {
+      const sp = new URLSearchParams({
+        branch_code: branchCode,
+        reg_type: regType,
+        from_date: dateFrom,
+        to_date: dateTo,
+        status: statusFilter === "CANCELLED" ? "CANCELLED" : "ALL",
+        cancellable_only: statusFilter === "CANCELLABLE" ? "true" : "false",
+      })
+      if (searchText.trim()) sp.set("search", searchText.trim())
+      const res = await fetch(`/api/v1/registration/rgm280c/vouchers?${sp.toString()}`)
+      const data = await res.json()
+      setRows(data.items || [])
+      setPage(1)
+    } catch {
+      setBanner({ type: "err", text: "ไม่สามารถโหลดรายการใบเบิกเงินทดรองจ่ายได้" })
+    } finally {
+      setLoading(false)
+    }
+  }, [branchCode, regType, statusFilter, dateFrom, dateTo, searchText])
+
+  useEffect(() => {
+    fetchVouchers()
+  }, [fetchVouchers])
+
+  const openDetail = async (r: Rgm280VoucherRow) => {
+    const res = await fetch(`/api/v1/registration/rgm280c/vouchers/${r.yar}/${r.company_code}/${r.branch_code}/${r.doc_no}`)
+    const data = await res.json()
+    if (!res.ok) return setBanner({ type: "err", text: data.detail || "ไม่พบรายละเอียดใบเบิก" })
+    setSelectedDetail(data)
+  }
+
+  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
+  const pagedRows = useMemo(() => rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), [rows, page])
+  const branchChoices = options.branches.filter((b) => b.company_code === "99")
+
+  return (
+    <div className="p-6 max-w-7xl mx-auto space-y-5">
+      <div className="border-b border-slate-200 pb-4">
+        <h1 className="text-xl font-bold text-slate-900">ยกเลิก เบิกเงินทดรองจ่าย</h1>
+        <p className="text-xs text-slate-500 mt-0.5">ตรวจสอบและยกเลิกใบเบิกเงินทดรองจ่ายค่าจดทะเบียนที่ยังไม่เคลียร์ เพื่อคืนสถานะรายการรถกลับเข้าสู่ระบบ</p>
+      </div>
+
+      {banner && (
+        <div className={`rounded border px-3 py-2 text-xs font-semibold flex items-center gap-2 ${banner.type === "ok" ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-rose-300 bg-rose-50 text-rose-700"}`}>
+          {banner.type === "ok" ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
+          <span>{banner.text}</span>
+        </div>
+      )}
+
+      <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3">
+          <div>
+            <label className="block font-semibold text-slate-600 mb-1">สาขา</label>
+            <select value={branchCode} onChange={(e) => setBranchCode(e.target.value)} className="w-full h-9 rounded-md border border-slate-300 px-2 bg-white">
+              <option value="ALL">ทุกสาขา</option>
+              {branchChoices.map((b) => <option key={b.code} value={b.code}>{b.code} — {b.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="block font-semibold text-slate-600 mb-1">ประเภทค่าใช้จ่าย</label>
+            <select value={regType} onChange={(e) => setRegType(e.target.value)} className="w-full h-9 rounded-md border border-slate-300 px-2 bg-white">
+              <option value="ALL">ทุกประเภท</option>
+              <option value="1">บริษัทจ่าย</option>
+              <option value="2">ลูกค้าจ่าย</option>
+            </select>
+          </div>
+          <div>
+            <label className="block font-semibold text-slate-600 mb-1">วันที่เริ่มต้น</label>
+            <AS400DatePicker value={dateFrom} onChange={setDateFrom} className="w-full" />
+          </div>
+          <div>
+            <label className="block font-semibold text-slate-600 mb-1">ถึงวันที่</label>
+            <AS400DatePicker value={dateTo} onChange={setDateTo} className="w-full" />
+          </div>
+          <div>
+            <label className="block font-semibold text-slate-600 mb-1">สถานะรายการ</label>
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as "ALL" | "CANCELLABLE" | "CANCELLED")} className="w-full h-9 rounded-md border border-slate-300 px-2 bg-white">
+              <option value="ALL">ทั้งหมด</option>
+              <option value="CANCELLABLE">เฉพาะรายการที่ยกเลิกได้</option>
+              <option value="CANCELLED">เฉพาะรายการที่ยกเลิกแล้ว</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div className="flex items-center gap-2 flex-1 min-w-[240px] max-w-md">
+            <Input value={searchText} onChange={(e) => setSearchText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && fetchVouchers()} placeholder="ค้นหาเลขที่ใบเบิก เลขคัสซี ลูกค้า..." className="h-9 text-xs" />
+            <Button size="sm" variant="outline" className="h-9" onClick={fetchVouchers}><Search className="w-3.5 h-3.5 mr-1" /> ค้นหา</Button>
+            <Button size="sm" variant="outline" className="h-9" onClick={() => { setDateFrom(getMonthStartDmy()); setDateTo(getTodayDmy()); setSearchText("") }}><RefreshCw className="w-3.5 h-3.5" /></Button>
+          </div>
+          <Button size="sm" variant="outline" className="h-9" onClick={() => router.push("/registration")}><LogOut className="w-3.5 h-3.5 mr-1.5" /> กลับเมนูหลัก</Button>
+        </div>
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+        <Table>
+          <TableHeader className="bg-slate-50">
+            <TableRow className="text-xs">
+              <TableHead>สาขา</TableHead>
+              <TableHead>เลขที่ใบเบิก</TableHead>
+              <TableHead>วันที่เบิก</TableHead>
+              <TableHead>ประเภท</TableHead>
+              <TableHead className="text-center">จำนวนรถ</TableHead>
+              <TableHead>ลูกค้า / คัสซี</TableHead>
+              <TableHead className="text-right">รวมขอเบิก (บาท)</TableHead>
+              <TableHead>สถานะ</TableHead>
+              <TableHead className="text-right">ดำเนินการ</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody className="text-xs">
+            {loading ? (
+              <TableRow><TableCell colSpan={9} className="text-center py-8 text-slate-400">กำลังโหลดข้อมูล...</TableCell></TableRow>
+            ) : pagedRows.length === 0 ? (
+              <TableRow><TableCell colSpan={9} className="text-center py-8 text-slate-400">ไม่พบรายการใบเบิกในช่วงวันที่ที่เลือก</TableCell></TableRow>
+            ) : pagedRows.map((r) => (
+              <TableRow key={`${r.yar}-${r.company_code}-${r.branch_code}-${r.doc_no}`} className={r.is_cancelled ? "bg-rose-50/40 text-slate-400" : ""}>
+                <TableCell className="font-mono">{r.company_code}-{r.branch_code}</TableCell>
+                <TableCell className="font-mono font-semibold">{r.doc_no_fmt}</TableCell>
+                <TableCell>{r.doc_date}</TableCell>
+                <TableCell>{r.reg_type_label}</TableCell>
+                <TableCell className="text-center">{r.vehicle_count} คัน</TableCell>
+                <TableCell className="max-w-[220px] truncate">{r.customer_preview} ({r.chassis_preview})</TableCell>
+                <TableCell className="text-right font-semibold">{fmtMoney(r.total_amount)}</TableCell>
+                <TableCell>
+                  <Badge variant="outline" className={r.is_cancelled ? "border-rose-300 bg-rose-50 text-rose-700" : r.can_edit_cancel ? "border-amber-300 bg-amber-50 text-amber-700" : "border-emerald-300 bg-emerald-50 text-emerald-700"}>
+                    {r.is_cancelled ? "ยกเลิกแล้ว" : r.can_edit_cancel ? "ยกเลิกได้" : "ดำเนินการแล้ว"}
+                  </Badge>
+                </TableCell>
+                <TableCell className="text-right">
+                  <Button size="sm" variant={r.can_edit_cancel ? "destructive" : "outline"} className="h-7 text-xs" onClick={() => openDetail(r)}>
+                    <Ban className="w-3.5 h-3.5 mr-1" /> {r.can_edit_cancel ? "ตรวจสอบและยกเลิก" : "ดูรายละเอียด"}
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        <div className="px-4 py-2.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+          <span>หน้า {page} จาก {totalPages} (ทั้งหมด {rows.length} รายการ)</span>
+          <div className="flex items-center gap-1">
+            <Button size="sm" variant="outline" className="h-7 px-2" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}><ChevronLeft className="w-3.5 h-3.5" /></Button>
+            <Button size="sm" variant="outline" className="h-7 px-2" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}><ChevronRight className="w-3.5 h-3.5" /></Button>
+          </div>
+        </div>
+      </div>
+
+      {selectedDetail && (
+        <Rgm280CancelModal
+          detail={selectedDetail}
+          onClose={() => setSelectedDetail(null)}
+          onCancelled={(msg) => { setSelectedDetail(null); setBanner({ type: "ok", text: msg }); fetchVouchers() }}
+        />
+      )}
+    </div>
+  )
+}

@@ -388,3 +388,84 @@ def insert_gl_line(
             :bno,:vat,:lnk,:usr,:udt,:tim
         )
     """), payload)
+
+
+def format_gl_acct_6(val: Any) -> str:
+    """Format numeric VA1CDE (e.g. 28999 -> '028999') or string code to 6-char GL code."""
+    if val is None:
+        return ""
+    raw = str(val).strip()
+    if not raw:
+        return ""
+    try:
+        n = int(float(raw))
+        if n <= 0:
+            return ""
+        return f"{n:06d}"
+    except (TypeError, ValueError):
+        return raw[:6].zfill(6)
+
+
+def load_bikcde_full_map(db: Session, cid: str) -> Dict[str, Dict[str, Any]]:
+    """Load active/all BIKCDE rows including ABBCDE, VA1CDE, VA2CDE for FMTCDE='1'."""
+    rows = db.execute(
+        text("""
+            SELECT TRIM("CNOCDE"), TRIM(COALESCE("STSCDE", '')),
+                   TRIM(COALESCE("TNMCDE", '')), TRIM(COALESCE("ABBCDE", '')),
+                   "VA1CDE", "VA2CDE"
+            FROM iszdta."BIKCDE"
+            WHERE TRIM(COALESCE("FMTCDE", '')) = '1'
+              AND TRIM(COALESCE("CIDCDE", '')) = :cid
+              AND "CNOCDE" IS NOT NULL
+        """),
+        {"cid": cid.strip()},
+    ).fetchall()
+    return {
+        s(r[0]): {"sts": s(r[1]), "tnm": s(r[2]), "abb": s(r[3]), "va1": f(r[4]), "va2": f(r[5])}
+        for r in rows
+        if s(r[0])
+    }
+
+
+
+_THAI_DIGITS = ["", "หนึ่ง", "สอง", "สาม", "สี่", "ห้า", "หก", "เจ็ด", "แปด", "เก้า"]
+_THAI_UNITS = ["", "สิบ", "ร้อย", "พัน", "หมื่น", "แสน", "ล้าน"]
+
+
+def _int_to_thai_words(num: int) -> str:
+    if num == 0:
+        return "ศูนย์"
+    if num >= 1_000_000:
+        head = _int_to_thai_words(num // 1_000_000) + "ล้าน"
+        tail = _int_to_thai_words(num % 1_000_000) if num % 1_000_000 else ""
+        return head + tail
+    parts: List[str] = []
+    s_num = str(num)
+    length = len(s_num)
+    for idx, ch in enumerate(s_num):
+        d = int(ch)
+        pos = length - idx - 1
+        if d == 0:
+            continue
+        if pos == 1 and d == 1:
+            parts.append("สิบ")
+        elif pos == 1 and d == 2:
+            parts.append("ยี่สิบ")
+        elif pos == 0 and d == 1 and length > 1:
+            parts.append("เอ็ด")
+        else:
+            parts.append(_THAI_DIGITS[d] + _THAI_UNITS[pos])
+    return "".join(parts)
+
+
+def number_to_thai_baht(amount: float) -> str:
+    """Convert numeric amount to Thai Baht text (equivalent to AS/400 AM0N1)."""
+    val = round(abs(float(amount or 0.0)), 2)
+    baht = int(val)
+    satang = int(round((val - baht) * 100))
+    prefix = "ลบ" if float(amount or 0.0) < 0 else ""
+    if baht == 0 and satang == 0:
+        return "ศูนย์บาทถ้วน"
+    res = (_int_to_thai_words(baht) + "บาท") if baht > 0 else ""
+    res += (_int_to_thai_words(satang) + "สตางค์") if satang > 0 else "ถ้วน"
+    return prefix + res

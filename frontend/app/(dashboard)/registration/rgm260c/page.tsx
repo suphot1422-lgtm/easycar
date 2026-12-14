@@ -1,443 +1,291 @@
 "use client"
 
-import { useState } from "react"
-import { RegistrationReportView, RegistrationReportColumn, RegistrationFilterOption } from "../components/RegistrationReportView"
-import { CustomerLookupModal, CustomerLookupItem } from "../components/RegistrationLookupModals"
+import React, { useCallback, useEffect, useMemo, useState } from "react"
+import { useRouter } from "next/navigation"
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog"
+  AlertCircle,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Edit2,
+  Eye,
+  LogOut,
+  Plus,
+  Printer,
+  RefreshCw,
+  Search,
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
-import { printElement } from "@/lib/print-utils"
-import { formatCurrency, cn } from "@/lib/utils"
-import { Search, Printer, FileText, CheckCircle2 } from "lucide-react"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { Rgm260DetailModal } from "./Rgm260DetailModal"
+import { Rgm260EntryView } from "./Rgm260EntryView"
+import { Rgm260PrintModal } from "./Rgm260PrintModal"
+import {
+  fmtMoney,
+  getMonthStartDmy,
+  getTodayDmy,
+  Rgm260Options,
+  Rgm260ReceiptDetail,
+  Rgm260ReceiptRow,
+} from "./types"
 
-const COLUMNS: RegistrationReportColumn[] = [
-  { header: "เลขที่เอกสาร", key: "doc_no", width: "100px", align: "center" },
-  { header: "รหัสลูกค้า", key: "customer_code", width: "95px", align: "center" },
-  { header: "ชื่อลูกค้า", key: "customer_name" },
-  { header: "เลขที่อ้างอิง", key: "ref_invoice_no", width: "130px", align: "center" },
-  { header: "วันที่รับเงิน", key: "receipt_date", width: "95px", align: "center", format: "date" },
-  { header: "ประเภทชำระ", key: "payment_type_name", width: "95px", align: "center" },
-  { header: "ธนาคาร", key: "bank_code", width: "70px", align: "center" },
-  { header: "เลขที่เช็ค", key: "cheque_no", width: "100px", align: "center" },
-  { header: "ยอดเงิน (บาท)", key: "amount", width: "120px", align: "right", format: "currency" },
-  { header: "สถานะ", key: "status", width: "95px", align: "center", format: "badge" },
-]
-
-const FILTER_OPTIONS: RegistrationFilterOption[] = [
-  {
-    label: "ประเภทชำระ",
-    key: "payment_type",
-    options: [
-      { label: "ทั้งหมด", value: "ALL" },
-      { label: "เงินสด (L)", value: "L" },
-      { label: "เช็ค (C)", value: "C" },
-      { label: "โอนเงิน (T)", value: "T" },
-    ],
-  },
-]
+const PAGE_SIZE = 12
 
 export default function RGM260CPage() {
-  const [openModal, setOpenModal] = useState(false)
-  const [openCustomerModal, setOpenCustomerModal] = useState(false)
-  const [selectedVoucher, setSelectedVoucher] = useState<any>(null)
-  const [openVoucherModal, setOpenVoucherModal] = useState(false)
+  const router = useRouter()
+  const [screen, setScreen] = useState<"list" | "entry">("list")
+  const [options, setOptions] = useState<Rgm260Options>({
+    companies: [{ code: "88", name: "บัญชีผู้บริหาร" }, { code: "99", name: "บ.ระยองอีซูซุเซลส์ จก." }],
+    branches: [],
+    departments: [],
+    banks: [],
+    receipt_types: [],
+    lock_date: "",
+    cash_bank_by_branch: {},
+  })
 
-  // Form Fields
-  const [customerCode, setCustomerCode] = useState("")
-  const [customerName, setCustomerName] = useState("")
-  const [refDocNo, setRefDocNo] = useState("")
-  const [paymentDate, setPaymentDate] = useState("")
-  const [amount, setAmount] = useState<number>(0)
-  const [paymentType, setPaymentType] = useState("L")
-  const [bankCode, setBankCode] = useState("SSR")
-  const [chequeNo, setChequeNo] = useState("")
-  const [notes, setNotes] = useState("")
-  const [submitting, setSubmitting] = useState(false)
-  const [refreshKey, setRefreshKey] = useState(0)
+  const [companyCode, setCompanyCode] = useState("88")
+  const [branchCode, setBranchCode] = useState("ALL")
+  const [paymentMethod, setPaymentMethod] = useState("ALL")
+  const [statusFilter, setStatusFilter] = useState("ALL")
+  const [dateFrom, setDateFrom] = useState(getMonthStartDmy)
+  const [dateTo, setDateTo] = useState(getTodayDmy)
+  const [searchText, setSearchText] = useState("")
 
-  // Auto-lookup customer name on blur
-  const handleCustomerBlur = async () => {
-    if (!customerCode.trim()) {
-      setCustomerName("")
-      return
-    }
+  const [rows, setRows] = useState<Rgm260ReceiptRow[]>([])
+  const [totalAmount, setTotalAmount] = useState(0)
+  const [activeCount, setActiveCount] = useState(0)
+  const [cancelledCount, setCancelledCount] = useState(0)
+  const [loading, setLoading] = useState(false)
+  const [page, setPage] = useState(1)
+  const [banner, setBanner] = useState<{ type: "ok" | "err"; text: string } | null>(null)
+
+  const [detailModal, setDetailModal] = useState<Rgm260ReceiptDetail | null>(null)
+  const [printModal, setPrintModal] = useState<Rgm260ReceiptDetail | null>(null)
+  const [editDetail, setEditDetail] = useState<Rgm260ReceiptDetail | null>(null)
+
+  useEffect(() => {
+    fetch("/api/v1/registration/rgm260c/options")
+      .then((r) => r.json())
+      .then((d) => setOptions(d))
+      .catch(() => {})
+  }, [])
+
+  const fetchReceipts = useCallback(async () => {
+    setLoading(true)
+    setBanner(null)
     try {
-      const res = await fetch(`/api/v1/registration/lookups/customers?q=${encodeURIComponent(customerCode.trim())}`)
-      if (res.ok) {
-        const data = await res.json()
-        const match = data.items?.find((i: any) => i.customer_code === customerCode.trim())
-        if (match) {
-          setCustomerName(match.customer_name)
-        } else if (data.items?.length > 0) {
-          setCustomerName(data.items[0].customer_name)
-        }
-      }
-    } catch {
-      // Ignore lookup error on blur
-    }
-  }
-
-  const handleSelectCustomer = (cust: CustomerLookupItem) => {
-    setCustomerCode(cust.customer_code)
-    setCustomerName(cust.customer_name)
-  }
-
-  const resetForm = () => {
-    setCustomerCode("")
-    setCustomerName("")
-    setRefDocNo("")
-    setPaymentDate("")
-    setAmount(0)
-    setPaymentType("L")
-    setBankCode("SSR")
-    setChequeNo("")
-    setNotes("")
-  }
-
-  const handleSavePayment = async () => {
-    if (!customerCode.trim() || !refDocNo.trim() || amount <= 0) {
-      alert("กรุณากรอกรหัสลูกค้า เลขที่อ้างอิง และจำนวนเงินที่ถูกต้อง")
-      return
-    }
-    setSubmitting(true)
-    try {
-      const res = await fetch("/api/v1/registration/payments", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          company_code: "99",
-          branch_code: "00",
-          customer_code: customerCode.trim(),
-          ref_doc_no: refDocNo.trim(),
-          payment_date: paymentDate.trim() || undefined,
-          amount,
-          payment_type: paymentType,
-          bank_code: bankCode.trim(),
-          cheque_no: chequeNo.trim() || undefined,
-          notes: notes.trim() || undefined,
-        }),
+      const sp = new URLSearchParams({
+        company_code: companyCode,
+        branch_code: branchCode,
+        payment_method: paymentMethod,
+        status: statusFilter,
+        from_date: dateFrom,
+        to_date: dateTo,
+        limit: "500",
       })
-      if (res.ok) {
-        const data = await res.json()
-        alert(data.message || "บันทึกเงินรับแทนทะเบียนสำเร็จ")
-        setOpenModal(false)
-        resetForm()
-        setRefreshKey((k) => k + 1)
-      } else {
-        alert("เกิดข้อผิดพลาดในการบันทึก")
-      }
-    } catch (e) {
-      console.error(e)
-      alert("เกิดข้อผิดพลาดในการเชื่อมต่อ")
+      if (searchText.trim()) sp.set("search", searchText.trim())
+      const res = await fetch(`/api/v1/registration/rgm260c/receipts?${sp.toString()}`)
+      const data = await res.json()
+      setRows(data.items || [])
+      setTotalAmount(data.total_amount || 0)
+      setActiveCount(data.active_count || 0)
+      setCancelledCount(data.cancelled_count || 0)
+      setPage(1)
+    } catch {
+      setBanner({ type: "err", text: "ไม่สามารถโหลดรายการใบรับเงินแทนทะเบียนได้" })
     } finally {
-      setSubmitting(false)
+      setLoading(false)
     }
+  }, [companyCode, branchCode, paymentMethod, statusFilter, dateFrom, dateTo, searchText])
+
+  useEffect(() => {
+    if (screen === "list") fetchReceipts()
+  }, [screen, fetchReceipts])
+
+  const loadDetail = async (r: Rgm260ReceiptRow, mode: "view" | "print" | "edit") => {
+    const res = await fetch(`/api/v1/registration/rgm260c/receipts/${r.yar}/${r.company_code}/${r.branch_code}/${r.doc_no}`)
+    const data = await res.json()
+    if (!res.ok) return setBanner({ type: "err", text: data.detail || "ไม่พบรายละเอียดใบรับเงินแทน" })
+    if (mode === "view") setDetailModal(data)
+    else if (mode === "print") setPrintModal(data)
+    else { setEditDetail(data); setScreen("entry") }
   }
 
-  // Double click row -> open voucher preview
-  const handleRowDoubleClick = (row: any) => {
-    setSelectedVoucher(row)
-    setOpenVoucherModal(true)
-  }
+  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
+  const pagedRows = useMemo(() => rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), [rows, page])
+  const branchChoices = options.branches.filter((b) => companyCode === "ALL" || b.company_code === companyCode)
 
-  const handlePrintVoucher = () => {
-    printElement("reg-payment-voucher", "ใบสำคัญรับเงินแทนค่าทะเบียน (RGM260)")
+  if (screen === "entry") {
+    return (
+      <Rgm260EntryView
+        options={options}
+        editDetail={editDetail}
+        onCancel={() => { setEditDetail(null); setScreen("list") }}
+        onSaved={(msg) => { setEditDetail(null); setScreen("list"); setBanner({ type: "ok", text: msg }); fetchReceipts() }}
+      />
+    )
   }
 
   return (
-    <>
-      <RegistrationReportView
-        key={refreshKey}
-        programCode="RGM260C"
-        programTitle="บันทึก/แก้ไข เงินรับแทนทะเบียน"
-        as400Source="ISZLIB/REGSRC/RGM260"
-        endpoint="/api/v1/registration/payments"
-        columns={COLUMNS}
-        filterOptions={FILTER_OPTIONS}
-        amountKey="amount"
-        actionButtonLabel="บันทึกเงินรับแทน (F1)"
-        onActionClick={() => {
-          resetForm()
-          setOpenModal(true)
-        }}
-        onRowDoubleClick={handleRowDoubleClick}
-      />
+    <div className="p-6 max-w-7xl mx-auto space-y-5">
+      <div className="border-b border-slate-200 pb-4">
+        <h1 className="text-xl font-bold text-slate-900">บันทึก/แก้ไข เงินรับแทนทะเบียน</h1>
+        <p className="text-xs text-slate-500 mt-0.5">รับเงินค่าจดทะเบียน ตัดยอดค้างรับ รับเงินล่วงหน้า พิมพ์ใบรับเงินแทน และตรวจสอบการลงบัญชี</p>
+      </div>
 
-      {/* Customer F4 Lookup Modal */}
-      <CustomerLookupModal
-        open={openCustomerModal}
-        onOpenChange={setOpenCustomerModal}
-        onSelect={handleSelectCustomer}
-      />
-
-      {/* Payment Entry Modal */}
-      <Dialog open={openModal} onOpenChange={setOpenModal}>
-        <DialogContent
-          showClose={true}
-          className="max-w-lg p-0 overflow-hidden rounded-xl border border-slate-300 shadow-2xl bg-white text-slate-900"
-        >
-          <DialogHeader className="px-5 py-3.5 bg-slate-900 text-white flex flex-row items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-xs font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded">
-                RGM260
-              </span>
-              <DialogTitle className="text-sm font-bold text-white tracking-tight">
-                บันทึกเงินรับแทนงานทะเบียน
-              </DialogTitle>
-            </div>
-            <span className="text-[11px] text-slate-400 font-mono">BIKAM5</span>
-          </DialogHeader>
-
-          <div className="p-5 space-y-3.5 text-xs">
-            {/* Company & Branch Standard (Rule 5: No isolated numbers) */}
-            <div className="grid grid-cols-2 gap-3 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
-              <div>
-                <Label className="text-[11px] text-slate-500 font-semibold">บริษัท (Company)</Label>
-                <div className="font-bold text-slate-800 text-xs mt-0.5">
-                  99 — บ.ระยองอีซูซุเซลส์ จก.
-                </div>
-              </div>
-              <div>
-                <Label className="text-[11px] text-slate-500 font-semibold">สาขา (Branch)</Label>
-                <div className="font-bold text-slate-800 text-xs mt-0.5">
-                  00 — สำนักงานใหญ่
-                </div>
-              </div>
-            </div>
-
-            {/* Customer Code with F4 Lookup & Auto-fill */}
-            <div>
-              <Label className="text-[11px] text-slate-700 font-semibold flex items-center justify-between">
-                <span>รหัสลูกค้า <span className="text-red-500">*</span></span>
-                <span className="text-[10px] text-slate-500 font-normal">กด F4 หรือคลิกปุ่มค้นหา</span>
-              </Label>
-              <div className="flex gap-2 mt-1">
-                <Input
-                  value={customerCode}
-                  onChange={(e) => setCustomerCode(e.target.value.toUpperCase())}
-                  onBlur={handleCustomerBlur}
-                  maxLength={7}
-                  className="h-8 text-xs font-mono font-bold w-36 bg-white border-slate-300"
-                  autoFocus
-                />
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setOpenCustomerModal(true)}
-                  className="h-8 text-xs px-2.5 gap-1 border-slate-300"
-                >
-                  <Search className="w-3.5 h-3.5 text-slate-500" />
-                  ค้นหา (F4)
-                </Button>
-                <div className="flex-1 h-8 px-2.5 flex items-center bg-slate-100 border border-slate-200 rounded text-slate-700 text-xs font-medium truncate">
-                  {customerName || "กรุณาระบุรหัสลูกค้า"}
-                </div>
-              </div>
-            </div>
-
-            {/* Ref Doc & Payment Date */}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label className="text-[11px] text-slate-700 font-semibold">
-                  เลขที่อ้างอิง / ใบจอง <span className="text-red-500">*</span>
-                </Label>
-                <Input
-                  value={refDocNo}
-                  onChange={(e) => setRefDocNo(e.target.value)}
-                  maxLength={30}
-                  className="h-8 text-xs font-mono mt-1 bg-white border-slate-300"
-                />
-              </div>
-
-              <div>
-                <Label className="text-[11px] text-slate-700 font-semibold">
-                  วันที่รับเงิน
-                </Label>
-                <div className="mt-1">
-                  <AS400DatePicker
-                    value={paymentDate}
-                    onChange={setPaymentDate}
-                    placeholder="DD/MM/YY"
-                    className="h-8 text-xs"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Payment Method & Amount */}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label className="text-[11px] text-slate-700 font-semibold">
-                  วิธีการชำระ
-                </Label>
-                <select
-                  value={paymentType}
-                  onChange={(e) => setPaymentType(e.target.value)}
-                  className="h-8 w-full px-2 text-xs rounded border border-slate-300 bg-white mt-1"
-                >
-                  <option value="L">เงินสด (L)</option>
-                  <option value="C">เช็ค (C)</option>
-                  <option value="T">โอนเงิน (T)</option>
-                </select>
-              </div>
-
-              <div>
-                <Label className="text-[11px] text-slate-700 font-semibold">
-                  จำนวนเงิน (บาท) <span className="text-red-500">*</span>
-                </Label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  value={amount}
-                  onChange={(e) => setAmount(parseFloat(e.target.value) || 0)}
-                  onFocus={(e) => e.target.select()}
-                  className="h-8 text-xs font-mono text-right font-bold text-emerald-700 mt-1 bg-white border-slate-300"
-                />
-              </div>
-            </div>
-
-            {/* Cheque / Bank Details if applicable */}
-            {paymentType === "C" && (
-              <div className="grid grid-cols-2 gap-3 p-3 bg-purple-50/60 rounded-lg border border-purple-200">
-                <div>
-                  <Label className="text-[11px] text-slate-700 font-semibold">ธนาคาร</Label>
-                  <Input
-                    value={bankCode}
-                    onChange={(e) => setBankCode(e.target.value.toUpperCase())}
-                    maxLength={3}
-                    className="h-8 text-xs font-mono mt-1 bg-white border-purple-300"
-                  />
-                </div>
-                <div>
-                  <Label className="text-[11px] text-slate-700 font-semibold">เลขที่เช็ค</Label>
-                  <Input
-                    value={chequeNo}
-                    onChange={(e) => setChequeNo(e.target.value)}
-                    maxLength={10}
-                    className="h-8 text-xs font-mono mt-1 bg-white border-purple-300"
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-
-          <DialogFooter className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setOpenModal(false)}
-              className="h-8 text-xs border-slate-300"
-            >
-              ยกเลิก (F12)
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              onClick={handleSavePayment}
-              disabled={submitting}
-              className="h-8 text-xs bg-emerald-700 hover:bg-emerald-800 text-white"
-            >
-              {submitting ? "กำลังบันทึก..." : "บันทึกรับเงิน (Enter)"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Receipt Voucher Preview Modal */}
-      {selectedVoucher && (
-        <Dialog open={openVoucherModal} onOpenChange={setOpenVoucherModal}>
-          <DialogContent className="max-w-md p-0 overflow-hidden rounded-xl border border-slate-300 shadow-2xl bg-white text-slate-900">
-            <DialogHeader className="px-5 py-3 bg-slate-900 text-white flex flex-row items-center justify-between">
-              <div className="flex items-center gap-2">
-                <FileText className="w-4 h-4 text-emerald-400" />
-                <DialogTitle className="text-sm font-bold text-white">
-                  ใบสำคัญรับเงินแทนทะเบียน (Voucher Preview)
-                </DialogTitle>
-              </div>
-              <Badge variant="outline" className="text-emerald-400 border-emerald-400/40 font-mono text-[10px]">
-                {selectedVoucher.doc_no}
-              </Badge>
-            </DialogHeader>
-
-            <div id="reg-payment-voucher" className="p-5 text-xs space-y-3 bg-white">
-              <div className="border-b border-slate-200 pb-2 text-center">
-                <div className="font-bold text-sm text-slate-900">บริษัท ระยองอีซูซุเซลส์ จำกัด</div>
-                <div className="text-[11px] text-slate-500">สำนักงานใหญ่ (00)</div>
-                <div className="font-semibold text-xs mt-1 text-emerald-800">
-                  ใบรับเงินแทนค่าทะเบียนรถยนต์
-                </div>
-              </div>
-
-              <div className="space-y-1.5 pt-1">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">เลขที่เอกสาร:</span>
-                  <span className="font-mono font-bold text-slate-900">{selectedVoucher.doc_no}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">วันที่รับเงิน:</span>
-                  <span className="font-mono text-slate-800">{selectedVoucher.receipt_date || "-"}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">รหัสลูกค้า:</span>
-                  <span className="font-mono font-bold text-slate-900">{selectedVoucher.customer_code}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">ชื่อลูกค้า:</span>
-                  <span className="font-semibold text-slate-800">{selectedVoucher.customer_name}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">เลขที่อ้างอิง:</span>
-                  <span className="font-mono text-slate-800">{selectedVoucher.ref_invoice_no}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">ประเภทการชำระ:</span>
-                  <span className="font-semibold text-slate-800">{selectedVoucher.payment_type_name}</span>
-                </div>
-                {selectedVoucher.cheque_no && (
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">เลขที่เช็ค:</span>
-                    <span className="font-mono text-slate-800">{selectedVoucher.cheque_no}</span>
-                  </div>
-                )}
-                <div className="flex justify-between border-t border-slate-200 pt-2 font-bold text-sm">
-                  <span>ยอดเงินที่ได้รับ:</span>
-                  <span className="font-mono text-emerald-700">{formatCurrency(selectedVoucher.amount)} บาท</span>
-                </div>
-              </div>
-            </div>
-
-            <DialogFooter className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setOpenVoucherModal(false)}
-                className="h-8 text-xs border-slate-300"
-              >
-                ปิด
-              </Button>
-              <Button
-                size="sm"
-                onClick={handlePrintVoucher}
-                className="h-8 text-xs bg-slate-900 hover:bg-slate-800 text-white gap-1.5"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                พิมพ์ใบสำคัญ
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+      {banner && (
+        <div className={`rounded border px-3 py-2 text-xs font-semibold flex items-center gap-2 ${banner.type === "ok" ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-rose-300 bg-rose-50 text-rose-700"}`}>
+          {banner.type === "ok" ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
+          <span>{banner.text}</span>
+        </div>
       )}
-    </>
+
+      <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3">
+          <div>
+            <label className="block font-semibold text-slate-600 mb-1">บริษัท</label>
+            <select value={companyCode} onChange={(e) => { setCompanyCode(e.target.value); setBranchCode("ALL") }} className="w-full h-9 rounded-md border border-slate-300 px-2 bg-white">
+              {options.companies.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.name}</option>)}
+              <option value="ALL">ทั้งหมด</option>
+            </select>
+          </div>
+          <div>
+            <label className="block font-semibold text-slate-600 mb-1">สาขา</label>
+            <select value={branchCode} onChange={(e) => setBranchCode(e.target.value)} className="w-full h-9 rounded-md border border-slate-300 px-2 bg-white">
+              <option value="ALL">ทุกสาขา</option>
+              {branchChoices.map((b) => <option key={`${b.company_code}-${b.code}`} value={b.code}>{b.code} — {b.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="block font-semibold text-slate-600 mb-1">วันที่เริ่มต้น</label>
+            <AS400DatePicker value={dateFrom} onChange={setDateFrom} className="w-full" />
+          </div>
+          <div>
+            <label className="block font-semibold text-slate-600 mb-1">ถึงวันที่</label>
+            <AS400DatePicker value={dateTo} onChange={setDateTo} className="w-full" />
+          </div>
+          <div>
+            <label className="block font-semibold text-slate-600 mb-1">วิธีรับเงิน</label>
+            <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} className="w-full h-9 rounded-md border border-slate-300 px-2 bg-white">
+              <option value="ALL">ทุกวิธี</option>
+              <option value="1">เงินสด</option>
+              <option value="2">โอนเงิน</option>
+              <option value="3">เช็ค</option>
+              <option value="4">บัตรเครดิต</option>
+            </select>
+          </div>
+          <div>
+            <label className="block font-semibold text-slate-600 mb-1">สถานะ</label>
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-full h-9 rounded-md border border-slate-300 px-2 bg-white">
+              <option value="ALL">ทั้งหมด</option>
+              <option value="ACTIVE">บันทึกแล้ว</option>
+              <option value="CANCELLED">ยกเลิกแล้ว</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div className="flex items-center gap-2 flex-1 min-w-[240px] max-w-md">
+            <Input value={searchText} onChange={(e) => setSearchText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && fetchReceipts()} placeholder="ค้นหาเลขที่เอกสาร รหัส/ชื่อลูกค้า เลขที่เช็ค..." className="h-9 text-xs" />
+            <Button size="sm" variant="outline" className="h-9" onClick={fetchReceipts}>
+              <Search className="w-3.5 h-3.5 mr-1" /> ค้นหา
+            </Button>
+            <Button size="sm" variant="outline" className="h-9" onClick={() => { setDateFrom(getMonthStartDmy()); setDateTo(getTodayDmy()); setSearchText("") }}>
+              <RefreshCw className="w-3.5 h-3.5" />
+            </Button>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button size="sm" className="h-9 bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => { setEditDetail(null); setScreen("entry") }}>
+              <Plus className="w-4 h-4 mr-1.5" /> บันทึกใบรับเงินแทนใหม่
+            </Button>
+            <Button size="sm" variant="outline" className="h-9" onClick={() => router.push("/registration")}>
+              <LogOut className="w-3.5 h-3.5 mr-1.5" /> กลับเมนูหลัก
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+        <div className="bg-white border border-slate-200 rounded-lg p-3"><span className="text-slate-500">ทั้งหมดในรายการ</span><div className="text-lg font-bold text-slate-900">{rows.length} ฉบับ</div></div>
+        <div className="bg-white border border-slate-200 rounded-lg p-3"><span className="text-slate-500">รายการปกติ</span><div className="text-lg font-bold text-emerald-700">{activeCount} ฉบับ</div></div>
+        <div className="bg-white border border-slate-200 rounded-lg p-3"><span className="text-slate-500">ยกเลิกแล้ว</span><div className="text-lg font-bold text-rose-600">{cancelledCount} ฉบับ</div></div>
+        <div className="bg-white border border-slate-200 rounded-lg p-3"><span className="text-slate-500">ยอดรับเงินสุทธิรวม</span><div className="text-lg font-bold text-slate-900">{fmtMoney(totalAmount)} บาท</div></div>
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+        <Table>
+          <TableHeader className="bg-slate-50">
+            <TableRow className="text-xs">
+              <TableHead>สาขา</TableHead>
+              <TableHead>เลขที่เอกสาร</TableHead>
+              <TableHead>วันที่รับเงิน</TableHead>
+              <TableHead>ลูกค้า</TableHead>
+              <TableHead>วิธีรับเงิน / บัญชี</TableHead>
+              <TableHead className="text-right">จำนวนเงิน (บาท)</TableHead>
+              <TableHead>สถานะ</TableHead>
+              <TableHead className="text-right">จัดการ</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody className="text-xs">
+            {loading ? (
+              <TableRow><TableCell colSpan={8} className="text-center py-8 text-slate-400">กำลังโหลดข้อมูล...</TableCell></TableRow>
+            ) : pagedRows.length === 0 ? (
+              <TableRow><TableCell colSpan={8} className="text-center py-8 text-slate-400">ไม่พบข้อมูลในช่วงวันที่ที่เลือก</TableCell></TableRow>
+            ) : pagedRows.map((r) => (
+              <TableRow key={`${r.yar}-${r.company_code}-${r.branch_code}-${r.doc_no}`} className={r.is_cancelled ? "bg-rose-50/40 text-slate-400" : ""}>
+                <TableCell className="font-mono">{r.company_code}-{r.branch_code}</TableCell>
+                <TableCell className="font-mono font-semibold">{r.doc_no_fmt}</TableCell>
+                <TableCell>{r.receipt_date}</TableCell>
+                <TableCell>{r.customer_code} — {r.customer_name}</TableCell>
+                <TableCell>{r.payment_method_label} {r.bank_code ? `(${r.bank_code})` : ""}</TableCell>
+                <TableCell className="text-right font-semibold">{fmtMoney(r.amount)}</TableCell>
+                <TableCell>
+                  <Badge variant="outline" className={r.is_cancelled ? "border-rose-300 bg-rose-50 text-rose-700" : "border-emerald-300 bg-emerald-50 text-emerald-700"}>
+                    {r.status_label}
+                  </Badge>
+                </TableCell>
+                <TableCell className="text-right space-x-1 whitespace-nowrap">
+                  <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => loadDetail(r, "view")} title="ดูรายละเอียด"><Eye className="w-3.5 h-3.5" /></Button>
+                  <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => loadDetail(r, "print")} title="พิมพ์"><Printer className="w-3.5 h-3.5" /></Button>
+                  {!r.is_cancelled && (
+                    <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => loadDetail(r, "edit")} title="แก้ไข"><Edit2 className="w-3.5 h-3.5" /></Button>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+
+        <div className="px-4 py-2.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+          <span>หน้า {page} จาก {totalPages} (ทั้งหมด {rows.length} รายการ)</span>
+          <div className="flex items-center gap-1">
+            <Button size="sm" variant="outline" className="h-7 px-2" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}><ChevronLeft className="w-3.5 h-3.5" /></Button>
+            <Button size="sm" variant="outline" className="h-7 px-2" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}><ChevronRight className="w-3.5 h-3.5" /></Button>
+          </div>
+        </div>
+      </div>
+
+      {detailModal && (
+        <Rgm260DetailModal
+          detail={detailModal}
+          onClose={() => setDetailModal(null)}
+          onEdit={(d) => { setDetailModal(null); setEditDetail(d); setScreen("entry") }}
+          onPrint={(d) => { setDetailModal(null); setPrintModal(d) }}
+          onCancelled={() => { setDetailModal(null); setBanner({ type: "ok", text: "ยกเลิกใบรับเงินแทนทะเบียนเรียบร้อยแล้ว" }); fetchReceipts() }}
+        />
+      )}
+      {printModal && <Rgm260PrintModal detail={printModal} onClose={() => setPrintModal(null)} />}
+    </div>
   )
 }
