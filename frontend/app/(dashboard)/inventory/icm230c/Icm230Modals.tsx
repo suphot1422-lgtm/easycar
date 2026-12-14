@@ -53,7 +53,7 @@ export function Icm230LookupModal(p: Icm230LookupModalProps) {
 
   const filteredVehicles = useMemo(() => {
     if (p.kind !== "WORKSHOP_VEHICLE") return []
-    return p.vehicles.filter((v) => {
+    const matched = p.vehicles.filter((v) => {
       if (p.selectedFromWhs && p.selectedFromWhs !== "ALL" && v.current_whs !== p.selectedFromWhs) {
         return false
       }
@@ -62,6 +62,20 @@ export function Icm230LookupModal(p: Icm230LookupModalProps) {
         .toLowerCase()
         .includes(q)
     })
+    const byChassis = new Map<string, WorkshopVehicleLookupItem>()
+    for (const v of matched) {
+      const k = `${v.frame_no.trim().toUpperCase()}|${v.current_whs.trim().toUpperCase()}`
+      const existing = byChassis.get(k)
+      if (!existing) {
+        byChassis.set(k, { ...v, stock_line_count: 1 })
+      } else {
+        existing.unit_cost = Math.round(((Number(existing.unit_cost) || 0) + (Number(v.unit_cost) || 0)) * 100) / 100
+        existing.qty = (Number(existing.qty) || 0) + (Number(v.qty) || 0)
+        existing.stock_line_count = (existing.stock_line_count || 1) + 1
+        existing.is_locked_stock = Boolean(existing.is_locked_stock || v.is_locked_stock)
+      }
+    }
+    return Array.from(byChassis.values())
   }, [p.kind, p.vehicles, p.selectedFromWhs, q])
 
   useEffect(() => {
@@ -187,6 +201,11 @@ export function Icm230LookupModal(p: Icm230LookupModalProps) {
                         <TableCell>
                           <span className="font-mono text-muted-foreground mr-1">{v.item_code}</span>
                           <span>{v.item_name}</span>
+                          {(v.stock_line_count || 1) > 1 && (
+                            <span className="ml-1.5 text-[10px] text-blue-600 font-semibold">
+                              (+{(v.stock_line_count || 1) - 1} รายการ)
+                            </span>
+                          )}
                         </TableCell>
                         <TableCell className="text-center font-mono">{v.color_code || "-"}</TableCell>
                         <TableCell className="text-center font-mono font-semibold">{v.current_whs}</TableCell>

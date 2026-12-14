@@ -362,24 +362,28 @@ export default function Icm230ReceiveFromWorkshopPage() {
   const applySelectedVehicle = useCallback(
     (v: WorkshopVehicleLookupItem) => {
       if (isReadOnly) return
-      const key = makeItemKey(v.frame_no, v.item_code)
       const fKey = v.frame_no.trim().toUpperCase()
+      const wKey = v.current_whs.trim().toUpperCase()
+      const matching = workshopVehicles.filter(
+        (x) =>
+          x.frame_no.trim().toUpperCase() === fKey &&
+          (!wKey || x.current_whs.trim().toUpperCase() === wKey)
+      )
+      const toSelect = matching.length > 0 ? matching : [v]
       setSelectedVehicles((prev) => {
-        const next =
-          formMode === "EDIT"
-            ? prev.some((x) => makeItemKey(x.frame_no, x.item_code) === key)
-              ? prev
-              : prev.some((x) => x.frame_no.trim().toUpperCase() === fKey)
-                ? [...prev, v]
-                : [v]
-            : prev.some((x) => makeItemKey(x.frame_no, x.item_code) === key)
-              ? prev
-              : [...prev, v]
+        let next: WorkshopVehicleLookupItem[]
+        if (formMode === "EDIT") {
+          next = toSelect
+        } else {
+          const existingKeys = new Set(prev.map((x) => makeItemKey(x.frame_no, x.item_code)))
+          const additions = toSelect.filter((x) => !existingKeys.has(makeItemKey(x.frame_no, x.item_code)))
+          next = [...prev, ...additions]
+        }
         syncHeaderFromSelection(next)
         return next
       })
     },
-    [isReadOnly, formMode, syncHeaderFromSelection]
+    [isReadOnly, formMode, workshopVehicles, syncHeaderFromSelection]
   )
 
   const handleFrameBlur = useCallback(async () => {

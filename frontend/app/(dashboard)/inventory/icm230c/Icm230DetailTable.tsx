@@ -211,9 +211,9 @@ export function Icm230DetailTable(p: Icm230DetailTableProps) {
                       <input
                         type="checkbox"
                         checked={allVisibleSelected}
-                        onChange={(e) => p.onToggleAllVisible(filteredRows, e.target.checked)}
+                        disabled
                         aria-label="เลือกทั้งหมด"
-                        className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer accent-blue-600"
+                        className="w-4 h-4 rounded border-slate-300 text-blue-600 accent-blue-600 opacity-60 cursor-not-allowed"
                       />
                     </div>
                   )}
@@ -252,32 +252,23 @@ export function Icm230DetailTable(p: Icm230DetailTableProps) {
                   return (
                     <TableRow
                       key={`${v.frame_no}-${v.item_code}-${idx}`}
-                      onClick={() => {
-                        if (!p.isReadOnly) p.onToggleVehicle(v)
-                      }}
                       className={cn(
                         "text-xs transition-colors",
-                        !p.isReadOnly && "cursor-pointer",
                         checked && !p.isReadOnly
-                          ? "bg-blue-50/80 dark:bg-blue-950/40 hover:bg-blue-100/70 dark:hover:bg-blue-950/60"
+                          ? "bg-blue-50/80 dark:bg-blue-950/40"
                           : "hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
                       )}
                     >
-                      <TableCell
-                        className="py-1.5 text-center"
-                        onClick={(e) => {
-                          if (!p.isReadOnly) e.stopPropagation()
-                        }}
-                      >
+                      <TableCell className="py-1.5 text-center">
                         {p.isReadOnly ? (
                           <span className="font-mono text-muted-foreground">{idx + 1}</span>
                         ) : (
                           <input
                             type="checkbox"
                             checked={checked}
-                            onChange={() => p.onToggleVehicle(v)}
+                            disabled
                             aria-label={`เลือก ${v.frame_no}`}
-                            className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer accent-blue-600"
+                            className="w-4 h-4 rounded border-slate-300 text-blue-600 accent-blue-600 opacity-75 cursor-not-allowed"
                           />
                         )}
                       </TableCell>
