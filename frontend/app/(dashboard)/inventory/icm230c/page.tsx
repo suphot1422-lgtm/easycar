@@ -107,7 +107,7 @@ export default function Icm230ReceiveFromWorkshopPage() {
   const [remarks2, setRemarks2] = useState("")
   const [items, setItems] = useState<Icm230LineItem[]>([])
   const [selectedVehicles, setSelectedVehicles] = useState<WorkshopVehicleLookupItem[]>([])
-  const [originalEditVehicle, setOriginalEditVehicle] = useState<WorkshopVehicleLookupItem | null>(null)
+  const [originalEditVehicles, setOriginalEditVehicles] = useState<WorkshopVehicleLookupItem[]>([])
   const [glEntries, setGlEntries] = useState<Icm230GlLine[]>([])
   const [canEditCurrent, setCanEditCurrent] = useState(false)
   const [canCancelCurrent, setCanCancelCurrent] = useState(false)
@@ -252,12 +252,12 @@ export default function Icm230ReceiveFromWorkshopPage() {
   const displayWorkshopVehicles = useMemo<WorkshopVehicleLookupItem[]>(() => {
     const base = workshopVehicles.filter((v) => !fromWhs || v.current_whs === fromWhs)
     const list = base.length > 0 ? base : workshopVehicles
-    if (formMode === "EDIT" && originalEditVehicle) {
-      const origKey = originalEditVehicle.frame_no.trim().toUpperCase()
-      return [originalEditVehicle, ...list.filter((v) => v.frame_no.trim().toUpperCase() !== origKey)]
+    if (formMode === "EDIT" && originalEditVehicles.length > 0) {
+      const origKeys = new Set(originalEditVehicles.map((o) => makeItemKey(o.frame_no, o.item_code)))
+      return [...originalEditVehicles, ...list.filter((v) => !origKeys.has(makeItemKey(v.frame_no, v.item_code)))]
     }
     return list
-  }, [workshopVehicles, fromWhs, formMode, originalEditVehicle])
+  }, [workshopVehicles, fromWhs, formMode, originalEditVehicles])
 
   const syncHeaderFromSelection = useCallback(
     (nextList: WorkshopVehicleLookupItem[]) => {
@@ -441,7 +441,7 @@ export default function Icm230ReceiveFromWorkshopPage() {
     setRemarks2("")
     setItems([])
     setSelectedVehicles([])
-    setOriginalEditVehicle(null)
+    setOriginalEditVehicles([])
     setGlEntries([])
     setCanEditCurrent(false)
     setCanCancelCurrent(false)
@@ -490,26 +490,48 @@ export default function Icm230ReceiveFromWorkshopPage() {
       setRemarks2(d.remarks_2)
       const dItems = d.items || []
       setItems(dItems)
-      const firstItem = dItems[0]
-      const savedVehicle: WorkshopVehicleLookupItem = {
-        frame_no: d.frame_no,
-        engine_no: d.engine_no,
-        current_whs: d.from_whs,
-        current_whs_name: d.from_whs_name,
-        item_code: firstItem?.item_code || "",
-        item_name: firstItem?.item_name || "",
-        color_code: d.color_code,
-        color_name: d.color_name,
-        qty: d.total_qty || dItems.length || 1,
-        unit_cost: d.total_amount || 0,
-        stock_line_count: dItems.length || 1,
-        is_locked_stock: false,
-        ref_doc: d.ref_doc || "",
-        ref_date: d.ref_date_formatted || "",
-        expected_to_whs: d.to_whs,
-      }
-      setSelectedVehicles(d.frame_no ? [savedVehicle] : [])
-      setOriginalEditVehicle(d.frame_no ? savedVehicle : null)
+      const savedVehicles: WorkshopVehicleLookupItem[] =
+        dItems.length > 0
+          ? dItems.map((ln) => ({
+              frame_no: ln.frame_no || d.frame_no,
+              engine_no: ln.engine_no || d.engine_no,
+              current_whs: ln.from_whs || d.from_whs,
+              current_whs_name: d.from_whs_name,
+              item_code: ln.item_code || "",
+              item_name: ln.item_name || "",
+              color_code: ln.color_code || d.color_code,
+              color_name: ln.color_name || d.color_name,
+              qty: ln.qty || 1,
+              unit_cost: ln.unit_cost || 0,
+              stock_line_count: 1,
+              is_locked_stock: false,
+              ref_doc: d.ref_doc || "",
+              ref_date: d.ref_date_formatted || "",
+              expected_to_whs: ln.to_whs || d.to_whs,
+            }))
+          : d.frame_no
+            ? [
+                {
+                  frame_no: d.frame_no,
+                  engine_no: d.engine_no,
+                  current_whs: d.from_whs,
+                  current_whs_name: d.from_whs_name,
+                  item_code: "",
+                  item_name: "",
+                  color_code: d.color_code,
+                  color_name: d.color_name,
+                  qty: d.total_qty || 1,
+                  unit_cost: d.total_amount || 0,
+                  stock_line_count: 1,
+                  is_locked_stock: false,
+                  ref_doc: d.ref_doc || "",
+                  ref_date: d.ref_date_formatted || "",
+                  expected_to_whs: d.to_whs,
+                },
+              ]
+            : []
+      setSelectedVehicles(savedVehicles)
+      setOriginalEditVehicles(savedVehicles)
       setGlEntries(d.gl_entries || [])
       setCanEditCurrent(d.is_editable)
       setCanCancelCurrent(d.is_cancellable)
