@@ -2602,7 +2602,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
       },
       {
         "id": "service_center-cat-2",
-        "name": "บันทึกประจำวัน",
+        "name": "บันทึกข้อมูล",
         "items": [
           {
             "id": "service_center-cat-2-item-1",

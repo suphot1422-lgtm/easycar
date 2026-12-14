@@ -92,6 +92,7 @@ export function Sidebar() {
   const [expandedGroupKey, setExpandedGroupKey] = useState<string | null>(null)
 
   const toggleCategory = (catId: string) => {
+    setExpandedGroupKey(null)
     if (expandedCategoryId === catId) {
       setExpandedCategoryId(null)
     } else {
@@ -193,9 +194,9 @@ export function Sidebar() {
             (item) =>
               !item.hidden &&
               (item.label.toLowerCase().includes(q) ||
-              item.fullLabel.toLowerCase().includes(q) ||
-              item.code.toLowerCase().includes(q) ||
-              item.subitems?.some((sub) => sub.toLowerCase().includes(q)))
+                item.fullLabel.toLowerCase().includes(q) ||
+                item.code.toLowerCase().includes(q) ||
+                item.subitems?.some((sub) => sub.toLowerCase().includes(q)))
           )
 
           if (matchCat || filteredItems.length > 0) {
@@ -456,7 +457,7 @@ export function Sidebar() {
                                   {groupOrder.map((grp) => {
                                     const gKey = `${cat.id}::${grp.name}`
                                     const hasActiveItem = grp.items.some((i) => isItemActive(i.href))
-                                    const isGrpOpen = isSearching || expandedGroupKey === gKey || (expandedGroupKey === null && (hasActiveItem || grp.name === groupOrder[0].name))
+                                    const isGrpOpen = isSearching || expandedGroupKey === gKey || (expandedGroupKey === null && hasActiveItem)
                                     return (
                                       <div key={gKey} className="space-y-0.5">
                                         <button
@@ -485,9 +486,9 @@ export function Sidebar() {
                                 </div>
                               )
                             })()}
-                        </div>
-                      )
-                    })}
+                          </div>
+                        )
+                      })}
                   </div>
                 )}
               </div>
