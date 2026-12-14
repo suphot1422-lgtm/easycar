@@ -1,0 +1,856 @@
+"""
+Car Sales Reports — Batch B Service:
+  - CRR270C: รายงานค่าคอมมิสชั่น ตามพนักงานขาย (BIKOM5 + BIKOT5 + CALCOM)
+  - CRR280C: รายงานสถานะใบรับเงินล่วงหน้า ก่อนอนุมัติขาย (BIKRT4 + BIKOM5 + BIKST3 + BIKAM5/YM1/YM2)
+  - CRR281C: รายงานสถานะใบรับเงินล่วงหน้า หลังอนุมัติขาย (BIKOM5 + BIKRT4)
+  - CRR290C: รายงานตรวจสอบบันทึกการขายรถยนต์ (BIKOM5 + BIKCDE 'RP' + GSKAC1 + GSKGT1)
+  - CRR200C: รายงานสถานะแคมเปญคงค้าง (BIKOM5 + BIKRT2/BIKRT4)
+  - CRR330C: รายงานของแถมจากศูนย์บริการ / การจ่ายคูปอง (BIKCPN + BIKOM5)
+"""
+from typing import Any, Dict, List, Optional, Tuple
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from app.api.car_sales.crr_report_common import (
+    CarLookupCache, f, fmt_doc, fmt_ymd, i, parse_dmy_to_ymd, s,
+)
+
+CALCOM_PREFIXES = {
+    "RUA20", "RUA30", "RUC20", "RUC30", "RUE20", "RUE30",
+    "RUD20", "RUD30", "RUF20", "RUF30", "RUG20", "RUG30",
+    "RUQ20", "RUQ30", "RUR20", "RUR30", "RUS20", "RUS30",
+}
+
+COM_BUCKETS = {
+    "COM-OUT": "com_out",
+    "COM-SALE": "com_sale",
+    "COM-LINE": "com_line",
+    "COM-CAMP": "com_camp",
+    "COM-DUMP": "com_dump",
+    "COM-FIN.": "com_fin",
+    "COM-TIS": "com_tis",
+    "COM-SPEC": "com_spec",
+    "COM-SSI": "com_ssi",
+    "COM-TEAM": "com_team",
+}
+
+
+def list_crr270_commission(
+    db: Session,
+    *,
+    company_code: Optional[str] = "99",
+    branch_code: Optional[str] = None,
+    department_code: Optional[str] = None,
+    salesman_from: Optional[str] = None,
+    salesman_to: Optional[str] = None,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+    option: str = "1",   # 1=ตามพนักงานขาย (รวมโบนัส CALCOM), 2=ตามเลขที่อนุมัติ
+    search: Optional[str] = None,
+    limit: int = 2000,
+) -> Dict[str, Any]:
+    cache = CarLookupCache(db)
+    where = ['COALESCE("SEQOM5", 0) = 0', 'COALESCE("APDOM5", 0) > 0']
+    params: Dict[str, Any] = {"limit": limit}
+
+    cmp_c, brn_c, dep_c = s(company_code), s(branch_code), s(department_code)
+    if cmp_c and cmp_c.upper() != "ALL":
+        where.append('TRIM(COALESCE("CMPOM5", \'\')) = :cmp')
+        params["cmp"] = cmp_c
+    if brn_c and brn_c.upper() != "ALL":
+        where.append('TRIM(COALESCE("BRNOM5", \'\')) = :brn')
+        params["brn"] = brn_c
+    if dep_c and dep_c.upper() != "ALL":
+        where.append('TRIM(COALESCE("DEPOM5", \'\')) = :dep')
+        params["dep"] = dep_c
+
+    d_from, d_to = parse_dmy_to_ymd(date_from), parse_dmy_to_ymd(date_to)
+    if d_from is not None:
+        where.append('COALESCE("APDOM5", 0) >= :d_from')
+        params["d_from"] = d_from
+    if d_to is not None:
+        where.append('COALESCE("APDOM5", 0) <= :d_to')
+        params["d_to"] = d_to
+    if s(salesman_from) and s(salesman_from).isdigit():
+        where.append('COALESCE("SMNOM5", 0) >= :sf')
+        params["sf"] = int(s(salesman_from))
+    if s(salesman_to) and s(salesman_to).isdigit():
+        where.append('COALESCE("SMNOM5", 0) <= :st')
+        params["st"] = int(s(salesman_to))
+
+    order_sql = '"CMPOM5","BRNOM5","DCDOM5","APNOM5","APDOM5","SMNOM5"' if option == "2" else '"CMPOM5","BRNOM5","SMNOM5","APDOM5","DCDOM5","APNOM5"'
+    rows = db.execute(
+        text(f"""
+            SELECT "YAROM5","CMPOM5","BRNOM5","DCDOM5","ORDOM5","ODTOM5",
+                   "APNOM5","APDOM5","SMNOM5","CNOOM5","PRDOM5","STYOM5","SEROM5",
+                   "QO1OM5","QO2OM5","STSOM5"
+            FROM iszdta."BIKOM5"
+            WHERE {' AND '.join(where)}
+            ORDER BY {order_sql}
+            LIMIT :limit
+        """),
+        params,
+    ).mappings().all()
+
+    # Load commission lines from BIKOT5
+    ot5_map: Dict[tuple, Dict[str, float]] = {}
+    for ot in db.execute(
+        text("""
+            SELECT "YAROT5","CMPOT5","BRNOT5","DCDOT5","ORDOT5","FPDOT5","FU1OT5"
+            FROM iszdta."BIKOT5"
+            WHERE TRIM(COALESCE("STSOT5",'A')) = 'A'
+              AND UPPER(TRIM(COALESCE("FPDOT5",''))) LIKE 'COM-%'
+        """)
+    ).mappings().all():
+        key = (i(ot["YAROT5"]), s(ot["CMPOT5"]), s(ot["BRNOT5"]), s(ot["DCDOT5"]), i(ot["ORDOT5"]))
+        fpd8 = s(ot["FPDOT5"])[:8].strip().upper()
+        bucket = COM_BUCKETS.get(fpd8)
+        if bucket:
+            d = ot5_map.setdefault(key, {v: 0.0 for v in COM_BUCKETS.values()})
+            d[bucket] = round(d[bucket] + f(ot["FU1OT5"]), 2)
+
+    # CALCOM bonus per (CMP, BRN, SMN) when option == '1'
+    calcom_bonus: Dict[tuple, float] = {}
+    if option == "1":
+        qty_by_smn: Dict[tuple, float] = {}
+        for r in rows:
+            if s(r["STSOM5"]) != "A":
+                continue
+            if s(r["PRDOM5"])[:5].upper() in CALCOM_PREFIXES:
+                sk = (s(r["CMPOM5"]), s(r["BRNOM5"]), i(r["SMNOM5"]))
+                qty_by_smn[sk] = qty_by_smn.get(sk, 0.0) + f(r["QO1OM5"]) + f(r["QO2OM5"])
+        for sk, qty in qty_by_smn.items():
+            if qty > 1:
+                calcom_bonus[sk] = round((qty - 1.0) * 1000.0, 2)
+
+    q_low = s(search).lower()
+    items: List[Dict[str, Any]] = []
+    for r in rows:
+        cmp_v, brn_v, cno_v = s(r["CMPOM5"]), s(r["BRNOM5"]), s(r["CNOOM5"])
+        smn_n = i(r["SMNOM5"])
+        key = (i(r["YAROM5"]), cmp_v, brn_v, s(r["DCDOM5"]), i(r["ORDOM5"]))
+        coms = dict(ot5_map.get(key, {v: 0.0 for v in COM_BUCKETS.values()}))
+        if option == "1" and coms["com_sale"] > 0:
+            coms["com_sale"] = round(coms["com_sale"] + calcom_bonus.get((cmp_v, brn_v, smn_n), 0.0), 2)
+
+        # ALLAMT excludes COM-OUT per AS/400 CRR270.src
+        all_amt = round(
+            coms["com_sale"] + coms["com_line"] + coms["com_camp"] + coms["com_dump"]
+            + coms["com_fin"] + coms["com_tis"] + coms["com_spec"] + coms["com_ssi"] + coms["com_team"],
+            2,
+        )
+        cname, _, _ = cache.customer_info(cmp_v, brn_v, cno_v)
+        item = {
+            "company_code": cmp_v,
+            "branch_code": brn_v,
+            "branch_name": cache.branch_name(cmp_v, brn_v),
+            "salesman_code": str(smn_n) if smn_n else "",
+            "salesman_name": cache.salesman_name(smn_n),
+            "approve_no": fmt_doc(r["APNOM5"]),
+            "approve_date": fmt_ymd(r["APDOM5"]),
+            "customer_code": cno_v,
+            "customer_name": cname,
+            "product_code": s(r["PRDOM5"]),
+            "product_name": cache.product_name(s(r["PRDOM5"])),
+            "engine_no": s(r["STYOM5"]),
+            "chassis_no": s(r["SEROM5"]),
+            **coms,
+            "total_comm": all_amt,
+        }
+        if q_low and q_low not in " ".join([
+            item["salesman_code"], item["salesman_name"], item["approve_no"],
+            item["customer_name"], item["chassis_no"], item["product_code"],
+        ]).lower():
+            continue
+        items.append(item)
+
+    return {
+        "total": len(items),
+        "items": items,
+        "summary": {
+            "total_units": len(items),
+            "total_com_out": round(sum(x["com_out"] for x in items), 2),
+            "total_com_sale": round(sum(x["com_sale"] for x in items), 2),
+            "total_comm": round(sum(x["total_comm"] for x in items), 2),
+        },
+    }
+
+
+def list_crr280_advance_before(
+    db: Session,
+    *,
+    company_code: Optional[str] = "99",
+    branch_code: Optional[str] = None,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+    as_of_date: Optional[str] = None,
+    receive_type: Optional[str] = None,
+    show_remark: bool = False,
+    search: Optional[str] = None,
+    limit: int = 2000,
+) -> Dict[str, Any]:
+    """CRR280C: เงินรับล่วงหน้าคงค้างก่อนอนุมัติขาย (BIKRT4 + BIKOM5 + BIKST3 + BIKAM5/YM1/YM2)."""
+    cache = CarLookupCache(db)
+    where = [
+        "TRIM(COALESCE(\"STSRT4\", '')) <> 'S'",
+        "TRIM(COALESCE(\"DCDRT4\", '')) NOT IN ('175','176','177')",
+        'FLOOR(COALESCE("RDTRT4", 0) / 10000) >= 5',
+    ]
+    params: Dict[str, Any] = {"limit": limit}
+
+    cmp_c, brn_c, rt = s(company_code), s(branch_code), s(receive_type)
+    if cmp_c and cmp_c.upper() != "ALL":
+        where.append('TRIM(COALESCE("CMPRT4", \'\')) = :cmp')
+        params["cmp"] = cmp_c
+    if brn_c and brn_c.upper() != "ALL":
+        where.append('TRIM(COALESCE("BRNRT4", \'\')) = :brn')
+        params["brn"] = brn_c
+    if rt and rt.upper() != "ALL":
+        where.append('TRIM(COALESCE("TYPRT4", \'\')) = :rt')
+        params["rt"] = rt
+
+    d_from, d_to, dod = parse_dmy_to_ymd(date_from), parse_dmy_to_ymd(date_to), parse_dmy_to_ymd(as_of_date)
+    if d_from is not None:
+        where.append('COALESCE("IDTRT4", 0) >= :d_from')
+        params["d_from"] = d_from
+    if d_to is not None:
+        where.append('COALESCE("IDTRT4", 0) <= :d_to')
+        params["d_to"] = d_to
+    if dod is not None:
+        where.append('COALESCE("IDTRT4", 0) <= :dod')
+        params["dod"] = dod
+
+    rows = db.execute(
+        text(f"""
+            SELECT "YARRT4","CMPRT4","BRNRT4","DCDRT4","DNORT4","SEQRT4","IDTRT4",
+                   "CNORT4","RDCRT4","RDNRT4","RDTRT4","RSQRT4","TYPRT4","AMTRT4",
+                   "STSRT4","NARRT4"
+            FROM iszdta."BIKRT4"
+            WHERE {' AND '.join(where)}
+            ORDER BY "CMPRT4","BRNRT4","DCDRT4","DNORT4","SEQRT4"
+            LIMIT :limit
+        """),
+        params,
+    ).mappings().all()
+
+    void_176 = {
+        (s(v[0]), s(v[1]), i(v[2]), i(v[3]))
+        for v in db.execute(
+            text("""
+                SELECT "CMPRT4","BRNRT4","DNORT4","IDTRT4"
+                FROM iszdta."BIKRT4"
+                WHERE TRIM(COALESCE("DCDRT4",'')) = '176'
+                  AND COALESCE("SEQRT4",0) = 1
+                  AND TRIM(COALESCE("STSRT4",'')) = 'S'
+            """)
+        ).fetchall()
+    }
+
+    om5_map: Dict[tuple, Dict[str, Any]] = {}
+    for om in db.execute(
+        text('SELECT "YAROM5","CMPOM5","BRNOM5","DCDOM5","ORDOM5","APPOM5","APDOM5","SEROM5","CNOOM5","SMNOM5" FROM iszdta."BIKOM5" WHERE COALESCE("SEQOM5",0)=0')
+    ).mappings().all():
+        om5_map[(i(om["YAROM5"]), s(om["CMPOM5"]), s(om["BRNOM5"]), s(om["DCDOM5"]), i(om["ORDOM5"]))] = dict(om)
+
+    st3_153: Dict[tuple, int] = {}
+    for st in db.execute(
+        text('SELECT "CMPST3","BRNST3","SERST3","IDTST3" FROM iszdta."BIKST3" WHERE TRIM(COALESCE("DCDST3",\'\'))=\'153\'')
+    ).fetchall():
+        st3_153[(s(st[0]), s(st[1]), s(st[2]))] = i(st[3])
+
+    am5_172 = {
+        (s(a[0]), s(a[1]), s(a[2]), s(a[3]), s(a[4])[:6].lstrip("0") or "0", i(a[5]), i(a[6])): i(a[7])
+        for a in db.execute(
+            text('SELECT "CMPAM5","BRNAM5","CNOAM5","RDCAM5","RDNAM5","RDTAM5","RSQAM5","IDTAM5" FROM iszdta."BIKAM5" WHERE TRIM(COALESCE("DCDAM5",\'\'))=\'172\'')
+        ).fetchall()
+    }
+
+    q_low = s(search).lower()
+    items: List[Dict[str, Any]] = []
+    for r in rows:
+        cmp_v, brn_v, cno_v = s(r["CMPRT4"]), s(r["BRNRT4"]), s(r["CNORT4"])
+        dno_n, idt_n = i(r["DNORT4"]), i(r["IDTRT4"])
+        if (cmp_v, brn_v, dno_n, idt_n) in void_176:
+            continue
+
+        sts = s(r["STSRT4"]) or "A"
+        rdt_n, rdn_n = i(r["RDTRT4"]), i(r["RDNRT4"])
+        om = om5_map.get((rdt_n // 10000, cmp_v, brn_v, s(r["RDCRT4"]), rdn_n))
+
+        if sts == "A":
+            if not om:
+                continue
+            if s(om["APPOM5"]) == "Y":
+                if dod is None or i(om["APDOM5"]) <= dod:
+                    continue
+        elif sts == "I":
+            k172 = (cmp_v, brn_v, cno_v, s(r["RDCRT4"]), str(rdn_n), rdt_n, i(r["RSQRT4"]))
+            if k172 not in am5_172:
+                continue
+
+        cname, phone, id_no = cache.customer_info(cmp_v, brn_v, cno_v)
+        typ_c = s(r["TYPRT4"])
+        item = {
+            "company_code": cmp_v,
+            "branch_code": brn_v,
+            "branch_name": cache.branch_name(cmp_v, brn_v),
+            "customer_code": cno_v,
+            "customer_name": cname,
+            "id_no": id_no,
+            "phone": phone,
+            "order_no": fmt_doc(rdn_n),
+            "order_date": fmt_ymd(rdt_n),
+            "salesman_code": str(i(om["SMNOM5"])) if (om and i(om["SMNOM5"])) else "",
+            "salesman_name": cache.salesman_name(om["SMNOM5"]) if om else "",
+            "receipt_no": fmt_doc(dno_n),
+            "receipt_date": fmt_ymd(idt_n),
+            "receive_type_code": typ_c,
+            "receive_type_name": cache.cde_name("TR", typ_c) or typ_c,
+            "amount": round(f(r["AMTRT4"]), 2),
+            "remark": s(r["NARRT4"]) if show_remark else "",
+            "status": sts,
+        }
+        if q_low and q_low not in " ".join([
+            item["customer_code"], item["customer_name"], item["order_no"],
+            item["receipt_no"], item["salesman_name"], item["receive_type_name"],
+        ]).lower():
+            continue
+        items.append(item)
+
+    return {
+        "total": len(items),
+        "items": items,
+        "summary": {
+            "total_records": len(items),
+            "total_amount": round(sum(x["amount"] for x in items), 2),
+        },
+    }
+
+
+def list_crr281_advance_after(
+    db: Session,
+    *,
+    company_code: Optional[str] = "99",
+    branch_code: Optional[str] = None,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+    receive_type: Optional[str] = None,
+    search: Optional[str] = None,
+    limit: int = 2000,
+) -> Dict[str, Any]:
+    """CRR281C: เงินรับล่วงหน้าหลังอนุมัติขาย (BIKOM5 INNER JOIN BIKRT4 by APDOM5)."""
+    cache = CarLookupCache(db)
+    where = ['COALESCE(m."SEQOM5", 0) = 0', 'COALESCE(m."APDOM5", 0) > 0']
+    params: Dict[str, Any] = {"limit": limit}
+
+    cmp_c, brn_c, rt = s(company_code), s(branch_code), s(receive_type)
+    if cmp_c and cmp_c.upper() != "ALL":
+        where.append('TRIM(COALESCE(m."CMPOM5", \'\')) = :cmp')
+        params["cmp"] = cmp_c
+    if brn_c and brn_c.upper() != "ALL":
+        where.append('TRIM(COALESCE(m."BRNOM5", \'\')) = :brn')
+        params["brn"] = brn_c
+    if rt and rt.upper() != "ALL":
+        where.append('TRIM(COALESCE(r."TYPRT4", \'\')) = :rt')
+        params["rt"] = rt
+    d_from, d_to = parse_dmy_to_ymd(date_from), parse_dmy_to_ymd(date_to)
+    if d_from is not None:
+        where.append('COALESCE(m."APDOM5", 0) >= :d_from')
+        params["d_from"] = d_from
+    if d_to is not None:
+        where.append('COALESCE(m."APDOM5", 0) <= :d_to')
+        params["d_to"] = d_to
+
+    rows = db.execute(
+        text(f"""
+            SELECT m."CMPOM5",m."BRNOM5",m."APNOM5",m."APDOM5",m."SMNOM5",
+                   r."CNORT4",r."RDNRT4",r."RDTRT4",r."DNORT4",r."IDTRT4",
+                   r."TYPRT4",r."AMTRT4"
+            FROM iszdta."BIKOM5" m
+            INNER JOIN iszdta."BIKRT4" r
+              ON TRIM(COALESCE(r."CMPRT4",'')) = TRIM(COALESCE(m."CMPOM5",''))
+             AND TRIM(COALESCE(r."BRNRT4",'')) = TRIM(COALESCE(m."BRNOM5",''))
+             AND TRIM(COALESCE(r."CNORT4",'')) = TRIM(COALESCE(m."CNOOM5",''))
+             AND TRIM(COALESCE(r."RDCRT4",'')) = TRIM(COALESCE(m."DCDOM5",''))
+             AND COALESCE(r."RDNRT4",0) = COALESCE(m."ORDOM5",0)
+             AND COALESCE(r."RDTRT4",0) = COALESCE(m."ODTOM5",0)
+            WHERE {' AND '.join(where)}
+            ORDER BY m."CMPOM5",m."BRNOM5",m."APDOM5",m."APNOM5",r."DNORT4"
+            LIMIT :limit
+        """),
+        params,
+    ).mappings().all()
+
+    q_low = s(search).lower()
+    items: List[Dict[str, Any]] = []
+    for r in rows:
+        cmp_v, brn_v, cno_v = s(r["CMPOM5"]), s(r["BRNOM5"]), s(r["CNORT4"])
+        cname, phone, id_no = cache.customer_info(cmp_v, brn_v, cno_v)
+        typ_c = s(r["TYPRT4"])
+        item = {
+            "company_code": cmp_v,
+            "branch_code": brn_v,
+            "branch_name": cache.branch_name(cmp_v, brn_v),
+            "approve_no": fmt_doc(r["APNOM5"]),
+            "approve_date": fmt_ymd(r["APDOM5"]),
+            "customer_code": cno_v,
+            "customer_name": cname,
+            "id_no": id_no,
+            "phone": phone,
+            "order_no": fmt_doc(r["RDNRT4"]),
+            "order_date": fmt_ymd(r["RDTRT4"]),
+            "salesman_code": str(i(r["SMNOM5"])) if i(r["SMNOM5"]) else "",
+            "salesman_name": cache.salesman_name(r["SMNOM5"]),
+            "receipt_no": fmt_doc(r["DNORT4"]),
+            "receipt_date": fmt_ymd(r["IDTRT4"]),
+            "receive_type_code": typ_c,
+            "receive_type_name": cache.cde_name("TR", typ_c) or typ_c,
+            "amount": round(f(r["AMTRT4"]), 2),
+        }
+        if q_low and q_low not in " ".join([
+            item["approve_no"], item["customer_code"], item["customer_name"],
+            item["order_no"], item["receipt_no"], item["salesman_name"],
+        ]).lower():
+            continue
+        items.append(item)
+
+    return {
+        "total": len(items),
+        "items": items,
+        "summary": {
+            "total_records": len(items),
+            "total_amount": round(sum(x["amount"] for x in items), 2),
+        },
+    }
+
+
+def list_crr290_cross_check(
+    db: Session,
+    *,
+    company_code: Optional[str] = "99",
+    branch_code: Optional[str] = None,
+    year_code: Optional[str] = None,
+    order_from: Optional[str] = None,
+    order_to: Optional[str] = None,
+    search: Optional[str] = None,
+    limit: int = 200,
+) -> Dict[str, Any]:
+    """CRR290C: ตรวจสอบการบันทึกบัญชีขายรถแยกตามใบจอง (BIKCDE 'RP' + GSKAC1 + GSKGT1 3 ขั้น)."""
+    cache = CarLookupCache(db)
+    where = ['COALESCE("SEQOM5", 0) = 0']
+    params: Dict[str, Any] = {"limit": limit}
+
+    cmp_c, brn_c = s(company_code), s(branch_code)
+    if cmp_c and cmp_c.upper() != "ALL":
+        where.append('TRIM(COALESCE("CMPOM5", \'\')) = :cmp')
+        params["cmp"] = cmp_c
+    if brn_c and brn_c.upper() != "ALL":
+        where.append('TRIM(COALESCE("BRNOM5", \'\')) = :brn')
+        params["brn"] = brn_c
+    if s(year_code) and s(year_code).isdigit():
+        where.append('COALESCE("YAROM5", 0) = :yr')
+        params["yr"] = int(s(year_code))
+    if s(order_from) and s(order_from).isdigit():
+        where.append('COALESCE("ORDOM5", 0) >= :of')
+        params["of"] = int(s(order_from))
+    if s(order_to) and s(order_to).isdigit():
+        where.append('COALESCE("ORDOM5", 0) <= :ot')
+        params["ot"] = int(s(order_to))
+
+    orders = db.execute(
+        text(f"""
+            SELECT "YAROM5","CMPOM5","BRNOM5","DCDOM5","ORDOM5","ODTOM5",
+                   "CNOOM5","STYOM5","APNOM5","APDOM5"
+            FROM iszdta."BIKOM5"
+            WHERE {' AND '.join(where)}
+            ORDER BY "YAROM5","CMPOM5","BRNOM5","ORDOM5"
+            LIMIT :limit
+        """),
+        params,
+    ).mappings().all()
+
+    rp_rows = db.execute(
+        text("""
+            SELECT TRIM("CNOCDE") AS seq, TRIM(COALESCE("TNMCDE",'')) AS label,
+                   TRIM(COALESCE("ENMCDE",'')) AS acc_code
+            FROM iszdta."BIKCDE"
+            WHERE TRIM("FMTCDE")='1' AND TRIM("CIDCDE")='RP'
+            ORDER BY TRIM("CNOCDE")
+        """)
+    ).mappings().all()
+
+    ac1_map: Dict[Tuple[str, str], str] = {}
+    for a in db.execute(
+        text("""
+            SELECT TRIM("CMPAC1"),
+                   TRIM("AGPAC1")||TRIM("ASGAC1")||TRIM("ATPAC1")||TRIM("ARNAC1") AS acc,
+                   TRIM(COALESCE("TNMAC1", COALESCE("ENMAC1",''))) AS nm
+            FROM iszdta."GSKAC1"
+        """)
+    ).fetchall():
+        ac1_map[(s(a[0]), s(a[1]))] = s(a[2])
+
+    # Load GSKGT1 indexed by (YAR, CMP, BRN, DCD, DNO)
+    gt1_by_doc: Dict[tuple, List[Tuple[str, str, float, str]]] = {}
+    for g in db.execute(
+        text("""
+            SELECT "YARGT1","CMPGT1","BRNGT1","DCDGT1","DNOGT1",
+                   TRIM(COALESCE("AGPGT1",''))||TRIM(COALESCE("ASGGT1",''))||
+                   TRIM(COALESCE("ATPGT1",''))||TRIM(COALESCE("ARNGT1",'')) AS acc,
+                   TRIM(COALESCE("DCRGT1",'')) AS dcr,
+                   COALESCE("AMTGT1",0) AS amt,
+                   TRIM(COALESCE("PFXGT1",'')) AS pfx
+            FROM iszdta."GSKGT1"
+        """)
+    ).fetchall():
+        k = (i(g[0]), s(g[1]), s(g[2]), s(g[3]), i(g[4]))
+        gt1_by_doc.setdefault(k, []).append((s(g[5]), s(g[6]), f(g[7]), s(g[8])))
+
+    rt4_by_ord: Dict[tuple, set] = {}
+    for r4 in db.execute(
+        text('SELECT "CMPRT4","BRNRT4","RDCRT4","RDNRT4","RDTRT4","YARRT4","RGCRT4","RGDRT4" FROM iszdta."BIKRT4" WHERE COALESCE("RGDRT4",0)>0')
+    ).fetchall():
+        k = (s(r4[0]), s(r4[1]), s(r4[2]), i(r4[3]), i(r4[4]))
+        rt4_by_ord.setdefault(k, set()).add((i(r4[5]), s(r4[0]), s(r4[1]), s(r4[6]), i(r4[7])))
+
+    rt2_by_apn: Dict[tuple, set] = {}
+    for r2 in db.execute(
+        text("""
+            SELECT "CMPRT2","BRNRT2","RDNRT2","RDTRT2","IDTRT2","RGCRT2","RGDRT2"
+            FROM iszdta."BIKRT2"
+            WHERE TRIM(COALESCE("DCDRT2",''))='171' AND TRIM(COALESCE("RDCRT2",''))='115' AND COALESCE("RGDRT2",0)>0
+        """)
+    ).fetchall():
+        apn6 = s(r2[2])[:6].lstrip("0") or "0"
+        k = (s(r2[0]), s(r2[1]), apn6, i(r2[3]))
+        rt2_by_apn.setdefault(k, set()).add((i(r2[4]) // 10000, s(r2[0]), s(r2[1]), s(r2[5]), i(r2[6])))
+
+    def _sum_gl(doc_keys: List[tuple], waccd: str) -> Tuple[float, float, str]:
+        dr, cr, pfx_set = 0.0, 0.0, set()
+        exact = len(waccd) > 4
+        for dk in doc_keys:
+            for acc, dcr, amt, pfx in gt1_by_doc.get(dk, []):
+                if (exact and acc == waccd) or (not exact and acc[:4] == waccd[:4]):
+                    if dcr == "D":
+                        dr += amt
+                    else:
+                        cr += amt
+                    if pfx:
+                        pfx_set.add(pfx)
+        pfx_out = "" if not pfx_set else (next(iter(pfx_set)) if len(pfx_set) == 1 else "Error")
+        return (round(dr, 2), round(cr, 2), pfx_out)
+
+    q_low = s(search).lower()
+    items: List[Dict[str, Any]] = []
+    for o in orders:
+        cmp_v, brn_v, cno_v = s(o["CMPOM5"]), s(o["BRNOM5"]), s(o["CNOOM5"])
+        cname, _, _ = cache.customer_info(cmp_v, brn_v, cno_v)
+        ord_no_str = fmt_doc(o["ORDOM5"])
+        if q_low and q_low not in f"{ord_no_str} {cno_v} {cname} {s(o['STYOM5'])}".lower():
+            continue
+
+        bef_keys = list(rt4_by_ord.get((cmp_v, brn_v, s(o["DCDOM5"]), i(o["ORDOM5"]), i(o["ODTOM5"])), set()))
+        apn_n, apd_n = i(o["APNOM5"]), i(o["APDOM5"])
+        app_keys = [(apd_n // 10000, cmp_v, brn_v, "416", apn_n)] if apn_n > 0 else []
+        aft_keys = list(rt2_by_apn.get((cmp_v, brn_v, str(apn_n), apd_n), set())) if apn_n > 0 else []
+
+        lines: List[Dict[str, Any]] = []
+        tot_bef_dr = tot_bef_cr = tot_app_dr = tot_app_cr = tot_aft_dr = tot_aft_cr = 0.0
+        for rp in rp_rows:
+            waccd = s(rp["acc_code"])
+            if not waccd or waccd.upper() == "LINE":
+                continue
+            b_dr, b_cr, p1 = _sum_gl(bef_keys, waccd)
+            a_dr, a_cr, p2 = _sum_gl(app_keys, waccd)
+            f_dr, f_cr, p3 = _sum_gl(aft_keys, waccd)
+            if b_dr == 0 and b_cr == 0 and a_dr == 0 and a_cr == 0 and f_dr == 0 and f_cr == 0:
+                continue
+            var = round((b_dr - b_cr) + (a_dr - a_cr) + (f_dr - f_cr), 2)
+            pfxs = {p for p in (p1, p2, p3) if p}
+            pfx = "Error" if ("Error" in pfxs or len(pfxs) > 1) else (next(iter(pfxs)) if pfxs else "")
+            fmt_acc = f"{waccd[0]}-{waccd[1]}-{waccd[2:4]}-{waccd[4:]}" if len(waccd) > 4 else waccd
+            lines.append({
+                "account_code": fmt_acc,
+                "account_name": ac1_map.get((cmp_v, waccd)) or s(rp["label"]),
+                "prefix": pfx,
+                "bef_dr": b_dr, "bef_cr": b_cr,
+                "app_dr": a_dr, "app_cr": a_cr,
+                "aft_dr": f_dr, "aft_cr": f_cr,
+                "balance": var,
+            })
+            tot_bef_dr += b_dr; tot_bef_cr += b_cr
+            tot_app_dr += a_dr; tot_app_cr += a_cr
+            tot_aft_dr += f_dr; tot_aft_cr += f_cr
+
+        tot_var = round((tot_bef_dr - tot_bef_cr) + (tot_app_dr - tot_app_cr) + (tot_aft_dr - tot_aft_cr), 2)
+        items.append({
+            "year_code": str(i(o["YAROM5"])),
+            "company_code": cmp_v,
+            "branch_code": brn_v,
+            "branch_name": cache.branch_name(cmp_v, brn_v),
+            "order_no": ord_no_str,
+            "order_date": fmt_ymd(o["ODTOM5"]),
+            "approve_no": fmt_doc(apn_n),
+            "approve_date": fmt_ymd(apd_n),
+            "customer_code": cno_v,
+            "customer_name": cname,
+            "engine_no": s(o["STYOM5"]),
+            "bef_dr": round(tot_bef_dr, 2), "bef_cr": round(tot_bef_cr, 2),
+            "app_dr": round(tot_app_dr, 2), "app_cr": round(tot_app_cr, 2),
+            "aft_dr": round(tot_aft_dr, 2), "aft_cr": round(tot_aft_cr, 2),
+            "balance": tot_var,
+            "line_count": len(lines),
+            "lines": lines,
+        })
+
+    return {
+        "total": len(items),
+        "items": items,
+        "summary": {
+            "total_orders": len(items),
+            "total_bef_dr": round(sum(x["bef_dr"] for x in items), 2),
+            "total_app_dr": round(sum(x["app_dr"] for x in items), 2),
+            "total_aft_dr": round(sum(x["aft_dr"] for x in items), 2),
+            "total_balance": round(sum(x["balance"] for x in items), 2),
+        },
+    }
+
+
+def list_crr200_campaign_outstanding(
+    db: Session,
+    *,
+    company_code: Optional[str] = "99",
+    branch_code: Optional[str] = None,
+    as_of_date: Optional[str] = None,
+    select: str = "1",   # 1=ประกันแถมก่อนอนุมัติ, 2=ประกันแถมหลังอนุมัติ, 3=แคมเปญอื่นๆ
+    search: Optional[str] = None,
+    limit: int = 2000,
+) -> Dict[str, Any]:
+    """CRR200C: รายงานสถานะแคมเปญคงค้าง (BIKOM5 SEQ<>0 + BIKRT2/BIKRT4)."""
+    cache = CarLookupCache(db)
+    where = ['COALESCE("SEQOM5", 0) <> 0']
+    params: Dict[str, Any] = {"limit": limit}
+
+    cmp_c, brn_c = s(company_code), s(branch_code)
+    if cmp_c and cmp_c.upper() != "ALL":
+        where.append('TRIM(COALESCE("CMPOM5", \'\')) = :cmp')
+        params["cmp"] = cmp_c
+    if brn_c and brn_c.upper() != "ALL":
+        where.append('TRIM(COALESCE("BRNOM5", \'\')) = :brn')
+        params["brn"] = brn_c
+
+    end_dte = parse_dmy_to_ymd(as_of_date)
+
+    rows = db.execute(
+        text(f"""
+            SELECT "YAROM5","CMPOM5","BRNOM5","DCDOM5","ORDOM5","ODTOM5","SEQOM5",
+                   "CNOOM5","PRDOM5","COLOM5","STYOM5","SEROM5","APNOM5","APDOM5",
+                   "FPDOM5","FQ1OM5","FU1OM5","FQ2OM5","FU2OM5","ABBOM5"
+            FROM iszdta."BIKOM5"
+            WHERE {' AND '.join(where)}
+            ORDER BY "CMPOM5","BRNOM5","ODTOM5","DCDOM5","ORDOM5","SEQOM5"
+            LIMIT :limit
+        """),
+        params,
+    ).mappings().all()
+
+    rt2_115: Dict[tuple, int] = {}
+    for r2 in db.execute(
+        text('SELECT "CMPOM5","BRNOM5","APNOM5" FROM iszdta."BIKOM5" WHERE 1=0')
+    ).fetchall():
+        pass
+    for r2 in db.execute(
+        text('SELECT "CMPRT2","BRNRT2","RDNRT2","IDTRT2" FROM iszdta."BIKRT2" WHERE TRIM(COALESCE("RDCRT2",\'\'))=\'115\'')
+    ).fetchall():
+        apn6 = s(r2[2])[:6].lstrip("0") or "0"
+        rt2_115[(s(r2[0]), s(r2[1]), apn6)] = i(r2[3])
+
+    rt4_cpn: Dict[tuple, Tuple[str, int]] = {}
+    for r4 in db.execute(
+        text('SELECT "RDTRT4","CMPRT4","BRNRT4","CNORT4","RDCRT4","RDNRT4","TYPRT4","CPSRT4","IDTRT4" FROM iszdta."BIKRT4"')
+    ).fetchall():
+        k = (i(r4[0]), s(r4[1]), s(r4[2]), s(r4[3]), s(r4[4]), i(r4[5]), s(r4[6]))
+        rt4_cpn[k] = (s(r4[7]), i(r4[8]))
+
+    q_low = s(search).lower()
+    items: List[Dict[str, Any]] = []
+    for r in rows:
+        cmp_v, brn_v, cno_v = s(r["CMPOM5"]), s(r["BRNOM5"]), s(r["CNOOM5"])
+        fpd7 = s(r["FPDOM5"])[:7].upper()
+        apd_n, apn_n, odt_n = i(r["APDOM5"]), i(r["APNOM5"]), i(r["ODTOM5"])
+
+        if select in ("1", "2"):
+            if fpd7 not in ("PD-0001", "PD-0002"):
+                continue
+            settled_dt = rt2_115.get((cmp_v, brn_v, str(apn_n)), 0)
+            if settled_dt > 0 and (end_dte is None or settled_dt <= end_dte):
+                continue
+            if select == "1":
+                if apd_n > 0 and (end_dte is None or apd_n <= end_dte):
+                    continue
+            else:
+                if apd_n == 0 or (end_dte is not None and apd_n > end_dte):
+                    continue
+        else:
+            if end_dte is not None and odt_n > end_dte:
+                continue
+            if fpd7 in ("PD-0001", "PD-0002"):
+                continue
+            abb = s(r["ABBOM5"])
+            if cache.cde_abbr("TR", abb) != "CPN":
+                continue
+            r4_info = rt4_cpn.get((odt_n, cmp_v, brn_v, cno_v, s(r["DCDOM5"]), i(r["ORDOM5"]), abb))
+            if r4_info:
+                cps, idt4 = r4_info
+                if cps != "CPN" or (end_dte is None or idt4 <= end_dte):
+                    continue
+
+        fq1, fu1, fq2, fu2 = f(r["FQ1OM5"]), f(r["FU1OM5"]), f(r["FQ2OM5"]), f(r["FU2OM5"])
+        qty = round(fq1 + fq2, 2)
+        unit_price = fu1 if fu1 != 0 else fu2
+        amount = round(fq1 * fu1 + fq2 * fu2, 2)
+        cname, _, _ = cache.customer_info(cmp_v, brn_v, cno_v)
+        fpd = s(r["FPDOM5"])
+        item = {
+            "company_code": cmp_v,
+            "branch_code": brn_v,
+            "branch_name": cache.branch_name(cmp_v, brn_v),
+            "order_no": fmt_doc(r["ORDOM5"]),
+            "order_date": fmt_ymd(odt_n),
+            "approve_no": fmt_doc(apn_n),
+            "approve_date": fmt_ymd(apd_n),
+            "customer_code": cno_v,
+            "customer_name": cname,
+            "product_code": s(r["PRDOM5"]),
+            "product_name": cache.product_name(s(r["PRDOM5"])),
+            "color_name": cache.cde_name("IC", s(r["COLOM5"])) or s(r["COLOM5"]),
+            "engine_no": s(r["STYOM5"]),
+            "chassis_no": s(r["SEROM5"]),
+            "campaign_code": fpd,
+            "campaign_name": cache.product_name(fpd) or fpd,
+            "qty": qty,
+            "unit_price": round(unit_price, 2),
+            "amount": amount,
+        }
+        if q_low and q_low not in " ".join([
+            item["order_no"], item["customer_code"], item["customer_name"],
+            item["campaign_code"], item["campaign_name"], item["chassis_no"],
+        ]).lower():
+            continue
+        items.append(item)
+
+    return {
+        "total": len(items),
+        "items": items,
+        "summary": {
+            "total_records": len(items),
+            "total_qty": round(sum(x["qty"] for x in items), 2),
+            "total_amount": round(sum(x["amount"] for x in items), 2),
+        },
+    }
+
+
+def list_crr330_coupon_payment(
+    db: Session,
+    *,
+    company_code: Optional[str] = "99",
+    branch_code: Optional[str] = None,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+    engine_no: Optional[str] = None,
+    select: str = "1",   # 1=เรียงตามเลขที่คูปอง, 2=เรียงตามแผนก
+    search: Optional[str] = None,
+    limit: int = 2000,
+) -> Dict[str, Any]:
+    """CRR330C: รายงานการจ่ายคูปอง/ของแถมจากศูนย์บริการ (BIKCPN + BIKOM5)."""
+    cache = CarLookupCache(db)
+    where = ["1=1"]
+    params: Dict[str, Any] = {"limit": limit}
+
+    cmp_c, brn_c = s(company_code), s(branch_code)
+    if cmp_c and cmp_c.upper() != "ALL":
+        where.append('TRIM(COALESCE("CMPCPN", \'\')) = :cmp')
+        params["cmp"] = cmp_c
+    if brn_c and brn_c.upper() != "ALL":
+        where.append('TRIM(COALESCE("BRNCPN", \'\')) = :brn')
+        params["brn"] = brn_c
+    d_from, d_to = parse_dmy_to_ymd(date_from), parse_dmy_to_ymd(date_to)
+    if d_from is not None:
+        where.append('COALESCE("DATCPN", 0) >= :d_from')
+        params["d_from"] = d_from
+    if d_to is not None:
+        where.append('COALESCE("DATCPN", 0) <= :d_to')
+        params["d_to"] = d_to
+    if s(engine_no):
+        where.append('UPPER(TRIM(COALESCE("STYCPN", \'\'))) LIKE :eng')
+        params["eng"] = f"%{s(engine_no).upper()}%"
+
+    order_sql = '"CMPCPN","BRNCPN","DEPCPN","DNOCPN"' if select == "2" else '"CMPCPN","BRNCPN","DNOCPN"'
+    rows = db.execute(
+        text(f"""
+            SELECT "CMPCPN","BRNCPN","DCDCPN","ORDCPN","ODTCPN","DEPCPN",
+                   "CNOCPN","SERCPN","STYCPN","FPDCPN","FQ1CPN","FU1CPN",
+                   "DNOCPN","DATCPN","STSCPN"
+            FROM iszdta."BIKCPN"
+            WHERE {' AND '.join(where)}
+            ORDER BY {order_sql}
+            LIMIT :limit
+        """),
+        params,
+    ).mappings().all()
+
+    om5_map: Dict[tuple, Tuple[int, int]] = {}
+    for om in db.execute(
+        text('SELECT "YAROM5","CMPOM5","BRNOM5","DCDOM5","ORDOM5","APNOM5","APDOM5" FROM iszdta."BIKOM5" WHERE COALESCE("SEQOM5",0)=0')
+    ).fetchall():
+        om5_map[(i(om[0]), s(om[1]), s(om[2]), s(om[3]), i(om[4]))] = (i(om[5]), i(om[6]))
+
+    q_low = s(search).lower()
+    items: List[Dict[str, Any]] = []
+    for r in rows:
+        cmp_v, brn_v, cno_v = s(r["CMPCPN"]), s(r["BRNCPN"]), s(r["CNOCPN"])
+        odt_n = i(r["ODTCPN"])
+        apn_n, apd_n = om5_map.get((odt_n // 10000, cmp_v, brn_v, s(r["DCDCPN"]), i(r["ORDCPN"])), (0, 0))
+        cname, _, _ = cache.customer_info(cmp_v, brn_v, cno_v)
+        qty, price = f(r["FQ1CPN"]), f(r["FU1CPN"])
+        amt = round(qty * price, 2)
+        dep_c = s(r["DEPCPN"])
+        item = {
+            "company_code": cmp_v,
+            "branch_code": brn_v,
+            "branch_name": cache.branch_name(cmp_v, brn_v),
+            "department_code": dep_c,
+            "department_name": cache.cde_name("DP", dep_c) or dep_c,
+            "coupon_no": s(r["DNOCPN"]),
+            "coupon_date": fmt_ymd(r["DATCPN"]),
+            "order_no": fmt_doc(r["ORDCPN"]),
+            "order_date": fmt_ymd(odt_n),
+            "approve_no": fmt_doc(apn_n),
+            "approve_date": fmt_ymd(apd_n),
+            "customer_code": cno_v,
+            "customer_name": cname,
+            "chassis_no": s(r["SERCPN"]),
+            "engine_no": s(r["STYCPN"]),
+            "item_code": s(r["FPDCPN"]),
+            "item_name": cache.product_name(s(r["FPDCPN"])) or s(r["FPDCPN"]),
+            "qty": qty,
+            "unit_price": price,
+            "amount": amt,
+            "status": s(r["STSCPN"]) or "A",
+        }
+        if q_low and q_low not in " ".join([
+            item["coupon_no"], item["order_no"], item["customer_name"],
+            item["chassis_no"], item["engine_no"], item["department_name"],
+        ]).lower():
+            continue
+        items.append(item)
+
+    return {
+        "total": len(items),
+        "items": items,
+        "summary": {
+            "total_records": len(items),
+            "total_qty": round(sum(x["qty"] for x in items), 2),
+            "total_amount": round(sum(x["amount"] for x in items), 2),
+        },
+    }

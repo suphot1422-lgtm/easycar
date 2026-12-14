@@ -1,0 +1,183 @@
+import { CarReportConfig } from "./types"
+
+export const CRR270_CONFIG: CarReportConfig = {
+  id: "crr270c",
+  title: "รายงานค่าคอมมิสชั่น ตามพนักงานขาย",
+  endpoint: "/api/v1/car/crr270c",
+  excelPrefix: "รายงานค่าคอมมิสชั่นตามพนักงานขาย",
+  useDateRange: true,
+  dateRangeLabel: "วันที่อนุมัติขาย",
+  useDepartment: true,
+  useSalesmanRange: true,
+  optionLabel: "จัดเรียงตาม",
+  options: [
+    { value: "1", label: "ตามรหัสพนักงานขาย (รวมโบนัส)" },
+    { value: "2", label: "ตามเลขที่อนุมัติขาย" },
+  ],
+  columns: [
+    { key: "salesman_name", header: "พนักงานขาย", subKey: "salesman_code" },
+    { key: "approve_no", header: "เลขที่อนุมัติ", format: "mono", subKey: "approve_date" },
+    { key: "customer_name", header: "ลูกค้า", subKey: "customer_code" },
+    { key: "product_code", header: "รุ่น / เลขตัวถัง", format: "mono", subKey: "chassis_no" },
+    { key: "com_out", header: "ค่านำพา", align: "right", format: "money" },
+    { key: "com_sale", header: "คอมมาตรฐาน", align: "right", format: "money" },
+    { key: "com_line", header: "คอมกระบะ", align: "right", format: "money" },
+    { key: "com_camp", header: "คอมแคมเปญ", align: "right", format: "money" },
+    { key: "com_fin", header: "คอมไฟแนนซ์", align: "right", format: "money" },
+    { key: "com_tis", header: "คอม-TIS", align: "right", format: "money" },
+    { key: "com_spec", header: "พิเศษ/SSI/ทีม", align: "right", format: "money" },
+    { key: "total_comm", header: "รวมคอมมิชชั่น", align: "right", format: "money" },
+  ],
+  summaryCards: [
+    { key: "total_units", label: "จำนวนรถขาย", format: "count", unit: "คัน" },
+    { key: "total_com_out", label: "ค่านำพารวม", format: "money" },
+    { key: "total_com_sale", label: "คอมมาตรฐานรวม", format: "money" },
+    { key: "total_comm", label: "ยอดคอมมิชชั่นสุทธิรวม", format: "money" },
+  ],
+}
+
+export const CRR280_CONFIG: CarReportConfig = {
+  id: "crr280c",
+  title: "รายงานสถานะใบรับเงินล่วงหน้า ก่อนอนุมัติขาย",
+  endpoint: "/api/v1/car/crr280c",
+  excelPrefix: "รายงานสถานะใบรับเงินล่วงหน้าก่อนอนุมัติขาย",
+  useDateRange: true,
+  dateRangeLabel: "วันที่รับเงินล่วงหน้า",
+  useAsOfDate: true,
+  asOfDateLabel: "ณ วันที่อนุมัติ",
+  useReceiveType: true,
+  useShowRemark: true,
+  columns: [
+    { key: "customer_code", header: "รหัสลูกค้า", format: "mono" },
+    { key: "customer_name", header: "ชื่อลูกค้า / เลขบัตร", subKey: "id_no" },
+    { key: "phone", header: "โทรศัพท์", format: "mono" },
+    { key: "order_no", header: "เลขที่ใบขอซื้อ", format: "mono", subKey: "order_date" },
+    { key: "salesman_name", header: "พนักงานขาย", subKey: "salesman_code" },
+    { key: "receipt_no", header: "เลขที่ใบเสร็จ", format: "mono", subKey: "receipt_date" },
+    { key: "receive_type_name", header: "ประเภทเงินรับ", subKey: "receive_type_code" },
+    { key: "remark", header: "หมายเหตุ" },
+    { key: "amount", header: "จำนวนเงิน", align: "right", format: "money" },
+  ],
+  summaryCards: [
+    { key: "total_records", label: "จำนวนรายการคงค้าง", format: "count", unit: "รายการ" },
+    { key: "total_amount", label: "ยอดเงินรับล่วงหน้าคงค้างรวม", format: "money" },
+  ],
+}
+
+export const CRR281_CONFIG: CarReportConfig = {
+  id: "crr281c",
+  title: "รายงานสถานะใบรับเงินล่วงหน้า หลังอนุมัติขาย",
+  endpoint: "/api/v1/car/crr281c",
+  excelPrefix: "รายงานสถานะใบรับเงินล่วงหน้าหลังอนุมัติขาย",
+  useDateRange: true,
+  dateRangeLabel: "วันที่อนุมัติขาย",
+  useReceiveType: true,
+  columns: [
+    { key: "approve_no", header: "เลขที่อนุมัติ", format: "mono", subKey: "approve_date" },
+    { key: "customer_code", header: "รหัสลูกค้า", format: "mono" },
+    { key: "customer_name", header: "ชื่อลูกค้า / เลขบัตร", subKey: "id_no" },
+    { key: "phone", header: "โทรศัพท์", format: "mono" },
+    { key: "order_no", header: "เลขที่ใบขอซื้อ", format: "mono", subKey: "order_date" },
+    { key: "salesman_name", header: "พนักงานขาย", subKey: "salesman_code" },
+    { key: "receipt_no", header: "เลขที่ใบเสร็จ", format: "mono", subKey: "receipt_date" },
+    { key: "receive_type_name", header: "ประเภทเงินรับ", subKey: "receive_type_code" },
+    { key: "amount", header: "จำนวนเงิน", align: "right", format: "money" },
+  ],
+  summaryCards: [
+    { key: "total_records", label: "จำนวนรายการ", format: "count", unit: "รายการ" },
+    { key: "total_amount", label: "ยอดเงินรับล่วงหน้ารวม", format: "money" },
+  ],
+}
+
+
+export const CRR290_CONFIG: CarReportConfig = {
+  id: "crr290c",
+  title: "รายงานตรวจสอบบันทึกการขายรถยนต์",
+  endpoint: "/api/v1/car/crr290c",
+  excelPrefix: "รายงานตรวจสอบบันทึกการขายรถยนต์",
+  useYearOrderRange: true,
+  detailType: "gl_lines",
+  columns: [
+    { key: "order_no", header: "เลขที่ใบจอง", format: "mono", subKey: "order_date" },
+    { key: "approve_no", header: "เลขที่อนุมัติ", format: "mono", subKey: "approve_date" },
+    { key: "customer_name", header: "ลูกค้า", subKey: "customer_code" },
+    { key: "engine_no", header: "เลขเครื่องยนต์", format: "mono" },
+    { key: "bef_dr", header: "ก่อนขาย (เดบิต)", align: "right", format: "money" },
+    { key: "bef_cr", header: "ก่อนขาย (เครดิต)", align: "right", format: "money" },
+    { key: "app_dr", header: "อนุมัติขาย (เดบิต)", align: "right", format: "money" },
+    { key: "app_cr", header: "อนุมัติขาย (เครดิต)", align: "right", format: "money" },
+    { key: "aft_dr", header: "หลังขาย (เดบิต)", align: "right", format: "money" },
+    { key: "aft_cr", header: "หลังขาย (เครดิต)", align: "right", format: "money" },
+    { key: "balance", header: "ผลต่างสุทธิ", align: "right", format: "money" },
+    { key: "line_count", header: "ผังบัญชี", align: "center", format: "number" },
+  ],
+  summaryCards: [
+    { key: "total_orders", label: "จำนวนใบจอง", format: "count", unit: "ใบ" },
+    { key: "total_bef_dr", label: "รวมก่อนขาย (เดบิต)", format: "money" },
+    { key: "total_app_dr", label: "รวมอนุมัติขาย (เดบิต)", format: "money" },
+    { key: "total_aft_dr", label: "รวมหลังขาย (เดบิต)", format: "money" },
+    { key: "total_balance", label: "ผลต่างรวมสุทธิ", format: "money" },
+  ],
+}
+
+export const CRR200_CONFIG: CarReportConfig = {
+  id: "crr200c",
+  title: "รายงานสถานะแคมเปญคงค้าง",
+  endpoint: "/api/v1/car/crr200c",
+  excelPrefix: "รายงานสถานะแคมเปญคงค้าง",
+  useAsOfDate: true,
+  asOfDateLabel: "สิ้นสุดวันที่",
+  selectLabel: "ประเภทแคมเปญ",
+  selects: [
+    { value: "1", label: "เบี้ยประกันภัยแถม (ก่อนอนุมัติขาย)" },
+    { value: "2", label: "เบี้ยประกันภัยแถม (หลังอนุมัติขาย)" },
+    { value: "3", label: "แคมเปญอื่นๆ" },
+  ],
+  columns: [
+    { key: "order_no", header: "เลขที่ใบจอง", format: "mono", subKey: "order_date" },
+    { key: "customer_name", header: "ลูกค้า", subKey: "customer_code" },
+    { key: "product_name", header: "รุ่นรถ / สี", subKey: "color_name" },
+    { key: "chassis_no", header: "เลขตัวถัง / เครื่อง", format: "mono", subKey: "engine_no" },
+    { key: "campaign_code", header: "รหัสแคมเปญ", format: "mono" },
+    { key: "campaign_name", header: "รายละเอียดแคมเปญ" },
+    { key: "qty", header: "จำนวน", align: "right", format: "number" },
+    { key: "unit_price", header: "ราคาต่อหน่วย", align: "right", format: "money" },
+    { key: "amount", header: "จำนวนเงิน", align: "right", format: "money" },
+  ],
+  summaryCards: [
+    { key: "total_records", label: "จำนวนรายการคงค้าง", format: "count", unit: "รายการ" },
+    { key: "total_qty", label: "จำนวนรวม", format: "number" },
+    { key: "total_amount", label: "มูลค่าแคมเปญคงค้างรวม", format: "money" },
+  ],
+}
+
+export const CRR330_CONFIG: CarReportConfig = {
+  id: "crr330c",
+  title: "รายงานของแถมจากศูนย์บริการ",
+  endpoint: "/api/v1/car/crr330c",
+  excelPrefix: "รายงานของแถมจากศูนย์บริการ",
+  useDateRange: true,
+  dateRangeLabel: "วันที่ทำรายการ",
+  useEngineNo: true,
+  selectLabel: "จัดเรียงตาม",
+  selects: [
+    { value: "1", label: "เรียงตามเลขที่คูปอง" },
+    { value: "2", label: "เรียงตามแผนก" },
+  ],
+  columns: [
+    { key: "department_name", header: "แผนก", subKey: "department_code" },
+    { key: "coupon_no", header: "เลขที่คูปอง", format: "mono", subKey: "coupon_date" },
+    { key: "order_no", header: "เลขที่ใบจอง", format: "mono", subKey: "order_date" },
+    { key: "approve_no", header: "เลขที่อนุมัติขาย", format: "mono", subKey: "approve_date" },
+    { key: "customer_name", header: "ลูกค้า", subKey: "customer_code" },
+    { key: "chassis_no", header: "เลขตัวถัง", format: "mono" },
+    { key: "engine_no", header: "เลขเครื่องยนต์", format: "mono" },
+    { key: "item_name", header: "รายการของแถม", subKey: "item_code" },
+    { key: "amount", header: "จำนวนเงิน", align: "right", format: "money" },
+  ],
+  summaryCards: [
+    { key: "total_records", label: "จำนวนรายการคูปอง", format: "count", unit: "รายการ" },
+    { key: "total_qty", label: "จำนวนชิ้นรวม", format: "number" },
+    { key: "total_amount", label: "มูลค่าคูปองรวม", format: "money" },
+  ],
+}
