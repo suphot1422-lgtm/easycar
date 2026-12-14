@@ -43,12 +43,9 @@ export function AssetCardModal({ open, onOpenChange, asset }: AssetCardModalProp
           <div className="flex items-center gap-2.5">
             <Building2 className="h-4 w-4 text-rose-400" />
             <DialogTitle className="text-sm font-bold text-white tracking-wide">
-              บัตรทะเบียนทรัพย์สินถาวร (Fixed Asset Register Card)
+              บัตรทะเบียนทรัพย์สินถาวร
             </DialogTitle>
           </div>
-          <Badge variant="outline" className="border-slate-700 text-slate-300 font-mono text-[11px] bg-slate-800/80">
-            AS/400 BIKAS1
-          </Badge>
         </DialogHeader>
 
         {/* Printable Asset Card Content */}
@@ -57,14 +54,14 @@ export function AssetCardModal({ open, onOpenChange, asset }: AssetCardModalProp
           <div className="border-b border-slate-200 dark:border-slate-800 pb-3 flex justify-between items-start">
             <div>
               <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                บ.ระยองอีซูซุเซลส์ จก. (สำนักงานใหญ่ 00)
+                {asset.company_name || "บริษัท ระยองอีซูซุเซลส์ จำกัด"} ({asset.branch_name || "สำนักงานใหญ่"} {asset.branch_code || "00"})
               </h2>
               <p className="text-slate-500 dark:text-slate-400 text-[11px] mt-0.5">
-                ทะเบียนและประวัติสินทรัพย์ถาวร (Fixed Asset Information Card)
+                ทะเบียนและประวัติสินทรัพย์ถาวร
               </p>
             </div>
             <div className="text-right">
-              <span className="text-[10px] text-slate-400 block">รหัสทรัพย์สิน (Asset Code)</span>
+              <span className="text-[10px] text-slate-400 block">รหัสทรัพย์สิน</span>
               <span className="font-mono font-bold text-base text-red-700 dark:text-red-400">
                 {asset.asset_code || "-"}
               </span>
@@ -81,7 +78,7 @@ export function AssetCardModal({ open, onOpenChange, asset }: AssetCardModalProp
             </div>
 
             <div className="space-y-1.5">
-              <span className="text-slate-500 dark:text-slate-400 text-[11px] block">หมวดหมู่ทรัพย์สิน (Group)</span>
+              <span className="text-slate-500 dark:text-slate-400 text-[11px] block">หมวดหมู่ทรัพย์สิน</span>
               <span className="font-medium text-slate-800 dark:text-slate-200 block">
                 {asset.group_name || `หมวด ${asset.group_code || "-"}`}
               </span>

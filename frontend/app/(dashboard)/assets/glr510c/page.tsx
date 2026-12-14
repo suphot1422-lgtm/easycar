@@ -25,7 +25,7 @@ export default function GLR510CPage() {
   return (
     <AssetReportView
       programCode="GLR510C"
-      programTitle="รายละเอียดค่าเสื่อมสะสมรายเดือน 12 งวด (GLR510 Detail Depreciation Schedule)"
+      programTitle="รายงานรายละเอียดค่าเสื่อมราคาสะสมรายเดือน 12 งวด"
       as400Source="ISZLIB/GLSRC (GLR510)"
       endpoint="/api/v1/assets/reports/depreciation-detail"
       columns={COLUMNS}

@@ -229,29 +229,9 @@ export function AssetReportView({
       {/* ── Screen Header ── */}
       <header className="bg-slate-900 text-white px-4 py-2 flex items-center justify-between border-b border-slate-800 shrink-0">
         <div className="flex items-center gap-2">
-          <span className="font-mono font-bold text-rose-400 bg-rose-950/60 border border-rose-800/80 px-2 py-0.5 rounded text-xs">
-            {programCode}
-          </span>
           <h1 className="text-sm font-semibold tracking-wide text-slate-100">
             {programTitle}
           </h1>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <Badge
-            variant="outline"
-            className="border-slate-700 text-slate-300 font-mono text-[11px] bg-slate-800/50"
-          >
-            {as400Source}
-          </Badge>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.push("/assets")}
-            className="h-7 px-2 text-rose-400 hover:text-rose-300 hover:bg-rose-950/30 text-xs font-mono"
-          >
-            ออก (F3)
-          </Button>
         </div>
       </header>
 
@@ -270,9 +250,9 @@ export function AssetReportView({
                 }}
                 className="h-7 px-2 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-medium text-slate-800 dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-rose-500"
               >
-                <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)</option>
-                <option value="77">77 — บ.ระยองอีซูซุ บอดี้แอนด์เพ้นท์</option>
-                <option value="01">01 — บริษัท ระยองอีซูซุเซลส์ จำกัด</option>
+                <option value="99">99 — บริษัท ระยองอีซูซุเซลส์ จำกัด</option>
+                <option value="77">77 — บริษัทระยองอีซูซุ บอดี้แอนด์เพ้นท์ จำกัด</option>
+                <option value="11">11 — บริษัท เอ.ที.พร็อพเพอตี้ แลนด์ จำกัด</option>
               </select>
             </div>
           )}
@@ -406,7 +386,7 @@ export function AssetReportView({
                 >
                   <div className="flex flex-col items-center justify-center gap-2">
                     <RefreshCw className="h-5 w-5 animate-spin text-rose-500" />
-                    <span>กำลังโหลดข้อมูลทรัพย์สินจาก AS/400 (BIKAS1)...</span>
+                    <span>กำลังโหลดข้อมูลทะเบียนทรัพย์สิน...</span>
                   </div>
                 </TableCell>
               </TableRow>
@@ -482,7 +462,7 @@ export function AssetReportView({
                                 val === "N" && "bg-purple-50 text-purple-700 border-purple-300"
                               )}
                             >
-                              {val === "A" ? "Active" : val === "D" ? "Disposed" : val === "S" ? "Sold" : val === "N" ? "Donated" : val}
+                              {val === "A" ? "ใช้งานปกติ" : val === "D" ? "ตัดชำรุด" : val === "S" ? "ขายแล้ว" : val === "N" ? "บริจาคแล้ว" : val === "I" ? "ยกเลิก" : val}
                             </Badge>
                           ) : (
                             String(val ?? "-")

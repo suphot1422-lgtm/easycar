@@ -37,6 +37,7 @@ import {
   User,
   ArrowLeft,
   Tag,
+  AlertCircle,
 } from "lucide-react"
 import { formatCurrency, cn } from "@/lib/utils"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
@@ -88,6 +89,8 @@ export default function GLM190CPage() {
   const [typeSearch, setTypeSearch] = useState("")
   const [isVendorModalOpen, setIsVendorModalOpen] = useState(false)
   const [vendorSearch, setVendorSearch] = useState("")
+  const [formError, setFormError] = useState<string | null>(null)
+  const [errorField, setErrorField] = useState<"desc1" | "cost" | null>(null)
 
   // ── Form State (SCRN02 - Data Entry Screen) ──
   const [formData, setFormData] = useState({
@@ -381,12 +384,16 @@ export default function GLM190CPage() {
   // ── Proceed from Step 2 to Step 3 (Review Confirmation) ──
   const handleProceedToReview = (e: React.FormEvent) => {
     e.preventDefault()
+    setFormError(null)
+    setErrorField(null)
     if (!formData.desc1.trim()) {
-      alert("กรุณากรอกชื่อ/รายละเอียดทรัพย์สิน (Product Description 1)")
+      setErrorField("desc1")
+      setFormError("กรุณากรอกชื่อ/รายละเอียดทรัพย์สิน บรรทัดที่ 1")
       return
     }
     if (formData.cost <= 0) {
-      alert("กรุณากรอกราคาทุนทรัพย์สิน (Amount/Cost)")
+      setErrorField("cost")
+      setFormError("กรุณากรอกราคาทุนทรัพย์สินให้มากกว่า 0 บาท")
       return
     }
     setStep(3)
@@ -394,6 +401,7 @@ export default function GLM190CPage() {
 
   // ── Save to BIKAS1 and BIKAS2 ──
   const handleSave = async () => {
+    setFormError(null)
     setSaving(true)
     try {
       const res = await fetch("/api/v1/assets/glm190/save", {
@@ -439,7 +447,7 @@ export default function GLM190CPage() {
       fetchRecords()
       fetchLookups()
     } catch (err: any) {
-      alert(`เกิดข้อผิดพลาดในการบันทึก: ${err.message}`)
+      setFormError(`เกิดข้อผิดพลาดในการบันทึก: ${err.message}`)
     } finally {
       setSaving(false)
     }
@@ -457,18 +465,12 @@ export default function GLM190CPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
         <div>
           <div className="flex items-center gap-2">
-            <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-rose-900 text-rose-100">
-              GLM190C
-            </span>
             <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">
               บันทึก ยอดค่าเสื่อมสะสมคงค้างของระบบทรัพย์สิน
             </h1>
-            <Badge variant="outline" className="border-rose-400 text-rose-700 dark:text-rose-400 text-[10px]">
-              ISZLIB/GLSRC (GLM190)
-            </Badge>
           </div>
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
-            Maintain Balance Forward In Fixed-Asset Master File (iszdta.&quot;BIKAS1&quot; / &quot;BIKAS2&quot; — รหัสเอกสาร 603)
+            บันทึกและปรับปรุงทะเบียนทรัพย์สินและยอดค่าเสื่อมราคาสะสมยกมา
           </p>
         </div>
 
@@ -484,7 +486,7 @@ export default function GLM190CPage() {
                 : "text-slate-500 hover:text-slate-800"
             )}
           >
-            1. เลือกเอกสาร (SCRN01/04)
+            1. เลือกเอกสาร
           </button>
           <span className="text-slate-300 dark:text-slate-600">/</span>
           <button
@@ -499,7 +501,7 @@ export default function GLM190CPage() {
                 : "text-slate-500 hover:text-slate-800"
             )}
           >
-            2. ป้อนข้อมูลทรัพย์สิน (SCRN02)
+            2. ป้อนข้อมูลทรัพย์สิน
           </button>
           <span className="text-slate-300 dark:text-slate-600">/</span>
           <button
@@ -514,7 +516,7 @@ export default function GLM190CPage() {
                 : "text-slate-500 hover:text-slate-800"
             )}
           >
-            3. ยืนยันข้อมูล (SCRN03)
+            3. ยืนยันข้อมูล
           </button>
         </div>
       </div>
@@ -635,7 +637,6 @@ export default function GLM190CPage() {
           {/* Subfile Hint Caption (Rule 11) */}
           <div className="flex items-center justify-between text-[11px] text-slate-500">
             <span>(ดับเบิลคลิกที่แถวเพื่อดูหรือแก้ไขแบบฟอร์มบันทึกข้อมูล หรือกด F6 เพื่อสร้างรายการใหม่)</span>
-            <span className="font-mono text-xs">ISZDTA1.BIKAS1</span>
           </div>
 
           {/* SCRN04: Documents / Assets Table (Rule 11: No Actions column with edit/delete icons) */}
@@ -650,9 +651,9 @@ export default function GLM190CPage() {
                   <TableHead className="min-w-[200px]">ชื่อทรัพย์สิน / รายการ</TableHead>
                   <TableHead className="w-32">หมวดทรัพย์สิน</TableHead>
                   <TableHead className="w-24">แผนก</TableHead>
-                  <TableHead className="w-28 text-right">ราคาทุน (Baht)</TableHead>
+                  <TableHead className="w-28 text-right">ราคาทุน (บาท)</TableHead>
                   <TableHead className="w-28 text-right">ค่าเสื่อมสะสม</TableHead>
-                  <TableHead className="w-28 text-right">มูลค่าคงเหลือ (NBV)</TableHead>
+                  <TableHead className="w-28 text-right">มูลค่าคงเหลือ</TableHead>
                   <TableHead className="w-20 text-center">สถานะ</TableHead>
                 </TableRow>
               </TableHeader>
@@ -660,7 +661,7 @@ export default function GLM190CPage() {
                 {loading ? (
                   <TableRow>
                     <TableCell colSpan={11} className="h-32 text-center text-xs text-slate-500">
-                      กำลังดึงข้อมูลทะเบียนยอดยกมา (ISZDTA1.BIKAS1 Code 603)...
+                      กำลังดึงข้อมูลทะเบียนยอดยกมา...
                     </TableCell>
                   </TableRow>
                 ) : records.length === 0 ? (
@@ -785,7 +786,7 @@ export default function GLM190CPage() {
               </div>
               <div>
                 <h2 className="text-sm font-bold tracking-wide">
-                  ป้อนรายละเอียดทะเบียนทรัพย์สินถาวร (Fixed Asset Master Entry — SCRN02)
+                  ป้อนรายละเอียดทะเบียนทรัพย์สินถาวร
                 </h2>
                 <p className="text-[11px] text-slate-400">
                   รหัสเอกสาร: 603 (ยอดยกมา) | รหัสทรัพย์สินเต็ม:{" "}
@@ -823,11 +824,8 @@ export default function GLM190CPage() {
               <div className="border-b border-slate-100 dark:border-slate-800 pb-2 flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                   <Building2 className="h-3.5 w-3.5 text-rose-500" />
-                  1. ข้อมูลหัวเอกสารและหน่วยงาน (Organization)
+                  1. ข้อมูลหัวเอกสารและหน่วยงาน
                 </span>
-                <Badge variant="outline" className="text-[10px]">
-                  AS/400 Header
-                </Badge>
               </div>
 
               <div className="grid grid-cols-2 gap-3 text-xs">
@@ -929,7 +927,7 @@ export default function GLM190CPage() {
                       size="sm"
                       onClick={() => setIsDeptModalOpen(true)}
                       className="h-8 px-2 text-xs border-slate-300 dark:border-slate-700"
-                      title="กด F4 หรือคลิกเพื่อค้นหาแผนก (SFLDEP)"
+                      title="กด F4 หรือคลิกเพื่อค้นหาแผนก"
                     >
                       <Search className="h-3.5 w-3.5 text-slate-500" />
                       F4
@@ -944,11 +942,8 @@ export default function GLM190CPage() {
               <div className="border-b border-slate-100 dark:border-slate-800 pb-2 flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                   <Calculator className="h-3.5 w-3.5 text-rose-500" />
-                  2. ผูกผังบัญชีและรหัสทรัพย์สิน (Asset & GL)
+                  2. ผูกผังบัญชีและรหัสทรัพย์สิน
                 </span>
-                <Badge variant="outline" className="text-[10px]">
-                  AS/400 BIKAS1
-                </Badge>
               </div>
 
               <div className="grid grid-cols-2 gap-3 text-xs">
@@ -969,7 +964,7 @@ export default function GLM190CPage() {
                       size="sm"
                       onClick={() => setIsAccModalOpen(true)}
                       className="h-8 px-2 text-xs border-slate-300 dark:border-slate-700"
-                      title="กด F4 หรือคลิกเพื่อค้นหาผังบัญชี (SFLACC)"
+                      title="กด F4 หรือคลิกเพื่อค้นหาผังบัญชี"
                     >
                       <Search className="h-3.5 w-3.5 text-slate-500" />
                       F4
@@ -1028,7 +1023,7 @@ export default function GLM190CPage() {
                       size="sm"
                       onClick={() => setIsTypeModalOpen(true)}
                       className="h-8 px-2 text-xs border-slate-300 dark:border-slate-700"
-                      title="กด F4 หรือคลิกเพื่อค้นหารหัสประเภทย่อย (SFLAST)"
+                      title="กด F4 หรือคลิกเพื่อค้นหารหัสประเภทย่อย"
                     >
                       <Search className="h-3.5 w-3.5 text-slate-500" />
                       F4
@@ -1079,11 +1074,8 @@ export default function GLM190CPage() {
               <div className="border-b border-slate-100 dark:border-slate-800 pb-2 flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                   <User className="h-3.5 w-3.5 text-rose-500" />
-                  3. ข้อมูลผู้ขายและจัดซื้อ (Vendor Information)
+                  3. ข้อมูลผู้ขายและจัดซื้อ
                 </span>
-                <Badge variant="outline" className="text-[10px]">
-                  AS/400 BIKVM1
-                </Badge>
               </div>
 
               <div className="text-xs">
@@ -1102,7 +1094,7 @@ export default function GLM190CPage() {
                     size="sm"
                     onClick={() => setIsVendorModalOpen(true)}
                     className="h-8 px-2 text-xs border-slate-300 dark:border-slate-700"
-                    title="กด F4 หรือคลิกเพื่อค้นหาผู้ขาย (SFLVNO)"
+                    title="กด F4 หรือคลิกเพื่อค้นหาผู้ขาย"
                   >
                     <Search className="h-3.5 w-3.5 text-slate-500" />
                     F4
@@ -1177,15 +1169,24 @@ export default function GLM190CPage() {
                 {/* Cost Amount (AMT#) */}
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    ราคาทุนทรัพย์สิน (Baht)
+                    ราคาทุนทรัพย์สิน (บาท) *
                   </label>
                   <Input
                     type="number"
                     step="0.01"
                     value={formData.cost}
-                    onChange={(e) => setFormData({ ...formData, cost: parseFloat(e.target.value) || 0 })}
+                    onChange={(e) => {
+                      setFormData({ ...formData, cost: parseFloat(e.target.value) || 0 })
+                      if (errorField === "cost") {
+                        setErrorField(null)
+                        setFormError(null)
+                      }
+                    }}
                     onFocus={(e) => e.target.select()}
-                    className="h-8 text-xs font-mono font-bold text-right"
+                    className={cn(
+                      "h-8 text-xs font-mono font-bold text-right",
+                      errorField === "cost" && "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
+                    )}
                   />
                 </div>
 
@@ -1238,30 +1239,38 @@ export default function GLM190CPage() {
               <div className="border-b border-slate-100 dark:border-slate-800 pb-2 flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                   <FileText className="h-3.5 w-3.5 text-rose-500" />
-                  5. รายละเอียดและคำบรรยายทรัพย์สิน (Asset Descriptions)
+                  5. รายละเอียดและคำบรรยายทรัพย์สิน
                 </span>
                 <span className="text-[10px] font-mono text-slate-500">
-                  บาร์โค้ด AS/400: <span className="text-red-700 dark:text-red-400 font-bold">{formData.barcode}</span>
+                  รหัสบาร์โค้ด: <span className="text-red-700 dark:text-red-400 font-bold">{formData.barcode}</span>
                 </span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    ชื่อ/รายละเอียดทรัพย์สิน บรรทัดที่ 1 (DESC1#)
+                    ชื่อ/รายละเอียดทรัพย์สิน บรรทัดที่ 1 *
                   </label>
                   <Input
                     value={formData.desc1}
-                    onChange={(e) => setFormData({ ...formData, desc1: e.target.value })}
+                    onChange={(e) => {
+                      setFormData({ ...formData, desc1: e.target.value })
+                      if (errorField === "desc1") {
+                        setErrorField(null)
+                        setFormError(null)
+                      }
+                    }}
                     maxLength={50}
-                    className="h-8 text-xs font-medium"
-                    required
+                    className={cn(
+                      "h-8 text-xs font-medium",
+                      errorField === "desc1" && "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
+                    )}
                   />
                 </div>
 
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    รายละเอียดเพิ่มเติม บรรทัดที่ 2 (DESC2#)
+                    รายละเอียดเพิ่มเติม บรรทัดที่ 2
                   </label>
                   <Input
                     value={formData.desc2}
@@ -1271,6 +1280,13 @@ export default function GLM190CPage() {
                   />
                 </div>
               </div>
+
+              {formError && (
+                <div className="mt-1.5 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>{formError}</span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -1311,17 +1327,13 @@ export default function GLM190CPage() {
               </div>
               <div>
                 <h2 className="text-sm font-bold tracking-wide">
-                  ตรวจสอบและยืนยันการบันทึกข้อมูล (Accept And Continue To Process)
+                  ตรวจสอบและยืนยันการบันทึกข้อมูล
                 </h2>
                 <p className="text-[11px] text-slate-400">
-                  กรุณาตรวจสอบความถูกต้องของข้อมูลก่อนยืนยันบันทึกลงในแฟ้มข้อมูลหลัก BIKAS1 และประวัติ BIKAS2
+                  กรุณาตรวจสอบความถูกต้องของข้อมูลก่อนยืนยันบันทึกลงในระบบทะเบียนทรัพย์สิน
                 </p>
               </div>
             </div>
-
-            <Badge variant="outline" className="border-emerald-400 text-emerald-300 font-mono text-xs">
-              AS/400 SCRN03
-            </Badge>
           </div>
 
           {/* Confirmation Voucher Card */}
@@ -1329,8 +1341,8 @@ export default function GLM190CPage() {
             {/* Header Voucher */}
             <div className="border-b border-slate-200 dark:border-slate-800 pb-4 flex flex-wrap justify-between items-start gap-4">
               <div>
-                <span className="text-[11px] text-slate-500 uppercase tracking-wider font-semibold">
-                  Fixed Asset Voucher
+                <span className="text-[11px] text-slate-500 tracking-wider font-semibold">
+                  ใบสำคัญทะเบียนทรัพย์สินถาวร
                 </span>
                 <h3 className="text-lg font-bold text-slate-900 dark:text-white">
                   99 — บ.ระยองอีซูซุเซลส์ จก. (สาขา 00 — สำนักงานใหญ่)
@@ -1428,6 +1440,13 @@ export default function GLM190CPage() {
             </div>
           </div>
 
+          {formError && (
+            <div className="mt-1.5 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>{formError}</span>
+            </div>
+          )}
+
           {/* Action Confirmation Buttons */}
           <div className="flex items-center justify-between border-t border-slate-200 dark:border-slate-800 pt-3">
             <Button
@@ -1466,11 +1485,8 @@ export default function GLM190CPage() {
         <DialogContent showClose={false} className="max-w-lg bg-white dark:bg-slate-900 p-0 overflow-hidden shadow-2xl flex flex-col max-h-[85vh]">
           <DialogHeader className="bg-slate-900 text-white p-3 px-4 flex flex-row items-center justify-between shrink-0">
             <DialogTitle className="text-xs font-bold text-white tracking-wide">
-              ค้นหาแผนกรับผิดชอบ (Prompt F4 - SFLDEP)
+              ค้นหาแผนกรับผิดชอบ (F4)
             </DialogTitle>
-            <Badge variant="outline" className="text-[10px] text-slate-300 border-slate-700 font-mono">
-              GSKORG
-            </Badge>
           </DialogHeader>
           <div className="p-3 space-y-2 text-xs flex-1 overflow-hidden flex flex-col">
             <Input
@@ -1521,11 +1537,8 @@ export default function GLM190CPage() {
         <DialogContent showClose={false} className="max-w-lg bg-white dark:bg-slate-900 p-0 overflow-hidden shadow-2xl flex flex-col max-h-[85vh]">
           <DialogHeader className="bg-slate-900 text-white p-3 px-4 flex flex-row items-center justify-between shrink-0">
             <DialogTitle className="text-xs font-bold text-white tracking-wide">
-              ค้นหาผังบัญชีแยกประเภท (Prompt F4 - SFLACC)
+              ค้นหาผังบัญชีแยกประเภท (F4)
             </DialogTitle>
-            <Badge variant="outline" className="text-[10px] text-slate-300 border-slate-700 font-mono">
-              GSKAC1
-            </Badge>
           </DialogHeader>
           <div className="p-3 space-y-2 text-xs flex-1 overflow-hidden flex flex-col">
             <Input
@@ -1578,11 +1591,8 @@ export default function GLM190CPage() {
         <DialogContent showClose={false} className="max-w-lg bg-white dark:bg-slate-900 p-0 overflow-hidden shadow-2xl flex flex-col max-h-[85vh]">
           <DialogHeader className="bg-slate-900 text-white p-3 px-4 flex flex-row items-center justify-between shrink-0">
             <DialogTitle className="text-xs font-bold text-white tracking-wide">
-              ค้นหารหัสประเภทย่อยทรัพย์สิน (Prompt F4 - SFLAST)
+              ค้นหารหัสประเภทย่อยทรัพย์สิน (F4)
             </DialogTitle>
-            <Badge variant="outline" className="text-[10px] text-slate-300 border-slate-700 font-mono">
-              BIKCDE
-            </Badge>
           </DialogHeader>
           <div className="p-3 space-y-2 text-xs flex-1 overflow-hidden flex flex-col">
             <Input
@@ -1643,11 +1653,8 @@ export default function GLM190CPage() {
         <DialogContent showClose={false} className="max-w-lg bg-white dark:bg-slate-900 p-0 overflow-hidden shadow-2xl flex flex-col max-h-[85vh]">
           <DialogHeader className="bg-slate-900 text-white p-3 px-4 flex flex-row items-center justify-between shrink-0">
             <DialogTitle className="text-xs font-bold text-white tracking-wide">
-              ค้นหาเจ้าหนี้ / ผู้ขาย (Prompt F4 - SFLVNO)
+              ค้นหาเจ้าหนี้ / ผู้ขาย (F4)
             </DialogTitle>
-            <Badge variant="outline" className="text-[10px] text-slate-300 border-slate-700 font-mono">
-              BIKVM1
-            </Badge>
           </DialogHeader>
           <div className="p-3 space-y-2 text-xs flex-1 overflow-hidden flex flex-col">
             <Input
@@ -1700,7 +1707,7 @@ export default function GLM190CPage() {
         <div className="flex items-center gap-3 text-xs text-slate-500">
           <div className="flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>เชื่อมต่อ AS/400 (ISZDTA1.BIKAS1 - RCD 603)</span>
+            <span>ระบบทะเบียนทรัพย์สินพร้อมใช้งาน</span>
           </div>
           <span className="text-slate-300 dark:text-slate-700">|</span>
           <span className="hidden sm:inline text-slate-500 text-[11px]">

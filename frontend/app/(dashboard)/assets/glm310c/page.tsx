@@ -21,6 +21,7 @@ import {
   RefreshCw,
   Building2,
   Calendar,
+  AlertCircle,
 } from "lucide-react"
 import { formatCurrency, cn } from "@/lib/utils"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
@@ -48,6 +49,7 @@ export default function GLM310CPage() {
   const [loading, setLoading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [toastMsg, setToastMsg] = useState<string | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
 
   // Recent transfers history (live from BIKAS2)
   const [recentTransfers, setRecentTransfers] = useState<any[]>([])
@@ -78,7 +80,7 @@ export default function GLM310CPage() {
   const loadRecentTransfers = useCallback(async () => {
     setLoadingTransfers(true)
     try {
-      const res = await fetch(`/api/v1/assets/transactions?company_code=${companyCode}&rcd_type=605&limit=20`)
+      const res = await fetch(`/api/v1/assets/transactions?company_code=${companyCode}&rcd_type=607&limit=20`)
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const json = await res.json()
       setRecentTransfers(json.items || [])
@@ -111,6 +113,7 @@ export default function GLM310CPage() {
 
   const handleSubmit = async () => {
     if (!selectedAsset) return
+    setFormError(null)
     setSubmitting(true)
     try {
       const payload = {
@@ -139,7 +142,7 @@ export default function GLM310CPage() {
       setTimeout(() => setToastMsg(null), 4000)
     } catch (err) {
       console.error("Transfer error:", err)
-      alert("เกิดข้อผิดพลาดในการบันทึกการโอนย้าย")
+      setFormError("เกิดข้อผิดพลาดในการบันทึกการโอนย้ายทรัพย์สิน กรุณาตรวจสอบข้อมูลแล้วลองใหม่อีกครั้ง")
     } finally {
       setSubmitting(false)
     }
@@ -150,19 +153,10 @@ export default function GLM310CPage() {
       {/* ── Screen Header ── */}
       <header className="bg-slate-900 text-white px-4 py-2 flex items-center justify-between border-b border-slate-800 shrink-0">
         <div className="flex items-center gap-2">
-          <span className="font-mono font-bold text-rose-400 bg-rose-950/60 border border-rose-800/80 px-2 py-0.5 rounded text-xs">
-            GLM310C
-          </span>
           <h1 className="text-sm font-semibold tracking-wide text-slate-100">
-            บันทึก/แก้ไข การโอน ทรัพย์สินระหว่างสาขา (Fixed Asset Transfer Between Branches)
+            บันทึก/แก้ไข การโอนทรัพย์สินระหว่างสาขา
           </h1>
         </div>
-        <Badge
-          variant="outline"
-          className="border-slate-700 text-slate-300 font-mono text-[11px] bg-slate-800/50"
-        >
-          ISZLIB/GLSRC (GLM310)
-        </Badge>
       </header>
 
       {/* ── Success Toast ── */}
@@ -187,7 +181,7 @@ export default function GLM310CPage() {
               <div className="flex items-center gap-2">
                 <ArrowRightLeft className="h-4 w-4 text-rose-500" />
                 <CardTitle className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                  แบบฟอร์มบันทึกการโอนย้ายทรัพย์สิน (SCRN01 / SCRN02)
+                  แบบฟอร์มบันทึกการโอนย้ายทรัพย์สิน
                 </CardTitle>
               </div>
               <div className="flex items-center gap-2">
@@ -220,13 +214,13 @@ export default function GLM310CPage() {
                 >
                   <option value="00">00 — สำนักงานใหญ่</option>
                   <option value="01">01 — สาขาปลวกแดง</option>
-                  <option value="02">02 — ศูนย์บริการซ่อมสี</option>
+                  <option value="02">02 — สาขาอำเภอเมือง</option>
                 </select>
               </div>
 
               <div>
                 <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                  สาขาปลายทาง (To Branch)
+                  สาขาปลายทาง
                 </label>
                 <select
                   value={toBranch}
@@ -234,7 +228,7 @@ export default function GLM310CPage() {
                   className="w-full h-8 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 font-mono font-medium text-rose-600 dark:text-rose-400"
                 >
                   <option value="01">01 — สาขาปลวกแดง</option>
-                  <option value="02">02 — ศูนย์บริการซ่อมสี</option>
+                  <option value="02">02 — สาขาอำเภอเมือง</option>
                   <option value="00">00 — สำนักงานใหญ่</option>
                 </select>
               </div>
@@ -243,7 +237,7 @@ export default function GLM310CPage() {
             {/* Asset Driver Key Auto-lookup */}
             <div className="space-y-2 border-t border-slate-200 dark:border-slate-800 pt-3">
               <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block">
-                เลือกรหัสทรัพย์สินที่ต้องการโอน (Driver Key Asset Lookup)
+                เลือกรหัสทรัพย์สินที่ต้องการโอน
               </label>
               <select
                 value={selectedAssetCode}
@@ -352,6 +346,13 @@ export default function GLM310CPage() {
               </div>
             </div>
 
+            {formError && (
+              <div className="mt-1.5 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>{formError}</span>
+              </div>
+            )}
+
             <div className="flex justify-end pt-2">
               <Button
                 onClick={handleSubmit}
@@ -368,7 +369,7 @@ export default function GLM310CPage() {
         <Card className="border-slate-200 dark:border-slate-800 shadow-xs">
           <CardHeader className="bg-slate-100/60 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 py-2.5 px-4 flex flex-row items-center justify-between">
             <CardTitle className="text-xs font-bold text-slate-800 dark:text-slate-200">
-              ประวัติการโอนย้ายทรัพย์สินล่าสุด (Live BIKAS2 Movement)
+              ประวัติการโอนย้ายทรัพย์สินล่าสุด
             </CardTitle>
             <span className="text-[11px] text-slate-400">
               * ดับเบิลคลิกเพื่อดูตัวอย่างใบโอนทรัพย์สิน

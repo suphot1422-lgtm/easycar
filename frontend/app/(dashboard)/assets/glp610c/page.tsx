@@ -78,28 +78,9 @@ export default function GLP610CPage() {
       {/* ── Screen Header ── */}
       <header className="bg-slate-900 text-white px-4 py-2 flex items-center justify-between border-b border-slate-800 shrink-0">
         <div className="flex items-center gap-2">
-          <span className="font-mono font-bold text-rose-400 bg-rose-950/60 border border-rose-800/80 px-2 py-0.5 rounded text-xs">
-            GLP610C
-          </span>
           <h1 className="text-sm font-semibold tracking-wide text-slate-100">
-            ประมวลผล ระบบทรัพย์สิน เข้าระบบบัญชี - สิ้นเดือน (Monthly Asset Depreciation Posting to G/L)
+            ประมวลผลระบบทรัพย์สินเข้าระบบบัญชี - สิ้นเดือน
           </h1>
-        </div>
-        <div className="flex items-center gap-3">
-          <Badge
-            variant="outline"
-            className="border-slate-700 text-slate-300 font-mono text-[11px] bg-slate-800/50"
-          >
-            ISZLIB/GLSRC (GLP610)
-          </Badge>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.push("/assets")}
-            className="h-7 px-2 text-rose-400 hover:text-rose-300 hover:bg-rose-950/30 text-xs font-mono"
-          >
-            ออก (F3)
-          </Button>
         </div>
       </header>
 
@@ -111,15 +92,15 @@ export default function GLP610CPage() {
               <div className="flex items-center gap-2">
                 <Calculator className="h-4 w-4 text-rose-500" />
                 <CardTitle className="text-sm font-bold text-slate-800 dark:text-slate-200">
-                  พารามิเตอร์การประมวลผลค่าเสื่อมราคาสิ้นเดือน (GLP61001)
+                  พารามิเตอร์การประมวลผลค่าเสื่อมราคาสิ้นเดือน
                 </CardTitle>
               </div>
               <Badge className="bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-400 border border-rose-200 dark:border-rose-800 text-[11px]">
-                Periodic Batch Posting
+                ประมวลผลสิ้นเดือน
               </Badge>
             </div>
             <CardDescription className="text-xs text-slate-500">
-              คำนวณยอดค่าเสื่อมราคาทรัพย์สินประจำงวดจากแฟ้ม BIKAS1 และบันทึกสมุดรายวันแยกประเภททั่วไป (G/L Journal)
+              คำนวณยอดค่าเสื่อมราคาทรัพย์สินประจำงวดและสรุปรายการเตรียมผ่านบัญชีแยกประเภททั่วไป
             </CardDescription>
           </CardHeader>
 
@@ -128,23 +109,23 @@ export default function GLP610CPage() {
               {/* Company Code */}
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  รหัสบริษัท (Company Code)
+                  รหัสบริษัท
                 </label>
                 <select
                   value={companyCode}
                   onChange={(e) => setCompanyCode(e.target.value)}
                   className="w-full h-8 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 font-medium text-slate-800 dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-rose-500"
                 >
-                  <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)</option>
-                  <option value="77">77 — บ.ระยองอีซูซุ บอดี้แอนด์เพ้นท์</option>
-                  <option value="01">01 — บริษัท ระยองอีซูซุเซลส์ จำกัด</option>
+                  <option value="99">99 — บริษัท ระยองอีซูซุเซลส์ จำกัด</option>
+                  <option value="77">77 — บริษัทระยองอีซูซุ บอดี้แอนด์เพ้นท์ จำกัด</option>
+                  <option value="11">11 — บริษัท เอ.ที.พร็อพเพอตี้ แลนด์ จำกัด</option>
                 </select>
               </div>
 
               {/* Period As Month */}
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  ประจำงวด / เดือน (As Month MM/YY)
+                  ประจำงวด / เดือน
                 </label>
                 <div className="flex gap-2">
                   <Input
@@ -174,7 +155,7 @@ export default function GLP610CPage() {
               {/* Process Type */}
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  ประเภทการประมวลผล (Process Type)
+                  ประเภทการประมวลผล
                 </label>
                 <div className="flex items-center gap-4 pt-1">
                   <label className="flex items-center gap-1.5 text-xs cursor-pointer">
@@ -186,7 +167,7 @@ export default function GLP610CPage() {
                       onChange={() => setProcessType("1")}
                       className="text-rose-600 focus:ring-rose-500"
                     />
-                    <span>1 — ออกรายงานตรวจสอบ (Issue Report Only)</span>
+                    <span>1 — ออกรายงานตรวจสอบ</span>
                   </label>
                   <label className="flex items-center gap-1.5 text-xs cursor-pointer">
                     <input
@@ -197,7 +178,7 @@ export default function GLP610CPage() {
                       onChange={() => setProcessType("2")}
                       className="text-rose-600 focus:ring-rose-500"
                     />
-                    <span>2 — บันทึกผ่านรายการลงบัญชี (Update GL)</span>
+                    <span>2 — บันทึกผ่านรายการลงบัญชี</span>
                   </label>
                 </div>
               </div>
@@ -205,7 +186,7 @@ export default function GLP610CPage() {
               {/* Re-Update Flag */}
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  ประมวลผลซ้ำ (Re-Update To G/L: Y/N)
+                  ประมวลผลซ้ำ
                 </label>
                 <div className="flex items-center gap-4 pt-1">
                   <label className="flex items-center gap-1.5 text-xs cursor-pointer">
@@ -217,7 +198,7 @@ export default function GLP610CPage() {
                       onChange={() => setReUpdate("N")}
                       className="text-rose-600 focus:ring-rose-500"
                     />
-                    <span>N — ประมวลผลรอบปกติ</span>
+                    <span>ประมวลผลรอบปกติ</span>
                   </label>
                   <label className="flex items-center gap-1.5 text-xs cursor-pointer">
                     <input
@@ -228,7 +209,7 @@ export default function GLP610CPage() {
                       onChange={() => setReUpdate("Y")}
                       className="text-rose-600 focus:ring-rose-500"
                     />
-                    <span>Y — ยืนยันประมวลผลซ้ำทับงวดเดิม</span>
+                    <span>ยืนยันประมวลผลซ้ำทับงวดเดิม</span>
                   </label>
                 </div>
               </div>
@@ -238,7 +219,7 @@ export default function GLP610CPage() {
             <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex justify-between items-center">
               <div className="text-xs text-slate-500 flex items-center gap-1.5">
                 <AlertCircle className="h-4 w-4 text-amber-500" />
-                <span>การประมวลผลจะทำการสรุปยอดค่าเสื่อมราคาจากฟิลด์ A01-A12 ของ BIKAS1</span>
+                <span>ระบบจะสรุปยอดค่าเสื่อมราคาประจำงวดที่เลือกจากทะเบียนทรัพย์สินจริงรายหมวด</span>
               </div>
               <div className="flex gap-2">
                 <Button
@@ -278,7 +259,7 @@ export default function GLP610CPage() {
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
                   <CardTitle className="text-sm font-bold text-emerald-900 dark:text-emerald-200">
-                    ผลการประมวลผลสำเร็จ (Batch Process Completed)
+                    ผลการคำนวณค่าเสื่อมราคาประจำงวด
                   </CardTitle>
                 </div>
                 <Badge variant="outline" className="font-mono text-xs border-emerald-300 text-emerald-800 bg-emerald-100/50">
@@ -288,6 +269,13 @@ export default function GLP610CPage() {
             </CardHeader>
 
             <CardContent className="p-5 space-y-4 text-xs">
+              {result.is_preview_only && (
+                <div className="rounded border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-800 dark:text-amber-200 font-medium flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" />
+                  <span>โหมดตรวจสอบยอดคำนวณรายหมวดประจำงวด (ยังไม่ผ่านรายการลงสมุดรายวันแยกประเภทจริง)</span>
+                </div>
+              )}
+
               <p className="text-slate-700 dark:text-slate-300 font-medium">
                 {result.message}
               </p>
@@ -317,16 +305,16 @@ export default function GLP610CPage() {
               {result.voucher_lines && (
                 <div className="border border-slate-200 dark:border-slate-800 rounded overflow-hidden mt-3">
                   <div className="bg-slate-100 dark:bg-slate-800/80 px-3 py-1.5 font-bold text-[11px] text-slate-700 dark:text-slate-300">
-                    รายการบันทึกบัญชีแยกประเภททั่วไป (G/L Journal Entry Preview)
+                    ตัวอย่างรายการสรุปค่าเสื่อมราคาแยกตามหมวดทรัพย์สิน
                   </div>
                   <Table>
                     <TableHeader className="bg-slate-50 dark:bg-slate-900">
                       <TableRow className="h-6 text-[10px]">
                         <TableHead className="w-10 text-center">#</TableHead>
-                        <TableHead className="w-24">รหัสบัญชี</TableHead>
-                        <TableHead>ชื่อบัญชี</TableHead>
-                        <TableHead className="w-28 text-right">เดบิต (Dr.)</TableHead>
-                        <TableHead className="w-28 text-right">เครดิต (Cr.)</TableHead>
+                        <TableHead className="w-24">รหัสหมวด</TableHead>
+                        <TableHead>รายการ</TableHead>
+                        <TableHead className="w-28 text-right">เดบิต</TableHead>
+                        <TableHead className="w-28 text-right">เครดิต</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>

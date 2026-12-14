@@ -11,7 +11,7 @@ const COLUMNS: AssetReportColumn[] = [
   { header: "สถานที่เดิม", key: "from_location", width: "140px" },
   { header: "สถานที่ปลายทาง", key: "to_location", width: "140px" },
   { header: "ราคาทุน", key: "cost", width: "120px", align: "right", format: "currency" },
-  { header: "มูลค่าสุทธิ (NBV)", key: "book_value", width: "120px", align: "right", format: "currency" },
+  { header: "มูลค่าสุทธิ", key: "book_value", width: "120px", align: "right", format: "currency" },
   { header: "สถานะ", key: "status", width: "80px", align: "center", format: "status" },
 ]
 
@@ -19,7 +19,7 @@ export default function GLR540CPage() {
   return (
     <AssetReportView
       programCode="GLR540C"
-      programTitle="รายงานประเภทเคลื่อนไหวทรัพย์สิน (GLR540 Asset Movement Analysis)"
+      programTitle="รายงานประเภทการเคลื่อนไหวทรัพย์สิน"
       as400Source="ISZLIB/GLSRC (GLR540)"
       endpoint="/api/v1/assets/reports/movements"
       columns={COLUMNS}

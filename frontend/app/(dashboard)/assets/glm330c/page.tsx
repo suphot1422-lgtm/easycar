@@ -21,6 +21,7 @@ import {
   RefreshCw,
   TrendingUp,
   TrendingDown,
+  AlertCircle,
 } from "lucide-react"
 import { formatCurrency, cn } from "@/lib/utils"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
@@ -38,6 +39,7 @@ export default function GLM330CPage() {
   const [selectedAssetCode, setSelectedAssetCode] = useState("")
   const [submitting, setSubmitting] = useState(false)
   const [toastMsg, setToastMsg] = useState<string | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
 
   // Recent sales (live from BIKAS2)
   const [recentSales, setRecentSales] = useState<any[]>([])
@@ -65,7 +67,7 @@ export default function GLM330CPage() {
   const loadRecentSales = useCallback(async () => {
     setLoadingSales(true)
     try {
-      const res = await fetch(`/api/v1/assets/transactions?company_code=${companyCode}&rcd_type=603&limit=20`)
+      const res = await fetch(`/api/v1/assets/transactions?company_code=${companyCode}&rcd_type=604&limit=20`)
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const json = await res.json()
       setRecentSales(json.items || [])
@@ -102,6 +104,7 @@ export default function GLM330CPage() {
 
   const handleSubmit = async () => {
     if (!selectedAsset) return
+    setFormError(null)
     setSubmitting(true)
     try {
       const payload = {
@@ -130,7 +133,7 @@ export default function GLM330CPage() {
       setTimeout(() => setToastMsg(null), 4000)
     } catch (err) {
       console.error("Sale error:", err)
-      alert("เกิดข้อผิดพลาดในการบันทึกการขายทรัพย์สิน")
+      setFormError("เกิดข้อผิดพลาดในการบันทึกการขายทรัพย์สิน กรุณาตรวจสอบข้อมูลแล้วลองใหม่อีกครั้ง")
     } finally {
       setSubmitting(false)
     }
@@ -141,19 +144,10 @@ export default function GLM330CPage() {
       {/* ── Screen Header ── */}
       <header className="bg-slate-900 text-white px-4 py-2 flex items-center justify-between border-b border-slate-800 shrink-0">
         <div className="flex items-center gap-2">
-          <span className="font-mono font-bold text-rose-400 bg-rose-950/60 border border-rose-800/80 px-2 py-0.5 rounded text-xs">
-            GLM330C
-          </span>
           <h1 className="text-sm font-semibold tracking-wide text-slate-100">
-            บันทึก/แก้ไข การขายทรัพย์สิน (Fixed Asset Sale / Disposal)
+            บันทึก/แก้ไข การขายทรัพย์สิน
           </h1>
         </div>
-        <Badge
-          variant="outline"
-          className="border-slate-700 text-slate-300 font-mono text-[11px] bg-slate-800/50"
-        >
-          ISZLIB/GLSRC (GLM330)
-        </Badge>
       </header>
 
       {/* ── Success Toast ── */}
@@ -177,7 +171,7 @@ export default function GLM330CPage() {
             <div className="flex items-center gap-2">
               <CircleDollarSign className="h-4 w-4 text-emerald-600" />
               <CardTitle className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                แบบฟอร์มบันทึกการขายทรัพย์สิน (GLM330)
+                แบบฟอร์มบันทึกการขายทรัพย์สิน
               </CardTitle>
             </div>
             <div className="flex items-center gap-2">
@@ -317,6 +311,13 @@ export default function GLM330CPage() {
               </div>
             </div>
 
+            {formError && (
+              <div className="mt-1.5 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>{formError}</span>
+              </div>
+            )}
+
             <div className="flex justify-end pt-2">
               <Button
                 onClick={handleSubmit}
@@ -333,7 +334,7 @@ export default function GLM330CPage() {
         <Card className="border-slate-200 dark:border-slate-800 shadow-xs">
           <CardHeader className="bg-slate-100/60 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 py-2.5 px-4 flex flex-row items-center justify-between">
             <CardTitle className="text-xs font-bold text-slate-800 dark:text-slate-200">
-              ประวัติการขายทรัพย์สินล่าสุด (Live BIKAS2 Sold)
+              ประวัติการขายทรัพย์สินล่าสุด
             </CardTitle>
             <span className="text-[11px] text-slate-400">
               * ดับเบิลคลิกเพื่อดูตัวอย่างใบสำคัญการขาย

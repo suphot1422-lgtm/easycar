@@ -19,6 +19,7 @@ import {
   Heart,
   CheckCircle2,
   RefreshCw,
+  AlertCircle,
 } from "lucide-react"
 import { formatCurrency, cn } from "@/lib/utils"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
@@ -43,6 +44,7 @@ export default function GLM340CPage() {
   const [selectedAssetCode, setSelectedAssetCode] = useState("")
   const [submitting, setSubmitting] = useState(false)
   const [toastMsg, setToastMsg] = useState<string | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
 
   // Recent donations (live from BIKAS2)
   const [recentDonations, setRecentDonations] = useState<any[]>([])
@@ -70,7 +72,7 @@ export default function GLM340CPage() {
   const loadRecentDonations = useCallback(async () => {
     setLoadingDonations(true)
     try {
-      const res = await fetch(`/api/v1/assets/transactions?company_code=${companyCode}&rcd_type=604&limit=20`)
+      const res = await fetch(`/api/v1/assets/transactions?company_code=${companyCode}&rcd_type=609&limit=20`)
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const json = await res.json()
       setRecentDonations(json.items || [])
@@ -103,6 +105,7 @@ export default function GLM340CPage() {
 
   const handleSubmit = async () => {
     if (!selectedAsset) return
+    setFormError(null)
     setSubmitting(true)
     try {
       const payload = {
@@ -131,7 +134,7 @@ export default function GLM340CPage() {
       setTimeout(() => setToastMsg(null), 4000)
     } catch (err) {
       console.error("Donation error:", err)
-      alert("เกิดข้อผิดพลาดในการบันทึกการบริจาค")
+      setFormError("เกิดข้อผิดพลาดในการบันทึกการบริจาคทรัพย์สิน กรุณาตรวจสอบข้อมูลแล้วลองใหม่อีกครั้ง")
     } finally {
       setSubmitting(false)
     }
@@ -142,19 +145,10 @@ export default function GLM340CPage() {
       {/* ── Screen Header ── */}
       <header className="bg-slate-900 text-white px-4 py-2 flex items-center justify-between border-b border-slate-800 shrink-0">
         <div className="flex items-center gap-2">
-          <span className="font-mono font-bold text-rose-400 bg-rose-950/60 border border-rose-800/80 px-2 py-0.5 rounded text-xs">
-            GLM340C
-          </span>
           <h1 className="text-sm font-semibold tracking-wide text-slate-100">
-            บันทึก/แก้ไข การบริจาคทรัพย์สิน (Fixed Asset Donation)
+            บันทึก/แก้ไข การบริจาคทรัพย์สิน
           </h1>
         </div>
-        <Badge
-          variant="outline"
-          className="border-slate-700 text-slate-300 font-mono text-[11px] bg-slate-800/50"
-        >
-          ISZLIB/GLSRC (GLM340)
-        </Badge>
       </header>
 
       {/* ── Success Toast ── */}
@@ -178,7 +172,7 @@ export default function GLM340CPage() {
             <div className="flex items-center gap-2">
               <Heart className="h-4 w-4 text-purple-600" />
               <CardTitle className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                แบบฟอร์มบันทึกการบริจาคทรัพย์สิน (GLM340)
+                แบบฟอร์มบันทึกการบริจาคทรัพย์สิน
               </CardTitle>
             </div>
             <div className="flex items-center gap-2">
@@ -296,6 +290,13 @@ export default function GLM340CPage() {
               />
             </div>
 
+            {formError && (
+              <div className="mt-1.5 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>{formError}</span>
+              </div>
+            )}
+
             <div className="flex justify-end pt-2">
               <Button
                 onClick={handleSubmit}
@@ -312,7 +313,7 @@ export default function GLM340CPage() {
         <Card className="border-slate-200 dark:border-slate-800 shadow-xs">
           <CardHeader className="bg-slate-100/60 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 py-2.5 px-4 flex flex-row items-center justify-between">
             <CardTitle className="text-xs font-bold text-slate-800 dark:text-slate-200">
-              ประวัติการบริจาคทรัพย์สินล่าสุด (Live BIKAS2 Donated)
+              ประวัติการบริจาคทรัพย์สินล่าสุด
             </CardTitle>
             <span className="text-[11px] text-slate-400">
               * ดับเบิลคลิกเพื่อดูตัวอย่างใบสำคัญการบริจาค
@@ -387,7 +388,7 @@ export default function GLM340CPage() {
                       </TableCell>
                       <TableCell className="text-center">
                         <Badge variant="outline" className="text-[10px] px-1.5 py-0 bg-purple-50 text-purple-700 border-purple-300">
-                          Donated
+                          บริจาคแล้ว
                         </Badge>
                       </TableCell>
                     </TableRow>

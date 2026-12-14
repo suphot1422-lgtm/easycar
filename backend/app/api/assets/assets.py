@@ -21,108 +21,26 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.database import get_db
+from app.api.assets.assets_common import (
+    RCD_PURCHASE_BF,
+    RCD_SALE,
+    RCD_WRITE_OFF,
+    RCD_TRANSFER,
+    RCD_DONATION,
+    load_company_names,
+    load_branch_names,
+    load_department_names,
+    load_asset_group_names,
+    load_doc_type_names,
+    make_asset_code,
+    parse_asset_code,
+    format_as400_date,
+    parse_date_to_as400,
+)
 
 router = APIRouter()
 
-# ─── BIKCDE Ground Truth Mappings ─────────────────────────────────────────────
-COMPANY_NAMES = {
-    "99": "บ.ระยองอีซูซุเซลส์ จก.",
-    "77": "บ.ระยองอีซูซุ บอดี้แอนด์เพ้นท์",
-    "01": "บริษัท ระยองอีซูซุเซลส์ จำกัด",
-    "11": "บริษัท เอ.ที.พร็อพเพอตี้ แลนด์",
-    "88": "บัญชีผู้บริหาร",
-}
 
-BRANCH_NAMES = {
-    "00": "สำนักงานใหญ่",
-    "01": "สาขาปลวกแดง",
-    "02": "ศูนย์บริการซ่อมสี",
-}
-
-GROUP_NAMES = {
-    "21": "อาคาร (Buildings)",
-    "22": "สิ่งก่อสร้าง (Structures)",
-    "23": "เครื่องมือและอุปกรณ์ (Machinery & Equipment)",
-    "24": "รถยนต์ (Vehicles)",
-    "25": "เครื่องตกแต่งสำนักงาน (Office Furniture & Equipment)",
-    "26": "ที่ดิน (Land)",
-    "27": "ส่วนเพิ่มราคาที่ดิน (Land Revaluation)",
-    "28": "ส่วนปรับปรุงราคาที่ดิน (Land Improvements)",
-    "32": "ค่าลิขสิทธิ์คอมพิวเตอร์ (Software Licenses)",
-}
-
-DEPARTMENT_NAMES = {
-    "00": "ส่วนกลาง",
-    "01": "รถยนต์",
-    "02": "อะไหล่",
-    "03": "บริการรถเล็ก",
-    "04": "รถใหญ่",
-    "05": "บริการรถใหญ่",
-    "06": "ธุรการส่วนกลาง",
-    "07": "ประกันภัยปี 2",
-    "08": "วางแผนและวิเคราะห์ข้อมูล",
-    "09": "ฝ่ายสนับสนุนงานขายและบริการ",
-    "10": "ฝ่ายสนับสนุนงานขาย/บริการ TM",
-    "11": "ฝ่ายขาย",
-    "12": "ฝ่ายการตลาด",
-    "13": "แผนกสต็อครถยนต์",
-    "14": "IOS",
-    "41": "บริการและอะไหล่",
-    "43": "ศูนย์บริการตัวถังและสี",
-    "51": "บริหารงานทั่วไป",
-    "90": "บริหารและจัดการ",
-}
-
-
-def make_asset_code(grp: Optional[str], typ: Optional[str], ser: Any) -> str:
-    g = (grp or "").strip()
-    t = (typ or "").strip()
-    s = str(ser or 0).strip().zfill(4)
-    return f"{g}-{t}-{s}" if (g or t) else "-"
-
-
-def parse_asset_code(code: str) -> tuple[str, str, int]:
-    parts = code.split("-")
-    if len(parts) >= 3:
-        return parts[0].strip(), parts[1].strip(), int(parts[2].strip() or 0)
-    return "", "", 0
-
-
-def format_as400_date(val: Any) -> str:
-    """Format YYMMDD numeric to DD/MM/YY string"""
-    if not val:
-        return "-"
-    s = str(int(val)).strip().zfill(6)
-    if s == "000000" or len(s) != 6:
-        return "-"
-    yy, mm, dd = s[:2], s[2:4], s[4:]
-    return f"{dd}/{mm}/{yy}"
-
-
-def parse_date_to_as400(date_str: str) -> int:
-    """Parse DD/MM/YY or DDMMYY or YYYY-MM-DD into AS/400 YYMMDD numeric"""
-    clean = (date_str or "").strip()
-    if not clean:
-        now = datetime.now()
-        yy = str(now.year)[2:]
-        return int(f"{yy}{now.month:02d}{now.day:02d}")
-
-    # Remove slashes or hyphens
-    parts = clean.replace("-", "/").split("/")
-    if len(parts) == 3:
-        if len(parts[0]) == 4:  # YYYY/MM/DD
-            yy = parts[0][2:]
-            mm = parts[1].zfill(2)
-            dd = parts[2].zfill(2)
-            return int(f"{yy}{mm}{dd}")
-        else:  # DD/MM/YY
-            dd = parts[0].zfill(2)
-            mm = parts[1].zfill(2)
-            yy = parts[2].zfill(2)[-2:]
-            return int(f"{yy}{mm}{dd}")
-    elif len(clean) == 6:  # DDMMYY or YYMMDD
-        return int(clean)
-    return 260101
 
 
 # ─── Pydantic Request Models ──────────────────────────────────────────────────
@@ -211,16 +129,23 @@ def get_assets_kpis(company_code: str = "99", db: Session = Depends(get_db)):
         SELECT 
             COUNT(*) AS total_count,
             COALESCE(SUM("CSTAS1"), 0) AS total_cost,
-            COALESCE(SUM("ADTAS1"), 0) AS total_acc_dep,
+            COALESCE(SUM("ADPAS1"), 0) AS total_prior_dep,
+            COALESCE(SUM("TATAS1"), 0) AS total_current_dep,
+            COALESCE(SUM(COALESCE("ADPAS1", 0) + COALESCE("TATAS1", 0)), 0) AS total_acc_dep,
             COALESCE(SUM("SALAS1"), 0) AS total_salvage
         FROM iszdta."BIKAS1"
         WHERE "CMPAS1" = :cmp
     """)
     row = db.execute(sql, {"cmp": company_code}).mappings().fetchone()
     cost = float(row["total_cost"] if row else 0)
+    prior_dep = float(row["total_prior_dep"] if row else 0)
+    current_dep = float(row["total_current_dep"] if row else 0)
     acc_dep = float(row["total_acc_dep"] if row else 0)
     salvage = float(row["total_salvage"] if row else 0)
     net_book_value = cost - acc_dep
+
+    company_names = load_company_names(db)
+    group_names = load_asset_group_names(db)
 
     # Group statistics
     g_sql = text("""
@@ -228,7 +153,7 @@ def get_assets_kpis(company_code: str = "99", db: Session = Depends(get_db)):
             "ASBAS1" AS grp,
             COUNT(*) AS cnt,
             COALESCE(SUM("CSTAS1"), 0) AS cost,
-            COALESCE(SUM("ADTAS1"), 0) AS dep
+            COALESCE(SUM(COALESCE("ADPAS1", 0) + COALESCE("TATAS1", 0)), 0) AS dep
         FROM iszdta."BIKAS1"
         WHERE "CMPAS1" = :cmp
         GROUP BY "ASBAS1"
@@ -242,7 +167,7 @@ def get_assets_kpis(company_code: str = "99", db: Session = Depends(get_db)):
         d = float(g["dep"] or 0)
         groups.append({
             "group_code": grp_code,
-            "group_name": GROUP_NAMES.get(grp_code, f"หมวดทรัพย์สิน {grp_code}"),
+            "group_name": group_names.get(grp_code, f"หมวดทรัพย์สิน {grp_code}"),
             "count": int(g["cnt"]),
             "cost": round(c, 2),
             "accumulated_depreciation": round(d, 2),
@@ -251,9 +176,11 @@ def get_assets_kpis(company_code: str = "99", db: Session = Depends(get_db)):
 
     return {
         "company_code": company_code,
-        "company_name": COMPANY_NAMES.get(company_code, f"บริษัท {company_code}"),
+        "company_name": company_names.get(company_code, f"บริษัท {company_code}"),
         "total_assets": int(row["total_count"] if row else 0),
         "total_cost": round(cost, 2),
+        "total_prior_depreciation": round(prior_dep, 2),
+        "total_current_depreciation": round(current_dep, 2),
         "total_accumulated_depreciation": round(acc_dep, 2),
         "total_net_book_value": round(net_book_value, 2),
         "total_salvage": round(salvage, 2),
@@ -305,25 +232,36 @@ def get_asset_items(
             COALESCE(NULLIF(TRIM(a1."PD1AS1"), ''), NULLIF(TRIM(a2."TNMAS2"), ''), a1."ASTAS1") AS asset_name,
             COALESCE(a1."CSTAS1", 0) AS cost,
             COALESCE(a1."ADPAS1", 0) AS prior_dep,
-            COALESCE(a1."ADTAS1", 0) AS acc_dep,
-            (COALESCE(a1."CSTAS1", 0) - COALESCE(a1."ADTAS1", 0)) AS net_book_value,
+            COALESCE(a1."TATAS1", 0) AS current_year_dep,
+            (COALESCE(a1."ADPAS1", 0) + COALESCE(a1."TATAS1", 0)) AS acc_dep,
+            (COALESCE(a1."CSTAS1", 0) - (COALESCE(a1."ADPAS1", 0) + COALESCE(a1."TATAS1", 0))) AS net_book_value,
             COALESCE(a1."SALAS1", 0) AS salvage_value,
+            a1."ADTAS1" AS acc_dep_date,
             a1."STDAS1" AS start_date,
             a1."ENDAS1" AS end_date,
             a1."BARAS1" AS barcode,
             a1."VNOAS1" AS vendor_no,
-            COALESCE(a1."STSAS1", 'A') AS status
+            COALESCE(NULLIF(TRIM(a1."STSAS1"), ''), 'A') AS status
         FROM iszdta."BIKAS1" a1
-        LEFT JOIN iszdta."BIKAS2" a2
-            ON a1."CMPAS1" = a2."CMPAS2"
-            AND a1."ASBAS1" = a2."ASBAS2"
-            AND a1."ASTAS1" = a2."ASTAS2"
-            AND a1."SERAS1" = a2."SERAS2"
+        LEFT JOIN LATERAL (
+            SELECT "TNMAS2"
+            FROM iszdta."BIKAS2" a2
+            WHERE a2."CMPAS2" = a1."CMPAS1"
+              AND a2."ASBAS2" = a1."ASBAS1"
+              AND a2."ASTAS2" = a1."ASTAS1"
+              AND a2."SERAS2" = a1."SERAS1"
+            ORDER BY a2."RDVAS2" DESC
+            LIMIT 1
+        ) a2 ON TRUE
         WHERE {where_sql}
         ORDER BY a1."ASBAS1" ASC, a1."ASTAS1" ASC, a1."SERAS1" ASC
         LIMIT :limit
     """)
     rows = db.execute(sql, params).mappings().fetchall()
+    company_names = load_company_names(db)
+    branch_names = load_branch_names(db, company_code)
+    dept_names = load_department_names(db, company_code)
+    group_names = load_asset_group_names(db)
 
     items = []
     for r in rows:
@@ -337,21 +275,23 @@ def get_asset_items(
         items.append({
             "asset_code": code,
             "company_code": str(r["company_code"] or "").strip(),
-            "company_name": COMPANY_NAMES.get(str(r["company_code"] or "").strip(), ""),
+            "company_name": company_names.get(str(r["company_code"] or "").strip(), ""),
             "branch_code": brn,
-            "branch_name": BRANCH_NAMES.get(brn, f"สาขา {brn}"),
+            "branch_name": branch_names.get(brn, f"สาขา {brn}"),
             "dept_code": dept,
-            "dept_name": DEPARTMENT_NAMES.get(dept, f"แผนก {dept}"),
+            "dept_name": dept_names.get(dept, f"แผนก {dept}"),
             "group_code": grp,
-            "group_name": GROUP_NAMES.get(grp, f"หมวด {grp}"),
+            "group_name": group_names.get(grp, f"หมวด {grp}"),
             "type_code": typ,
             "serial_no": ser,
             "asset_name": str(r["asset_name"] or code).strip(),
             "cost": float(r["cost"] or 0),
             "prior_depreciation": float(r["prior_dep"] or 0),
+            "current_year_depreciation": float(r["current_year_dep"] or 0),
             "accumulated_depreciation": float(r["acc_dep"] or 0),
             "net_book_value": float(r["net_book_value"] or 0),
             "salvage_value": float(r["salvage_value"] or 0),
+            "acc_dep_date": format_as400_date(r["acc_dep_date"]),
             "start_date": format_as400_date(r["start_date"]),
             "end_date": format_as400_date(r["end_date"]),
             "raw_start_date": int(r["start_date"] or 0),
@@ -363,7 +303,7 @@ def get_asset_items(
 
     return {
         "company_code": company_code,
-        "company_name": COMPANY_NAMES.get(company_code, f"บริษัท {company_code}"),
+        "company_name": company_names.get(company_code, f"บริษัท {company_code}"),
         "total": len(items),
         "items": items,
     }
@@ -427,9 +367,15 @@ def get_asset_lookups(company_code: str = "99", db: Session = Depends(get_db)):
 
     now = datetime.now()
     next_doc_no = f"66{str(now.month).zfill(2)}{str(now.day).zfill(2)}"
+    company_names = load_company_names(db)
+    branch_names = load_branch_names(db, company_code)
+    group_names = load_asset_group_names(db)
 
     return {
         "company_code": company_code,
+        "companies": [{"code": k, "name": v} for k, v in company_names.items()],
+        "branches": [{"code": k, "name": v} for k, v in branch_names.items() if k != "99"],
+        "asset_groups": [{"code": k, "name": v} for k, v in group_names.items()],
         "departments": deps,
         "accounts": accounts,
         "vendors": vendors,
@@ -489,9 +435,11 @@ def get_glm190_records(
             COALESCE(NULLIF(TRIM(a1."PD1AS1"), ''), a1."ASTAS1") AS asset_name,
             COALESCE(a1."CSTAS1", 0) AS cost,
             COALESCE(a1."ADPAS1", 0) AS prior_dep,
-            COALESCE(a1."ADTAS1", 0) AS acc_dep,
-            (COALESCE(a1."CSTAS1", 0) - COALESCE(a1."ADPAS1", 0)) AS net_book_value,
+            COALESCE(a1."TATAS1", 0) AS current_year_dep,
+            (COALESCE(a1."ADPAS1", 0) + COALESCE(a1."TATAS1", 0)) AS acc_dep,
+            (COALESCE(a1."CSTAS1", 0) - (COALESCE(a1."ADPAS1", 0) + COALESCE(a1."TATAS1", 0))) AS net_book_value,
             COALESCE(a1."SALAS1", 0) AS salvage_value,
+            a1."ADTAS1" AS acc_dep_date,
             a1."STDAS1" AS start_date,
             a1."ENDAS1" AS end_date,
             a1."YARAS1" AS years,
@@ -501,7 +449,7 @@ def get_glm190_records(
             TRIM(a1."BARAS1") AS barcode,
             TRIM(a1."PD1AS1") AS desc1,
             TRIM(a1."PD2AS1") AS desc2,
-            COALESCE(a1."STSAS1", 'A') AS status
+            COALESCE(NULLIF(TRIM(a1."STSAS1"), ''), 'A') AS status
         FROM iszdta."BIKAS1" a1
         LEFT JOIN iszdta."GSKORG" d
             ON d."CMPORG" = a1."CMPAS1" AND d."DEPORG" = a1."DEPAS1"
@@ -512,6 +460,8 @@ def get_glm190_records(
         LIMIT :limit OFFSET :offset
     """)
     rows = db.execute(sql, params).mappings().fetchall()
+    company_names = load_company_names(db)
+    group_names = load_asset_group_names(db)
 
     items = []
     for r in rows:
@@ -521,25 +471,29 @@ def get_glm190_records(
         code = f"{grp}-{typ}-{ser:04d}"
         cost_val = float(r["cost"] or 0)
         prior_val = float(r["prior_dep"] or 0)
-        nbv_val = cost_val - prior_val
+        cur_val = float(r["current_year_dep"] or 0)
+        acc_dep_val = prior_val + cur_val
+        nbv_val = cost_val - acc_dep_val
 
         items.append({
             "asset_code": code,
             "company_code": str(r["company_code"] or "").strip(),
-            "company_name": COMPANY_NAMES.get(str(r["company_code"] or "").strip(), ""),
+            "company_name": company_names.get(str(r["company_code"] or "").strip(), ""),
             "branch_code": str(r["branch_code"] or "").strip(),
             "dept_code": str(r["dept_code"] or "").strip(),
             "dept_name": str(r["dept_name"] or "").strip() or f"แผนก {r['dept_code']}",
             "doc_no": str(r["doc_no"] or "").strip(),
             "doc_date": format_as400_date(r["doc_date"]),
             "group_code": grp,
-            "group_name": GROUP_NAMES.get(grp, f"หมวด {grp}"),
+            "group_name": group_names.get(grp, f"หมวด {grp}"),
             "type_code": typ,
             "serial_no": ser,
             "asset_name": str(r["asset_name"] or "").strip(),
             "cost": cost_val,
             "prior_dep": prior_val,
-            "acc_dep": prior_val,
+            "current_year_dep": cur_val,
+            "acc_dep": acc_dep_val,
+            "acc_dep_date": format_as400_date(r["acc_dep_date"]),
             "net_book_value": nbv_val,
             "salvage_value": float(r["salvage_value"] or 1.0),
             "start_date": format_as400_date(r["start_date"]),
@@ -556,7 +510,7 @@ def get_glm190_records(
 
     return {
         "company_code": company_code,
-        "company_name": COMPANY_NAMES.get(company_code, f"บริษัท {company_code}"),
+        "company_name": company_names.get(company_code, f"บริษัท {company_code}"),
         "total": total_count,
         "page": page,
         "limit": limit,
@@ -748,7 +702,7 @@ def record_initial_depreciation(req: AssetDepreciationEntryRequest, db: Session 
     update_sql = text("""
         UPDATE iszdta."BIKAS1"
         SET 
-            "ADTAS1" = :adp,
+            "ADPAS1" = :adp,
             "STSAS1" = :sts
         WHERE "CMPAS1" = :cmp
           AND "BRNAS1" = :brn
@@ -787,6 +741,18 @@ def transfer_asset(req: AssetTransferRequest, db: Session = Depends(get_db)):
     grp, typ, ser = parse_asset_code(req.asset_code)
     doc_date = parse_date_to_as400(req.transfer_date)
 
+    # Fetch existing asset snapshot before updating branch/dept
+    cur_sql = text("""
+        SELECT COALESCE("CSTAS1", 0) AS cst,
+               COALESCE("ADPAS1", 0) + COALESCE("TATAS1", 0) AS acc_dep
+        FROM iszdta."BIKAS1"
+        WHERE "CMPAS1" = :cmp AND "ASBAS1" = :grp AND "ASTAS1" = :typ AND "SERAS1" = :ser
+        LIMIT 1
+    """)
+    cur_row = db.execute(cur_sql, {"cmp": req.company_code, "grp": grp, "typ": typ, "ser": ser}).mappings().fetchone()
+    cst_val = float(cur_row["cst"] if cur_row else 0)
+    dep_val = float(cur_row["acc_dep"] if cur_row else 0)
+
     # 1. Update BIKAS1 to new branch & dept
     upd_sql = text("""
         UPDATE iszdta."BIKAS1"
@@ -806,15 +772,15 @@ def transfer_asset(req: AssetTransferRequest, db: Session = Depends(get_db)):
         "ser": ser,
     })
 
-    # 2. Insert transaction history into BIKAS2
+    # 2. Insert transaction history into BIKAS2 (RCDAS2 = '607')
     doc_no = f"TR{doc_date // 100}-" + str(ser).zfill(3)
     ins_sql = text("""
         INSERT INTO iszdta."BIKAS2" (
             "CMPAS2", "BRNAS2", "DEPAS2", "RCDAS2", "RNOAS2", "RSQAS2", "RDVAS2",
-            "ASBAS2", "ASTAS2", "SERAS2", "TNMAS2", "PD2AS2", "STSAS2"
+            "ASBAS2", "ASTAS2", "SERAS2", "CSTAS2", "ADPAS2", "TNMAS2", "PD2AS2", "STSAS2"
         ) VALUES (
-            :cmp, :from_brn, :from_dep, '605', :doc_no, 1, :doc_date,
-            :grp, :typ, :ser, :desc, :remark, 'A'
+            :cmp, :from_brn, :from_dep, :rcd, :doc_no, 1, :doc_date,
+            :grp, :typ, :ser, :cst, :adp, :desc, :remark, 'A'
         )
     """)
     desc = f"โอนย้ายจากสาขา {req.from_branch} แผนก {req.from_dept} ไปยัง {req.to_branch}/{req.to_dept}"
@@ -822,11 +788,14 @@ def transfer_asset(req: AssetTransferRequest, db: Session = Depends(get_db)):
         "cmp": req.company_code,
         "from_brn": req.from_branch,
         "from_dep": req.from_dept,
+        "rcd": RCD_TRANSFER,
         "doc_no": doc_no[:15],
         "doc_date": doc_date,
         "grp": grp,
         "typ": typ,
         "ser": ser,
+        "cst": cst_val,
+        "adp": dep_val,
         "desc": desc[:40],
         "remark": (req.remark or "")[:50],
     })
@@ -849,6 +818,20 @@ def write_off_asset(req: AssetWriteOffRequest, db: Session = Depends(get_db)):
     grp, typ, ser = parse_asset_code(req.asset_code)
     doc_date = parse_date_to_as400(req.write_off_date)
 
+    cur_sql = text("""
+        SELECT "BRNAS1" AS brn, "DEPAS1" AS dep,
+               COALESCE("CSTAS1", 0) AS cst,
+               COALESCE("ADPAS1", 0) + COALESCE("TATAS1", 0) AS acc_dep
+        FROM iszdta."BIKAS1"
+        WHERE "CMPAS1" = :cmp AND "ASBAS1" = :grp AND "ASTAS1" = :typ AND "SERAS1" = :ser
+        LIMIT 1
+    """)
+    cur_row = db.execute(cur_sql, {"cmp": req.company_code, "grp": grp, "typ": typ, "ser": ser}).mappings().fetchone()
+    brn_val = str(cur_row["brn"] if cur_row else "00").strip() or "00"
+    dep_val = str(cur_row["dep"] if cur_row else "00").strip() or "00"
+    cst_val = float(cur_row["cst"] if cur_row else 0)
+    adp_val = float(cur_row["acc_dep"] if cur_row else 0)
+
     # 1. Update BIKAS1 status to 'D' (Damaged / Disposed)
     upd_sql = text("""
         UPDATE iszdta."BIKAS1"
@@ -860,25 +843,30 @@ def write_off_asset(req: AssetWriteOffRequest, db: Session = Depends(get_db)):
     """)
     db.execute(upd_sql, {"cmp": req.company_code, "grp": grp, "typ": typ, "ser": ser})
 
-    # 2. Insert transaction history into BIKAS2
+    # 2. Insert transaction history into BIKAS2 (RCDAS2 = '605')
     doc_no = f"WO{doc_date // 100}-" + str(ser).zfill(3)
     ins_sql = text("""
         INSERT INTO iszdta."BIKAS2" (
             "CMPAS2", "BRNAS2", "DEPAS2", "RCDAS2", "RNOAS2", "RSQAS2", "RDVAS2",
-            "ASBAS2", "ASTAS2", "SERAS2", "TNMAS2", "PD2AS2", "STSAS2"
+            "ASBAS2", "ASTAS2", "SERAS2", "CSTAS2", "ADPAS2", "TNMAS2", "PD2AS2", "STSAS2"
         ) VALUES (
-            :cmp, '00', '00', '602', :doc_no, 1, :doc_date,
-            :grp, :typ, :ser, :desc, :reason, 'D'
+            :cmp, :brn, :dep, :rcd, :doc_no, 1, :doc_date,
+            :grp, :typ, :ser, :cst, :adp, :desc, :reason, 'D'
         )
     """)
     desc = f"ตัดชำรุดเสียหาย อนุมัติโดย {req.approved_by or 'ADMIN'}"
     db.execute(ins_sql, {
         "cmp": req.company_code,
+        "brn": brn_val,
+        "dep": dep_val,
+        "rcd": RCD_WRITE_OFF,
         "doc_no": doc_no[:15],
         "doc_date": doc_date,
         "grp": grp,
         "typ": typ,
         "ser": ser,
+        "cst": cst_val,
+        "adp": adp_val,
         "desc": desc[:40],
         "reason": (req.reason or "")[:50],
     })
@@ -901,6 +889,20 @@ def record_asset_sale(req: AssetSaleRequest, db: Session = Depends(get_db)):
     grp, typ, ser = parse_asset_code(req.asset_code)
     doc_date = parse_date_to_as400(req.sale_date)
 
+    cur_sql = text("""
+        SELECT "BRNAS1" AS brn, "DEPAS1" AS dep,
+               COALESCE("CSTAS1", 0) AS cst,
+               COALESCE("ADPAS1", 0) + COALESCE("TATAS1", 0) AS acc_dep
+        FROM iszdta."BIKAS1"
+        WHERE "CMPAS1" = :cmp AND "ASBAS1" = :grp AND "ASTAS1" = :typ AND "SERAS1" = :ser
+        LIMIT 1
+    """)
+    cur_row = db.execute(cur_sql, {"cmp": req.company_code, "grp": grp, "typ": typ, "ser": ser}).mappings().fetchone()
+    brn_val = str(cur_row["brn"] if cur_row else "00").strip() or "00"
+    dep_val = str(cur_row["dep"] if cur_row else "00").strip() or "00"
+    cst_val = float(cur_row["cst"] if cur_row else 0)
+    adp_val = float(cur_row["acc_dep"] if cur_row else 0)
+
     # 1. Update BIKAS1 status to 'S' (Sold)
     upd_sql = text("""
         UPDATE iszdta."BIKAS1"
@@ -912,25 +914,30 @@ def record_asset_sale(req: AssetSaleRequest, db: Session = Depends(get_db)):
     """)
     db.execute(upd_sql, {"cmp": req.company_code, "grp": grp, "typ": typ, "ser": ser})
 
-    # 2. Insert transaction history into BIKAS2
+    # 2. Insert transaction history into BIKAS2 (RCDAS2 = '604')
     doc_no = (req.invoice_no or f"SL{doc_date // 100}-" + str(ser).zfill(3))[:15]
     ins_sql = text("""
         INSERT INTO iszdta."BIKAS2" (
             "CMPAS2", "BRNAS2", "DEPAS2", "RCDAS2", "RNOAS2", "RSQAS2", "RDVAS2",
-            "ASBAS2", "ASTAS2", "SERAS2", "SALAS2", "TNMAS2", "PD2AS2", "STSAS2"
+            "ASBAS2", "ASTAS2", "SERAS2", "CSTAS2", "ADPAS2", "SALAS2", "TNMAS2", "PD2AS2", "STSAS2"
         ) VALUES (
-            :cmp, '00', '00', '603', :doc_no, 1, :doc_date,
-            :grp, :typ, :ser, :price, :desc, :cust, 'S'
+            :cmp, :brn, :dep, :rcd, :doc_no, 1, :doc_date,
+            :grp, :typ, :ser, :cst, :adp, :price, :desc, :cust, 'S'
         )
     """)
     desc = f"ขายทรัพย์สิน เลขที่ใบกำกับ {doc_no}"
     db.execute(ins_sql, {
         "cmp": req.company_code,
+        "brn": brn_val,
+        "dep": dep_val,
+        "rcd": RCD_SALE,
         "doc_no": doc_no,
         "doc_date": doc_date,
         "grp": grp,
         "typ": typ,
         "ser": ser,
+        "cst": cst_val,
+        "adp": adp_val,
         "price": req.sale_price,
         "desc": desc[:40],
         "cust": (req.customer_code or "")[:50],
@@ -954,6 +961,20 @@ def record_asset_donation(req: AssetDonationRequest, db: Session = Depends(get_d
     grp, typ, ser = parse_asset_code(req.asset_code)
     doc_date = parse_date_to_as400(req.donation_date)
 
+    cur_sql = text("""
+        SELECT "BRNAS1" AS brn, "DEPAS1" AS dep,
+               COALESCE("CSTAS1", 0) AS cst,
+               COALESCE("ADPAS1", 0) + COALESCE("TATAS1", 0) AS acc_dep
+        FROM iszdta."BIKAS1"
+        WHERE "CMPAS1" = :cmp AND "ASBAS1" = :grp AND "ASTAS1" = :typ AND "SERAS1" = :ser
+        LIMIT 1
+    """)
+    cur_row = db.execute(cur_sql, {"cmp": req.company_code, "grp": grp, "typ": typ, "ser": ser}).mappings().fetchone()
+    brn_val = str(cur_row["brn"] if cur_row else "00").strip() or "00"
+    dep_val = str(cur_row["dep"] if cur_row else "00").strip() or "00"
+    cst_val = float(cur_row["cst"] if cur_row else 0)
+    adp_val = float(cur_row["acc_dep"] if cur_row else 0)
+
     # 1. Update BIKAS1 status to 'N' (Donated)
     upd_sql = text("""
         UPDATE iszdta."BIKAS1"
@@ -965,24 +986,29 @@ def record_asset_donation(req: AssetDonationRequest, db: Session = Depends(get_d
     """)
     db.execute(upd_sql, {"cmp": req.company_code, "grp": grp, "typ": typ, "ser": ser})
 
-    # 2. Insert transaction history into BIKAS2
+    # 2. Insert transaction history into BIKAS2 (RCDAS2 = '609')
     doc_no = f"DN{doc_date // 100}-" + str(ser).zfill(3)
     ins_sql = text("""
         INSERT INTO iszdta."BIKAS2" (
             "CMPAS2", "BRNAS2", "DEPAS2", "RCDAS2", "RNOAS2", "RSQAS2", "RDVAS2",
-            "ASBAS2", "ASTAS2", "SERAS2", "TNMAS2", "PD2AS2", "STSAS2"
+            "ASBAS2", "ASTAS2", "SERAS2", "CSTAS2", "ADPAS2", "TNMAS2", "PD2AS2", "STSAS2"
         ) VALUES (
-            :cmp, '00', '00', '604', :doc_no, 1, :doc_date,
-            :grp, :typ, :ser, :donee, :remark, 'N'
+            :cmp, :brn, :dep, :rcd, :doc_no, 1, :doc_date,
+            :grp, :typ, :ser, :cst, :adp, :donee, :remark, 'N'
         )
     """)
     db.execute(ins_sql, {
         "cmp": req.company_code,
+        "brn": brn_val,
+        "dep": dep_val,
+        "rcd": RCD_DONATION,
         "doc_no": doc_no[:15],
         "doc_date": doc_date,
         "grp": grp,
         "typ": typ,
         "ser": ser,
+        "cst": cst_val,
+        "adp": adp_val,
         "donee": (f"บริจาคให้ {req.donee_name}")[:40],
         "remark": (f"{req.tax_benefit or ''} {req.remark or ''}").strip()[:50],
     })
@@ -1024,8 +1050,8 @@ def get_recent_transactions(
             a2."ASTAS2" AS type_code,
             a2."SERAS2" AS serial_no,
             COALESCE(NULLIF(TRIM(a2."TNMAS2"), ''), NULLIF(TRIM(a1."PD1AS1"), ''), a2."ASTAS2") AS asset_name,
-            COALESCE(a2."CSTAS2", a1."CSTAS1", 0) AS cost,
-            COALESCE(a2."ADPAS2", a1."ADTAS1", 0) AS acc_dep,
+            COALESCE(NULLIF(a2."CSTAS2", 0), a1."CSTAS1", 0) AS cost,
+            COALESCE(NULLIF(a2."ADPAS2", 0), COALESCE(a1."ADPAS1", 0) + COALESCE(a1."TATAS1", 0), 0) AS acc_dep,
             COALESCE(a2."SALAS2", 0) AS sale_price,
             a2."BRNAS2" AS from_branch,
             a2."DEPAS2" AS from_dept,
@@ -1115,7 +1141,8 @@ def report_depreciation_summary(company_code: str = "99", db: Session = Depends(
             COUNT(*) AS cnt,
             COALESCE(SUM("CSTAS1"), 0) AS cost,
             COALESCE(SUM("ADPAS1"), 0) AS prior_dep,
-            COALESCE(SUM("ADTAS1"), 0) AS total_dep,
+            COALESCE(SUM("TATAS1"), 0) AS current_dep,
+            COALESCE(SUM(COALESCE("ADPAS1", 0) + COALESCE("TATAS1", 0)), 0) AS total_dep,
             COALESCE(SUM("SALAS1"), 0) AS salvage
         FROM iszdta."BIKAS1"
         WHERE "CMPAS1" = :cmp
@@ -1123,19 +1150,23 @@ def report_depreciation_summary(company_code: str = "99", db: Session = Depends(
         ORDER BY "ASBAS1", "DEPAS1"
     """)
     rows = db.execute(sql, {"cmp": company_code}).mappings().fetchall()
+    company_names = load_company_names(db)
+    group_names = load_asset_group_names(db)
+    dept_names = load_department_names(db, company_code)
+
     items = []
     for r in rows:
         grp = str(r["grp"] or "").strip()
         dept = str(r["dept"] or "").strip()
         c = float(r["cost"] or 0)
         p = float(r["prior_dep"] or 0)
+        cur_dep = float(r["current_dep"] or 0)
         t = float(r["total_dep"] or 0)
-        cur_dep = max(0.0, t - p)
         items.append({
             "group_code": grp,
-            "group_name": GROUP_NAMES.get(grp, f"หมวด {grp}"),
+            "group_name": group_names.get(grp, f"หมวด {grp}"),
             "dept_code": dept,
-            "dept_name": DEPARTMENT_NAMES.get(dept, f"แผนก {dept}"),
+            "dept_name": dept_names.get(dept, f"แผนก {dept}"),
             "count": int(r["cnt"]),
             "cost": round(c, 2),
             "prior_depreciation": round(p, 2),
@@ -1146,7 +1177,7 @@ def report_depreciation_summary(company_code: str = "99", db: Session = Depends(
 
     return {
         "company_code": company_code,
-        "company_name": COMPANY_NAMES.get(company_code, f"บริษัท {company_code}"),
+        "company_name": company_names.get(company_code, f"บริษัท {company_code}"),
         "total": len(items),
         "items": items,
     }
@@ -1188,18 +1219,25 @@ def report_depreciation_detail(
             COALESCE(a1."A10AS1", 0) AS m10,
             COALESCE(a1."A11AS1", 0) AS m11,
             COALESCE(a1."A12AS1", 0) AS m12,
-            COALESCE(a1."TATAS1", a1."ADTAS1", 0) AS total_dep
+            COALESCE(a1."TATAS1", 0) AS total_dep
         FROM iszdta."BIKAS1" a1
-        LEFT JOIN iszdta."BIKAS2" a2
-            ON a1."CMPAS1" = a2."CMPAS2"
-            AND a1."ASBAS1" = a2."ASBAS2"
-            AND a1."ASTAS1" = a2."ASTAS2"
-            AND a1."SERAS1" = a2."SERAS2"
+        LEFT JOIN LATERAL (
+            SELECT "TNMAS2"
+            FROM iszdta."BIKAS2" a2
+            WHERE a2."CMPAS2" = a1."CMPAS1"
+              AND a2."ASBAS2" = a1."ASBAS1"
+              AND a2."ASTAS2" = a1."ASTAS1"
+              AND a2."SERAS2" = a1."SERAS1"
+            ORDER BY a2."RDVAS2" DESC
+            LIMIT 1
+        ) a2 ON TRUE
         WHERE {where_sql}
         ORDER BY a1."ASBAS1", a1."ASTAS1", a1."SERAS1"
         LIMIT :limit
     """)
     rows = db.execute(sql, params).mappings().fetchall()
+    company_names = load_company_names(db)
+    group_names = load_asset_group_names(db)
 
     items = []
     for r in rows:
@@ -1209,7 +1247,7 @@ def report_depreciation_detail(
         items.append({
             "asset_code": make_asset_code(grp, typ, ser),
             "group_code": grp,
-            "group_name": GROUP_NAMES.get(grp, f"หมวด {grp}"),
+            "group_name": group_names.get(grp, f"หมวด {grp}"),
             "asset_name": str(r["asset_name"] or typ).strip(),
             "cost": float(r["cost"] or 0),
             "m01": float(r["m01"] or 0),
@@ -1229,7 +1267,7 @@ def report_depreciation_detail(
 
     return {
         "company_code": company_code,
-        "company_name": COMPANY_NAMES.get(company_code, f"บริษัท {company_code}"),
+        "company_name": company_names.get(company_code, f"บริษัท {company_code}"),
         "total": len(items),
         "items": items,
     }
@@ -1258,8 +1296,8 @@ def report_asset_movements(
             a2."BRNAS2" AS from_branch,
             a2."DEPAS2" AS from_dept,
             a2."PD2AS2" AS to_location,
-            COALESCE(a2."CSTAS2", a1."CSTAS1", 0) AS cost,
-            COALESCE(a2."ADPAS2", a1."ADTAS1", 0) AS acc_dep,
+            COALESCE(NULLIF(a2."CSTAS2", 0), a1."CSTAS1", 0) AS cost,
+            COALESCE(NULLIF(a2."ADPAS2", 0), COALESCE(a1."ADPAS1", 0) + COALESCE(a1."TATAS1", 0), 0) AS acc_dep,
             COALESCE(a2."STSAS2", a1."STSAS1", 'A') AS status
         FROM iszdta."BIKAS2" a2
         LEFT JOIN iszdta."BIKAS1" a1
@@ -1271,13 +1309,9 @@ def report_asset_movements(
         ORDER BY a2."RDVAS2" DESC, a2."RNOAS2" DESC
     """)
     rows = db.execute(sql, {"cmp": company_code}).mappings().fetchall()
-
-    type_labels = {
-        "602": "ตัดชำรุดเสียหาย",
-        "603": "ขายทรัพย์สิน",
-        "604": "บริจาคทรัพย์สิน",
-        "605": "โอนย้ายสาขา",
-    }
+    company_names = load_company_names(db)
+    branch_names = load_branch_names(db, company_code)
+    type_labels = load_doc_type_names(db)
 
     movements = []
     for r in rows:
@@ -1292,13 +1326,14 @@ def report_asset_movements(
         if movement_type and m_label != movement_type:
             continue
 
+        brn_code = str(r["from_branch"] or "").strip()
         movements.append({
             "doc_no": str(r["doc_no"] or "").strip(),
             "date": format_as400_date(r["doc_date"]),
             "asset_code": make_asset_code(grp, typ, ser),
             "asset_name": str(r["asset_name"] or "").strip(),
             "movement_type": m_label,
-            "from_location": f"{r['from_branch']}-{BRANCH_NAMES.get(str(r['from_branch']), '')}",
+            "from_location": f"{brn_code}-{branch_names.get(brn_code, '')}" if brn_code else "-",
             "to_location": str(r["to_location"] or "-").strip(),
             "cost": round(c, 2),
             "book_value": round(max(0.0, c - d), 2),
@@ -1307,7 +1342,7 @@ def report_asset_movements(
 
     return {
         "company_code": company_code,
-        "company_name": COMPANY_NAMES.get(company_code, f"บริษัท {company_code}"),
+        "company_name": company_names.get(company_code, f"บริษัท {company_code}"),
         "total": len(movements),
         "items": movements,
     }
@@ -1326,8 +1361,8 @@ def report_gain_loss_on_sale(company_code: str = "99", db: Session = Depends(get
             a2."SERAS2" AS serial_no,
             COALESCE(NULLIF(TRIM(a2."PD1AS2"), ''), NULLIF(TRIM(a1."PD1AS1"), ''), NULLIF(TRIM(a2."TNMAS2"), ''), a2."ASTAS2") AS asset_name,
             a2."RDVAS2" AS sale_date,
-            COALESCE(a2."CSTAS2", a1."CSTAS1", 0) AS cost,
-            COALESCE(a2."ADPAS2", a1."ADTAS1", 0) AS acc_dep,
+            COALESCE(NULLIF(a2."CSTAS2", 0), a1."CSTAS1", 0) AS cost,
+            COALESCE(NULLIF(a2."ADPAS2", 0), COALESCE(a1."ADPAS1", 0) + COALESCE(a1."TATAS1", 0), 0) AS acc_dep,
             COALESCE(a2."SALAS2", 0) AS sale_price
         FROM iszdta."BIKAS2" a2
         LEFT JOIN iszdta."BIKAS1" a1
@@ -1335,10 +1370,11 @@ def report_gain_loss_on_sale(company_code: str = "99", db: Session = Depends(get
             AND a2."ASBAS2" = a1."ASBAS1"
             AND a2."ASTAS2" = a1."ASTAS1"
             AND a2."SERAS2" = a1."SERAS1"
-        WHERE a2."CMPAS2" = :cmp AND (a2."RCDAS2" = '603' OR a2."STSAS2" = 'S')
+        WHERE a2."CMPAS2" = :cmp AND (a2."RCDAS2" = :rcd_sale OR a2."STSAS2" = 'S')
         ORDER BY a2."RDVAS2" DESC
     """)
-    rows = db.execute(sql, {"cmp": company_code}).mappings().fetchall()
+    rows = db.execute(sql, {"cmp": company_code, "rcd_sale": RCD_SALE}).mappings().fetchall()
+    company_names = load_company_names(db)
 
     sales = []
     tot_gain = 0.0
@@ -1377,7 +1413,7 @@ def report_gain_loss_on_sale(company_code: str = "99", db: Session = Depends(get
 
     return {
         "company_code": company_code,
-        "company_name": COMPANY_NAMES.get(company_code, f"บริษัท {company_code}"),
+        "company_name": company_names.get(company_code, f"บริษัท {company_code}"),
         "total": len(sales),
         "total_gain": round(tot_gain, 2),
         "total_loss": round(tot_loss, 2),
@@ -1399,59 +1435,59 @@ def post_monthly_depreciation(
     col_name = f"A{period:02d}AS1"
     sql = text(f"""
         SELECT 
+            "ASBAS1" AS grp,
             COUNT(*) AS asset_count,
-            COALESCE(SUM("{col_name}"), 0) AS period_depreciation,
+            COALESCE(SUM("{col_name}"), 0) AS dep_amt,
             COALESCE(SUM("CSTAS1"), 0) AS total_cost
         FROM iszdta."BIKAS1"
-        WHERE "CMPAS1" = :cmp AND COALESCE("STSAS1", 'A') = 'A'
+        WHERE "CMPAS1" = :cmp AND COALESCE(NULLIF(TRIM("STSAS1"), ''), 'A') = 'A'
+        GROUP BY "ASBAS1"
+        ORDER BY "ASBAS1"
     """)
-    row = db.execute(sql, {"cmp": company_code}).mappings().fetchone()
-    dep_amt = float(row["period_depreciation"] if row else 0)
-    cnt = int(row["asset_count"] if row else 0)
-    cost = float(row["total_cost"] if row else 0)
+    rows = db.execute(sql, {"cmp": company_code}).mappings().fetchall()
+    company_names = load_company_names(db)
+    group_names = load_asset_group_names(db)
 
-    # Simulated journal voucher entry matching GSKAC1
-    voucher_lines = [
-        {
-            "seq": 1,
-            "account_code": "5310-01",
-            "account_name": "ค่าเสื่อมราคา - อาคารและสิ่งปลูกสร้าง",
-            "debit": round(dep_amt * 0.45, 2),
+    cnt = sum(int(r["asset_count"] or 0) for r in rows)
+    cost = sum(float(r["total_cost"] or 0) for r in rows)
+    dep_amt = sum(float(r["dep_amt"] or 0) for r in rows)
+
+    voucher_lines = []
+    seq = 1
+    for r in rows:
+        grp = str(r["grp"] or "").strip()
+        grp_dep = round(float(r["dep_amt"] or 0), 2)
+        if grp_dep <= 0:
+            continue
+        grp_label = group_names.get(grp, f"หมวด {grp}")
+        voucher_lines.append({
+            "seq": seq,
+            "account_code": grp,
+            "account_name": f"ค่าเสื่อมราคา - {grp_label}",
+            "debit": grp_dep,
             "credit": 0.0,
-        },
-        {
-            "seq": 2,
-            "account_code": "5320-01",
-            "account_name": "ค่าเสื่อมราคา - เครื่องมือและอุปกรณ์",
-            "debit": round(dep_amt * 0.35, 2),
-            "credit": 0.0,
-        },
-        {
-            "seq": 3,
-            "account_code": "5330-01",
-            "account_name": "ค่าเสื่อมราคา - เครื่องใช้สำนักงานและยานพาหนะ",
-            "debit": round(dep_amt * 0.20, 2),
-            "credit": 0.0,
-        },
-        {
-            "seq": 4,
-            "account_code": "1590-00",
-            "account_name": "ค่าเสื่อมราคาสะสม - สินทรัพย์ถาวร (BIKAS1)",
-            "debit": 0.0,
-            "credit": round(dep_amt, 2),
-        },
-    ]
+        })
+        seq += 1
+
+    voucher_lines.append({
+        "seq": seq,
+        "account_code": "รวม",
+        "account_name": "ค่าเสื่อมราคาสะสม - สินทรัพย์ถาวร",
+        "debit": 0.0,
+        "credit": round(sum(line["debit"] for line in voucher_lines), 2),
+    })
 
     return {
         "status": "success",
+        "is_preview_only": True,
         "company_code": company_code,
-        "company_name": COMPANY_NAMES.get(company_code, f"บริษัท {company_code}"),
+        "company_name": company_names.get(company_code, f"บริษัท {company_code}"),
         "period": period,
         "period_label": f"งวดที่ {period:02d}/26",
         "total_active_assets": cnt,
         "total_cost": round(cost, 2),
         "total_depreciation_amount": round(dep_amt, 2),
-        "voucher_no": f"GL26{period:02d}-0001",
+        "voucher_no": f"รอดำเนินการ (งวด {period:02d})",
         "voucher_lines": voucher_lines,
-        "message": f"ประมวลผลคำนวณและผ่านรายการค่าเสื่อมราคาทรัพย์สินประจำงวดที่ {period} ({dep_amt:,.2f} บาท) เรียบร้อยแล้ว",
+        "message": f"คำนวณยอดสรุปค่าเสื่อมราคาทรัพย์สินตามหมวดประจำงวดที่ {period} ({dep_amt:,.2f} บาท) เรียบร้อยแล้ว (โหมดตรวจสอบยอด ยังไม่ผ่านรายการลงสมุดรายวันแยกประเภทจริง)",
     }

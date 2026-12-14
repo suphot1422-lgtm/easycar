@@ -114,11 +114,8 @@ export default function System16AssetsHubPage() {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 leading-tight">
-                {system?.name || "ระบบทรัพย์สิน (Fixed Assets)"}
+                {system?.name || "ระบบทรัพย์สิน"}
               </h1>
-              <Badge variant="outline" className="border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 text-[10px]">
-                AS/400 GLSRC
-              </Badge>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               ศูนย์รวมการควบคุมทะเบียนทรัพย์สิน คำนวณค่าเสื่อมราคา และประมวลผลผ่านรายการสิ้นเดือน
@@ -134,8 +131,8 @@ export default function System16AssetsHubPage() {
             onChange={(e) => setCompanyCode(e.target.value)}
             className="h-8 px-2.5 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold text-slate-800 dark:text-slate-200 shadow-xs focus:ring-1 focus:ring-rose-500"
           >
-            <option value="99">99 - บ.ระยองอีซูซุเซลส์ จก. (935 รายการ)</option>
-            <option value="77">77 - บริษัท สยามนิสสันเซลส์ จำกัด (353 รายการ)</option>
+            <option value="99">99 - บริษัท ระยองอีซูซุเซลส์ จำกัด (935 รายการ)</option>
+            <option value="77">77 - บริษัทระยองอีซูซุ บอดี้แอนด์เพ้นท์ จำกัด (353 รายการ)</option>
           </select>
           <Button
             variant="outline"
@@ -166,7 +163,7 @@ export default function System16AssetsHubPage() {
               <span className="text-xs font-normal text-slate-500 ml-1.5">รายการ</span>
             </div>
             <p className="text-[11px] text-slate-400 mt-1">
-              ข้อมูลแฟ้มหลัก BIKAS1 ของบริษัท {companyCode}
+              ทะเบียนทรัพย์สินของบริษัท {companyCode}
             </p>
           </CardContent>
         </Card>
@@ -184,7 +181,7 @@ export default function System16AssetsHubPage() {
               ฿{kpiData ? formatCurrency(kpiData.total_cost) : "..."}
             </div>
             <p className="text-[11px] text-slate-400 mt-1">
-              ราคาทุนทรัพย์สินถาวร (Original Cost)
+              ราคาทุนทรัพย์สินถาวรทั้งหมด
             </p>
           </CardContent>
         </Card>
@@ -202,7 +199,7 @@ export default function System16AssetsHubPage() {
               ฿{kpiData ? formatCurrency(kpiData.total_accumulated_depreciation) : "..."}
             </div>
             <p className="text-[11px] text-slate-400 mt-1">
-              ยอดสะสมจนถึงงวดปัจจุบัน (Acc. Depreciation)
+              ยอดสะสมจนถึงงวดปัจจุบัน
             </p>
           </CardContent>
         </Card>
@@ -232,7 +229,7 @@ export default function System16AssetsHubPage() {
           <CardHeader className="py-3 px-4 border-b border-slate-100 dark:border-slate-800">
             <CardTitle className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
               <Layers className="h-4 w-4 text-rose-500" />
-              สรุปมูลค่าทรัพย์สินตามหมวดบัญชี (Asset Category Breakdown)
+              สรุปมูลค่าทรัพย์สินตามหมวดบัญชี
             </CardTitle>
           </CardHeader>
           <CardContent className="p-4">
@@ -310,7 +307,7 @@ export default function System16AssetsHubPage() {
         <CardHeader className="py-3 px-4 border-b border-slate-100 dark:border-slate-800 flex flex-row items-center justify-between">
           <div>
             <CardTitle className="text-xs font-bold text-slate-800 dark:text-slate-200">
-              รายการทะเบียนทรัพย์สินตัวอย่างในระบบ (Fixed Assets Preview - BIKAS1)
+              รายการทะเบียนทรัพย์สินตัวอย่างในระบบ
             </CardTitle>
             <CardDescription className="text-[11px] text-slate-500">
               แสดง 10 รายการแรกจากฐานข้อมูลจริง
@@ -406,11 +403,11 @@ export default function System16AssetsHubPage() {
         <div className="flex items-center gap-3 text-xs text-slate-500">
           <div className="flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>เชื่อมต่อ AS/400 (ISZDTA1.BIKAS1) พร้อมใช้งาน</span>
+            <span>ระบบทะเบียนทรัพย์สินพร้อมใช้งาน</span>
           </div>
           <span className="text-slate-300 dark:text-slate-700">|</span>
           <span className="hidden sm:inline text-slate-500 text-[11px]">
-            💡 ดับเบิลคลิกที่รายการทรัพย์สินเพื่อดูหรือพิมพ์บัตรทะเบียนทรัพย์สิน (Fixed Asset Register Card)
+            💡 ดับเบิลคลิกที่รายการทรัพย์สินเพื่อดูหรือพิมพ์บัตรทะเบียนทรัพย์สิน
           </span>
         </div>
 
