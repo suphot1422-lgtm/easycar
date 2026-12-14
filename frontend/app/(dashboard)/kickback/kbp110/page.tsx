@@ -90,12 +90,21 @@ export default function Kbp110Page() {
     setErrorMsg(null)
     setSuccessMsg(null)
     try {
-      const fd = new FormData()
-      fd.append("file", file)
-      fd.append("company_code", companyCode)
-      if (yearYy) fd.append("year", yearYy)
-      if (periodMm) fd.append("period", periodMm)
-      const res = await kbFetch<any>("/kbp110/import", { method: "POST", body: fd })
+      const buf = await file.arrayBuffer()
+      const bytes = new Uint8Array(buf)
+      let bin = ""
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i])
+      const contentBase64 = btoa(bin)
+      const res = await kbFetch<any>("/kbp110/import", {
+        method: "POST",
+        body: JSON.stringify({
+          filename: file.name,
+          content_base64: contentBase64,
+          company_code: companyCode,
+          year: yearYy ? Number(yearYy) : null,
+          period: periodMm ? Number(periodMm) : null,
+        }),
+      })
       setSuccessMsg(
         `โอนเข้าสำเร็จ: เพิ่มใหม่ ${res.inserted} รายการ, ปรับปรุง ${res.updated} รายการ, ข้ามที่ประมวลผลแล้ว ${res.skipped_locked} รายการ, จับคู่รถ ${res.enriched_vehicle_count} รายการ`
       )

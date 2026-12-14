@@ -2,8 +2,9 @@
 Kickback System FastAPI Router (System 20 — /api/v1/kickback).
 Covers all 11 menus: KBP110, KBM110, KBR110, KBP120, KBR120, KBM230, KBM210, KBR210, KBM220, KBR310, KBR320.
 """
+import base64
 from typing import Any, Dict, Optional
-from fastapi import APIRouter, Body, Depends, File, Form, Query, Response, UploadFile
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -111,17 +112,18 @@ def api_kbp110_template():
 
 
 @router.post("/kbp110/import")
-async def api_kbp110_import(
-    file: UploadFile = File(...),
-    company_code: str = Form("99"),
-    year: Optional[int] = Form(None),
-    period: Optional[int] = Form(None),
-    db: Session = Depends(get_db),
-):
-    content = await file.read()
+def api_kbp110_import(payload: Dict[str, Any] = Body(...), db: Session = Depends(get_db)):
+    b64 = str(payload.get("content_base64") or "")
+    if not b64:
+        raise HTTPException(status_code=400, detail="ไม่พบข้อมูลไฟล์สำหรับนำเข้า")
+    content = base64.b64decode(b64)
     return import_kbp110_file(
-        db, content, file.filename or "upload.csv",
-        default_company=company_code, default_year=year, default_period=period,
+        db,
+        content,
+        str(payload.get("filename") or "upload.csv"),
+        default_company=str(payload.get("company_code") or "99"),
+        default_year=int(payload["year"]) if payload.get("year") else None,
+        default_period=int(payload["period"]) if payload.get("period") else None,
     )
 
 
