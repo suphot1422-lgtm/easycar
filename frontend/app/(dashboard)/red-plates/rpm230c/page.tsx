@@ -1,18 +1,27 @@
 "use client"
 
-import { useState, useEffect, useMemo, useCallback } from "react"
+import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
+import {
+  AlertCircle,
+  Ban,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Edit2,
+  Eye,
+  FileSpreadsheet,
+  LogOut,
+  Plus,
+  Printer,
+  RefreshCw,
+  RotateCcw,
+  Search,
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { Label } from "@/components/ui/label"
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog"
+import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 import {
   Table,
   TableBody,
@@ -21,1440 +30,745 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import {
-  Search,
-  RefreshCw,
-  Printer,
-  FileSpreadsheet,
-  LogOut,
-  ChevronLeft,
-  ChevronRight,
-  Plus,
-  Car,
-  FileText,
-  DollarSign,
-  CheckCircle2,
-  Calendar,
-  Building2,
-  CreditCard,
-  Eye,
-  AlertCircle,
-} from "lucide-react"
-import { formatCurrency, cn } from "@/lib/utils"
-import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { cn } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
+import {
+  fmtThaiInt,
+  fmtThaiMoney,
+  getMonthStartDmy,
+  getTodayDmy,
+  RED_API_BASE,
+} from "../_shared/redUtils"
+import { Rpm230DetailModal } from "./Rpm230DetailModal"
+import { Rpm230EntryView } from "./Rpm230EntryView"
+import { Rpm230PrintModal } from "./Rpm230PrintModal"
+import {
+  EntryDraftState,
+  PendingAdvanceItem,
+  PrintReturnData,
+  ReturnDetail,
+  ReturnListItem,
+  ReturnListSummary,
+  Rpm230LookupOptions,
+  YearModeFilter,
+} from "./types"
 
-interface RefundItem {
-  doc_no: string
-  doc_code: string
-  customer_code: string
-  customer_name: string
-  refund_date: string
-  amount: number
-  balance_amount: number
-  payment_type: string
-  bank_code: string
-  cheque_no: string
-  chassis_no: string
-  engine_no: string
-  red_plate_no: string
-  adv_pay_no: string
-  status: string
-}
+const PAGE_SIZE = 12
 
-interface PendingAdvanceItem {
-  adv_no: string
-  adv_date: string
-  customer_code: string
-  customer_name: string
-  chassis_no: string
-  engine_no: string
-  amount: number
-  order_no: string
-  deposit_ref_no: string
-}
-
-const PAGE_SIZE = 10
-
-// Isolated iframe print helper that guarantees NO blank pages and NO clipped content
-const printHtmlContent = (
-  htmlContent: string,
-  title: string = "พิมพ์รายงาน",
-  orientation: "portrait" | "landscape" = "landscape"
-) => {
-  const iframe = document.createElement("iframe")
-  iframe.style.position = "fixed"
-  iframe.style.left = "-9999px"
-  iframe.style.top = "-9999px"
-  iframe.style.width = orientation === "landscape" ? "1123px" : "794px"
-  iframe.style.height = orientation === "landscape" ? "794px" : "1123px"
-  iframe.style.border = "0"
-  document.body.appendChild(iframe)
-
-  const doc = iframe.contentWindow?.document
-  if (!doc) return
-
-  doc.open()
-  doc.write(`
-    <!DOCTYPE html>
-    <html>
-      <head>
-        <title>${title}</title>
-        <meta charset="utf-8" />
-        <style>
-          @page {
-            size: A4 ${orientation};
-            margin: 8mm 10mm;
-          }
-          * {
-            box-sizing: border-box;
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-          }
-          body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-            color: #0f172a;
-            margin: 0;
-            padding: 10px;
-            font-size: 11px;
-            background: #fff;
-          }
-          table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 10px;
-          }
-          th, td {
-            border: 1px solid #475569;
-            padding: 5px 8px;
-          }
-          th {
-            background-color: #f1f5f9 !important;
-            font-weight: bold;
-            color: #0f172a;
-          }
-          .text-center { text-align: center; }
-          .text-right { text-align: right; }
-          .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
-          .font-bold { font-weight: bold; }
-          .header-box { text-align: center; margin-bottom: 12px; }
-          .header-title { font-size: 16px; font-weight: bold; margin: 0; color: #000; }
-          .header-sub { font-size: 13px; font-weight: 600; margin: 3px 0; color: #1e293b; }
-          .header-meta { font-size: 11px; color: #475569; }
-          .signatures { margin-top: 35px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; text-align: center; page-break-inside: avoid; }
-          .sig-line { border-bottom: 1px solid #475569; height: 35px; margin-bottom: 5px; }
-        </style>
-      </head>
-      <body>
-        ${htmlContent}
-      </body>
-    </html>
-  `)
-  doc.close()
-
-  setTimeout(() => {
-    iframe.contentWindow?.focus()
-    iframe.contentWindow?.print()
-    setTimeout(() => {
-      try {
-        if (document.body.contains(iframe)) {
-          document.body.removeChild(iframe)
-        }
-      } catch (e) {
-        // ignore
-      }
-    }, 60000)
-  }, 500)
+function buildEmptyDraft(companyCode: string, branchCode: string): EntryDraftState {
+  return {
+    company_code: companyCode !== "ALL" ? companyCode : "99",
+    branch_code: branchCode !== "ALL" ? branchCode : "00",
+    department: "01",
+    doc_date: getTodayDmy(),
+    doc_no: 0,
+    doc_no_fmt: "",
+    year_mode: "ge19",
+    adv_year: "",
+    adv_no: "",
+  }
 }
 
 export default function RPM230CPage() {
   const router = useRouter()
+  const [options, setOptions] = useState<Rpm230LookupOptions>({
+    companies: [
+      { code: "99", name: "บ.ระยองอีซูซุเซลส์ จก." },
+      { code: "88", name: "บัญชีผู้บริหาร" },
+    ],
+    branches: [],
+    departments: [{ code: "01", name: "แผนกขาย" }],
+  })
 
-  // Data state
-  const [items, setItems] = useState<RefundItem[]>([])
-  const [loading, setLoading] = useState(true)
-  const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(0)
+  const [screen, setScreen] = useState<"list" | "entry">("list")
+  const [isEdit, setIsEdit] = useState(false)
 
-  // Filters
+  const [companyCode, setCompanyCode] = useState("99")
+  const [branchCode, setBranchCode] = useState("ALL")
+  const [dateFrom, setDateFrom] = useState(getMonthStartDmy)
+  const [dateTo, setDateTo] = useState(getTodayDmy)
+  const [yearModeFilter, setYearModeFilter] = useState<YearModeFilter>("ALL")
   const [search, setSearch] = useState("")
-  const [fromDate, setFromDate] = useState("")
-  const [toDate, setToDate] = useState("")
-  const [paymentTypeFilter, setPaymentTypeFilter] = useState("ALL")
-  const [bankFilter, setBankFilter] = useState("ALL")
   const [page, setPage] = useState(1)
 
-  // New Refund Modal state
-  const [openModal, setOpenModal] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
-  const [pendingAdvances, setPendingAdvances] = useState<PendingAdvanceItem[]>([])
-  const [loadingAdvances, setLoadingAdvances] = useState(false)
+  const [items, setItems] = useState<ReturnListItem[]>([])
+  const [summary, setSummary] = useState<ReturnListSummary>({
+    total_count: 0,
+    ge19_count: 0,
+    le18_count: 0,
+    total_amount: 0,
+  })
+  const [loading, setLoading] = useState(true)
+  const [pageError, setPageError] = useState<string | null>(null)
+  const [pageMsg, setPageMsg] = useState<string | null>(null)
+  const [selectedRow, setSelectedRow] = useState<ReturnListItem | null>(null)
 
-  // Form Fields
-  const [selectedAdvNo, setSelectedAdvNo] = useState("")
-  const [customerCode, setCustomerCode] = useState("")
-  const [customerName, setCustomerName] = useState("")
-  const [chassisNo, setChassisNo] = useState("")
-  const [engineNo, setEngineNo] = useState("")
-  const [redPlateNo, setRedPlateNo] = useState("")
-  const [refundDate, setRefundDate] = useState("08/01/26")
-  const [amount, setAmount] = useState<number>(3000)
-  const [paymentType, setPaymentType] = useState("L")
-  const [bankCode, setBankCode] = useState("SSR")
-  const [chequeNo, setChequeNo] = useState("")
-  const [depositRefNo, setDepositRefNo] = useState("")
-  const [remarks, setRemarks] = useState("")
+  const [draft, setDraft] = useState<EntryDraftState>(() => buildEmptyDraft("99", "00"))
+  const [existingItems, setExistingItems] = useState<PendingAdvanceItem[]>([])
 
-  // Voucher Preview Modal state
-  const [openVoucherModal, setOpenVoucherModal] = useState(false)
-  const [voucherData, setVoucherData] = useState<RefundItem | null>(null)
+  const [detailData, setDetailData] = useState<ReturnDetail | null>(null)
+  const [detailCancelMode, setDetailCancelMode] = useState(false)
+  const [printData, setPrintData] = useState<PrintReturnData | null>(null)
+  const [openPrint, setOpenPrint] = useState(false)
 
-  // Report Print Preview Modal state
-  const [openReportModal, setOpenReportModal] = useState(false)
+  useEffect(() => {
+    fetch(`${RED_API_BASE}/lookup/options`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) {
+          setOptions({
+            companies: d.companies || [],
+            branches: d.branches || [],
+            departments: d.departments || [],
+            provinces: d.provinces || [],
+          })
+        }
+      })
+      .catch(() => {})
+  }, [])
 
-  // Fetch Refunds
-  const fetchRefunds = useCallback(async () => {
+  const fetchReturns = useCallback(async () => {
     setLoading(true)
+    setPageError(null)
     try {
-      const q = new URLSearchParams()
-      if (search.trim()) q.set("search", search.trim())
-      if (fromDate.trim()) q.set("from_date", fromDate.trim())
-      if (toDate.trim()) q.set("to_date", toDate.trim())
-      q.set("limit", "500")
-
-      const res = await fetch(`/api/v1/red-plates/refunds?${q.toString()}`)
-      if (res.ok) {
-        const data = await res.json()
-        setItems(data.items || [])
-      }
-    } catch (err) {
-      console.error("Error fetching refunds:", err)
+      const qs = new URLSearchParams({
+        company_code: companyCode,
+        branch_code: branchCode,
+        date_from: dateFrom,
+        date_to: dateTo,
+        year_mode: yearModeFilter,
+        status_filter: "WITH_CANCELLED",
+        limit: "500",
+        offset: "0",
+      })
+      if (search.trim()) qs.set("search", search.trim())
+      const res = await fetch(`${RED_API_BASE}/rpm230c/returns?${qs.toString()}`)
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.detail || "ไม่สามารถโหลดรายการคืนเงินทดรองจ่ายได้")
+      setItems(data.items || [])
+      if (data.summary) setSummary(data.summary)
+      setPage(1)
+    } catch (e: unknown) {
+      setPageError(e instanceof Error ? e.message : "เกิดข้อผิดพลาดในการโหลดข้อมูล")
       setItems([])
     } finally {
       setLoading(false)
     }
-  }, [search, fromDate, toDate])
-
-  // Fetch Pending Advances for Modal
-  const fetchPendingAdvances = async () => {
-    setLoadingAdvances(true)
-    try {
-      const res = await fetch("/api/v1/red-plates/pending-advances?limit=100")
-      if (res.ok) {
-        const data = await res.json()
-        setPendingAdvances(data.items || [])
-      }
-    } catch (err) {
-      console.error("Error fetching pending advances:", err)
-    } finally {
-      setLoadingAdvances(false)
-    }
-  }
+  }, [companyCode, branchCode, dateFrom, dateTo, yearModeFilter, search])
 
   useEffect(() => {
-    fetchRefunds()
-  }, [fetchRefunds])
-
-  // Filtered Items
-  const filteredItems = useMemo(() => {
-    return items.filter((item) => {
-      if (paymentTypeFilter !== "ALL" && item.payment_type !== paymentTypeFilter) return false
-      if (bankFilter !== "ALL" && item.bank_code !== bankFilter) return false
-      return true
-    })
-  }, [items, paymentTypeFilter, bankFilter])
-
-  // Summary
-  const totalCount = filteredItems.length
-  const totalAmount = useMemo(() => {
-    return filteredItems.reduce((acc, curr) => acc + (curr.amount || 0), 0)
-  }, [filteredItems])
-
-  // Pagination
-  const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE))
-  const paginatedItems = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE
-    return filteredItems.slice(start, start + PAGE_SIZE)
-  }, [filteredItems, page])
-
-  // Open Add Modal
-  const handleOpenAdd = () => {
-    setSelectedAdvNo("")
-    setCustomerCode("")
-    setCustomerName("")
-    setChassisNo("")
-    setEngineNo("")
-    setRedPlateNo("")
-    setRefundDate("08/01/26")
-    setAmount(3000)
-    setPaymentType("L")
-    setBankCode("SSR")
-    setChequeNo("")
-    setDepositRefNo("")
-    setRemarks("")
-    fetchPendingAdvances()
-    setOpenModal(true)
-  }
-
-  // Handle Select Pending Advance
-  const handleSelectAdvance = (advNo: string) => {
-    setSelectedAdvNo(advNo)
-    const found = pendingAdvances.find((p) => p.adv_no === advNo)
-    if (found) {
-      setCustomerCode(found.customer_code)
-      setCustomerName(found.customer_name || `ลูกค้าทั่วไป (${found.customer_code})`)
-      setChassisNo(found.chassis_no)
-      setEngineNo(found.engine_no)
-      setAmount(found.amount || 3000)
-      setDepositRefNo(found.deposit_ref_no || "")
-      setRedPlateNo("")
+    if (screen === "list") {
+      const t = setTimeout(fetchReturns, 150)
+      return () => clearTimeout(t)
     }
-  }
+  }, [screen, fetchReturns])
 
-  // Submit Save Refund
-  const handleSaveRefund = async () => {
-    if (!customerCode.trim()) {
-      alert("กรุณาระบุหรือเลือกรหัสลูกค้า")
-      return
-    }
-    setSubmitting(true)
-    try {
-      const res = await fetch("/api/v1/red-plates/refunds", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          company_code: "99",
-          branch_code: "00",
-          customer_code: customerCode.trim(),
-          customer_name: customerName.trim() || undefined,
-          refund_date: refundDate.trim() || undefined,
-          amount: Number(amount) || 0,
-          chassis_no: chassisNo.trim(),
-          engine_no: engineNo.trim(),
-          red_plate_no: redPlateNo.trim(),
-          adv_pay_no: selectedAdvNo.trim(),
-          payment_type: paymentType,
-          bank_code: bankCode.trim(),
-          cheque_no: chequeNo.trim() || null,
-        }),
-      })
-      if (res.ok) {
-        const data = await res.json()
-        alert(data.message || "บันทึกคืนเงินทดรองจ่ายสำเร็จ")
-        setOpenModal(false)
-        fetchRefunds()
-      } else {
-        alert("เกิดข้อผิดพลาดในการบันทึกข้อมูล")
+  const filteredBranches = useMemo(() => {
+    if (companyCode === "ALL") return options.branches
+    const matched = options.branches.filter((b) => b.company_code === companyCode)
+    return matched.length > 0 ? matched : options.branches.filter((b) => b.company_code === "99")
+  }, [options.branches, companyCode])
+
+  const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE))
+  const pagedItems = useMemo(
+    () => items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [items, page]
+  )
+
+  const rowKey = (r: { yar: number; company_code: string; branch_code: string; doc_no: number }) =>
+    `${r.yar}-${r.company_code}-${r.branch_code}-${r.doc_no}`
+
+  const handleOpenCreate = useCallback(() => {
+    setPageError(null)
+    setPageMsg(null)
+    setDraft(buildEmptyDraft(companyCode, branchCode))
+    setExistingItems([])
+    setIsEdit(false)
+    setScreen("entry")
+  }, [companyCode, branchCode])
+
+  const loadDetailAndOpen = useCallback(
+    async (
+      row: { yar: number; company_code: string; branch_code: string; doc_no: number },
+      mode: "view" | "edit" | "cancel"
+    ) => {
+      setPageError(null)
+      try {
+        const res = await fetch(
+          `${RED_API_BASE}/rpm230c/returns/${row.yar}/${row.company_code}/${row.branch_code}/${row.doc_no}`
+        )
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) {
+          return setPageError(data.detail || "ไม่พบรายละเอียดใบคืนเงินทดรองจ่าย")
+        }
+        const d = data as ReturnDetail
+        if (mode === "edit") {
+          if (!d.is_editable || d.status_flag === "I") {
+            return setPageError(d.lock_reason || "เอกสารนี้ถูกยกเลิกแล้ว ไม่สามารถแก้ไขได้")
+          }
+          setDraft({
+            yar: d.yar,
+            company_code: d.company_code,
+            branch_code: d.branch_code,
+            department: d.department || "01",
+            doc_date: d.doc_date,
+            doc_no: d.doc_no,
+            doc_no_fmt: d.doc_no_fmt,
+            year_mode: d.year_mode || "ge19",
+            adv_year: "",
+            adv_no: "",
+          })
+          setExistingItems(
+            (d.items || []).map((it) => ({
+              yar: it.adv_doc_yar ?? d.adv_doc_yar ?? d.yar,
+              company_code: d.company_code,
+              branch_code: d.branch_code,
+              dcd: "423",
+              adv_no: it.adv_doc_no ?? d.adv_doc_no ?? 0,
+              adv_no_fmt: it.adv_doc_no_fmt ?? d.adv_doc_no_fmt ?? "",
+              seq: it.adv_doc_seq ?? it.seq ?? 1,
+              adv_date: d.adv_doc_date || "",
+              adv_date_ymd: d.adv_doc_date_ymd || 0,
+              adv_rec_yar: it.adv_rec_yar ?? 0,
+              adv_rec_dcd: it.adv_rec_dcd || "120",
+              adv_rec_no: it.adv_rec_no ?? 0,
+              adv_rec_no_fmt: it.adv_rec_no_fmt || "",
+              adv_rec_seq: 0,
+              adv_rec_date: it.adv_rec_date || "",
+              adv_rec_date_ymd: 0,
+              year_mode: d.year_mode || "ge19",
+              customer_code: it.customer_code || "",
+              customer_name: it.customer_name || "",
+              order_year: it.order_year ?? d.yar,
+              order_no: Number(it.order_no || 0),
+              order_no_fmt: it.order_no_fmt || String(it.order_no || ""),
+              engine_no: it.engine_no || "",
+              chassis_no: it.chassis_no || "",
+              product_code: it.product_code || "",
+              product_name: it.product_name || "",
+              tax_inv_no: it.tax_inv_no || "",
+              tax_inv_date: it.tax_inv_date || "",
+              plate_prefix: it.plate_prefix || "",
+              plate_no: it.plate_no ?? "",
+              province_code: it.province_code || "01",
+              province_name: it.province_name || "",
+              red_plate: it.red_plate || "-",
+              amount: Number(it.amount || 0),
+              is_existing_in_voucher: true,
+            }))
+          )
+          setIsEdit(true)
+          setDetailData(null)
+          setScreen("entry")
+        } else {
+          setDetailCancelMode(mode === "cancel")
+          setDetailData(d)
+        }
+      } catch {
+        setPageError("เกิดข้อผิดพลาดในการโหลดรายละเอียดเอกสาร")
       }
-    } catch (e) {
-      console.error(e)
-      alert("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์")
-    } finally {
-      setSubmitting(false)
-    }
-  }
+    },
+    []
+  )
 
-  // Open Voucher Preview
-  const handleOpenVoucherPreview = (item: RefundItem) => {
-    setVoucherData(item)
-    setOpenVoucherModal(true)
-  }
+  const handleOpenPrint = useCallback(
+    async (row: { yar: number; company_code: string; branch_code: string; doc_no: number }) => {
+      setPageError(null)
+      try {
+        const res = await fetch(
+          `${RED_API_BASE}/rpm230c/returns/${row.yar}/${row.company_code}/${row.branch_code}/${row.doc_no}/print`
+        )
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) {
+          return setPageError(data.detail || "ไม่สามารถโหลดข้อมูลสำหรับพิมพ์เอกสารได้")
+        }
+        setPrintData(data as PrintReturnData)
+        setOpenPrint(true)
+      } catch {
+        setPageError("เกิดข้อผิดพลาดในการโหลดข้อมูลพิมพ์เอกสาร")
+      }
+    },
+    []
+  )
 
-  // Generate Report HTML for Clean Printing
-  const generateReportHtml = () => {
-    return `
-      <div class="header-box">
-        <h2 class="header-title">บริษัท ระยองอีซูซุเซลส์ จำกัด (สำนักงานใหญ่)</h2>
-        <h3 class="header-sub">รายงานการคืนเงินทดรองจ่าย เงินมัดจำป้ายแดง (RPM230 / RPR230P)</h3>
-        <div class="header-meta">
-          <span>ช่วงวันที่: ${fromDate || "ทั้งหมด"} ถึง ${toDate || "ปัจจุบัน"}</span>
-          <span style="margin-left: 20px;">วันที่พิมพ์: ${new Date().toLocaleDateString("th-TH")}</span>
-          <span style="margin-left: 20px;">จำนวนรวม: ${filteredItems.length} คัน</span>
-        </div>
-      </div>
-      <table>
-        <thead>
-          <tr>
-            <th style="width: 40px;" class="text-center">#</th>
-            <th style="width: 80px;" class="text-center">เลขที่ใบคืน</th>
-            <th style="width: 80px;" class="text-center">รหัสลูกค้า</th>
-            <th>ชื่อลูกค้า</th>
-            <th style="width: 150px;" class="text-center">เลขตัวถัง (คัสซี)</th>
-            <th style="width: 80px;" class="text-center">เลขเครื่อง</th>
-            <th style="width: 80px;" class="text-center">ป้ายแดง</th>
-            <th style="width: 80px;" class="text-center">วันที่คืน</th>
-            <th style="width: 90px;" class="text-right">จำนวนเงินคืน</th>
-            <th style="width: 60px;" class="text-center">วิธีชำระ</th>
-            <th style="width: 60px;" class="text-center">ธนาคาร</th>
-            <th style="width: 90px;" class="text-center">สถานะ</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${filteredItems
-            .map(
-              (item, idx) => `
-            <tr>
-              <td class="text-center font-mono">${idx + 1}</td>
-              <td class="text-center font-mono font-bold">${item.doc_no}</td>
-              <td class="text-center font-mono">${item.customer_code}</td>
-              <td>${item.customer_name}</td>
-              <td class="text-center font-mono">${item.chassis_no}</td>
-              <td class="text-center font-mono">${item.engine_no}</td>
-              <td class="text-center font-mono font-bold">${item.red_plate_no}</td>
-              <td class="text-center font-mono">${item.refund_date}</td>
-              <td class="text-right font-mono font-bold">${formatCurrency(item.amount)}</td>
-              <td class="text-center">${item.payment_type}</td>
-              <td class="text-center font-mono">${item.bank_code}</td>
-              <td class="text-center">${item.status}</td>
-            </tr>
-          `
-            )
-            .join("")}
-        </tbody>
-        <tfoot>
-          <tr style="background-color: #f8fafc; font-weight: bold;">
-            <td colspan="8" class="text-right">ยอดรวมสุทธิทั้งสิ้น (${filteredItems.length} คัน):</td>
-            <td class="text-right font-mono font-bold" style="color: #b91c1c;">฿${formatCurrency(totalAmount)}</td>
-            <td colspan="3"></td>
-          </tr>
-        </tfoot>
-      </table>
-      <div class="signatures">
-        <div>
-          <div class="sig-line"></div>
-          <p>ผู้จัดทำรายงาน</p>
-        </div>
-        <div>
-          <div class="sig-line"></div>
-          <p>ผู้ตรวจสอบ</p>
-        </div>
-        <div>
-          <div class="sig-line"></div>
-          <p>สมุห์บัญชี</p>
-        </div>
-        <div>
-          <div class="sig-line"></div>
-          <p>ผู้จัดการฝ่ายการเงิน</p>
-        </div>
-      </div>
-    `
-  }
-
-  // Trigger Print Report Directly via isolated iframe
-  const handlePrintReport = () => {
-    printHtmlContent(generateReportHtml(), "รายงานการคืนเงินทดรองจ่าย_เงินมัดจำป้ายแดง", "landscape")
-  }
-
-  // Generate Voucher HTML for Clean Printing
-  const generateVoucherHtml = (voucher: RefundItem) => {
-    return `
-      <div style="max-width: 700px; margin: 0 auto;">
-        <div class="header-box">
-          <h2 class="header-title">บริษัท ระยองอีซูซุเซลส์ จำกัด (สำนักงานใหญ่)</h2>
-          <h3 class="header-sub">ใบสำคัญจ่ายคืนเงินทดรองจ่าย เงินมัดจำป้ายแดง</h3>
-          <div class="header-meta">REFUND OF RED PLATE ADVANCE PAYMENT VOUCHER (RPM231 / RPR230P)</div>
-        </div>
-        <div style="display: flex; justify-content: space-between; background: #f8fafc; padding: 10px; border: 1px solid #cbd5e1; border-radius: 4px; margin-bottom: 12px;">
-          <div>
-            <p style="margin: 3px 0;"><strong>เลขที่ใบสำคัญ:</strong> <span class="font-mono font-bold" style="color: #1d4ed8;">${voucher.doc_no}</span></p>
-            <p style="margin: 3px 0;"><strong>วันที่ทำรายการ:</strong> <span class="font-mono">${voucher.refund_date}</span></p>
-            <p style="margin: 3px 0;"><strong>อ้างอิงใบเบิกทดรอง:</strong> <span class="font-mono">#${voucher.adv_pay_no}</span></p>
-          </div>
-          <div style="text-align: right;">
-            <p style="margin: 3px 0;"><strong>วิธีชำระ:</strong> <span>${voucher.payment_type === "L" ? "เงินสด" : voucher.payment_type === "C" ? "เช็คธนาคาร" : "เงินโอน"}</span></p>
-            <p style="margin: 3px 0;"><strong>ธนาคาร:</strong> <span class="font-mono">${voucher.bank_code}</span></p>
-            <p style="margin: 3px 0;"><strong>สถานะ:</strong> <span style="color: #047857; font-weight: bold;">${voucher.status}</span></p>
-          </div>
-        </div>
-        <table>
-          <thead>
-            <tr>
-              <th style="width: 40px;" class="text-center">#</th>
-              <th>รายการคืนเงินมัดจำป้ายแดง</th>
-              <th style="width: 150px;" class="text-center">เลขตัวถัง (คัสซี)</th>
-              <th style="width: 80px;" class="text-center">เลขเครื่อง</th>
-              <th style="width: 80px;" class="text-center">ป้ายแดง</th>
-              <th style="width: 100px;" class="text-right">จำนวนเงิน (บาท)</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td class="text-center font-mono">1</td>
-              <td>
-                <div class="font-bold">${voucher.customer_name}</div>
-                <div style="font-size: 10px; color: #64748b;">รหัสลูกค้า: ${voucher.customer_code}</div>
-              </td>
-              <td class="text-center font-mono">${voucher.chassis_no}</td>
-              <td class="text-center font-mono">${voucher.engine_no}</td>
-              <td class="text-center font-mono font-bold" style="color: #b91c1c;">${voucher.red_plate_no}</td>
-              <td class="text-right font-mono font-bold">${formatCurrency(voucher.amount)}</td>
-            </tr>
-          </tbody>
-          <tfoot>
-            <tr style="background: #f8fafc; font-weight: bold;">
-              <td colspan="5" class="text-right">ยอดเงินรวมสุทธิทั้งสิ้น:</td>
-              <td class="text-right font-mono" style="color: #b91c1c; font-size: 13px;">฿${formatCurrency(voucher.amount)}</td>
-            </tr>
-          </tfoot>
-        </table>
-        <div style="margin-top: 15px; padding: 8px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px; font-size: 10px; font-family: monospace;">
-          <strong>การบันทึกบัญชีแยกประเภท (GL Journal 424):</strong><br/>
-          Dr. ลูกหนี้เงินทดรองจ่ายมัดจำป้ายแดง (113-200) ${formatCurrency(voucher.amount)} บาท<br/>
-          Cr. เงินสด / เงินฝากธนาคาร (${voucher.bank_code}) (111-100) ${formatCurrency(voucher.amount)} บาท
-        </div>
-        <div class="signatures">
-          <div>
-            <div class="sig-line"></div>
-            <p>ผู้จัดทำเอกสาร</p>
-          </div>
-          <div>
-            <div class="sig-line"></div>
-            <p>ผู้ตรวจสอบ</p>
-          </div>
-          <div>
-            <div class="sig-line"></div>
-            <p>ผู้มีอำนาจลงนาม</p>
-          </div>
-          <div>
-            <div class="sig-line"></div>
-            <p>ผู้รับเงิน / ผู้รับมอบ</p>
-          </div>
-        </div>
-      </div>
-    `
-  }
-
-  // Trigger Print Voucher Directly via isolated iframe
-  const handlePrintVoucher = (voucher: RefundItem) => {
-    printHtmlContent(generateVoucherHtml(voucher), `ใบสำคัญจ่าย_${voucher.doc_no}`, "portrait")
-  }
-
-  // Export Excel
-  const handleExportExcel = () => {
-    if (filteredItems.length === 0) return
-    exportReportToExcel({
-      reportCode: "RPM230C",
-      reportTitle: "รายงานคืนเงินทดรองจ่าย เงินมัดจำป้ายแดง (RPM230)",
-      params: { "บริษัท": "99 — บ.ระยองอีซูซุเซลส์ จก.", "สาขา": "00 — สำนักงานใหญ่" },
-      headers: [
-        "ลำดับ",
-        "เลขที่ใบคืนเงิน",
-        "รหัสลูกค้า",
-        "ชื่อลูกค้า",
-        "เลขตัวถัง (คัสซี)",
-        "เลขเครื่องยนต์",
-        "ทะเบียนป้ายแดง",
-        "วันที่คืนเงิน",
-        "จำนวนเงินคืน (บาท)",
-        "วิธีชำระ",
-        "ธนาคาร",
-        "สถานะ",
-      ],
-      rows: filteredItems.map((item, idx) => [
-        idx + 1,
-        item.doc_no,
-        item.customer_code,
-        item.customer_name,
-        item.chassis_no,
-        item.engine_no,
-        item.red_plate_no,
-        item.refund_date,
-        item.amount,
-        item.payment_type === "L" ? "เงินสด" : item.payment_type === "C" ? "เช็ค" : "โอน",
-        item.bank_code,
-        item.status,
-      ]),
-      summary: { "ยอดรวมเงินคืนทั้งสิ้น": formatCurrency(totalAmount) + " บาท" },
-    })
-  }
-
-  // Keyboard Shortcuts
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
+    if (screen === "entry") {
+      const onEntryKey = (e: KeyboardEvent) => {
+        if (e.key === "F12" || e.key === "Escape") {
+          e.preventDefault()
+          setScreen("list")
+        }
+      }
+      window.addEventListener("keydown", onEntryKey)
+      return () => window.removeEventListener("keydown", onEntryKey)
+    }
+    if (detailData || openPrint) return
+    const onKey = (e: KeyboardEvent) => {
       if (e.key === "F1") {
         e.preventDefault()
-        handleOpenAdd()
+        handleOpenCreate()
       } else if (e.key === "F3") {
         e.preventDefault()
         router.push("/red-plates")
-      } else if (e.key === "F8") {
+      } else if (e.key === "F5") {
         e.preventDefault()
-        setOpenReportModal(true)
+        if (selectedRow) loadDetailAndOpen(selectedRow, "edit")
+        else fetchReturns()
+      } else if (e.key === "F8") {
+        if (selectedRow && selectedRow.status_flag !== "I") {
+          e.preventDefault()
+          handleOpenPrint(selectedRow)
+        }
       } else if (e.key === "F12") {
         e.preventDefault()
-        fetchRefunds()
+        if (selectedRow && selectedRow.is_cancellable && selectedRow.status_flag !== "I") {
+          loadDetailAndOpen(selectedRow, "cancel")
+        } else {
+          setSelectedRow(null)
+        }
+      } else if (e.key === "Escape") {
+        e.preventDefault()
+        setSelectedRow(null)
       }
     }
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [router, fetchRefunds])
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [
+    screen,
+    detailData,
+    openPrint,
+    selectedRow,
+    router,
+    handleOpenCreate,
+    loadDetailAndOpen,
+    fetchReturns,
+    handleOpenPrint,
+  ])
+
+  const handleExportExcel = useCallback(() => {
+    if (items.length === 0) return
+    exportReportToExcel({
+      reportCode: "คืนเงินทดรองป้ายแดง",
+      reportTitle: "รายการบันทึก/แก้ไข คืนเงินทดรองจ่าย เงินมัดจำป้ายแดง",
+      params: {
+        "บริษัท": companyCode,
+        "สาขา": branchCode,
+        "ช่วงวันที่": `${dateFrom} ถึง ${dateTo}`,
+        "ประเภทปี":
+          yearModeFilter === "ge19"
+            ? "ปี พ.ศ. 2562 เป็นต้นไป"
+            : yearModeFilter === "le18"
+            ? "ปี พ.ศ. 2561 ลงไป"
+            : "ทั้งหมด",
+      },
+      headers: [
+        "ลำดับ",
+        "สถานะ",
+        "เลขที่ใบคืนทดรอง",
+        "วันที่คืน",
+        "อ้างอิงใบเบิก",
+        "จำนวนคัน",
+        "ทะเบียนป้ายแดง",
+        "ยอดรวม",
+        "ประเภท",
+      ],
+      rows: items.map((r, i) => [
+        i + 1,
+        r.status_label || (r.status_flag === "I" ? "ยกเลิกแล้ว" : "คืนเงินทดรองแล้ว"),
+        r.doc_no_fmt,
+        r.doc_date,
+        r.adv_doc_no_fmt || "-",
+        r.item_count,
+        r.plate_summary || "-",
+        r.total_amount,
+        r.year_mode === "ge19" ? "ปี 2562+ (มีใบลดหนี้)" : "ปี 2561 ลงไป",
+      ]),
+    })
+  }, [items, companyCode, branchCode, dateFrom, dateTo, yearModeFilter])
+
+  if (screen === "entry") {
+    return (
+      <div className="p-5 max-w-7xl mx-auto space-y-4">
+        <Rpm230EntryView
+          isEdit={isEdit}
+          options={options}
+          draft={draft}
+          existingItems={existingItems}
+          onChangeDraft={setDraft}
+          onCancel={() => setScreen("list")}
+          onSaved={(saved) => {
+            setScreen("list")
+            setPageMsg(saved.message)
+            fetchReturns()
+            handleOpenPrint(saved)
+          }}
+        />
+      </div>
+    )
+  }
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50/50 pb-16">
-      {/* ── 1. Top Header Card (White Standard) ── */}
-      <div className="p-3 bg-white border-b border-slate-200 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Badge
-              variant="outline"
-              className="px-2 py-0.5 text-xs font-mono font-bold bg-blue-50 text-blue-700 border-blue-300"
-            >
-              RPM230C
-            </Badge>
-            <h1 className="text-base font-bold text-slate-800">
+    <div className="h-[calc(100vh-3.5rem)] flex flex-col overflow-hidden bg-slate-50 text-slate-800">
+      <div className="shrink-0 bg-white border-b border-slate-200 px-4 py-2.5 space-y-2">
+        <div className="flex items-center gap-3">
+          <div className="p-2 rounded-lg bg-rose-50 text-rose-700">
+            <RotateCcw className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-base font-bold text-slate-900 leading-tight">
               บันทึก/แก้ไข คืนเงินทดรองจ่าย เงินมัดจำป้ายแดง
             </h1>
-            <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 text-[10px]">
-              ISZLIB/REDSRC/RPM230
-            </Badge>
-            <Badge variant="outline" className="text-xs text-slate-600 bg-slate-50 border-slate-200">
-              Doc 424 (BIKAM7 / BIKYM5)
-            </Badge>
+            <p className="text-xs text-slate-500 mt-0.5">
+              รับคืนเงินทดรองจ่ายและคืนสถานะป้ายแดงเข้าคลัง พร้อมออกใบลดหนี้และใบเคลียร์เงินทดรอง
+            </p>
+          </div>
+        </div>
+
+        <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2 text-xs">
+          <div className="flex items-center gap-1.5">
+            <span className="font-semibold text-slate-600">บริษัท:</span>
+            <select
+              value={companyCode}
+              onChange={(e) => {
+                setCompanyCode(e.target.value)
+                setBranchCode("ALL")
+              }}
+              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
+            >
+              <option value="ALL">ทั้งหมด</option>
+              {options.companies.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.code} — {c.name}
+                </option>
+              ))}
+            </select>
           </div>
 
+          <div className="flex items-center gap-1.5">
+            <span className="font-semibold text-slate-600">สาขา:</span>
+            <select
+              value={branchCode}
+              onChange={(e) => setBranchCode(e.target.value)}
+              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
+            >
+              <option value="ALL">ทั้งหมด</option>
+              {filteredBranches.map((b) => (
+                <option key={`${b.company_code}-${b.code}`} value={b.code}>
+                  {b.code} — {b.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <span className="font-semibold text-slate-600">วันที่คืน:</span>
+            <div className="w-28">
+              <AS400DatePicker value={dateFrom} onChange={setDateFrom} inputClassName="h-7" />
+            </div>
+            <span className="text-slate-400">ถึง</span>
+            <div className="w-28">
+              <AS400DatePicker value={dateTo} onChange={setDateTo} inputClassName="h-7" />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <span className="font-semibold text-slate-600">ประเภทปี:</span>
+            <select
+              value={yearModeFilter}
+              onChange={(e) => setYearModeFilter(e.target.value as YearModeFilter)}
+              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
+            >
+              <option value="ALL">ทั้งหมด</option>
+              <option value="ge19">ปี พ.ศ. 2562 เป็นต้นไป</option>
+              <option value="le18">ปี พ.ศ. 2561 ลงไป</option>
+            </select>
+          </div>
+
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="ค้นหาเลขที่ใบคืน อ้างอิงใบเบิก ป้ายแดง ชื่อลูกค้า..."
+              className="h-7 pl-8 text-xs bg-white border-slate-300"
+            />
+          </div>
+        </div>
+
+        {pageError && (
+          <div className="rounded border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs text-rose-700 font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{pageError}</span>
+          </div>
+        )}
+        {pageMsg && (
+          <div className="rounded border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800 font-semibold flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{pageMsg}</span>
+          </div>
+        )}
+      </div>
+
+      <div className="flex-1 min-h-0 overflow-hidden p-3 flex flex-col">
+        <div className="flex-1 min-h-0 bg-white rounded-lg border border-slate-200 shadow-sm overflow-auto">
+          <Table>
+            <TableHeader className="sticky top-0 bg-slate-100 z-10">
+              <TableRow className="h-8 border-b border-slate-200">
+                <TableHead className="w-12 text-center text-xs font-semibold text-slate-700">#</TableHead>
+                <TableHead className="w-28 text-center text-xs font-semibold text-slate-700">สถานะ</TableHead>
+                <TableHead className="w-32 text-center text-xs font-semibold text-slate-700">เลขที่ใบคืนทดรอง</TableHead>
+                <TableHead className="w-24 text-center text-xs font-semibold text-slate-700">วันที่คืน</TableHead>
+                <TableHead className="w-28 text-center text-xs font-semibold text-slate-700">อ้างอิงใบเบิก</TableHead>
+                <TableHead className="w-20 text-center text-xs font-semibold text-slate-700">จำนวนคัน</TableHead>
+                <TableHead className="min-w-[160px] text-left text-xs font-semibold text-slate-700">ทะเบียนป้ายแดง</TableHead>
+                <TableHead className="w-28 text-right text-xs font-semibold text-slate-700">ยอดรวม</TableHead>
+                <TableHead className="w-36 text-center text-xs font-semibold text-slate-700">ประเภท</TableHead>
+                <TableHead className="w-44 text-center text-xs font-semibold text-slate-700">จัดการ</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={10} className="h-32 text-center text-xs text-slate-400">
+                    <RefreshCw className="w-4 h-4 animate-spin inline mr-2" />
+                    กำลังโหลดข้อมูลคืนเงินทดรองจ่าย...
+                  </TableCell>
+                </TableRow>
+              ) : pagedItems.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={10} className="h-32 text-center text-xs text-slate-400">
+                    ไม่พบข้อมูลใบคืนเงินทดรองจ่ายตามเงื่อนไขที่เลือก
+                  </TableCell>
+                </TableRow>
+              ) : (
+                pagedItems.map((row, idx) => {
+                  const isSel = selectedRow && rowKey(selectedRow) === rowKey(row)
+                  const isCancelled = row.status_flag === "I"
+                  const isGe19 = row.year_mode === "ge19"
+                  return (
+                    <TableRow
+                      key={rowKey(row)}
+                      onClick={() => setSelectedRow(row)}
+                      onDoubleClick={() => loadDetailAndOpen(row, "view")}
+                      className={cn(
+                        "cursor-pointer text-xs border-b border-slate-100 transition-colors",
+                        isSel ? "bg-rose-50/90 font-semibold" : "hover:bg-slate-50",
+                        isCancelled && "bg-rose-50/40 text-slate-500"
+                      )}
+                    >
+                      <TableCell className="text-center font-mono text-slate-500">
+                        {(page - 1) * PAGE_SIZE + idx + 1}
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "text-[11px] font-semibold",
+                            isCancelled
+                              ? "bg-rose-50 text-rose-700 border-rose-300"
+                              : "bg-emerald-50 text-emerald-700 border-emerald-300"
+                          )}
+                        >
+                          {row.status_label || (isCancelled ? "ยกเลิกแล้ว" : "คืนเงินทดรองแล้ว")}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-center font-mono font-bold text-slate-900">
+                        {row.doc_no_fmt}
+                      </TableCell>
+                      <TableCell className="text-center font-mono text-slate-700">{row.doc_date}</TableCell>
+                      <TableCell className="text-center font-mono text-slate-700">
+                        {row.adv_doc_no_fmt || "-"}
+                      </TableCell>
+                      <TableCell className="text-center font-mono font-semibold text-slate-800">
+                        {fmtThaiInt(row.item_count)}
+                      </TableCell>
+                      <TableCell className="text-left font-mono font-bold text-rose-700">
+                        {row.plate_summary || "-"}
+                      </TableCell>
+                      <TableCell className="text-right font-mono font-bold text-slate-900">
+                        {fmtThaiMoney(row.total_amount)}
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "text-[11px]",
+                            isGe19
+                              ? "bg-sky-50 text-sky-800 border-sky-300"
+                              : "bg-slate-50 text-slate-600 border-slate-300"
+                          )}
+                        >
+                          {isGe19 ? "ปี 2562+ (มีใบลดหนี้)" : "ปี 2561 ลงไป"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <div className="inline-flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            title="ดูรายละเอียด"
+                            className="h-6 px-2 text-[11px]"
+                            onClick={() => loadDetailAndOpen(row, "view")}
+                          >
+                            <Eye className="w-3 h-3" />
+                          </Button>
+                          {row.is_editable && !isCancelled && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              title="แก้ไขใบคืนทดรอง (F5)"
+                              className="h-6 px-2 text-[11px]"
+                              onClick={() => loadDetailAndOpen(row, "edit")}
+                            >
+                              <Edit2 className="w-3 h-3" />
+                            </Button>
+                          )}
+                          {!isCancelled && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              title="พิมพ์ใบเคลียร์และใบลดหนี้ (F8)"
+                              className="h-6 px-2 text-[11px] text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                              onClick={() => handleOpenPrint(row)}
+                            >
+                              <Printer className="w-3 h-3" />
+                            </Button>
+                          )}
+                          {row.is_cancellable && !isCancelled && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              title="ยกเลิกใบคืนทดรอง (F12)"
+                              className="h-6 px-2 text-[11px] text-rose-700 border-rose-200 hover:bg-rose-50"
+                              onClick={() => loadDetailAndOpen(row, "cancel")}
+                            >
+                              <Ban className="w-3 h-3" />
+                            </Button>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      </div>
+
+      <div className="shrink-0 bg-white border-t border-slate-200 px-4 py-2 space-y-1.5 text-xs select-none">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-slate-600">
+          <div className="flex flex-wrap items-center gap-3">
+            <span>
+              ทั้งหมด <strong className="text-slate-900 font-mono">{fmtThaiInt(items.length)}</strong> รายการ
+            </span>
+            <span>
+              ปี 2562+ <strong className="text-sky-700 font-mono">{fmtThaiInt(summary.ge19_count)}</strong>
+            </span>
+            <span>
+              ปี 2561 ลงไป <strong className="text-slate-700 font-mono">{fmtThaiInt(summary.le18_count)}</strong>
+            </span>
+            <span>
+              ยอดคืนทดรองรวม{" "}
+              <strong className="text-rose-700 font-mono">฿{fmtThaiMoney(summary.total_amount)}</strong>
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-6 w-6 p-0"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </Button>
+            <span className="font-mono px-1">
+              หน้า {page} / {totalPages}
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-6 w-6 p-0"
+              disabled={page >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </Button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
+          <div className="text-[11px] text-slate-500">
+            คลิกเลือกแถวแล้วกด F5 เพื่อแก้ไข · กด F8 เพื่อพิมพ์ใบเคลียร์/ใบลดหนี้ · กด F12 เพื่อยกเลิก · ดับเบิลคลิกที่แถวเพื่อดูรายละเอียด
+          </div>
           <div className="flex items-center gap-2">
             <Button
-              variant="outline"
+              type="button"
               size="sm"
-              onClick={fetchRefunds}
-              disabled={loading}
-              className="h-8 text-xs border-slate-200 hover:bg-slate-50 flex items-center gap-1.5 text-slate-700"
+              variant="outline"
+              className="h-7 text-xs gap-1.5 border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+              onClick={handleExportExcel}
+              disabled={items.length === 0}
             >
-              <RefreshCw className={cn("h-3.5 w-3.5 text-slate-600", loading && "animate-spin")} />
-              <span>รีเฟรช (F12)</span>
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              ส่งออกตาราง
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              className="h-7 text-xs bg-rose-700 hover:bg-rose-800 text-white gap-1"
+              onClick={handleOpenCreate}
+            >
+              <Plus className="w-3.5 h-3.5" />
+              บันทึกคืนทดรองใหม่ (F1)
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 text-xs px-3 gap-1 border-slate-300 text-slate-700"
+              onClick={() => router.push("/red-plates")}
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              ออก (F3)
             </Button>
           </div>
         </div>
       </div>
 
-      <div className="p-3 space-y-3">
-        {/* ── 2. Filter Toolbar Card ── */}
-        <div className="bg-white border border-slate-200 rounded-lg p-3 shadow-xs space-y-2">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-            {/* Search Input */}
-            <div className="md:col-span-5 relative">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
-              <Input
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value)
-                  setPage(1)
-                }}
-                placeholder="ค้นหาเลขที่ใบคืนเงิน, รหัสลูกค้า, ชื่อลูกค้า, คัสซี, เครื่องยนต์, ป้ายแดง..."
-                className="pl-9 h-9 text-xs bg-white border-slate-300 focus:ring-1 focus:ring-blue-500"
-              />
-            </div>
+      <Rpm230DetailModal
+        detail={detailData}
+        initialCancelMode={detailCancelMode}
+        onClose={() => {
+          setDetailData(null)
+          setDetailCancelMode(false)
+        }}
+        onEdit={(d) => loadDetailAndOpen(d, "edit")}
+        onPrint={(d) => handleOpenPrint(d)}
+        onCancelled={(msg) => {
+          setDetailData(null)
+          setDetailCancelMode(false)
+          setPageMsg(msg)
+          setSelectedRow(null)
+          fetchReturns()
+        }}
+      />
 
-            {/* Date Range Picker */}
-            <div className="md:col-span-3 flex items-center gap-2">
-              <span className="text-xs font-medium text-slate-600 shrink-0">ช่วงวันที่:</span>
-              <div className="flex-1">
-                <AS400DatePicker
-                  value={fromDate}
-                  onChange={(d) => {
-                    setFromDate(d)
-                    setPage(1)
-                  }}
-                  className="h-9 text-xs font-mono"
-                />
-              </div>
-              <span className="text-xs text-slate-400">ถึง</span>
-              <div className="flex-1">
-                <AS400DatePicker
-                  value={toDate}
-                  onChange={(d) => {
-                    setToDate(d)
-                    setPage(1)
-                  }}
-                  className="h-9 text-xs font-mono"
-                />
-              </div>
-            </div>
-
-            {/* Payment Type Filter */}
-            <div className="md:col-span-2">
-              <select
-                value={paymentTypeFilter}
-                onChange={(e) => {
-                  setPaymentTypeFilter(e.target.value)
-                  setPage(1)
-                }}
-                className="w-full h-9 text-xs rounded-md border border-slate-300 bg-white px-2.5 text-slate-700"
-              >
-                <option value="ALL">-- วิธีชำระทั้งหมด --</option>
-                <option value="L">เงินสด (L)</option>
-                <option value="C">เช็คธนาคาร (C)</option>
-                <option value="T">เงินโอน (T)</option>
-              </select>
-            </div>
-
-            {/* Bank Filter */}
-            <div className="md:col-span-2">
-              <select
-                value={bankFilter}
-                onChange={(e) => {
-                  setBankFilter(e.target.value)
-                  setPage(1)
-                }}
-                className="w-full h-9 text-xs rounded-md border border-slate-300 bg-white px-2.5 text-slate-700"
-              >
-                <option value="ALL">-- ธนาคารทั้งหมด --</option>
-                <option value="SSR">SSR — สยามสหกรณ์</option>
-                <option value="SCB">SCB — ไทยพาณิชย์</option>
-                <option value="BBL">BBL — กรุงเทพ</option>
-                <option value="KBANK">KBANK — กสิกรไทย</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        {/* ── 3. Data Table Card ── */}
-        <div className="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-xs">
-          {/* Hint text */}
-          <div className="px-3 py-1.5 bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500 flex items-center justify-between">
-            <span>(ใช้ปุ่มลูกศรขึ้น/ลง เพื่อเลื่อนรายการ | ดับเบิลคลิกที่แถวเพื่อเปิดดูและพิมพ์ใบสำคัญจ่าย)</span>
-            <span className="font-mono text-slate-600">Total: {filteredItems.length} records</span>
-          </div>
-
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader className="bg-slate-100/80 border-b border-slate-200">
-                <TableRow className="h-8">
-                  <TableHead className="w-10 text-center text-xs font-semibold text-slate-700">#</TableHead>
-                  <TableHead className="w-28 text-center text-xs font-semibold text-slate-700">เลขที่ใบคืนเงิน</TableHead>
-                  <TableHead className="w-24 text-center text-xs font-semibold text-slate-700">รหัสลูกค้า</TableHead>
-                  <TableHead className="min-w-[180px] text-xs font-semibold text-slate-700">ชื่อลูกค้า</TableHead>
-                  <TableHead className="w-40 text-center text-xs font-semibold text-slate-700">เลขตัวถัง (คัสซี)</TableHead>
-                  <TableHead className="w-24 text-center text-xs font-semibold text-slate-700">เลขเครื่อง</TableHead>
-                  <TableHead className="w-24 text-center text-xs font-semibold text-slate-700">ป้ายแดง</TableHead>
-                  <TableHead className="w-24 text-center text-xs font-semibold text-slate-700">วันที่คืนเงิน</TableHead>
-                  <TableHead className="w-28 text-right text-xs font-semibold text-slate-700">จำนวนเงินคืน</TableHead>
-                  <TableHead className="w-20 text-center text-xs font-semibold text-slate-700">วิธีชำระ</TableHead>
-                  <TableHead className="w-20 text-center text-xs font-semibold text-slate-700">ธนาคาร</TableHead>
-                  <TableHead className="w-28 text-center text-xs font-semibold text-slate-700">สถานะ</TableHead>
-                  <TableHead className="w-16 text-center text-xs font-semibold text-slate-700">พิมพ์</TableHead>
-                </TableRow>
-              </TableHeader>
-
-              <TableBody>
-                {loading ? (
-                  <TableRow>
-                    <TableCell colSpan={13} className="h-32 text-center text-slate-400">
-                      <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2 text-slate-400" />
-                      กำลังโหลดข้อมูลใบคืนเงินทดรองจ่าย...
-                    </TableCell>
-                  </TableRow>
-                ) : paginatedItems.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={13} className="h-32 text-center text-slate-400">
-                      ไม่พบข้อมูลที่ตรงกับเงื่อนไขการค้นหา
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  paginatedItems.map((item, idx) => {
-                    const globalIdx = (page - 1) * PAGE_SIZE + idx
-                    const isSelected = selectedRowIndex === globalIdx
-                    return (
-                      <TableRow
-                        key={item.doc_no + idx}
-                        onClick={() => setSelectedRowIndex(globalIdx)}
-                        onDoubleClick={() => handleOpenVoucherPreview(item)}
-                        className={cn(
-                          "h-9 cursor-pointer transition-colors text-xs border-b border-slate-200/80",
-                          isSelected ? "bg-amber-50/70 font-medium" : idx % 2 === 0 ? "bg-white" : "bg-slate-50/40",
-                          "hover:bg-blue-50/50"
-                        )}
-                      >
-                        <TableCell className="text-center font-mono text-slate-500">
-                          {isSelected ? <span className="text-blue-600 font-bold">▶</span> : globalIdx + 1}
-                        </TableCell>
-                        <TableCell className="text-center font-mono font-bold text-blue-700">
-                          {item.doc_no}
-                        </TableCell>
-                        <TableCell className="text-center font-mono font-bold text-red-700">
-                          {item.customer_code}
-                        </TableCell>
-                        <TableCell className="text-slate-800">
-                          {item.customer_name}
-                        </TableCell>
-                        <TableCell className="text-center font-mono text-slate-700">
-                          {item.chassis_no}
-                        </TableCell>
-                        <TableCell className="text-center font-mono text-slate-600">
-                          {item.engine_no}
-                        </TableCell>
-                        <TableCell className="text-center font-mono font-bold text-slate-800">
-                          {item.red_plate_no !== "-" ? (
-                            <Badge variant="outline" className="font-mono text-xs bg-red-50 text-red-700 border-red-300">
-                              {item.red_plate_no}
-                            </Badge>
-                          ) : (
-                            "-"
-                          )}
-                        </TableCell>
-                        <TableCell className="text-center font-mono text-slate-600">
-                          {item.refund_date}
-                        </TableCell>
-                        <TableCell className="text-right font-mono font-bold text-red-700">
-                          {formatCurrency(item.amount)}
-                        </TableCell>
-                        <TableCell className="text-center">
-                          <span className="font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px]">
-                            {item.payment_type}
-                          </span>
-                        </TableCell>
-                        <TableCell className="text-center font-mono text-slate-600">
-                          {item.bank_code || "-"}
-                        </TableCell>
-                        <TableCell className="text-center">
-                          <Badge className="bg-emerald-50 text-emerald-800 border-emerald-300 text-[10px]">
-                            {item.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-center">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handleOpenVoucherPreview(item)
-                            }}
-                            className="h-7 w-7 p-0 text-slate-600 hover:text-blue-600"
-                            title="พิมพ์ใบสำคัญจ่ายคืนเงินทดรอง"
-                          >
-                            <Printer className="h-3.5 w-3.5" />
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })
-                )}
-              </TableBody>
-            </Table>
-          </div>
-
-          {/* Integrated Pagination inside table card */}
-          <div className="flex items-center justify-between px-4 py-2 border-t border-slate-200 bg-slate-50/50 text-xs">
-            <span className="text-slate-600">
-              แสดง {filteredItems.length > 0 ? (page - 1) * PAGE_SIZE + 1 : 0} ถึง{" "}
-              {Math.min(page * PAGE_SIZE, filteredItems.length)} จากทั้งหมด{" "}
-              <strong className="text-slate-800 font-mono">{filteredItems.length}</strong> รายการ
-            </span>
-
-            <div className="flex items-center gap-1.5">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page === 1}
-                className="h-7 text-xs px-2.5 border-slate-300 hover:bg-slate-100"
-              >
-                <ChevronLeft className="h-3.5 w-3.5 mr-0.5" />
-                ก่อนหน้า
-              </Button>
-              <span className="font-mono text-slate-600 text-xs px-2">
-                หน้า {page} / {totalPages}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                disabled={page === totalPages}
-                className="h-7 text-xs px-2.5 border-slate-300 hover:bg-slate-100"
-              >
-                ถัดไป
-                <ChevronRight className="h-3.5 w-3.5 ml-0.5" />
-              </Button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ── 4. Solid White Sticky Footer (Gold Standard Image 1 ICM210C) ── */}
-      <div className="fixed bottom-0 left-0 right-0 z-20 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.06)] px-4 py-2 flex items-center justify-between text-xs select-none">
-        {/* Left Side: Summary & Shortcuts */}
-        <div className="flex items-center gap-3 text-slate-600">
-          <span>
-            รวมจำนวนรับ: <strong className="font-mono font-bold text-slate-900">{totalCount}</strong> คัน
-          </span>
-          <span className="text-slate-300">|</span>
-          <span>
-            มูลค่ารวม:{" "}
-            <strong className="font-mono font-bold text-red-700 text-sm">
-              {formatCurrency(totalAmount)}
-            </strong>{" "}
-            บาท
-          </span>
-          <span className="text-slate-300">|</span>
-          <span className="hidden lg:inline text-slate-500 font-mono text-[11px]">
-            [F1] จัดทำใบคืนเงิน | [F12] รีเฟรช | [F8] พิมพ์รายงาน | [F3] ออก
-          </span>
-        </div>
-
-        {/* Right Side: Interactive Action Buttons (Standard Order) */}
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            onClick={handleOpenAdd}
-            className="h-8 text-xs bg-blue-600 hover:bg-blue-700 text-white font-medium flex items-center gap-1.5 shadow-xs"
-          >
-            <Plus className="h-4 w-4" />
-            <span>+ บันทึกคืนเงินทดรองใหม่ (F1)</span>
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setOpenReportModal(true)}
-            className="h-8 text-xs border-slate-300 hover:bg-slate-50 text-slate-700 flex items-center gap-1.5"
-          >
-            <Printer className="h-3.5 w-3.5 text-slate-600" />
-            <span>พิมพ์รายงาน (F8)</span>
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleExportExcel}
-            className="h-8 text-xs border-slate-300 hover:bg-slate-50 text-slate-700 flex items-center gap-1.5"
-          >
-            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
-            <span>ส่งออก Excel</span>
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => router.push("/red-plates")}
-            className="h-8 text-xs px-3 border-slate-300 hover:bg-slate-100 text-slate-700 font-medium flex items-center gap-1.5"
-          >
-            <LogOut className="h-3.5 w-3.5 text-slate-600" />
-            <span>ออก (F3)</span>
-          </Button>
-        </div>
-      </div>
-
-      {/* ── 5. AS/400 Smart Auto-Lookup Entry Modal (RPM230 SCRN01 -> SCRN03) ── */}
-      <Dialog open={openModal} onOpenChange={setOpenModal}>
-        <DialogContent className="max-w-2xl bg-white text-slate-900 border border-slate-300 shadow-2xl p-0 overflow-hidden">
-          <DialogHeader className="p-4 bg-slate-50 border-b border-slate-200">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Badge className="bg-blue-600 text-white text-xs font-mono font-bold px-2 py-0.5">
-                  RPM230
-                </Badge>
-                <DialogTitle className="text-base font-bold text-slate-800">
-                  บันทึกคืนเงินทดรองจ่าย เงินมัดจำป้ายแดง
-                </DialogTitle>
-              </div>
-              <span className="text-xs text-slate-500 font-mono">
-                Blueprint: REDSRC/RPM230S (SCRN01-03)
-              </span>
-            </div>
-          </DialogHeader>
-
-          <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto text-xs">
-            {/* Step 1: Select Advance Payment / Chassis (AS/400 SCRN01 / SFL03) */}
-            <div className="p-3.5 bg-blue-50/60 rounded-lg border border-blue-200 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-blue-900 flex items-center gap-1.5">
-                  <Car className="h-4 w-4 text-blue-700" />
-                  ขั้นตอนที่ 1: เลือกใบเบิกเงินทดรองจ่ายค้างคืน (Adv.Pay No. 423 / BIKAM6)
-                </span>
-                {loadingAdvances && (
-                  <span className="text-blue-600 flex items-center gap-1 text-[11px]">
-                    <RefreshCw className="h-3 w-3 animate-spin" /> กำลังโหลดใบเบิก...
-                  </span>
-                )}
-              </div>
-
-              <div>
-                <Label className="text-xs font-semibold text-slate-700">
-                  เลือกจากรายการใบเบิกเงินทดรองจ่ายที่รอคืน:
-                </Label>
-                <select
-                  value={selectedAdvNo}
-                  onChange={(e) => handleSelectAdvance(e.target.value)}
-                  className="mt-1 w-full h-9 rounded border border-blue-300 bg-white px-2.5 text-xs font-mono text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                >
-                  <option value="">-- กรุณาเลือกเลขที่ใบเบิกเงินทดรองจ่าย (ADVNO) --</option>
-                  {pendingAdvances.map((adv) => (
-                    <option key={adv.adv_no} value={adv.adv_no}>
-                      ใบเบิก #{adv.adv_no} (วันที่ {adv.adv_date}) — ลูกค้า: {adv.customer_name} — คัสซี: {adv.chassis_no} (฿{formatCurrency(adv.amount)})
-                    </option>
-                  ))}
-                </select>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  * เมื่อเลือกใบเบิก ระบบจะดึงข้อมูลลูกค้า, เลขคัสซี, เลขเครื่องยนต์ และยอดเงินคืน 3,000.00 บาทให้อัตโนมัติ 100%
-                </p>
-              </div>
-            </div>
-
-            {/* Step 2: Auto-filled Attributes (Locked Read-only in Dark Red per Rule 5) */}
-            <div className="p-3.5 bg-slate-50 rounded-lg border border-slate-200 space-y-3">
-              <span className="font-bold text-slate-800 flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                ข้อมูลประกอบรายการคืนเงิน (Auto-filled & Locked)
-              </span>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <Label className="text-slate-600">รหัสลูกค้า</Label>
-                  <Input
-                    value={customerCode}
-                    readOnly
-                    className="mt-1 h-8 font-mono text-xs font-bold text-red-700 bg-slate-100 border-slate-300"
-                  />
-                </div>
-                <div>
-                  <Label className="text-slate-600">ชื่อลูกค้า</Label>
-                  <Input
-                    value={customerName}
-                    readOnly
-                    className="mt-1 h-8 text-xs font-medium text-slate-800 bg-slate-100 border-slate-300"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <Label className="text-slate-600">เลขตัวถัง (คัสซี)</Label>
-                  <Input
-                    value={chassisNo}
-                    readOnly
-                    className="mt-1 h-8 font-mono text-xs font-bold text-red-700 bg-slate-100 border-slate-300"
-                  />
-                </div>
-                <div>
-                  <Label className="text-slate-600">เลขเครื่องยนต์</Label>
-                  <Input
-                    value={engineNo}
-                    readOnly
-                    className="mt-1 h-8 font-mono text-xs text-slate-800 bg-slate-100 border-slate-300"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <Label className="text-slate-600">ทะเบียนป้ายแดง</Label>
-                  <Input
-                    value={redPlateNo}
-                    onChange={(e) => setRedPlateNo(e.target.value)}
-                    placeholder="เช่น ข-0350"
-                    maxLength={10}
-                    className="mt-1 h-8 font-mono text-xs font-bold text-blue-700 bg-white border-slate-300"
-                  />
-                </div>
-                <div>
-                  <Label className="text-slate-600">อ้างอิงใบมัดจำเดิม</Label>
-                  <Input
-                    value={depositRefNo}
-                    readOnly
-                    className="mt-1 h-8 font-mono text-xs text-slate-700 bg-slate-100 border-slate-300"
-                  />
-                </div>
-                <div>
-                  <Label className="text-slate-600">จำนวนเงินคืน (บาท)</Label>
-                  <Input
-                    value={formatCurrency(amount)}
-                    readOnly
-                    className="mt-1 h-8 font-mono text-xs font-bold text-right text-red-700 bg-slate-100 border-slate-300"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Step 3: Payment Disbursement Details (AS/400 SCRN02) */}
-            <div className="p-3.5 bg-white rounded-lg border border-slate-200 space-y-3">
-              <span className="font-bold text-slate-800 flex items-center gap-1.5">
-                <CreditCard className="h-4 w-4 text-blue-600" />
-                ขั้นตอนที่ 2: ระบุรายละเอียดการจ่ายเงินคืน (SCRN02)
-              </span>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <Label className="text-slate-700 font-semibold">วันที่คืนเงิน (DD/MM/YY)</Label>
-                  <div className="mt-1">
-                    <AS400DatePicker
-                      value={refundDate}
-                      onChange={setRefundDate}
-                      className="h-8 text-xs font-mono"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <Label className="text-slate-700 font-semibold">วิธีการชำระเงิน</Label>
-                  <select
-                    value={paymentType}
-                    onChange={(e) => setPaymentType(e.target.value)}
-                    className="mt-1 w-full h-8 rounded border border-slate-300 bg-white px-2 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                  >
-                    <option value="L">เงินสด (L)</option>
-                    <option value="C">เช็คธนาคาร (C)</option>
-                    <option value="T">เงินโอนบัญชี (T)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <Label className="text-slate-700 font-semibold">รหัสธนาคาร</Label>
-                  <select
-                    value={bankCode}
-                    onChange={(e) => setBankCode(e.target.value)}
-                    className="mt-1 w-full h-8 rounded border border-slate-300 bg-white px-2 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                  >
-                    <option value="SSR">SSR — สยามสหกรณ์</option>
-                    <option value="SCB">SCB — ไทยพาณิชย์</option>
-                    <option value="BBL">BBL — กรุงเทพ</option>
-                    <option value="KBANK">KBANK — กสิกรไทย</option>
-                  </select>
-                </div>
-              </div>
-
-              {paymentType === "C" && (
-                <div>
-                  <Label className="text-slate-700 font-semibold">เลขที่เช็คธนาคาร</Label>
-                  <Input
-                    value={chequeNo}
-                    onChange={(e) => setChequeNo(e.target.value)}
-                    maxLength={20}
-                    className="mt-1 h-8 font-mono text-xs"
-                    placeholder="ระบุเลขที่เช็ค"
-                  />
-                </div>
-              )}
-
-              <div>
-                <Label className="text-slate-700 font-semibold">บันทึกช่วยจำ (หมายเหตุ)</Label>
-                <Input
-                  value={remarks}
-                  onChange={(e) => setRemarks(e.target.value)}
-                  maxLength={50}
-                  className="mt-1 h-8 text-xs"
-                  placeholder="เช่น คืนเงินมัดจำป้ายแดงเมื่อได้รับป้ายขาวเรียบร้อย"
-                />
-              </div>
-            </div>
-          </div>
-
-          <DialogFooter className="p-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
-            <span className="text-[11px] text-slate-500 font-mono">
-              [Enter] บันทึกคืนเงิน | [F12] ยกเลิก
-            </span>
-
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setOpenModal(false)}
-                className="h-8 text-xs border-slate-300"
-              >
-                ยกเลิก (F12)
-              </Button>
-              <Button
-                size="sm"
-                onClick={handleSaveRefund}
-                disabled={submitting || !customerCode}
-                className="h-8 text-xs bg-blue-600 hover:bg-blue-700 text-white font-medium"
-              >
-                {submitting ? "กำลังบันทึก..." : "บันทึกคืนเงิน (Enter)"}
-              </Button>
-            </div>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* ── 6. Voucher Print Preview Modal (RPM231 / RPR230P) ── */}
-      <Dialog open={openVoucherModal} onOpenChange={setOpenVoucherModal}>
-        <DialogContent className="max-w-3xl bg-white text-slate-900 border border-slate-300 shadow-2xl p-0 overflow-hidden">
-          <DialogHeader className="p-4 bg-slate-100 border-b border-slate-200 flex flex-row items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Printer className="h-5 w-5 text-blue-600" />
-              <DialogTitle className="text-base font-bold text-slate-800">
-                ตัวอย่างพิมพ์ใบสำคัญจ่ายคืนเงินทดรองจ่าย (RPM231 / RPR230P)
-              </DialogTitle>
-            </div>
-            <Badge variant="outline" className="font-mono text-xs">
-              Voucher Code: 424
-            </Badge>
-          </DialogHeader>
-
-          {voucherData && (
-            <div id="printable-area" className="p-6 space-y-5 bg-white text-xs text-slate-800 font-sans print:p-0">
-              {/* Official Header */}
-              <div className="text-center border-b pb-4 border-slate-300 space-y-1">
-                <h2 className="text-base font-bold text-slate-900">บริษัท ระยองอีซูซุเซลส์ จำกัด (สำนักงานใหญ่)</h2>
-                <h3 className="text-sm font-semibold text-slate-700">
-                  ใบสำคัญจ่ายคืนเงินทดรองจ่าย เงินมัดจำป้ายแดง
-                </h3>
-                <p className="text-[11px] text-slate-500 font-mono">
-                  REFUND OF RED PLATE ADVANCE PAYMENT VOUCHER
-                </p>
-              </div>
-
-              {/* Voucher Meta Info */}
-              <div className="grid grid-cols-2 gap-4 bg-slate-50 p-3 rounded border border-slate-200">
-                <div className="space-y-1.5">
-                  <p>
-                    <span className="font-semibold text-slate-600">เลขที่ใบสำคัญ:</span>{" "}
-                    <strong className="font-mono text-blue-700 text-sm">{voucherData.doc_no}</strong>
-                  </p>
-                  <p>
-                    <span className="font-semibold text-slate-600">วันที่ทำรายการ:</span>{" "}
-                    <span className="font-mono">{voucherData.refund_date}</span>
-                  </p>
-                  <p>
-                    <span className="font-semibold text-slate-600">อ้างอิงใบเบิกทดรอง:</span>{" "}
-                    <span className="font-mono">#{voucherData.adv_pay_no}</span>
-                  </p>
-                </div>
-                <div className="space-y-1.5 text-right">
-                  <p>
-                    <span className="font-semibold text-slate-600">วิธีชำระเงิน:</span>{" "}
-                    <span>{voucherData.payment_type === "L" ? "เงินสด" : voucherData.payment_type === "C" ? "เช็ค" : "โอน"}</span>
-                  </p>
-                  <p>
-                    <span className="font-semibold text-slate-600">ธนาคาร:</span>{" "}
-                    <span className="font-mono">{voucherData.bank_code}</span>
-                  </p>
-                  <p>
-                    <span className="font-semibold text-slate-600">สถานะ:</span>{" "}
-                    <span className="text-emerald-700 font-bold">{voucherData.status}</span>
-                  </p>
-                </div>
-              </div>
-
-              {/* Line items table */}
-              <div className="border border-slate-300 rounded overflow-hidden">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-100 border-b border-slate-300 font-semibold text-slate-700">
-                    <tr>
-                      <th className="p-2 text-center w-12">ลำดับ</th>
-                      <th className="p-2">รายการคืนเงินมัดจำป้ายแดง</th>
-                      <th className="p-2 text-center">เลขตัวถัง (คัสซี)</th>
-                      <th className="p-2 text-center">เลขเครื่อง</th>
-                      <th className="p-2 text-center">ทะเบียนป้ายแดง</th>
-                      <th className="p-2 text-right w-28">จำนวนเงิน (บาท)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr className="border-b border-slate-200">
-                      <td className="p-2 text-center font-mono">1</td>
-                      <td className="p-2">
-                        <div className="font-medium text-slate-900">{voucherData.customer_name}</div>
-                        <div className="text-[11px] text-slate-500 font-mono">รหัสลูกค้า: {voucherData.customer_code}</div>
-                      </td>
-                      <td className="p-2 text-center font-mono">{voucherData.chassis_no}</td>
-                      <td className="p-2 text-center font-mono">{voucherData.engine_no}</td>
-                      <td className="p-2 text-center font-mono font-bold text-red-700">{voucherData.red_plate_no}</td>
-                      <td className="p-2 text-right font-mono font-bold text-slate-900">
-                        {formatCurrency(voucherData.amount)}
-                      </td>
-                    </tr>
-                  </tbody>
-                  <tfoot className="bg-slate-50 font-bold border-t border-slate-300">
-                    <tr>
-                      <td colSpan={5} className="p-2 text-right text-slate-700">
-                        ยอดเงินรวมสุทธิทั้งสิ้น:
-                      </td>
-                      <td className="p-2 text-right font-mono text-red-700 text-sm">
-                        ฿{formatCurrency(voucherData.amount)}
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
-
-              {/* Accounting Entries Blueprint (GSKGT1 / GSKGMM) */}
-              <div className="border border-slate-200 rounded p-2.5 bg-slate-50/50 space-y-1.5 text-[11px]">
-                <span className="font-bold text-slate-700">การบันทึกบัญชีแยกประเภท (GL Journal Voucher 424):</span>
-                <div className="grid grid-cols-2 gap-2 text-slate-600 font-mono">
-                  <div>Dr. ลูกหนี้เงินทดรองจ่ายมัดจำป้ายแดง (113-200)</div>
-                  <div className="text-right">{formatCurrency(voucherData.amount)} บาท</div>
-                  <div>Cr. เงินสด / เงินฝากธนาคาร ({voucherData.bank_code}) (111-100)</div>
-                  <div className="text-right">{formatCurrency(voucherData.amount)} บาท</div>
-                </div>
-              </div>
-
-              {/* Signatures */}
-              <div className="grid grid-cols-4 gap-4 pt-6 text-center text-[11px] text-slate-600">
-                <div className="space-y-8">
-                  <div className="border-b border-slate-400 mx-4"></div>
-                  <p>ผู้จัดทำเอกสาร</p>
-                </div>
-                <div className="space-y-8">
-                  <div className="border-b border-slate-400 mx-4"></div>
-                  <p>ผู้ตรวจสอบ</p>
-                </div>
-                <div className="space-y-8">
-                  <div className="border-b border-slate-400 mx-4"></div>
-                  <p>ผู้มีอำนาจลงนาม</p>
-                </div>
-                <div className="space-y-8">
-                  <div className="border-b border-slate-400 mx-4"></div>
-                  <p>ผู้รับเงิน / ผู้รับมอบ</p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          <DialogFooter className="p-3 bg-slate-100 border-t border-slate-200 flex items-center justify-between">
-            <span className="text-[11px] text-slate-500 font-mono">
-              กดพิมพ์เพื่อสั่งพิมพ์ลงเครื่องพิมพ์หรือบันทึกเป็น PDF ผ่านระบบ Isolated Print Engine
-            </span>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setOpenVoucherModal(false)}
-                className="h-8 text-xs border-slate-300"
-              >
-                ปิดหน้าต่าง
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => voucherData && handlePrintVoucher(voucherData)}
-                className="h-8 text-xs bg-blue-600 hover:bg-blue-700 text-white font-medium flex items-center gap-1.5 shadow-xs"
-              >
-                <Printer className="h-3.5 w-3.5" />
-                <span>พิมพ์เอกสาร (Print)</span>
-              </Button>
-            </div>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* ── 7. Report Print Preview Modal (RPM230 / RPR230P Full Tabular Report) ── */}
-      <Dialog open={openReportModal} onOpenChange={setOpenReportModal}>
-        <DialogContent className="max-w-5xl bg-white text-slate-900 border border-slate-300 shadow-2xl p-0 overflow-hidden">
-          <DialogHeader className="p-4 bg-slate-100 border-b border-slate-200 flex flex-row items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Printer className="h-5 w-5 text-blue-600" />
-              <DialogTitle className="text-base font-bold text-slate-800">
-                ตัวอย่างก่อนพิมพ์: รายงานการคืนเงินทดรองจ่าย เงินมัดจำป้ายแดง (RPM230)
-              </DialogTitle>
-            </div>
-            <Badge variant="outline" className="font-mono text-xs">
-              Total {filteredItems.length} Records
-            </Badge>
-          </DialogHeader>
-
-          <div id="printable-area" className="p-6 space-y-4 max-h-[75vh] overflow-y-auto bg-white text-xs print:p-0 print:max-h-none print:overflow-visible">
-            {/* Header info */}
-            <div className="text-center border-b pb-3 border-slate-300">
-              <h2 className="text-base font-bold text-slate-900">บริษัท ระยองอีซูซุเซลส์ จำกัด (สำนักงานใหญ่)</h2>
-              <h3 className="text-sm font-semibold text-slate-700">
-                รายงานการคืนเงินทดรองจ่าย เงินมัดจำป้ายแดง (RPM230 / RPR230P)
-              </h3>
-              <p className="text-[11px] text-slate-500 font-mono mt-1">
-                ช่วงวันที่: {fromDate || "ทั้งหมด"} ถึง {toDate || "ปัจจุบัน"} | วันที่ออกรายงาน: {new Date().toLocaleDateString("th-TH")}
-              </p>
-            </div>
-
-            {/* Table */}
-            <div className="border border-slate-300 rounded overflow-hidden">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead className="bg-slate-100 border-b border-slate-300 font-semibold text-slate-700">
-                  <tr>
-                    <th className="p-2 text-center w-10">#</th>
-                    <th className="p-2 text-center w-24">เลขที่ใบคืน</th>
-                    <th className="p-2 text-center w-24">รหัสลูกค้า</th>
-                    <th className="p-2 min-w-[160px]">ชื่อลูกค้า</th>
-                    <th className="p-2 text-center w-36">เลขตัวถัง (คัสซี)</th>
-                    <th className="p-2 text-center w-20">เลขเครื่อง</th>
-                    <th className="p-2 text-center w-20">ป้ายแดง</th>
-                    <th className="p-2 text-center w-24">วันที่คืน</th>
-                    <th className="p-2 text-right w-24">จำนวนเงิน</th>
-                    <th className="p-2 text-center w-16">วิธีชำระ</th>
-                    <th className="p-2 text-center w-16">ธนาคาร</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredItems.map((item, idx) => (
-                    <tr key={idx} className="border-b border-slate-200">
-                      <td className="p-2 text-center font-mono text-slate-500">{idx + 1}</td>
-                      <td className="p-2 text-center font-mono font-bold text-blue-700">{item.doc_no}</td>
-                      <td className="p-2 text-center font-mono text-red-700">{item.customer_code}</td>
-                      <td className="p-2 text-slate-800">{item.customer_name}</td>
-                      <td className="p-2 text-center font-mono text-slate-700">{item.chassis_no}</td>
-                      <td className="p-2 text-center font-mono text-slate-600">{item.engine_no}</td>
-                      <td className="p-2 text-center font-mono font-bold text-slate-800">{item.red_plate_no}</td>
-                      <td className="p-2 text-center font-mono text-slate-600">{item.refund_date}</td>
-                      <td className="p-2 text-right font-mono font-bold text-red-700">{formatCurrency(item.amount)}</td>
-                      <td className="p-2 text-center">{item.payment_type}</td>
-                      <td className="p-2 text-center font-mono">{item.bank_code}</td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot className="bg-slate-50 font-bold border-t border-slate-300">
-                  <tr>
-                    <td colSpan={8} className="p-2.5 text-right text-slate-700">
-                      ยอดรวมสุทธิทั้งสิ้น ({filteredItems.length} คัน):
-                    </td>
-                    <td className="p-2.5 text-right font-mono text-red-700 text-sm">
-                      ฿{formatCurrency(totalAmount)}
-                    </td>
-                    <td colSpan={2}></td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-
-            {/* Signatures */}
-            <div className="grid grid-cols-4 gap-4 pt-6 text-center text-[11px] text-slate-600">
-              <div className="space-y-8">
-                <div className="border-b border-slate-400 mx-4"></div>
-                <p>ผู้จัดทำรายงาน</p>
-              </div>
-              <div className="space-y-8">
-                <div className="border-b border-slate-400 mx-4"></div>
-                <p>ผู้ตรวจสอบ</p>
-              </div>
-              <div className="space-y-8">
-                <div className="border-b border-slate-400 mx-4"></div>
-                <p>สมุห์บัญชี</p>
-              </div>
-              <div className="space-y-8">
-                <div className="border-b border-slate-400 mx-4"></div>
-                <p>ผู้จัดการฝ่ายการเงิน</p>
-              </div>
-            </div>
-          </div>
-
-          <DialogFooter className="p-3 bg-slate-100 border-t border-slate-200 flex items-center justify-between">
-            <span className="text-[11px] text-slate-500 font-mono">
-              กดพิมพ์ออกเครื่องพิมพ์เพื่อส่งเข้า Print Spooler ของระบบ
-            </span>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setOpenReportModal(false)}
-                className="h-8 text-xs border-slate-300"
-              >
-                ปิดหน้าต่าง
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleExportExcel}
-                className="h-8 text-xs border-slate-300 text-slate-700 flex items-center gap-1.5"
-              >
-                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
-                <span>ส่งออก Excel</span>
-              </Button>
-              <Button
-                size="sm"
-                onClick={handlePrintReport}
-                className="h-8 text-xs bg-blue-600 hover:bg-blue-700 text-white font-medium flex items-center gap-1.5 shadow-xs"
-              >
-                <Printer className="h-3.5 w-3.5" />
-                <span>พิมพ์ออกเครื่องพิมพ์ (Print)</span>
-              </Button>
-            </div>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <Rpm230PrintModal
+        open={openPrint}
+        data={printData}
+        onClose={() => {
+          setOpenPrint(false)
+          setPrintData(null)
+        }}
+      />
     </div>
   )
 }
