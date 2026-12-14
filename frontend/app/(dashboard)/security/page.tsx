@@ -226,7 +226,7 @@ export default function SecurityHubPage() {
             <div>
               <p className="text-xs font-medium text-slate-500">ระบบงานหลัก (Active Systems)</p>
               <h3 className="text-2xl font-bold text-slate-900 mt-1 font-mono">{kpis.total_systems}</h3>
-              <p className="text-[11px] text-slate-500 mt-0.5">ครอบคลุม 18 ระบบหลัก</p>
+              <p className="text-[11px] text-slate-500 mt-0.5">ครอบคลุม 19 ระบบหลัก</p>
             </div>
             <div className="p-3 bg-emerald-50 text-emerald-600 rounded-xl border border-emerald-100">
               <Layers className="h-5 w-5" />

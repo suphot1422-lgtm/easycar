@@ -2580,6 +2580,152 @@ export const MENU_SYSTEMS: SystemSection[] = [
   },
   {
     "number": 18,
+    "id": "service_center",
+    "name": "ระบบศูนย์บริการ",
+    "key": "service-center",
+    "iconName": "Wrench",
+    "href": "/service-center",
+    "categories": [
+      {
+        "id": "service_center-cat-1",
+        "name": "ค่าเริ่มต้น",
+        "items": [
+          {
+            "id": "service_center-cat-1-item-1",
+            "label": "โอนย้ายรหัส เจ้าหนี้/ลูกหนี้",
+            "fullLabel": "โอนย้ายรหัส เจ้าหนี้/ลูกหนี้ (MRM110)",
+            "code": "MRM110",
+            "href": "/service-center/mrm110"
+          }
+        ]
+      },
+      {
+        "id": "service_center-cat-2",
+        "name": "บันทึกประจำวัน",
+        "items": [
+          {
+            "id": "service_center-cat-2-item-1",
+            "label": "รับเงินค่าอะไหล่",
+            "fullLabel": "รับเงินค่าอะไหล่ (MRM210)",
+            "code": "MRM210",
+            "href": "/service-center/mrm210"
+          },
+          {
+            "id": "service_center-cat-2-item-2",
+            "label": "รับเงินค่าบริการ",
+            "fullLabel": "รับเงินค่าบริการ (MRM220)",
+            "code": "MRM220",
+            "href": "/service-center/mrm220"
+          },
+          {
+            "id": "service_center-cat-2-item-3",
+            "label": "รับเงินมัดจำล่วงหน้า",
+            "fullLabel": "รับเงินมัดจำล่วงหน้า (MRM130)",
+            "code": "MRM130",
+            "href": "/service-center/mrm130"
+          },
+          {
+            "id": "service_center-cat-2-item-4",
+            "label": "รับเงินอื่นๆ",
+            "fullLabel": "รับเงินอื่นๆ (MRM260)",
+            "code": "MRM260",
+            "href": "/service-center/mrm260"
+          },
+          {
+            "id": "service_center-cat-2-item-5",
+            "label": "รับเงินเครดิตโน้ตล่วงหน้า",
+            "fullLabel": "รับเงินเครดิตโน้ตล่วงหน้า (MRM250)",
+            "code": "MRM250",
+            "href": "/service-center/mrm250"
+          },
+          {
+            "id": "service_center-cat-2-item-6",
+            "label": "เจ้าหนี้ค่าอะไหล่",
+            "fullLabel": "เจ้าหนี้ค่าอะไหล่ (MRM230)",
+            "code": "MRM230",
+            "href": "/service-center/mrm230"
+          },
+          {
+            "id": "service_center-cat-2-item-7",
+            "label": "เจ้าหนี้ค่าบริการ",
+            "fullLabel": "เจ้าหนี้ค่าบริการ (MRM240)",
+            "code": "MRM240",
+            "href": "/service-center/mrm240"
+          }
+        ]
+      },
+      {
+        "id": "service_center-cat-3",
+        "name": "ประมวลผล",
+        "items": [
+          {
+            "id": "service_center-cat-3-item-1",
+            "group": "ประจำวัน",
+            "label": "ระบบรับเงิน",
+            "fullLabel": "ประมวลผลระบบรับเงินประจำวัน (MRP110)",
+            "code": "MRP110",
+            "href": "/service-center/mrp110"
+          },
+          {
+            "id": "service_center-cat-3-item-2",
+            "group": "ประจำเดือน",
+            "label": "ระบบตั้งลูกหนี้",
+            "fullLabel": "ประมวลผลระบบตั้งลูกหนี้ประจำเดือน (MRP120)",
+            "code": "MRP120",
+            "href": "/service-center/mrp120"
+          },
+          {
+            "id": "service_center-cat-3-item-3",
+            "group": "ประจำเดือน",
+            "label": "ระบบตั้งเจ้าหนี้",
+            "fullLabel": "ประมวลผลระบบตั้งเจ้าหนี้ประจำเดือน (MRP130)",
+            "code": "MRP130",
+            "href": "/service-center/mrp130"
+          },
+          {
+            "id": "service_center-cat-3-item-4",
+            "group": "ประจำเดือน",
+            "label": "ระบบโอนสินค้า",
+            "fullLabel": "ประมวลผลระบบโอนสินค้าประจำเดือน (MRP140)",
+            "code": "MRP140",
+            "href": "/service-center/mrp140"
+          }
+        ]
+      },
+      {
+        "id": "service_center-cat-4",
+        "name": "รายงาน",
+        "items": [
+          {
+            "id": "service_center-cat-4-item-1",
+            "group": "ประจำวัน",
+            "label": "รับเงินศูนย์บริการ",
+            "fullLabel": "รายงานรับเงินศูนย์บริการประจำวัน (MRR210)",
+            "code": "MRR210",
+            "href": "/service-center/mrr210"
+          },
+          {
+            "id": "service_center-cat-4-item-2",
+            "group": "ประจำเดือน",
+            "label": "เจ้าหนี้ศูนย์บริการ",
+            "fullLabel": "รายงานเจ้าหนี้ศูนย์บริการประจำเดือน (MRR220)",
+            "code": "MRR220",
+            "href": "/service-center/mrr220"
+          },
+          {
+            "id": "service_center-cat-4-item-3",
+            "group": "ประจำเดือน",
+            "label": "ต้นทุนค่าบริการ",
+            "fullLabel": "รายงานต้นทุนค่าบริการประจำเดือน (MRR230)",
+            "code": "MRR230",
+            "href": "/service-center/mrr230"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "number": 19,
     "id": "security",
     "name": "กำหนดสิทธิผู้ใช้โปรแกรม",
     "key": "security",

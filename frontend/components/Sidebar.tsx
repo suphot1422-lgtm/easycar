@@ -26,6 +26,7 @@ import {
   Building2,
   Calculator,
   ShieldCheck,
+  Wrench,
   Folder,
   FileText,
   X,
@@ -53,6 +54,7 @@ const SYSTEM_ICONS: Record<string, React.ReactNode> = {
   Building2: <Building2 className="h-4 w-4 text-slate-700 shrink-0" />,
   Calculator: <Calculator className="h-4 w-4 text-amber-700 shrink-0" />,
   ShieldCheck: <ShieldCheck className="h-4 w-4 text-indigo-700 shrink-0" />,
+  Wrench: <Wrench className="h-4 w-4 text-orange-600 shrink-0" />,
 }
 
 export function Sidebar() {
@@ -235,7 +237,7 @@ export function Sidebar() {
             <p className="text-slate-900 text-sm font-bold leading-tight tracking-wide flex items-center justify-between">
               <span>OpSoft ERP</span>
               <span className="text-[10px] font-mono font-bold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">
-                18 ระบบ
+                19 ระบบ
               </span>
             </p>
             <p className="text-slate-500 text-[10px] leading-tight mt-0.5 truncate font-medium">
@@ -495,7 +497,7 @@ export function Sidebar() {
         <span className="font-mono text-slate-800">OpSoft ERP</span>
         <span className="text-emerald-700 flex items-center gap-1">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          Ready (18 ระบบ)
+          Ready (19 ระบบ)
         </span>
       </div>
     </aside>

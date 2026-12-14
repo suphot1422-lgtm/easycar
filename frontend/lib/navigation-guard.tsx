@@ -32,6 +32,7 @@ const HUB_ROUTES = new Set([
   "/gl",
   "/finance",
   "/tax",
+  "/service-center",
   "/assets",
   "/sales-analysis",
   "/security"
