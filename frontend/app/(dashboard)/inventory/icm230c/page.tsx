@@ -623,7 +623,7 @@ export default function Icm230ReceiveFromWorkshopPage() {
       for (const grp of frameGroups) {
         const v = grp[0]
         const srcWhs = (v.current_whs || fromWhs || "GD3").trim()
-        const dstWhs = (v.expected_to_whs || toWhs).trim()
+        const dstWhs = (toWhs || v.expected_to_whs).trim()
         const payload = {
           company_code: companyCode,
           branch_code: branchCode,

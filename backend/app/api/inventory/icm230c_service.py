@@ -1058,11 +1058,6 @@ def _validate_save_request(db: Session, req: ICM230SaveRequest) -> Dict[str, Any
             ref_doc = format_doc_no_6(disp["DNOIT2"])
         if not ref_date_str and disp["IDTIT2"]:
             ref_date_str = format_as400_date(disp["IDTIT2"])
-        if disp["abb"] and disp["abb"] != to_whs:
-            raise HTTPException(
-                status_code=400,
-                detail=f"คลังปลายทาง ({to_whs}) ไม่ตรงกับคลังเจ้าของรถที่ส่งเข้าอู่ ({disp['abb']})",
-            )
 
     ref_date_num = (parse_date_to_as400(ref_date_str) or 0) if ref_doc else 0
     description = (req.description or "").strip() or f"{to_whs} Rec. From {from_whs}"
