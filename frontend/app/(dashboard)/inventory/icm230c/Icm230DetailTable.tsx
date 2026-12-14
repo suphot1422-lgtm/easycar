@@ -41,8 +41,11 @@ interface Icm230DetailTableProps {
 export function Icm230DetailTable(p: Icm230DetailTableProps) {
   const [filterText, setFilterText] = useState("")
 
+  const makeItemKey = (frameNo?: string, itemCode?: string) =>
+    `${(frameNo || "").trim().toUpperCase()}|${(itemCode || "").trim().toUpperCase()}`
+
   const selectedSet = useMemo(
-    () => new Set(p.selectedVehicles.map((v) => v.frame_no.trim().toUpperCase()).filter(Boolean)),
+    () => new Set(p.selectedVehicles.map((v) => makeItemKey(v.frame_no, v.item_code)).filter((k) => k !== "|")),
     [p.selectedVehicles]
   )
 
@@ -74,7 +77,7 @@ export function Icm230DetailTable(p: Icm230DetailTableProps) {
 
   const allVisibleSelected = useMemo(() => {
     if (p.isReadOnly || p.mode === "EDIT" || filteredRows.length === 0) return false
-    return filteredRows.every((v) => selectedSet.has(v.frame_no.trim().toUpperCase()))
+    return filteredRows.every((v) => selectedSet.has(makeItemKey(v.frame_no, v.item_code)))
   }, [p.isReadOnly, p.mode, filteredRows, selectedSet])
 
   const totalCount = p.selectedVehicles.length
@@ -244,11 +247,11 @@ export function Icm230DetailTable(p: Icm230DetailTableProps) {
                 </TableRow>
               ) : (
                 filteredRows.map((v, idx) => {
-                  const key = v.frame_no.trim().toUpperCase()
+                  const key = makeItemKey(v.frame_no, v.item_code)
                   const checked = selectedSet.has(key)
                   return (
                     <TableRow
-                      key={`${v.frame_no}-${idx}`}
+                      key={`${v.frame_no}-${v.item_code}-${idx}`}
                       onClick={() => {
                         if (!p.isReadOnly) p.onToggleVehicle(v)
                       }}

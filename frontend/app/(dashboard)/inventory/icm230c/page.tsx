@@ -312,19 +312,25 @@ export default function Icm230ReceiveFromWorkshopPage() {
     [fromWhs, toWhs]
   )
 
+  const makeItemKey = (frameNo?: string, itemCode?: string) =>
+    `${(frameNo || "").trim().toUpperCase()}|${(itemCode || "").trim().toUpperCase()}`
+
   const handleToggleVehicle = useCallback(
     (v: WorkshopVehicleLookupItem) => {
       if (isReadOnly) return
-      const key = v.frame_no.trim().toUpperCase()
+      const key = makeItemKey(v.frame_no, v.item_code)
+      const fKey = v.frame_no.trim().toUpperCase()
       setSelectedVehicles((prev) => {
-        const exists = prev.some((x) => x.frame_no.trim().toUpperCase() === key)
+        const exists = prev.some((x) => makeItemKey(x.frame_no, x.item_code) === key)
         const next =
           formMode === "EDIT"
             ? exists
-              ? []
-              : [v]
+              ? prev.filter((x) => makeItemKey(x.frame_no, x.item_code) !== key)
+              : prev.some((x) => x.frame_no.trim().toUpperCase() === fKey)
+                ? [...prev, v]
+                : [v]
             : exists
-              ? prev.filter((x) => x.frame_no.trim().toUpperCase() !== key)
+              ? prev.filter((x) => makeItemKey(x.frame_no, x.item_code) !== key)
               : [...prev, v]
         syncHeaderFromSelection(next)
         return next
@@ -336,14 +342,14 @@ export default function Icm230ReceiveFromWorkshopPage() {
   const handleToggleAllVisible = useCallback(
     (visible: WorkshopVehicleLookupItem[], checked: boolean) => {
       if (isReadOnly || formMode === "EDIT") return
-      const visKeys = new Set(visible.map((v) => v.frame_no.trim().toUpperCase()))
+      const visKeys = new Set(visible.map((v) => makeItemKey(v.frame_no, v.item_code)))
       setSelectedVehicles((prev) => {
         const next = !checked
-          ? prev.filter((x) => !visKeys.has(x.frame_no.trim().toUpperCase()))
+          ? prev.filter((x) => !visKeys.has(makeItemKey(x.frame_no, x.item_code)))
           : [
               ...prev,
               ...visible.filter(
-                (v) => !prev.some((x) => x.frame_no.trim().toUpperCase() === v.frame_no.trim().toUpperCase())
+                (v) => !prev.some((x) => makeItemKey(x.frame_no, x.item_code) === makeItemKey(v.frame_no, v.item_code))
               ),
             ]
         syncHeaderFromSelection(next)
@@ -356,12 +362,17 @@ export default function Icm230ReceiveFromWorkshopPage() {
   const applySelectedVehicle = useCallback(
     (v: WorkshopVehicleLookupItem) => {
       if (isReadOnly) return
-      const key = v.frame_no.trim().toUpperCase()
+      const key = makeItemKey(v.frame_no, v.item_code)
+      const fKey = v.frame_no.trim().toUpperCase()
       setSelectedVehicles((prev) => {
         const next =
           formMode === "EDIT"
-            ? [v]
-            : prev.some((x) => x.frame_no.trim().toUpperCase() === key)
+            ? prev.some((x) => makeItemKey(x.frame_no, x.item_code) === key)
+              ? prev
+              : prev.some((x) => x.frame_no.trim().toUpperCase() === fKey)
+                ? [...prev, v]
+                : [v]
+            : prev.some((x) => makeItemKey(x.frame_no, x.item_code) === key)
               ? prev
               : [...prev, v]
         syncHeaderFromSelection(next)
@@ -565,6 +576,18 @@ export default function Icm230ReceiveFromWorkshopPage() {
           remarks_1: remarks1.trim(),
           remarks_2: remarks2.trim(),
           description: description.trim() || `รับเข้า ${toWhs} จาก ${v.current_whs || fromWhs}`,
+          items: selectedVehicles.map((item) => ({
+            frame_no: item.frame_no.trim(),
+            engine_no: (item.engine_no || engineNo).trim(),
+            item_code: (item.item_code || "").trim(),
+            item_name: (item.item_name || "").trim(),
+            color_code: (item.color_code || colorCode).trim(),
+            color_name: (item.color_name || "").trim(),
+            from_whs: (item.current_whs || fromWhs).trim(),
+            to_whs: toWhs.trim(),
+            qty: Number(item.qty) || 1,
+            unit_cost: Number(item.unit_cost) || 0,
+          })),
         }
         const res = await fetch(`/api/v1/inv/icm230/${encodeURIComponent(docCode)}/${editingDocNo}`, {
           method: "PUT",
@@ -584,9 +607,17 @@ export default function Icm230ReceiveFromWorkshopPage() {
         return
       }
 
+      const groupedByFrame = new Map<string, WorkshopVehicleLookupItem[]>()
+      for (const v of selectedVehicles) {
+        const fk = v.frame_no.trim().toUpperCase()
+        if (!groupedByFrame.has(fk)) groupedByFrame.set(fk, [])
+        groupedByFrame.get(fk)!.push(v)
+      }
+      const frameGroups = Array.from(groupedByFrame.values())
       const savedDocNos: string[] = []
       let lastDetail: Icm230DocumentDetail | null = null
-      for (const v of selectedVehicles) {
+      for (const grp of frameGroups) {
+        const v = grp[0]
         const srcWhs = (v.current_whs || fromWhs || "GD3").trim()
         const dstWhs = (v.expected_to_whs || toWhs).trim()
         const payload = {
@@ -602,13 +633,25 @@ export default function Icm230ReceiveFromWorkshopPage() {
           to_whs: dstWhs,
           ref_doc: (v.ref_doc || "").trim(),
           ref_date: v.ref_doc ? (v.ref_date || "").trim() : "",
-          transfer_amount: selectedVehicles.length === 1 ? Number(transferAmount) || 0 : 0,
+          transfer_amount: frameGroups.length === 1 ? Number(transferAmount) || 0 : 0,
           remarks_1: remarks1.trim(),
           remarks_2: remarks2.trim(),
           description:
-            selectedVehicles.length === 1 && description.trim()
+            frameGroups.length === 1 && description.trim()
               ? description.trim()
               : `รับเข้า ${dstWhs} จาก ${srcWhs}`,
+          items: grp.map((item) => ({
+            frame_no: item.frame_no.trim(),
+            engine_no: (item.engine_no || "").trim(),
+            item_code: (item.item_code || "").trim(),
+            item_name: (item.item_name || "").trim(),
+            color_code: (item.color_code || "").trim(),
+            color_name: (item.color_name || "").trim(),
+            from_whs: srcWhs,
+            to_whs: dstWhs,
+            qty: Number(item.qty) || 1,
+            unit_cost: Number(item.unit_cost) || 0,
+          })),
         }
         const res = await fetch("/api/v1/inv/icm230", {
           method: "POST",

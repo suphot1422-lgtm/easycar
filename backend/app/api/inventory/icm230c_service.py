@@ -293,34 +293,23 @@ def lookup_workshop_vehicles(
     sql = text(f"""
         SELECT
             TRIM(i."SERIM1") AS frame_no,
-            COALESCE(MAX(TRIM(s."SNOSTY")), '') AS engine_no,
+            TRIM(COALESCE(s."SNOSTY", '')) AS engine_no,
             TRIM(i."WHSIM1") AS current_whs,
             COALESCE(
-                MAX(NULLIF(TRIM(wh."TNMCDE"), '')),
+                NULLIF(TRIM(wh."TNMCDE"), ''),
                 CASE WHEN TRIM(i."WHSIM1") = 'GD3' THEN 'อู่ต่อเติม (คลังหลัก)' ELSE TRIM(i."WHSIM1") END
             ) AS current_whs_name,
-            COALESCE(
-                MAX(CASE WHEN TRIM(COALESCE(i."ITCIM1", p."ITCPM1", '')) IN ('1','2','3','4','5','6') THEN TRIM(i."ITNIM1") END),
-                MAX(TRIM(i."ITNIM1"))
-            ) AS item_code,
-            COALESCE(
-                MAX(CASE WHEN TRIM(COALESCE(i."ITCIM1", p."ITCPM1", '')) IN ('1','2','3','4','5','6') THEN TRIM(p."TN1PM1") END),
-                MAX(TRIM(p."TN1PM1")),
-                MAX(TRIM(s."TATSTY")),
-                ''
-            ) AS item_name,
-            COALESCE(
-                MAX(CASE WHEN TRIM(COALESCE(i."ITCIM1", p."ITCPM1", '')) IN ('1','2','3','4','5','6') THEN TRIM(i."COLIM1") END),
-                MAX(TRIM(i."COLIM1"))
-            ) AS color_code,
-            COALESCE(MAX(TRIM(ic."TNMCDE")), '') AS color_name,
-            SUM(COALESCE(i."QT1IM1", 0)) AS qty,
-            SUM(COALESCE(i."CT1IM1", 0) + COALESCE(i."CT2IM1", 0)) AS unit_cost,
-            COUNT(*) AS stock_line_count,
-            MAX(CASE WHEN TRIM(COALESCE(i."RSSIM1", '')) = '9' THEN 1 ELSE 0 END) AS is_locked_stock,
-            COALESCE(MAX(disp."DNOIT2"), 0) AS ref_doc_num,
-            COALESCE(MAX(disp."IDTIT2"), 0) AS ref_date_num,
-            COALESCE(MAX(TRIM(disp."ABBIT2")), '') AS expected_to_whs
+            TRIM(i."ITNIM1") AS item_code,
+            COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), NULLIF(TRIM(s."TATSTY"), ''), TRIM(i."ITNIM1"), '') AS item_name,
+            TRIM(COALESCE(i."COLIM1", '')) AS color_code,
+            COALESCE(TRIM(ic."TNMCDE"), '') AS color_name,
+            COALESCE(i."QT1IM1", 0) AS qty,
+            (COALESCE(i."CT1IM1", 0) + COALESCE(i."CT2IM1", 0)) AS unit_cost,
+            1 AS stock_line_count,
+            CASE WHEN TRIM(COALESCE(i."RSSIM1", '')) = '9' THEN 1 ELSE 0 END AS is_locked_stock,
+            COALESCE(disp."DNOIT2", 0) AS ref_doc_num,
+            COALESCE(disp."IDTIT2", 0) AS ref_date_num,
+            COALESCE(TRIM(disp."ABBIT2"), '') AS expected_to_whs
         FROM iszdta."BIKIM1" i
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(i."ITNIM1") = TRIM(p."ITNPM1")
         LEFT JOIN iszdta."BIKSTY" s ON TRIM(i."SERIM1") = TRIM(s."SERSTY")
@@ -338,12 +327,11 @@ def lookup_workshop_vehicles(
               AND MOD(CAST(COALESCE(d."SEQIT2", 0) AS INTEGER), 10) = 0
               AND COALESCE(NULLIF(TRIM(d."STSIT2"), ''), 'A') = 'A'
               AND COALESCE(TRIM(d."FURIT2"), '') != 'Y'
-            ORDER BY d."IDTIT2" DESC, d."DNOIT2" DESC
+            ORDER BY (CASE WHEN TRIM(d."ITNIT2") = TRIM(i."ITNIM1") THEN 0 ELSE 1 END), d."IDTIT2" DESC, d."DNOIT2" DESC
             LIMIT 1
         ) disp ON TRUE
         WHERE {where_sql}
-        GROUP BY TRIM(i."SERIM1"), TRIM(i."WHSIM1")
-        ORDER BY (CASE WHEN TRIM(i."SERIM1") ~ '^[0-9]' THEN 2 ELSE 1 END), TRIM(i."SERIM1") ASC
+        ORDER BY (CASE WHEN TRIM(i."SERIM1") ~ '^[0-9]' THEN 2 ELSE 1 END), TRIM(i."SERIM1") ASC, TRIM(i."ITNIM1") ASC
         LIMIT :limit
     """)
     rows = db.execute(sql, params).mappings().fetchall()
@@ -1078,6 +1066,7 @@ def _validate_save_request(db: Session, req: ICM230SaveRequest) -> Dict[str, Any
 
     ref_date_num = (parse_date_to_as400(ref_date_str) or 0) if ref_doc else 0
     description = (req.description or "").strip() or f"{to_whs} Rec. From {from_whs}"
+    item_codes = [ln.item_code.strip() for ln in req.items if (ln.item_code or "").strip()]
 
     return {
         "cmp": cmp_val,
@@ -1098,6 +1087,7 @@ def _validate_save_request(db: Session, req: ICM230SaveRequest) -> Dict[str, Any
         "description": description[:30],
         "transfer_amount": transfer_amount,
         "user_id": (usr_val or "ADMIN")[:10],
+        "item_codes": item_codes,
     }
 
 
@@ -1512,6 +1502,11 @@ def _apply_receipt_transfer(db: Session, v: Dict[str, Any], doc_no: int) -> None
         {"cmp": v["cmp"], "ser": v["frame_no"], "fwh": v["from_whs"]},
     ).mappings().fetchall()
 
+    req_codes = [c.strip().upper() for c in (v.get("item_codes") or []) if c and c.strip()]
+    if req_codes:
+        allowed = set(req_codes)
+        src_rows = [r for r in src_rows if (r["itn"] or "").strip().upper() in allowed]
+
     if not src_rows:
         raise HTTPException(
             status_code=400,
@@ -1654,21 +1649,23 @@ def _apply_receipt_transfer(db: Session, v: Dict[str, Any], doc_no: int) -> None
             text("""
                 UPDATE iszdta."BIKIM2" SET "FURIM2" = 'Y'
                 WHERE TRIM("CMPIM2") = :cmp AND TRIM("SERIM2") = :ser
+                  AND TRIM("ITNIM2") = :itn
                   AND TRIM("TWHIM2") = :fwh AND TRIM("MOVIM2") = '01'
                   AND MOD(CAST(COALESCE("SEQIM2", 0) AS INTEGER), 10) = 0
                   AND COALESCE(TRIM("FURIM2"), '') != 'Y'
             """),
-            {"cmp": v["cmp"], "ser": ser, "fwh": v["from_whs"]},
+            {"cmp": v["cmp"], "ser": ser, "itn": itn, "fwh": v["from_whs"]},
         )
         db.execute(
             text("""
                 UPDATE iszdta."BIKIT2" SET "FURIT2" = 'Y'
                 WHERE TRIM("CMPIT2") = :cmp AND TRIM("SERIT2") = :ser
+                  AND TRIM("ITNIT2") = :itn
                   AND TRIM("TWHIT2") = :fwh AND TRIM("MOVIT2") = '01'
                   AND MOD(CAST(COALESCE("SEQIT2", 0) AS INTEGER), 10) = 0
                   AND COALESCE(TRIM("FURIT2"), '') != 'Y'
             """),
-            {"cmp": v["cmp"], "ser": ser, "fwh": v["from_whs"]},
+            {"cmp": v["cmp"], "ser": ser, "itn": itn, "fwh": v["from_whs"]},
         )
 
     _post_gl_422(db, v, doc_no, wrkvat, wrkcst, wrkadd, om1_prd)
