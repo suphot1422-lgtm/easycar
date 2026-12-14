@@ -215,10 +215,12 @@ def load_salesman_map(db: Session) -> Dict[str, str]:
 
 
 def get_registration_options(db: Session) -> Dict[str, Any]:
-    """Load companies, branches, and provinces from BIKCDE."""
+    """Load companies, branches, provinces, departments, and banks from BIKCDE."""
     cm_map = load_bikcde_map(db, "CM")
     bn_map = load_bikcde_map(db, "BN")
     ac_map = load_bikcde_map(db, "AC")
+    dp_map = load_bikcde_map(db, "DP")
+    bk_map = load_bikcde_map(db, "BK")
 
     companies = [{"code": k, "name": v["tnm"]} for k, v in sorted(cm_map.items())]
     branches: List[Dict[str, str]] = []
@@ -228,8 +230,161 @@ def get_registration_options(db: Session) -> Dict[str, Any]:
         else:
             branches.append({"company_code": "", "code": fc, "name": v["tnm"]})
     provinces = [{"code": k, "name": v["tnm"]} for k, v in sorted(ac_map.items())]
+    departments = [{"code": k, "name": v["tnm"]} for k, v in sorted(dp_map.items())]
+    banks = [{"code": k, "name": v["tnm"]} for k, v in sorted(bk_map.items())]
     return {
         "companies": companies,
         "branches": branches,
         "provinces": provinces,
+        "departments": departments,
+        "banks": banks,
     }
+
+
+def parse_dmy_to_dmy6_int(raw: Optional[str]) -> int:
+    """Parse DD/MM/YY (or YYYY-MM-DD) into integer DDMMYY for BIKAM7.RVDAM7."""
+    ymd = parse_dmy_to_ymd_greg(raw)
+    if not ymd or ymd <= 0:
+        return 0
+    s6 = f"{ymd:06d}"
+    return int(f"{s6[4:6]}{s6[2:4]}{s6[0:2]}")
+
+
+def split_gl_account(acct_code: str) -> Tuple[str, str, str, str]:
+    """Split 6-7 char GL account code into (AGP, ASG, ATP, ARN)."""
+    padded = acct_code.strip().ljust(7)
+    return padded[0:1], padded[1:2], padded[2:4], padded[4:7]
+
+
+def get_lock_date_ymd(db: Session, cno_da: str = "423") -> Tuple[Optional[int], str]:
+    """Read lock date from BIKCDE ('1','DA', cno_da) VA1CDE (stored DDMMYY) -> (YYMMDD, 'DD/MM/YY')."""
+    val = db.execute(
+        text("""
+            SELECT "VA1CDE" FROM iszdta."BIKCDE"
+            WHERE TRIM(COALESCE("FMTCDE", '')) = '1'
+              AND TRIM(COALESCE("CIDCDE", '')) = 'DA'
+              AND TRIM(COALESCE("CNOCDE", '')) = :cno
+            LIMIT 1
+        """),
+        {"cno": cno_da.strip()},
+    ).scalar()
+    n = i(val)
+    if n <= 0:
+        return None, ""
+    s6 = f"{n:06d}"
+    dd, mm, yy = s6[0:2], s6[2:4], s6[4:6]
+    return int(f"{yy}{mm}{dd}"), f"{dd}/{mm}/{yy}"
+
+
+def next_biknb1_doc_no(
+    db: Session,
+    yy: int,
+    cmp_code: str,
+    brn_code: str,
+    dcd: str,
+    month: int,
+    commit_increment: bool = True,
+) -> int:
+    """
+    Read (and optionally increment) monthly running number N01NB1..N12NB1 in iszdta."BIKNB1".
+    """
+    from fastapi import HTTPException
+
+    if month < 1 or month > 12:
+        raise HTTPException(status_code=400, detail="เดือนของวันที่เอกสารไม่ถูกต้อง")
+    col_name = f"N{month:02d}NB1"
+    row = db.execute(
+        text(f"""
+            SELECT "{col_name}" FROM iszdta."BIKNB1"
+            WHERE "YARNB1" = :yy AND TRIM("CMPNB1") = :cmp
+              AND TRIM("BRNNB1") = :brn AND TRIM("DCDNB1") = :dcd
+            FOR UPDATE
+        """),
+        {"yy": yy, "cmp": cmp_code.strip(), "brn": brn_code.strip(), "dcd": dcd.strip()},
+    ).fetchone()
+    if not row:
+        raise HTTPException(
+            status_code=400,
+            detail=f"ไม่พบข้อมูลคุมเลขที่เอกสารปี {yy} บริษัท {cmp_code} สาขา {brn_code} ประเภท {dcd}",
+        )
+    cur_val = i(row[0])
+    next_val = cur_val + 1 if cur_val > 0 else month * 10000 + 1
+    if commit_increment:
+        db.execute(
+            text(f"""
+                UPDATE iszdta."BIKNB1"
+                SET "{col_name}" = :nxt
+                WHERE "YARNB1" = :yy AND TRIM("CMPNB1") = :cmp
+                  AND TRIM("BRNNB1") = :brn AND TRIM("DCDNB1") = :dcd
+            """),
+            {"nxt": next_val, "yy": yy, "cmp": cmp_code.strip(), "brn": brn_code.strip(), "dcd": dcd.strip()},
+        )
+    return next_val
+
+
+def insert_gl_line(
+    db: Session,
+    *,
+    yar: int,
+    cmp_code: str,
+    brn_code: str,
+    prd: int,
+    dcd: str,
+    dno: int,
+    seq: int,
+    ddt: int,
+    pfx: str,
+    acct_code: str,
+    dcr: str,
+    amt: float,
+    nar: str,
+    rvc: str = "",
+    rcd: str = "",
+    rno: str = "",
+    rsq: int = 0,
+    rdt: int = 0,
+    chq: str = "",
+    vat: str = "N",
+    lnk: str = "N",
+    usr: str = "ADMIN",
+) -> None:
+    """Insert identical GL line into BOTH iszdta.GSKGT1 and iszdta.GSKGMM."""
+    agp, asg, atp, arn = split_gl_account(acct_code)
+    now = datetime.now()
+    udt = int(now.strftime("%d%m%y"))
+    tim = int(now.strftime("%H%M%S"))
+    payload = {
+        "sts": "A", "yar": yar, "cmp": cmp_code[:2], "brn": brn_code[:2],
+        "prd": prd, "dcd": dcd[:3], "dno": dno, "seq": seq, "bat": 0,
+        "ddt": ddt, "nar": nar[:60], "rvc": rvc[:7], "rcd": rcd[:3],
+        "rno": rno[:15], "rsq": rsq, "rdt": rdt, "pfx": pfx[:6],
+        "agp": agp, "asg": asg, "atp": atp, "arn": arn,
+        "dcr": dcr[:1], "amt": amt, "chq": chq[:12], "bno": 0,
+        "vat": vat[:1], "lnk": lnk[:1], "usr": usr[:10], "udt": udt, "tim": tim,
+    }
+    db.execute(text("""
+        INSERT INTO iszdta."GSKGT1" (
+            "STSGT1","YARGT1","CMPGT1","BRNGT1","PRDGT1","DCDGT1","DNOGT1","SEQGT1",
+            "BATGT1","DDTGT1","NARGT1","RVCGT1","RCDGT1","RNOGT1","RSQGT1","RDTGT1",
+            "PFXGT1","AGPGT1","ASGGT1","ATPGT1","ARNGT1","DCRGT1","AMTGT1","CHQGT1",
+            "BNOGT1","VATGT1","LNKGT1","USRGT1","UDTGT1","TIMGT1"
+        ) VALUES (
+            :sts,:yar,:cmp,:brn,:prd,:dcd,:dno,:seq,
+            :bat,:ddt,:nar,:rvc,:rcd,:rno,:rsq,:rdt,
+            :pfx,:agp,:asg,:atp,:arn,:dcr,:amt,:chq,
+            :bno,:vat,:lnk,:usr,:udt,:tim
+        )
+    """), payload)
+    db.execute(text("""
+        INSERT INTO iszdta."GSKGMM" (
+            "STSGMM","YARGMM","CMPGMM","BRNGMM","PRDGMM","DCDGMM","DNOGMM","SEQGMM",
+            "BATGMM","DDTGMM","NARGMM","RVCGMM","RCDGMM","RNOGMM","RSQGMM","RDTGMM",
+            "PFXGMM","AGPGMM","ASGGMM","ATPGMM","ARNGMM","DCRGMM","AMTGMM","CHQGMM",
+            "BNOGMM","VATGMM","LNKGMM","USRGMM","UDTGMM","TIMGMM"
+        ) VALUES (
+            :sts,:yar,:cmp,:brn,:prd,:dcd,:dno,:seq,
+            :bat,:ddt,:nar,:rvc,:rcd,:rno,:rsq,:rdt,
+            :pfx,:agp,:asg,:atp,:arn,:dcr,:amt,:chq,
+            :bno,:vat,:lnk,:usr,:udt,:tim
+        )
+    """), payload)

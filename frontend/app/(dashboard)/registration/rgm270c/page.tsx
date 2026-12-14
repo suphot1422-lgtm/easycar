@@ -1,376 +1,392 @@
 "use client"
 
-import { useState } from "react"
+import React, { useCallback, useEffect, useMemo, useState } from "react"
+import { useRouter } from "next/navigation"
 import {
-  RegistrationReportView,
-  RegistrationReportColumn,
-  RegistrationFilterOption,
-} from "../components/RegistrationReportView"
-import { ChequeLookupModal, ChequeLookupItem } from "../components/RegistrationLookupModals"
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog"
+  AlertCircle,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  CreditCard,
+  Eye,
+  LogOut,
+  Plus,
+  RefreshCw,
+  Search,
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
-import { printElement } from "@/lib/print-utils"
-import { formatCurrency, cn } from "@/lib/utils"
-import { Search, Printer, FileText, CheckCircle2, CreditCard } from "lucide-react"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { ChequeDetailModal } from "./Rgm270Modals"
+import { Rgm270EntryView } from "./Rgm270EntryView"
+import {
+  ChequeDetailResponse,
+  ClearedChequeItem,
+  fmtMoney,
+  getMonthStartDmy,
+  getTodayDmy,
+  RegOptions,
+} from "./types"
 
-const COLUMNS: RegistrationReportColumn[] = [
-  { header: "เลขที่เช็ค", key: "cheque_no", width: "110px", align: "center" },
-  { header: "ธนาคาร", key: "bank_code", width: "80px", align: "center" },
-  { header: "รหัสลูกค้า", key: "customer_code", width: "95px", align: "center" },
-  { header: "ชื่อลูกค้า", key: "customer_name" },
-  { header: "วันที่เช็ค", key: "cheque_date", width: "95px", align: "center", format: "date" },
-  { header: "วันครบกำหนด", key: "due_date", width: "95px", align: "center", format: "date" },
-  { header: "จำนวนเงิน (บาท)", key: "amount", width: "120px", align: "right", format: "currency" },
-  { header: "สถานะ", key: "status", width: "105px", align: "center", format: "badge" },
-]
-
-const FILTER_OPTIONS: RegistrationFilterOption[] = [
-  {
-    label: "ธนาคาร",
-    key: "bank_code",
-    options: [
-      { label: "ทั้งหมด", value: "ALL" },
-      { label: "SCB — ไทยพาณิชย์", value: "SCB" },
-      { label: "BBL — กรุงเทพ", value: "BBL" },
-      { label: "KBANK — กสิกรไทย", value: "KBANK" },
-      { label: "KTB — กรุงไทย", value: "KTB" },
-      { label: "TTB — ทหารไทยธนชาต", value: "TTB" },
-      { label: "BAY — กรุงศรีอยุธยา", value: "BAY" },
-    ],
-  },
-]
+const PAGE_SIZE = 10
 
 export default function RGM270CPage() {
-  const [openModal, setOpenModal] = useState(false)
-  const [openChequeModal, setOpenChequeModal] = useState(false)
-  const [selectedCheque, setSelectedCheque] = useState<any>(null)
-  const [openVoucherModal, setOpenVoucherModal] = useState(false)
+  const router = useRouter()
+  const [screen, setScreen] = useState<"list" | "entry">("list")
+  const [options, setOptions] = useState<RegOptions>({
+    companies: [
+      { code: "88", name: "บัญชีผู้บริหาร" },
+      { code: "99", name: "บ.ระยองอีซูซุเซลส์ จก." },
+    ],
+    branches: [],
+    banks: [],
+  })
 
-  // Form Fields
-  const [chequeNo, setChequeNo] = useState("")
-  const [bankCode, setBankCode] = useState("SCB")
-  const [customerName, setCustomerName] = useState("")
-  const [customerCode, setCustomerCode] = useState("")
-  const [chequeAmount, setChequeAmount] = useState<number>(0)
-  const [clearDate, setClearDate] = useState("")
-  const [submitting, setSubmitting] = useState(false)
-  const [refreshKey, setRefreshKey] = useState(0)
+  const [companyCode, setCompanyCode] = useState("ALL")
+  const [branchCode, setBranchCode] = useState("ALL")
+  const [bankCode, setBankCode] = useState("ALL")
+  const [dateFrom, setDateFrom] = useState(getMonthStartDmy)
+  const [dateTo, setDateTo] = useState(getTodayDmy)
+  const [search, setSearch] = useState("")
 
-  // Cheque lookup select
-  const handleSelectCheque = (chq: ChequeLookupItem) => {
-    setChequeNo(chq.cheque_no)
-    setBankCode(chq.bank_code || "SCB")
-    setCustomerCode(chq.customer_code)
-    setCustomerName(chq.customer_name)
-    setChequeAmount(chq.amount)
-    setClearDate(chq.due_date || "")
-  }
+  const [items, setItems] = useState<ClearedChequeItem[]>([])
+  const [totalAmount, setTotalAmount] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [page, setPage] = useState(1)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [successMsg, setSuccessMsg] = useState<string | null>(null)
 
-  const handleClearCheque = async () => {
-    if (!chequeNo.trim()) {
-      alert("กรุณาระบุเลขที่เช็คที่ต้องการหักบัญชี")
-      return
-    }
-    setSubmitting(true)
-    try {
-      const res = await fetch("/api/v1/registration/cheques/clear", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          cheque_no: chequeNo.trim(),
-          clear_date: clearDate.trim() || undefined,
-          bank_code: bankCode.trim(),
-        }),
+  const [detailOpen, setDetailOpen] = useState(false)
+  const [detailData, setDetailData] = useState<ChequeDetailResponse | null>(null)
+  const [detailLoading, setDetailLoading] = useState(false)
+
+  useEffect(() => {
+    fetch("/api/v1/registration/reports/options")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d) return
+        setOptions({
+          companies: d.companies?.length ? d.companies : options.companies,
+          branches: d.branches || [],
+          banks: d.banks || [],
+        })
       })
-      if (res.ok) {
-        const data = await res.json()
-        alert(data.message || "บันทึกหักบัญชีเช็คสำเร็จ")
-        setOpenModal(false)
-        setSelectedCheque(null)
-        setRefreshKey((k) => k + 1)
-      } else {
-        alert("เกิดข้อผิดพลาดในการบันทึก")
-      }
-    } catch (e) {
-      console.error(e)
-      alert("เกิดข้อผิดพลาดในการเชื่อมต่อ")
+      .catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const fetchCleared = useCallback(async () => {
+    setLoading(true)
+    setErrorMsg(null)
+    try {
+      const qs = new URLSearchParams()
+      if (companyCode !== "ALL") qs.set("company_code", companyCode)
+      if (branchCode !== "ALL") qs.set("branch_code", branchCode)
+      if (bankCode !== "ALL") qs.set("bank_code", bankCode)
+      if (dateFrom.trim()) qs.set("date_from", dateFrom.trim())
+      if (dateTo.trim()) qs.set("date_to", dateTo.trim())
+      if (search.trim()) qs.set("search", search.trim())
+
+      const res = await fetch(`/api/v1/registration/rgm270c/cleared?${qs.toString()}`)
+      if (!res.ok) throw new Error("ไม่สามารถโหลดรายการเช็คหักบัญชีได้")
+      const data = await res.json()
+      setItems(data.items || [])
+      setTotalAmount(Number(data.total_amount) || 0)
+    } catch (e: any) {
+      setErrorMsg(e?.message || "เกิดข้อผิดพลาดในการโหลดข้อมูล")
     } finally {
-      setSubmitting(false)
+      setLoading(false)
+    }
+  }, [companyCode, branchCode, bankCode, dateFrom, dateTo, search])
+
+  useEffect(() => {
+    if (screen !== "list") return
+    const t = setTimeout(() => fetchCleared(), 180)
+    return () => clearTimeout(t)
+  }, [screen, fetchCleared])
+
+  const openDetail = async (row: ClearedChequeItem) => {
+    setDetailOpen(true)
+    setDetailLoading(true)
+    setDetailData(null)
+    try {
+      const res = await fetch(
+        `/api/v1/registration/rgm270c/cleared/${row.yar}/${encodeURIComponent(row.company_code)}/${encodeURIComponent(row.branch_code)}/${encodeURIComponent(row.doc_code)}/${row.doc_no_num}`
+      )
+      if (res.ok) setDetailData(await res.json())
+    } finally {
+      setDetailLoading(false)
     }
   }
 
-  // Double click row -> open preview card
-  const handleRowDoubleClick = (row: any) => {
-    setSelectedCheque(row)
-    setOpenVoucherModal(true)
-  }
+  const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE))
+  const pagedItems = useMemo(
+    () => items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [items, page]
+  )
 
-  const handlePrintVoucher = () => {
-    printElement("reg-cheque-voucher", "ใบแจ้งข้อมูลการหักบัญชีเช็ค (RGM270)")
+  const filteredBranches =
+    companyCode === "ALL"
+      ? options.branches.filter((b) => !b.company_code || b.company_code === "99")
+      : options.branches.filter((b) => !b.company_code || b.company_code === companyCode)
+
+  useEffect(() => {
+    if (screen !== "list") return
+    const onKey = (e: KeyboardEvent) => {
+      if (detailOpen) return
+      if (e.key === "F1") {
+        e.preventDefault()
+        setSuccessMsg(null)
+        setScreen("entry")
+      } else if (e.key === "F3") {
+        e.preventDefault()
+        router.push("/registration")
+      } else if (e.key === "F5") {
+        e.preventDefault()
+        fetchCleared()
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [screen, detailOpen, router, fetchCleared])
+
+  if (screen === "entry") {
+    return (
+      <Rgm270EntryView
+        options={options}
+        onBack={() => setScreen("list")}
+        onSaved={(msg) => {
+          setSuccessMsg(msg)
+          setScreen("list")
+          setPage(1)
+        }}
+      />
+    )
   }
 
   return (
-    <>
-      <RegistrationReportView
-        key={refreshKey}
-        programCode="RGM270C"
-        programTitle="บันทึก/แก้ไข เช็คหักบัญชีธนาคาร ตามเลขที่เช็ค"
-        as400Source="ISZLIB/REGSRC/RGM270"
-        endpoint="/api/v1/registration/cheques"
-        columns={COLUMNS}
-        filterOptions={FILTER_OPTIONS}
-        amountKey="amount"
-        sortKey="customer_code"
-        actionButtonLabel="บันทึกหักบัญชีเช็ค (F1)"
-        onActionClick={() => {
-          setSelectedCheque(null)
-          setChequeNo("")
-          setBankCode("SCB")
-          setCustomerCode("")
-          setCustomerName("")
-          setChequeAmount(0)
-          setClearDate("")
-          setOpenModal(true)
-        }}
-        onRowClick={(row) => {
-          setSelectedCheque(row)
-          setChequeNo(row.cheque_no || "")
-          setBankCode(row.bank_code || "SCB")
-          setCustomerCode(row.customer_code || "")
-          setCustomerName(row.customer_name || "")
-          setChequeAmount(Number(row.amount) || 0)
-          setClearDate(row.due_date || "")
-        }}
-        onRowDoubleClick={handleRowDoubleClick}
-      />
+    <div className="h-[calc(100vh-3.5rem)] flex flex-col overflow-hidden bg-slate-50 text-slate-800">
+      <div className="shrink-0 bg-white border-b border-slate-200 px-4 py-2.5 flex items-center gap-2.5">
+        <div className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700">
+          <CreditCard className="w-4 h-4" />
+        </div>
+        <h1 className="text-base font-bold text-slate-900">
+          บันทึก/แก้ไข เช็คหักบัญชีธนาคาร ตามเลขที่เช็ค
+        </h1>
+      </div>
 
-      {/* Cheque F4 Lookup Modal */}
-      <ChequeLookupModal
-        open={openChequeModal}
-        onOpenChange={setOpenChequeModal}
-        onSelect={handleSelectCheque}
-      />
+      {/* 2-Row Inline Horizontal Criteria Bar */}
+      <div className="shrink-0 bg-white border-b border-slate-200 px-4 py-2 space-y-1.5 text-xs">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          <div className="flex items-center gap-2">
+            <label className="text-[11px] font-semibold text-slate-600">บริษัท:</label>
+            <select
+              value={companyCode}
+              onChange={(e) => {
+                setCompanyCode(e.target.value)
+                setBranchCode("ALL")
+                setPage(1)
+              }}
+              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs"
+            >
+              <option value="ALL">ทั้งหมด</option>
+              {options.companies.map((c) => (
+                <option key={c.code} value={c.code}>{c.code} — {c.name}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="text-[11px] font-semibold text-slate-600">สาขา:</label>
+            <select
+              value={branchCode}
+              onChange={(e) => {
+                setBranchCode(e.target.value)
+                setPage(1)
+              }}
+              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs"
+            >
+              <option value="ALL">ทั้งหมด</option>
+              {filteredBranches.map((b) => (
+                <option key={`${b.company_code}-${b.code}`} value={b.code}>{b.code} — {b.name}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="text-[11px] font-semibold text-slate-600">ธนาคาร:</label>
+            <select
+              value={bankCode}
+              onChange={(e) => {
+                setBankCode(e.target.value)
+                setPage(1)
+              }}
+              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs"
+            >
+              <option value="ALL">ทั้งหมด</option>
+              {options.banks.map((b) => (
+                <option key={b.code} value={b.code}>{b.code} — {b.name}</option>
+              ))}
+            </select>
+          </div>
+        </div>
 
-      {/* Cheque Clearance Dialog */}
-      <Dialog open={openModal} onOpenChange={setOpenModal}>
-        <DialogContent className="max-w-md p-0 overflow-hidden rounded-xl border border-slate-300 shadow-2xl bg-white text-slate-900">
-          <DialogHeader className="px-5 py-3.5 bg-slate-900 text-white flex flex-row items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-xs font-bold bg-purple-100 text-purple-800 px-2 py-0.5 rounded">
-                RGM270
-              </span>
-              <DialogTitle className="text-sm font-bold text-white tracking-tight">
-                บันทึกหักบัญชีธนาคารตามเลขที่เช็ค
-              </DialogTitle>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          <div className="flex items-center gap-1.5">
+            <label className="text-[11px] font-semibold text-slate-600">ช่วงวันที่หักบัญชี:</label>
+            <div className="w-28">
+              <AS400DatePicker value={dateFrom} onChange={(v) => { setDateFrom(v); setPage(1) }} placeholder="DD/MM/YY" className="h-7 text-xs" />
             </div>
-            <span className="text-[11px] text-slate-400 font-mono">BIKRT7</span>
-          </DialogHeader>
-
-          <div className="p-5 space-y-3.5 text-xs">
-            {/* Company & Branch Standard */}
-            <div className="grid grid-cols-2 gap-3 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
-              <div>
-                <Label className="text-[11px] text-slate-500 font-semibold">บริษัท (Company)</Label>
-                <div className="font-bold text-slate-800 text-xs mt-0.5">
-                  99 — บ.ระยองอีซูซุเซลส์ จก.
-                </div>
-              </div>
-              <div>
-                <Label className="text-[11px] text-slate-500 font-semibold">สาขา (Branch)</Label>
-                <div className="font-bold text-slate-800 text-xs mt-0.5">
-                  00 — สำนักงานใหญ่
-                </div>
-              </div>
-            </div>
-
-            {/* Cheque No with F4 Lookup */}
-            <div>
-              <Label className="text-[11px] text-slate-700 font-semibold flex items-center justify-between">
-                <span>เลขที่เช็ค (Cheque No.) <span className="text-red-500">*</span></span>
-                <span className="text-[10px] text-slate-500 font-normal">กด F4 หรือคลิกปุ่มค้นหา</span>
-              </Label>
-              <div className="flex gap-2 mt-1">
-                <Input
-                  value={chequeNo}
-                  onChange={(e) => setChequeNo(e.target.value)}
-                  maxLength={10}
-                  className="h-8 text-xs font-mono font-bold flex-1 bg-white border-slate-300"
-                  autoFocus
-                />
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setOpenChequeModal(true)}
-                  className="h-8 text-xs px-2.5 gap-1 border-slate-300"
-                >
-                  <Search className="w-3.5 h-3.5 text-slate-500" />
-                  ค้นหาเช็ค (F4)
-                </Button>
-              </div>
-            </div>
-
-            {/* Cheque Details Display (Locked attributes in dark red font) */}
-            {customerName && (
-              <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-2">
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500">ลูกค้า:</span>
-                  <span className="font-semibold text-slate-800">{customerName} ({customerCode})</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500">ยอดเงินตามเช็ค:</span>
-                  <span className="font-mono font-bold text-sm text-red-700 dark:text-red-400">
-                    {formatCurrency(chequeAmount)} บาท
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {/* Bank and Clearance Date */}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label className="text-[11px] text-slate-700 font-semibold">ธนาคาร</Label>
-                <select
-                  value={bankCode}
-                  onChange={(e) => setBankCode(e.target.value)}
-                  className="h-8 w-full px-2 text-xs rounded border border-slate-300 bg-white mt-1 font-mono"
-                >
-                  <option value="SCB">SCB — ไทยพาณิชย์</option>
-                  <option value="BBL">BBL — กรุงเทพ</option>
-                  <option value="KBANK">KBANK — กสิกรไทย</option>
-                  <option value="KTB">KTB — กรุงไทย</option>
-                  <option value="TTB">TTB — ทหารไทยธนชาต</option>
-                  <option value="BAY">BAY — กรุงศรีอยุธยา</option>
-                </select>
-              </div>
-
-              <div>
-                <Label className="text-[11px] text-slate-700 font-semibold">วันที่หักบัญชี</Label>
-                <div className="mt-1">
-                  <AS400DatePicker
-                    value={clearDate}
-                    onChange={setClearDate}
-                    placeholder="DD/MM/YY"
-                    className="h-8 text-xs"
-                  />
-                </div>
-              </div>
+            <span className="text-slate-400">ถึง</span>
+            <div className="w-28">
+              <AS400DatePicker value={dateTo} onChange={(v) => { setDateTo(v); setPage(1) }} placeholder="DD/MM/YY" className="h-7 text-xs" />
             </div>
           </div>
 
-          <DialogFooter className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setOpenModal(false)}
-              className="h-8 text-xs border-slate-300"
-            >
-              ยกเลิก (F12)
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              onClick={handleClearCheque}
-              disabled={submitting}
-              className="h-8 text-xs bg-purple-700 hover:bg-purple-800 text-white"
-            >
-              {submitting ? "กำลังบันทึก..." : "ยืนยันหักบัญชี (Enter)"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Cheque Voucher Details Modal */}
-      {selectedCheque && (
-        <Dialog open={openVoucherModal} onOpenChange={setOpenVoucherModal}>
-          <DialogContent className="max-w-md p-0 overflow-hidden rounded-xl border border-slate-300 shadow-2xl bg-white text-slate-900">
-            <DialogHeader className="px-5 py-3 bg-slate-900 text-white flex flex-row items-center justify-between">
-              <div className="flex items-center gap-2">
-                <CreditCard className="w-4 h-4 text-purple-400" />
-                <DialogTitle className="text-sm font-bold text-white">
-                  ข้อมูลเช็คหักบัญชีธนาคาร (Cheque Voucher)
-                </DialogTitle>
-              </div>
-              <Badge variant="outline" className="text-purple-400 border-purple-400/40 font-mono text-[10px]">
-                {selectedCheque.cheque_no}
-              </Badge>
-            </DialogHeader>
-
-            <div id="reg-cheque-voucher" className="p-5 text-xs space-y-3 bg-white">
-              <div className="border-b border-slate-200 pb-2 text-center">
-                <div className="font-bold text-sm text-slate-900">บริษัท ระยองอีซูซุเซลส์ จำกัด</div>
-                <div className="text-[11px] text-slate-500">สำนักงานใหญ่ (00)</div>
-                <div className="font-semibold text-xs mt-1 text-purple-800">
-                  ใบสำคัญหักบัญชีเช็คเงินทดรองจ่ายงานทะเบียน
-                </div>
-              </div>
-
-              <div className="space-y-1.5 pt-1">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">เลขที่เช็ค:</span>
-                  <span className="font-mono font-bold text-slate-900">{selectedCheque.cheque_no}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">ธนาคาร:</span>
-                  <span className="font-semibold text-slate-800">{selectedCheque.bank_code}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">ลูกค้า:</span>
-                  <span className="font-semibold text-slate-800">{selectedCheque.customer_name} ({selectedCheque.customer_code})</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">วันที่เช็ค:</span>
-                  <span className="font-mono text-slate-800">{selectedCheque.cheque_date || "-"}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">วันครบกำหนด:</span>
-                  <span className="font-mono text-slate-800">{selectedCheque.due_date || "-"}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">สถานะ:</span>
-                  <Badge variant="outline" className={cn("text-[10px]", selectedCheque.status === "หักบัญชีแล้ว" ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-amber-50 text-amber-700 border-amber-200")}>
-                    {selectedCheque.status}
-                  </Badge>
-                </div>
-                <div className="flex justify-between border-t border-slate-200 pt-2 font-bold text-sm">
-                  <span>ยอดเงินตามเช็ค:</span>
-                  <span className="font-mono text-purple-700">{formatCurrency(selectedCheque.amount)} บาท</span>
-                </div>
-              </div>
+          <div className="flex items-center gap-1.5 ml-auto">
+            <div className="relative w-64">
+              <Search className="w-3.5 h-3.5 absolute left-2 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Input
+                value={search}
+                onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+                placeholder="ค้นหาเลขเช็ค, เลขใบสำคัญ, ลูกค้า..."
+                className="h-7 pl-7 text-xs bg-white border-slate-300"
+              />
             </div>
+            <Button type="button" size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={fetchCleared} disabled={loading}>
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+              รีเฟรช
+            </Button>
+          </div>
+        </div>
 
-            <DialogFooter className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setOpenVoucherModal(false)}
-                className="h-8 text-xs border-slate-300"
-              >
-                ปิด
-              </Button>
-              <Button
-                size="sm"
-                onClick={handlePrintVoucher}
-                className="h-8 text-xs bg-slate-900 hover:bg-slate-800 text-white gap-1.5"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                พิมพ์ใบสำคัญ
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      )}
-    </>
+        {errorMsg && (
+          <div className="rounded border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs text-rose-700 font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+        {successMsg && (
+          <div className="rounded border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800 font-semibold flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{successMsg}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Main Cleared Cheques Table */}
+      <div className="flex-1 min-h-0 overflow-hidden p-3 flex flex-col">
+        <div className="flex-1 min-h-0 bg-white rounded-lg border border-slate-200 shadow-sm overflow-auto">
+          <Table className="text-xs">
+            <TableHeader className="sticky top-0 bg-slate-100 z-10">
+              <TableRow className="h-8 border-b border-slate-200">
+                <TableHead className="w-11 text-center font-bold text-slate-700">#</TableHead>
+                <TableHead className="text-center w-24 font-bold text-slate-700">สถานะ</TableHead>
+                <TableHead className="text-center w-28 font-bold text-slate-700">เลขที่เช็ค</TableHead>
+                <TableHead className="text-center w-24 font-bold text-slate-700">วันที่หักบัญชี</TableHead>
+                <TableHead className="text-center w-24 font-bold text-slate-700">วันที่เช็ค</TableHead>
+                <TableHead className="text-center w-24 font-bold text-slate-700">ธนาคาร</TableHead>
+                <TableHead className="text-center w-28 font-bold text-slate-700">ใบสำคัญจ่าย</TableHead>
+                <TableHead className="font-bold text-slate-700">ลูกค้า</TableHead>
+                <TableHead className="text-center w-24 font-bold text-slate-700">ใบสำคัญบัญชี</TableHead>
+                <TableHead className="text-right w-28 font-bold text-slate-700">จำนวนเงิน</TableHead>
+                <TableHead className="text-center w-24 font-bold text-slate-700">การจัดการ</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={11} className="h-32 text-center text-slate-400">
+                    <RefreshCw className="w-4 h-4 animate-spin inline mr-2" />
+                    กำลังโหลดข้อมูลเช็คหักบัญชี...
+                  </TableCell>
+                </TableRow>
+              ) : pagedItems.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={11} className="h-32 text-center text-slate-400">
+                    ไม่พบรายการเช็คหักบัญชีในช่วงวันที่เลือก
+                  </TableCell>
+                </TableRow>
+              ) : (
+                pagedItems.map((it, idx) => (
+                  <TableRow
+                    key={`${it.yar}-${it.company_code}-${it.branch_code}-${it.doc_code}-${it.doc_no}-${it.seq_no}`}
+                    onDoubleClick={() => openDetail(it)}
+                    className="cursor-pointer hover:bg-blue-50/70 border-b border-slate-100"
+                  >
+                    <TableCell className="text-center font-mono text-slate-500">{(page - 1) * PAGE_SIZE + idx + 1}</TableCell>
+                    <TableCell className="text-center">
+                      <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px]">
+                        {it.status_label}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-center font-mono font-bold text-slate-900">{it.cheque_no}</TableCell>
+                    <TableCell className="text-center font-mono">{it.clear_date || "-"}</TableCell>
+                    <TableCell className="text-center font-mono">{it.cheque_date || "-"}</TableCell>
+                    <TableCell className="text-center">{it.bank_code}</TableCell>
+                    <TableCell className="text-center font-mono">{it.doc_code}-{it.doc_no}</TableCell>
+                    <TableCell className="font-medium text-slate-800">{it.customer_code} — {it.customer_name}</TableCell>
+                    <TableCell className="text-center font-mono">{it.gl_doc_no || "-"}</TableCell>
+                    <TableCell className="text-right font-mono font-bold text-emerald-700">{fmtMoney(it.amount)}</TableCell>
+                    <TableCell className="text-center">
+                      <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-xs gap-1" onClick={() => openDetail(it)}>
+                        <Eye className="w-3 h-3" />
+                        ดูข้อมูล
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      </div>
+
+      {/* 2-Tier Sticky Footer */}
+      <div className="shrink-0 bg-white border-t border-slate-200 px-4 py-2 space-y-1.5 text-xs select-none">
+        <div className="flex items-center justify-between text-slate-600">
+          <div className="flex items-center gap-4">
+            <span>ทั้งหมด <strong className="text-slate-900 font-mono">{items.length}</strong> รายการ (แสดงหน้าละ 10 แถว)</span>
+            <span>ยอดรวมสะสม <strong className="text-emerald-700 font-mono">{fmtMoney(totalAmount)}</strong> บาท</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Button type="button" size="sm" variant="outline" className="h-6 w-6 p-0" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </Button>
+            <span className="font-mono px-1">หน้า {page} / {totalPages}</span>
+            <Button type="button" size="sm" variant="outline" className="h-6 w-6 p-0" disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </Button>
+          </div>
+        </div>
+        <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-100">
+          <Button
+            type="button"
+            size="sm"
+            className="h-7 text-xs bg-emerald-700 hover:bg-emerald-800 text-white gap-1"
+            onClick={() => {
+              setSuccessMsg(null)
+              setScreen("entry")
+            }}
+          >
+            <Plus className="w-3.5 h-3.5" />
+            บันทึกหักบัญชีเช็ค (F1)
+          </Button>
+          <Button type="button" size="sm" variant="outline" className="h-7 text-xs px-3 gap-1 border-slate-300 text-slate-700" onClick={() => router.push("/registration")}>
+            <LogOut className="w-3.5 h-3.5" />
+            ออก (F3)
+          </Button>
+        </div>
+      </div>
+
+      <ChequeDetailModal open={detailOpen} onOpenChange={setDetailOpen} detail={detailData} loading={detailLoading} />
+    </div>
   )
 }

@@ -1,531 +1,506 @@
 "use client"
 
-import { useState } from "react"
+import React, { useCallback, useEffect, useMemo, useState } from "react"
+import { useRouter } from "next/navigation"
 import {
-  RegistrationReportView,
-  RegistrationReportColumn,
-  RegistrationFilterOption,
-} from "../components/RegistrationReportView"
-import {
-  ChassisLookupModal,
-  ChassisLookupItem,
-  CustomerLookupModal,
-  CustomerLookupItem,
-} from "../components/RegistrationLookupModals"
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog"
+  AlertCircle,
+  Car,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Edit2,
+  Eye,
+  LogOut,
+  Plus,
+  Printer,
+  RefreshCw,
+  Search,
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
-import { printElement } from "@/lib/print-utils"
-import { formatCurrency, cn } from "@/lib/utils"
-import { Search, Printer, FileText, CheckCircle2, Car } from "lucide-react"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { Rgm220DetailModal } from "./Rgm220DetailModal"
+import { Rgm220EntryView } from "./Rgm220EntryView"
+import { Rgm220PrintModal } from "./Rgm220PrintModal"
+import {
+  ClearanceVoucherDetail,
+  ClearanceVoucherRow,
+  fmtMoney,
+  getMonthStartDmy,
+  getTodayDmy,
+  Rgm220Options,
+} from "./types"
 
-const COLUMNS: RegistrationReportColumn[] = [
-  { header: "เลขที่เอกสาร", key: "doc_no", width: "100px", align: "center" },
-  { header: "รหัสลูกค้า", key: "customer_code", width: "95px", align: "center" },
-  { header: "ชื่อลูกค้า", key: "customer_name" },
-  { header: "เลขตัวถัง", key: "chassis_no", width: "160px", align: "center" },
-  { header: "รุ่นรถ", key: "model_code", width: "100px", align: "center" },
-  { header: "ทะเบียนรถ", key: "plate_no", width: "110px", align: "center" },
-  { header: "ค่าจดทะเบียน", key: "reg_fee", width: "110px", align: "right", format: "currency" },
-  { header: "ค่าภาษีป้าย", key: "road_tax", width: "100px", align: "right", format: "currency" },
-  { header: "ค่าบริการ", key: "service_fee", width: "100px", align: "right", format: "currency" },
-  { header: "ยอดรวม (บาท)", key: "total_amount", width: "120px", align: "right", format: "currency" },
-  { header: "วันที่จดทะเบียน", key: "reg_date", width: "95px", align: "center", format: "date" },
-  { header: "สถานะ", key: "status", width: "100px", align: "center", format: "badge" },
-]
-
-const FILTER_OPTIONS: RegistrationFilterOption[] = [
-  {
-    label: "สถานะ",
-    key: "status",
-    options: [
-      { label: "ทั้งหมด", value: "ALL" },
-      { label: "จดทะเบียนแล้ว (C)", value: "C" },
-      { label: "รอดำเนินการ (A)", value: "A" },
-    ],
-  },
-]
+const PAGE_SIZE = 10
 
 export default function RGM220CPage() {
-  const [openModal, setOpenModal] = useState(false)
-  const [openChassisModal, setOpenChassisModal] = useState(false)
-  const [openCustomerModal, setOpenCustomerModal] = useState(false)
-  const [selectedClearance, setSelectedClearance] = useState<any>(null)
-  const [openVoucherModal, setOpenVoucherModal] = useState(false)
+  const router = useRouter()
+  const [screen, setScreen] = useState<"list" | "entry">("list")
+  const [editDetail, setEditDetail] = useState<ClearanceVoucherDetail | null>(null)
 
-  // Form Fields (Rule 5: Clean initial state, no dummy data)
-  const [customerCode, setCustomerCode] = useState("")
-  const [customerName, setCustomerName] = useState("")
-  const [chassisNo, setChassisNo] = useState("")
-  const [modelCode, setModelCode] = useState("")
-  const [plateCat, setPlateCat] = useState("")
-  const [plateNum, setPlateNum] = useState("")
-  const [provinceCode, setProvinceCode] = useState("01")
-  const [regFee, setRegFee] = useState<number>(0)
-  const [roadTax, setRoadTax] = useState<number>(0)
-  const [serviceFee, setServiceFee] = useState<number>(0)
-  const [docDate, setDocDate] = useState("")
-  const [expiryDate, setExpiryDate] = useState("")
-  const [submitting, setSubmitting] = useState(false)
-  const [refreshKey, setRefreshKey] = useState(0)
+  const [options, setOptions] = useState<Rgm220Options>({
+    companies: [
+      { code: "88", name: "บัญชีผู้บริหาร" },
+      { code: "99", name: "บ.ระยองอีซูซุเซลส์ จก." },
+    ],
+    branches: [],
+    provinces: [],
+    departments: [],
+    banks: [],
+  })
 
-  // Auto total calculation
-  const totalAmount = (regFee || 0) + (roadTax || 0) + (serviceFee || 0)
+  const [companyCode, setCompanyCode] = useState("ALL")
+  const [branchCode, setBranchCode] = useState("ALL")
+  const [regType, setRegType] = useState("ALL")
+  const [placeCode, setPlaceCode] = useState("ALL")
+  const [dateFrom, setDateFrom] = useState(getMonthStartDmy)
+  const [dateTo, setDateTo] = useState(getTodayDmy)
+  const [statusFilter, setStatusFilter] = useState("ALL")
+  const [actionMode, setActionMode] = useState("ALL")
+  const [search, setSearch] = useState("")
 
-  const resetForm = () => {
-    setCustomerCode("")
-    setCustomerName("")
-    setChassisNo("")
-    setModelCode("")
-    setPlateCat("")
-    setPlateNum("")
-    setProvinceCode("01")
-    setRegFee(0)
-    setRoadTax(0)
-    setServiceFee(0)
-    setDocDate("")
-    setExpiryDate("")
-  }
+  const [items, setItems] = useState<ClearanceVoucherRow[]>([])
+  const [totalAmount, setTotalAmount] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [page, setPage] = useState(1)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [successMsg, setSuccessMsg] = useState<string | null>(null)
 
-  // Chassis lookup select -> auto fill model & customer
-  const handleSelectChassis = (item: ChassisLookupItem) => {
-    setChassisNo(item.chassis_no)
-    setModelCode(item.model_code)
-    if (item.customer_code) {
-      setCustomerCode(item.customer_code)
-      setCustomerName(item.customer_name)
-    }
-  }
+  const [detailOpen, setDetailOpen] = useState(false)
+  const [detailData, setDetailData] = useState<ClearanceVoucherDetail | null>(null)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const [printOpen, setPrintOpen] = useState(false)
 
-  // Customer lookup select
-  const handleSelectCustomer = (cust: CustomerLookupItem) => {
-    setCustomerCode(cust.customer_code)
-    setCustomerName(cust.customer_name)
-  }
-
-  const handleSaveClearance = async () => {
-    if (!customerCode.trim() || !chassisNo.trim() || !plateNum.trim()) {
-      alert("กรุณากรอกรหัสลูกค้า เลขตัวถัง และเลขทะเบียนให้ครบถ้วน")
-      return
-    }
-    setSubmitting(true)
-    try {
-      const res = await fetch("/api/v1/registration/clearances", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          company_code: "99",
-          branch_code: "00",
-          customer_code: customerCode.trim(),
-          chassis_no: chassisNo.trim(),
-          model_code: modelCode.trim() || "ISUZU",
-          plate_category: plateCat.trim() || "1กข",
-          plate_number: plateNum.trim(),
-          province_code: provinceCode,
-          reg_fee: regFee,
-          road_tax: roadTax,
-          service_fee: serviceFee,
-          total_amount: totalAmount,
-          doc_date: docDate.trim() || undefined,
-          expiry_date: expiryDate.trim() || undefined,
-        }),
+  useEffect(() => {
+    fetch("/api/v1/registration/reports/options")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d) return
+        setOptions({
+          companies: d.companies?.length ? d.companies : options.companies,
+          branches: d.branches || [],
+          provinces: d.provinces || [],
+          departments: d.departments || [],
+          banks: d.banks || [],
+        })
       })
-      if (res.ok) {
-        const data = await res.json()
-        alert(data.message || "บันทึกเคลียร์เงินทะเบียนสำเร็จ")
-        setOpenModal(false)
-        resetForm()
-        setRefreshKey((k) => k + 1)
-      } else {
-        alert("เกิดข้อผิดพลาดในการบันทึก")
-      }
-    } catch (e) {
-      console.error(e)
-      alert("เกิดข้อผิดพลาดในการเชื่อมต่อ")
+      .catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const fetchVouchers = useCallback(async () => {
+    setLoading(true)
+    setErrorMsg(null)
+    try {
+      const qs = new URLSearchParams()
+      if (companyCode !== "ALL") qs.set("company_code", companyCode)
+      if (branchCode !== "ALL") qs.set("branch_code", branchCode)
+      if (regType !== "ALL") qs.set("reg_type", regType)
+      if (placeCode !== "ALL") qs.set("place_code", placeCode)
+      if (statusFilter !== "ALL") qs.set("status", statusFilter)
+      if (actionMode !== "ALL") qs.set("action_mode", actionMode)
+      if (dateFrom.trim()) qs.set("date_from", dateFrom.trim())
+      if (dateTo.trim()) qs.set("date_to", dateTo.trim())
+      if (search.trim()) qs.set("search", search.trim())
+
+      const res = await fetch(`/api/v1/registration/rgm220c/vouchers?${qs.toString()}`)
+      if (!res.ok) throw new Error("ไม่สามารถโหลดรายการใบเคลียร์เงินทะเบียนได้")
+      const data = await res.json()
+      setItems(data.items || [])
+      setTotalAmount(Number(data.total_amount) || 0)
+    } catch (e: any) {
+      setErrorMsg(e?.message || "เกิดข้อผิดพลาดในการโหลดข้อมูล")
     } finally {
-      setSubmitting(false)
+      setLoading(false)
+    }
+  }, [companyCode, branchCode, regType, placeCode, statusFilter, actionMode, dateFrom, dateTo, search])
+
+  useEffect(() => {
+    if (screen !== "list") return
+    const t = setTimeout(() => fetchVouchers(), 180)
+    return () => clearTimeout(t)
+  }, [screen, fetchVouchers])
+
+  const loadVoucherDetail = async (row: ClearanceVoucherRow): Promise<ClearanceVoucherDetail | null> => {
+    const res = await fetch(
+      `/api/v1/registration/rgm220c/vouchers/${row.yar}/${encodeURIComponent(row.company_code)}/${encodeURIComponent(row.branch_code)}/${row.doc_no_num}`
+    )
+    if (!res.ok) return null
+    return await res.json()
+  }
+
+  const handleOpenDetail = async (row: ClearanceVoucherRow, openPrintAfter = false) => {
+    setDetailData(null)
+    if (!openPrintAfter) setDetailOpen(true)
+    setDetailLoading(true)
+    try {
+      const d = await loadVoucherDetail(row)
+      setDetailData(d)
+      if (openPrintAfter && d) setPrintOpen(true)
+    } finally {
+      setDetailLoading(false)
     }
   }
 
-  // Double click row -> open clearance card
-  const handleRowDoubleClick = (row: any) => {
-    setSelectedClearance(row)
-    setOpenVoucherModal(true)
+  const handleOpenEditRow = async (row: ClearanceVoucherRow) => {
+    const d = await loadVoucherDetail(row)
+    if (d) {
+      setSuccessMsg(null)
+      setEditDetail(d)
+      setScreen("entry")
+    }
   }
 
-  const handlePrintClearance = () => {
-    printElement("reg-clearance-voucher", "ใบแจ้งข้อมูลการจดทะเบียนรถยนต์ (RGM220)")
+  const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE))
+  const pagedItems = useMemo(
+    () => items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [items, page]
+  )
+
+  const filteredBranches =
+    companyCode === "ALL"
+      ? options.branches.filter((b) => !b.company_code || b.company_code === "99")
+      : options.branches.filter((b) => !b.company_code || b.company_code === companyCode)
+
+  useEffect(() => {
+    if (screen !== "list") return
+    const onKey = (e: KeyboardEvent) => {
+      if (detailOpen || printOpen) return
+      if (e.key === "F1") {
+        e.preventDefault()
+        setSuccessMsg(null)
+        setEditDetail(null)
+        setScreen("entry")
+      } else if (e.key === "F3") {
+        e.preventDefault()
+        router.push("/registration")
+      } else if (e.key === "F5") {
+        e.preventDefault()
+        fetchVouchers()
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [screen, detailOpen, printOpen, router, fetchVouchers])
+
+  if (screen === "entry") {
+    return (
+      <Rgm220EntryView
+        options={options}
+        editDetail={editDetail}
+        onBack={() => {
+          setEditDetail(null)
+          setScreen("list")
+        }}
+        onSaved={(msg) => {
+          setSuccessMsg(msg)
+          setEditDetail(null)
+          setScreen("list")
+          setPage(1)
+        }}
+      />
+    )
   }
 
   return (
-    <>
-      <RegistrationReportView
-        key={refreshKey}
-        programCode="RGM220C"
-        programTitle="บันทึก/แก้ไข เคลียร์เงินทะเบียน"
-        as400Source="ISZLIB/REGSRC/RGM220"
-        endpoint="/api/v1/registration/clearances"
-        columns={COLUMNS}
-        filterOptions={FILTER_OPTIONS}
-        amountKey="total_amount"
-        sortKey="customer_code"
-        actionButtonLabel="บันทึกเคลียร์เงิน (F1)"
-        onActionClick={() => {
-          resetForm()
-          setOpenModal(true)
-        }}
-        onRowDoubleClick={handleRowDoubleClick}
-      />
+    <div className="h-[calc(100vh-3.5rem)] flex flex-col overflow-hidden bg-slate-50 text-slate-800">
+      <div className="shrink-0 bg-white border-b border-slate-200 px-4 py-2.5 flex items-center gap-2.5">
+        <div className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700">
+          <Car className="w-4 h-4" />
+        </div>
+        <h1 className="text-base font-bold text-slate-900">
+          บันทึก/แก้ไข เคลียร์เงินทะเบียน
+        </h1>
+      </div>
 
-      {/* Chassis F4 Lookup Modal */}
-      <ChassisLookupModal
-        open={openChassisModal}
-        onOpenChange={setOpenChassisModal}
-        onSelect={handleSelectChassis}
-      />
+      {/* 2-Row Inline Horizontal Criteria Bar with Dual Status & Action Filters */}
+      <div className="shrink-0 bg-white border-b border-slate-200 px-4 py-2 space-y-1.5 text-xs">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          <div className="flex items-center gap-2">
+            <label className="text-[11px] font-semibold text-slate-600">บริษัท:</label>
+            <select
+              value={companyCode}
+              onChange={(e) => { setCompanyCode(e.target.value); setBranchCode("ALL"); setPage(1) }}
+              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs"
+            >
+              <option value="ALL">ทั้งหมด</option>
+              {options.companies.map((c) => (
+                <option key={c.code} value={c.code}>{c.code} — {c.name}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="text-[11px] font-semibold text-slate-600">สาขา:</label>
+            <select
+              value={branchCode}
+              onChange={(e) => { setBranchCode(e.target.value); setPage(1) }}
+              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs"
+            >
+              <option value="ALL">ทั้งหมด</option>
+              {filteredBranches.map((b) => (
+                <option key={`${b.company_code}-${b.code}`} value={b.code}>{b.code} — {b.name}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="text-[11px] font-semibold text-slate-600">ประเภท:</label>
+            <select
+              value={regType}
+              onChange={(e) => { setRegType(e.target.value); setPage(1) }}
+              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs"
+            >
+              <option value="ALL">ทั้งหมด</option>
+              <option value="1">1 — บริษัทจ่าย</option>
+              <option value="2">2 — ลูกค้าจ่าย</option>
+              <option value="3">3 — อื่นๆ</option>
+            </select>
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="text-[11px] font-semibold text-slate-600">สถานที่จดทะเบียน:</label>
+            <select
+              value={placeCode}
+              onChange={(e) => { setPlaceCode(e.target.value); setPage(1) }}
+              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs"
+            >
+              <option value="ALL">ทั้งหมด</option>
+              <option value="1">1 — ระยอง</option>
+              <option value="2">2 — ชลบุรี</option>
+              <option value="3">3 — กรุงเทพ</option>
+            </select>
+          </div>
+        </div>
 
-      {/* Customer F4 Lookup Modal */}
-      <CustomerLookupModal
-        open={openCustomerModal}
-        onOpenChange={setOpenCustomerModal}
-        onSelect={handleSelectCustomer}
-      />
-
-      {/* Clearance Entry Dialog */}
-      <Dialog open={openModal} onOpenChange={setOpenModal}>
-        <DialogContent className="max-w-xl p-0 overflow-hidden rounded-xl border border-slate-300 shadow-2xl bg-white text-slate-900">
-          <DialogHeader className="px-5 py-3.5 bg-slate-900 text-white flex flex-row items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-xs font-bold bg-blue-100 text-blue-800 px-2 py-0.5 rounded">
-                RGM220
-              </span>
-              <DialogTitle className="text-sm font-bold text-white tracking-tight">
-                บันทึกข้อมูลการจดทะเบียนและเคลียร์เงิน
-              </DialogTitle>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          <div className="flex items-center gap-1.5">
+            <label className="text-[11px] font-semibold text-slate-600">ช่วงวันที่:</label>
+            <div className="w-28">
+              <AS400DatePicker value={dateFrom} onChange={(v) => { setDateFrom(v); setPage(1) }} placeholder="DD/MM/YY" className="h-7 text-xs" />
             </div>
-            <span className="text-[11px] text-slate-400 font-mono">BIKAM7</span>
-          </DialogHeader>
-
-          <div className="p-5 space-y-3.5 text-xs max-h-[75vh] overflow-y-auto">
-            {/* Company & Branch Standard */}
-            <div className="grid grid-cols-2 gap-3 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
-              <div>
-                <Label className="text-[11px] text-slate-500 font-semibold">บริษัท (Company)</Label>
-                <div className="font-bold text-slate-800 text-xs mt-0.5">
-                  99 — บ.ระยองอีซูซุเซลส์ จก.
-                </div>
-              </div>
-              <div>
-                <Label className="text-[11px] text-slate-500 font-semibold">สาขา (Branch)</Label>
-                <div className="font-bold text-slate-800 text-xs mt-0.5">
-                  00 — สำนักงานใหญ่
-                </div>
-              </div>
-            </div>
-
-            {/* Chassis No with F4 Lookup (Driver Key) */}
-            <div>
-              <Label className="text-[11px] text-slate-700 font-semibold flex items-center justify-between">
-                <span>หมายเลขตัวถัง / คัสซี (Chassis No.) <span className="text-red-500">*</span></span>
-                <span className="text-[10px] text-slate-500 font-normal">กด F4 เพื่อค้นหารถ</span>
-              </Label>
-              <div className="flex gap-2 mt-1">
-                <Input
-                  value={chassisNo}
-                  onChange={(e) => setChassisNo(e.target.value.toUpperCase())}
-                  maxLength={25}
-                  className="h-8 text-xs font-mono font-bold flex-1 bg-white border-slate-300"
-                  autoFocus
-                />
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setOpenChassisModal(true)}
-                  className="h-8 text-xs px-2.5 gap-1 border-slate-300"
-                >
-                  <Search className="w-3.5 h-3.5 text-slate-500" />
-                  ค้นหารถ (F4)
-                </Button>
-              </div>
-            </div>
-
-            {/* Model and Customer Info (Locked attributes in bold dark red) */}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label className="text-[11px] text-slate-700 font-semibold">รุ่นรถ (Model)</Label>
-                <Input
-                  value={modelCode}
-                  onChange={(e) => setModelCode(e.target.value)}
-                  maxLength={20}
-                  className="h-8 text-xs font-mono font-bold mt-1 text-red-700 dark:text-red-400 bg-slate-50 border-slate-200"
-                />
-              </div>
-
-              <div>
-                <Label className="text-[11px] text-slate-700 font-semibold flex items-center justify-between">
-                  <span>รหัสลูกค้า <span className="text-red-500">*</span></span>
-                  <button
-                    type="button"
-                    onClick={() => setOpenCustomerModal(true)}
-                    className="text-[10px] text-blue-600 hover:underline"
-                  >
-                    ค้นหา (F4)
-                  </button>
-                </Label>
-                <Input
-                  value={customerCode}
-                  onChange={(e) => setCustomerCode(e.target.value.toUpperCase())}
-                  maxLength={7}
-                  className="h-8 text-xs font-mono font-bold mt-1 bg-white border-slate-300"
-                />
-              </div>
-            </div>
-
-            {customerName && (
-              <div className="px-2.5 py-1.5 bg-slate-100 rounded border border-slate-200 text-slate-800 text-xs font-medium">
-                ลูกค้า: {customerName}
-              </div>
-            )}
-
-            {/* License Plate Details */}
-            <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-2">
-              <div className="text-[11px] font-bold text-slate-700">ข้อมูลป้ายทะเบียนรถที่ได้รับ</div>
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <Label className="text-[11px] text-slate-600 font-medium">หมวดอักษร</Label>
-                  <Input
-                    value={plateCat}
-                    onChange={(e) => setPlateCat(e.target.value)}
-                    maxLength={3}
-                    className="h-8 text-xs font-bold text-center mt-1 bg-white border-slate-300"
-                  />
-                </div>
-                <div>
-                  <Label className="text-[11px] text-slate-600 font-medium">เลขทะเบียน *</Label>
-                  <Input
-                    value={plateNum}
-                    onChange={(e) => setPlateNum(e.target.value)}
-                    maxLength={6}
-                    className="h-8 text-xs font-mono font-bold text-center mt-1 bg-white border-slate-300"
-                  />
-                </div>
-                <div>
-                  <Label className="text-[11px] text-slate-600 font-medium">จังหวัด</Label>
-                  <select
-                    value={provinceCode}
-                    onChange={(e) => setProvinceCode(e.target.value)}
-                    className="h-8 w-full px-2 text-xs rounded border border-slate-300 bg-white mt-1"
-                  >
-                    <option value="01">01 — ระยอง</option>
-                    <option value="02">02 — ชลบุรี</option>
-                    <option value="10">10 — กรุงเทพมหานคร</option>
-                    <option value="03">03 — จันทบุรี</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            {/* Date Fields with AS400DatePicker */}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label className="text-[11px] text-slate-700 font-semibold">วันที่จดทะเบียน</Label>
-                <div className="mt-1">
-                  <AS400DatePicker
-                    value={docDate}
-                    onChange={setDocDate}
-                    placeholder="DD/MM/YY"
-                    className="h-8 text-xs"
-                  />
-                </div>
-              </div>
-              <div>
-                <Label className="text-[11px] text-slate-700 font-semibold">วันหมดอายุภาษี</Label>
-                <div className="mt-1">
-                  <AS400DatePicker
-                    value={expiryDate}
-                    onChange={setExpiryDate}
-                    placeholder="DD/MM/YY"
-                    className="h-8 text-xs"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Expenses & Fees */}
-            <div className="p-3 bg-emerald-50/60 rounded-lg border border-emerald-200 space-y-3">
-              <div className="text-[11px] font-bold text-emerald-900">ค่าธรรมเนียมและการตัดเคลียร์เงิน</div>
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <Label className="text-[11px] text-slate-700 font-medium">ค่าจดทะเบียน</Label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    value={regFee}
-                    onChange={(e) => setRegFee(parseFloat(e.target.value) || 0)}
-                    onFocus={(e) => e.target.select()}
-                    className="h-8 text-xs font-mono text-right mt-1 bg-white border-slate-300"
-                  />
-                </div>
-                <div>
-                  <Label className="text-[11px] text-slate-700 font-medium">ค่าภาษีประจำปี</Label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    value={roadTax}
-                    onChange={(e) => setRoadTax(parseFloat(e.target.value) || 0)}
-                    onFocus={(e) => e.target.select()}
-                    className="h-8 text-xs font-mono text-right mt-1 bg-white border-slate-300"
-                  />
-                </div>
-                <div>
-                  <Label className="text-[11px] text-slate-700 font-medium">ค่าบริการ/อื่นๆ</Label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    value={serviceFee}
-                    onChange={(e) => setServiceFee(parseFloat(e.target.value) || 0)}
-                    onFocus={(e) => e.target.select()}
-                    className="h-8 text-xs font-mono text-right mt-1 bg-white border-slate-300"
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-between items-center pt-2 border-t border-emerald-200 text-xs">
-                <span className="font-semibold text-emerald-900">ยอดรวมทั้งสิ้น (Total Amount):</span>
-                <span className="font-mono font-bold text-sm text-emerald-800">
-                  {formatCurrency(totalAmount)} บาท
-                </span>
-              </div>
+            <span className="text-slate-400">ถึง</span>
+            <div className="w-28">
+              <AS400DatePicker value={dateTo} onChange={(v) => { setDateTo(v); setPage(1) }} placeholder="DD/MM/YY" className="h-7 text-xs" />
             </div>
           </div>
 
-          <DialogFooter className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setOpenModal(false)}
-              className="h-8 text-xs border-slate-300"
+          <div className="flex items-center gap-1.5">
+            <label className="text-[11px] font-semibold text-slate-600">สถานะเอกสาร:</label>
+            <select
+              value={statusFilter}
+              onChange={(e) => { setStatusFilter(e.target.value); setPage(1) }}
+              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs"
             >
-              ยกเลิก (F12)
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              onClick={handleSaveClearance}
-              disabled={submitting}
-              className="h-8 text-xs bg-emerald-700 hover:bg-emerald-800 text-white"
+              <option value="ALL">ทั้งหมด</option>
+              <option value="A">ปกติ</option>
+              <option value="I">ยกเลิก</option>
+            </select>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <label className="text-[11px] font-semibold text-slate-600">การจัดการ:</label>
+            <select
+              value={actionMode}
+              onChange={(e) => { setActionMode(e.target.value); setPage(1) }}
+              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs"
             >
-              {submitting ? "กำลังบันทึก..." : "บันทึกเคลียร์เงิน (Enter)"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+              <option value="ALL">ทั้งหมด</option>
+              <option value="editable">แก้ไขได้</option>
+              <option value="readonly">ดูข้อมูลอย่างเดียว</option>
+            </select>
+          </div>
 
-      {/* Clearance Details / Voucher Modal */}
-      {selectedClearance && (
-        <Dialog open={openVoucherModal} onOpenChange={setOpenVoucherModal}>
-          <DialogContent className="max-w-md p-0 overflow-hidden rounded-xl border border-slate-300 shadow-2xl bg-white text-slate-900">
-            <DialogHeader className="px-5 py-3 bg-slate-900 text-white flex flex-row items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Car className="w-4 h-4 text-emerald-400" />
-                <DialogTitle className="text-sm font-bold text-white">
-                  ข้อมูลการจดทะเบียนรถยนต์ (Registration Detail)
-                </DialogTitle>
-              </div>
-              <Badge variant="outline" className="text-emerald-400 border-emerald-400/40 font-mono text-[10px]">
-                {selectedClearance.doc_no}
-              </Badge>
-            </DialogHeader>
-
-            <div id="reg-clearance-voucher" className="p-5 text-xs space-y-3 bg-white">
-              <div className="border-b border-slate-200 pb-2 text-center">
-                <div className="font-bold text-sm text-slate-900">บริษัท ระยองอีซูซุเซลส์ จำกัด</div>
-                <div className="text-[11px] text-slate-500">สำนักงานใหญ่ (00)</div>
-                <div className="font-semibold text-xs mt-1 text-emerald-800">
-                  ใบแจ้งบันทึกการจดทะเบียนและตัดเงินทดรอง
-                </div>
-              </div>
-
-              <div className="space-y-1.5 pt-1">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">เลขที่เอกสาร:</span>
-                  <span className="font-mono font-bold text-slate-900">{selectedClearance.doc_no}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">วันที่จดทะเบียน:</span>
-                  <span className="font-mono text-slate-800">{selectedClearance.reg_date || "-"}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">ป้ายทะเบียน:</span>
-                  <span className="font-bold text-slate-900 bg-yellow-100 border border-yellow-300 px-2 py-0.5 rounded">
-                    {selectedClearance.plate_no}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">เลขตัวถัง:</span>
-                  <span className="font-mono text-slate-800">{selectedClearance.chassis_no}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">รุ่นรถ:</span>
-                  <span className="font-semibold text-slate-800">{selectedClearance.model_code}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">ลูกค้า:</span>
-                  <span className="font-semibold text-slate-800">{selectedClearance.customer_name}</span>
-                </div>
-                <div className="border-t border-slate-200 pt-2 space-y-1">
-                  <div className="flex justify-between text-slate-600">
-                    <span>ค่าจดทะเบียน:</span>
-                    <span className="font-mono">{formatCurrency(selectedClearance.reg_fee)} บาท</span>
-                  </div>
-                  <div className="flex justify-between text-slate-600">
-                    <span>ค่าภาษีป้าย:</span>
-                    <span className="font-mono">{formatCurrency(selectedClearance.road_tax)} บาท</span>
-                  </div>
-                  <div className="flex justify-between text-slate-600">
-                    <span>ค่าบริการ:</span>
-                    <span className="font-mono">{formatCurrency(selectedClearance.service_fee)} บาท</span>
-                  </div>
-                  <div className="flex justify-between font-bold text-sm border-t border-slate-200 pt-1 text-emerald-800">
-                    <span>ยอดรวมทั้งสิ้น:</span>
-                    <span className="font-mono">{formatCurrency(selectedClearance.total_amount)} บาท</span>
-                  </div>
-                </div>
-              </div>
+          <div className="flex items-center gap-1.5 ml-auto">
+            <div className="relative w-56">
+              <Search className="w-3.5 h-3.5 absolute left-2 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Input
+                value={search}
+                onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+                placeholder="ค้นหาเลขเอกสาร, ทะเบียน, ตัวถัง..."
+                className="h-7 pl-7 text-xs bg-white border-slate-300"
+              />
             </div>
+            <Button type="button" size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={fetchVouchers} disabled={loading}>
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+              รีเฟรช
+            </Button>
+          </div>
+        </div>
 
-            <DialogFooter className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setOpenVoucherModal(false)}
-                className="h-8 text-xs border-slate-300"
-              >
-                ปิด
-              </Button>
-              <Button
-                size="sm"
-                onClick={handlePrintClearance}
-                className="h-8 text-xs bg-slate-900 hover:bg-slate-800 text-white gap-1.5"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                พิมพ์ใบแจ้งข้อมูล
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      )}
-    </>
+        {errorMsg && (
+          <div className="rounded border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs text-rose-700 font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+        {successMsg && (
+          <div className="rounded border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800 font-semibold flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{successMsg}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Main Vouchers Table (1 voucher = 1 row) */}
+      <div className="flex-1 min-h-0 overflow-hidden p-3 flex flex-col">
+        <div className="flex-1 min-h-0 bg-white rounded-lg border border-slate-200 shadow-sm overflow-auto">
+          <Table className="text-xs">
+            <TableHeader className="sticky top-0 bg-slate-100 z-10">
+              <TableRow className="h-8 border-b border-slate-200">
+                <TableHead className="w-11 text-center font-bold text-slate-700">#</TableHead>
+                <TableHead className="text-center w-20 font-bold text-slate-700">สถานะ</TableHead>
+                <TableHead className="text-center w-24 font-bold text-slate-700">เลขที่เอกสาร</TableHead>
+                <TableHead className="text-center w-24 font-bold text-slate-700">วันที่เอกสาร</TableHead>
+                <TableHead className="text-center w-28 font-bold text-slate-700">บริษัท / สาขา</TableHead>
+                <TableHead className="text-center w-24 font-bold text-slate-700">ประเภท</TableHead>
+                <TableHead className="text-center w-24 font-bold text-slate-700">สถานที่จด</TableHead>
+                <TableHead className="font-bold text-slate-700">ลูกค้า / รถ</TableHead>
+                <TableHead className="text-center w-16 font-bold text-slate-700">จำนวนคัน</TableHead>
+                <TableHead className="text-right w-28 font-bold text-slate-700">รวมจ่ายจริง</TableHead>
+                <TableHead className="text-right w-24 font-bold text-slate-700">ส่วนต่าง</TableHead>
+                <TableHead className="text-center w-44 font-bold text-slate-700">การจัดการ</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={12} className="h-32 text-center text-slate-400">
+                    <RefreshCw className="w-4 h-4 animate-spin inline mr-2" />
+                    กำลังโหลดรายการใบเคลียร์เงินทะเบียน...
+                  </TableCell>
+                </TableRow>
+              ) : pagedItems.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={12} className="h-32 text-center text-slate-400">
+                    ไม่พบใบเคลียร์เงินทะเบียนในช่วงวันที่เลือก
+                  </TableCell>
+                </TableRow>
+              ) : (
+                pagedItems.map((it, idx) => (
+                  <TableRow
+                    key={`${it.yar}-${it.company_code}-${it.branch_code}-${it.doc_no}`}
+                    onDoubleClick={() => handleOpenDetail(it, false)}
+                    className="cursor-pointer hover:bg-blue-50/70 border-b border-slate-100"
+                  >
+                    <TableCell className="text-center font-mono text-slate-500">{(page - 1) * PAGE_SIZE + idx + 1}</TableCell>
+                    <TableCell className="text-center">
+                      <Badge
+                        variant="outline"
+                        className={
+                          it.raw_status === "A"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px]"
+                            : "bg-rose-50 text-rose-700 border-rose-200 text-[10px]"
+                        }
+                      >
+                        {it.status_label}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-center font-mono font-bold text-slate-900">{it.doc_no}</TableCell>
+                    <TableCell className="text-center font-mono">{it.doc_date || "-"}</TableCell>
+                    <TableCell className="text-center">{it.company_code}/{it.branch_code}</TableCell>
+                    <TableCell className="text-center">{it.reg_type_label}</TableCell>
+                    <TableCell className="text-center">{it.place_label}</TableCell>
+                    <TableCell>
+                      <div className="font-medium text-slate-800">{it.customer_preview}</div>
+                      <div className="text-[11px] text-slate-500 font-mono">{it.plate_preview} • {it.chassis_preview}</div>
+                    </TableCell>
+                    <TableCell className="text-center font-mono font-semibold">{it.unit_count}</TableCell>
+                    <TableCell className="text-right font-mono font-bold text-emerald-700">{fmtMoney(it.total_amount)}</TableCell>
+                    <TableCell className="text-right font-mono">{fmtMoney(it.total_margin)}</TableCell>
+                    <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center justify-center gap-1">
+                        {it.is_editable ? (
+                          <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-xs gap-1" onClick={() => handleOpenEditRow(it)}>
+                            <Edit2 className="w-3 h-3" />
+                            แก้ไข
+                          </Button>
+                        ) : (
+                          <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-xs gap-1" onClick={() => handleOpenDetail(it, false)}>
+                            <Eye className="w-3 h-3" />
+                            ดูข้อมูล
+                          </Button>
+                        )}
+                        <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-xs gap-1" onClick={() => handleOpenDetail(it, true)}>
+                          <Printer className="w-3 h-3" />
+                          พิมพ์
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      </div>
+
+      {/* 2-Tier Sticky Footer */}
+      <div className="shrink-0 bg-white border-t border-slate-200 px-4 py-2 space-y-1.5 text-xs select-none">
+        <div className="flex items-center justify-between text-slate-600">
+          <div className="flex items-center gap-4">
+            <span>ทั้งหมด <strong className="text-slate-900 font-mono">{items.length}</strong> รายการ (แสดงหน้าละ 10 แถว)</span>
+            <span>ยอดรวมสะสม <strong className="text-emerald-700 font-mono">{fmtMoney(totalAmount)}</strong> บาท</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Button type="button" size="sm" variant="outline" className="h-6 w-6 p-0" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </Button>
+            <span className="font-mono px-1">หน้า {page} / {totalPages}</span>
+            <Button type="button" size="sm" variant="outline" className="h-6 w-6 p-0" disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </Button>
+          </div>
+        </div>
+        <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-100">
+          <Button
+            type="button"
+            size="sm"
+            className="h-7 text-xs bg-emerald-700 hover:bg-emerald-800 text-white gap-1"
+            onClick={() => {
+              setSuccessMsg(null)
+              setEditDetail(null)
+              setScreen("entry")
+            }}
+          >
+            <Plus className="w-3.5 h-3.5" />
+            เพิ่มใบเคลียร์เงิน (F1)
+          </Button>
+          <Button type="button" size="sm" variant="outline" className="h-7 text-xs px-3 gap-1 border-slate-300 text-slate-700" onClick={() => router.push("/registration")}>
+            <LogOut className="w-3.5 h-3.5" />
+            ออก (F3)
+          </Button>
+        </div>
+      </div>
+
+      <Rgm220DetailModal
+        open={detailOpen}
+        onOpenChange={setDetailOpen}
+        detail={detailData}
+        loading={detailLoading}
+        onPrint={() => setPrintOpen(true)}
+        onEdit={(d) => {
+          setSuccessMsg(null)
+          setEditDetail(d)
+          setScreen("entry")
+        }}
+        onCancelled={(msg) => {
+          setSuccessMsg(msg)
+          fetchVouchers()
+        }}
+      />
+
+      <Rgm220PrintModal
+        open={printOpen}
+        onOpenChange={setPrintOpen}
+        detail={detailData}
+      />
+    </div>
   )
 }
