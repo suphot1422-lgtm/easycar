@@ -27,6 +27,7 @@ export interface SystemSection {
   key: string
   iconName: string
   href: string
+  hidden?: boolean
   categories: MenuCategory[]
 }
 
@@ -2785,6 +2786,46 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "code": "AUT060C",
             "href": "/security/aut060c"
           }
+        ]
+      }
+    ]
+  },
+  {
+    "number": 20,
+    "id": "kickback",
+    "name": "ระบบเงินจ่ายคืน",
+    "key": "kickback",
+    "iconName": "Coins",
+    "href": "/kickback",
+    "hidden": false,
+    "categories": [
+      {
+        "id": "kickback-cat-1",
+        "name": "โอนและประมวลผลข้อมูล",
+        "items": [
+          { "id": "kickback-cat-1-item-1", "label": "โอนข้อมูลระบบเงินจ่ายคืนเข้าระบบ", "fullLabel": "โอนข้อมูลระบบเงินจ่ายคืนเข้าระบบ (KBP110)", "code": "KBP110", "href": "/kickback/kbp110" },
+          { "id": "kickback-cat-1-item-2", "label": "บันทึก/แก้ไข ข้อมูลการโอนระบบเงินจ่ายคืน", "fullLabel": "บันทึก/แก้ไข ข้อมูลการโอนระบบเงินจ่ายคืน (KBM110)", "code": "KBM110", "href": "/kickback/kbm110" },
+          { "id": "kickback-cat-1-item-3", "label": "รายงานตรวจสอบข้อมูลระบบก่อนประมวลผล", "fullLabel": "รายงานตรวจสอบข้อมูลระบบก่อนประมวลผล (KBR110)", "code": "KBR110", "href": "/kickback/kbr110" },
+          { "id": "kickback-cat-1-item-4", "label": "ประมวลผลระบบเงินจ่ายคืนเข้าระบบตั้งลูกหนี้และระบบบัญชี", "fullLabel": "ประมวลผลระบบเงินจ่ายคืนเข้าระบบตั้งลูกหนี้และระบบบัญชี (KBP120)", "code": "KBP120", "href": "/kickback/kbp120" },
+          { "id": "kickback-cat-1-item-5", "label": "รายงานยืนยันข้อมูลระบบหลังประมวลผล", "fullLabel": "รายงานยืนยันข้อมูลระบบหลังประมวลผล (KBR120)", "code": "KBR120", "href": "/kickback/kbr120" }
+        ]
+      },
+      {
+        "id": "kickback-cat-2",
+        "name": "เอกสารใบแจ้งหนี้ ใบเสร็จ และการรับเงิน",
+        "items": [
+          { "id": "kickback-cat-2-item-1", "label": "บันทึก/แก้ไข ใบแจ้งหนี้/ใบส่งสินค้า", "fullLabel": "บันทึก/แก้ไข ใบแจ้งหนี้/ใบส่งสินค้า (KBM230)", "code": "KBM230", "href": "/kickback/kbm230" },
+          { "id": "kickback-cat-2-item-2", "label": "บันทึก/แก้ไข ใบเสร็จรับเงิน", "fullLabel": "บันทึก/แก้ไข ใบเสร็จรับเงิน (KBM210)", "code": "KBM210", "href": "/kickback/kbm210" },
+          { "id": "kickback-cat-2-item-3", "label": "รายงานประกอบใบเสร็จรับเงิน", "fullLabel": "รายงานประกอบใบเสร็จรับเงิน (KBR210)", "code": "KBR210", "href": "/kickback/kbr210" },
+          { "id": "kickback-cat-2-item-4", "label": "บันทึก/แก้ไข การรับเงินอ้างใบเสร็จรับเงิน", "fullLabel": "บันทึก/แก้ไข การรับเงินอ้างใบเสร็จรับเงิน (KBM220)", "code": "KBM220", "href": "/kickback/kbm220" }
+        ]
+      },
+      {
+        "id": "kickback-cat-3",
+        "name": "รายงานติดตามและเคลื่อนไหว",
+        "items": [
+          { "id": "kickback-cat-3-item-1", "label": "รายงานสถานะเงินจ่ายคืนคงค้าง", "fullLabel": "รายงานสถานะเงินจ่ายคืนคงค้าง (KBR310)", "code": "KBR310", "href": "/kickback/kbr310" },
+          { "id": "kickback-cat-3-item-2", "label": "รายงานการเคลื่อนไหวของการรับเงิน", "fullLabel": "รายงานการเคลื่อนไหวของการรับเงิน (KBR320)", "code": "KBR320", "href": "/kickback/kbr320" }
         ]
       }
     ]

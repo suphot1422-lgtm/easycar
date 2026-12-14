@@ -2,7 +2,7 @@ import React from "react"
 import {
   Settings2, ShoppingCart, CreditCard, Users, TrendingUp, Package,
   Car, ShoppingBag, Receipt, FileCheck2, Tag, UserCheck, BarChart2,
-  BookOpen, Landmark, Building2, Calculator, ShieldCheck, Layers,
+  BookOpen, Landmark, Building2, Calculator, ShieldCheck, Layers, Wrench, Coins,
 } from "lucide-react"
 
 export interface SystemVisualMeta {
@@ -115,11 +115,23 @@ export const SYSTEM_VISUAL_META: Record<string, SystemVisualMeta> = {
     bgColor: "bg-amber-600/10",
     description: "รายงานภาษีซื้อ ภาษีขาย หนังสือรับรองหัก ณ ที่จ่าย และตรวจสอบภาษีประจำวัน",
   },
+  service_center: {
+    icon: <Wrench className="h-5 w-5" />,
+    color: "text-orange-600 dark:text-orange-400",
+    bgColor: "bg-orange-500/10",
+    description: "รับเงินศูนย์บริการ มัดจำ เจ้าหนี้ค่าอะไหล่/บริการ ประมวลผล และรายงานประจำเดือน",
+  },
   security: {
     icon: <ShieldCheck className="h-5 w-5" />,
     color: "text-indigo-700 dark:text-indigo-400",
     bgColor: "bg-indigo-600/10",
     description: "จัดการบัญชีผู้ใช้งาน กลุ่มผู้ใช้ และกำหนดสิทธิ์การเข้าถึงเมนูแต่ละระบบ",
+  },
+  kickback: {
+    icon: <Coins className="h-5 w-5" />,
+    color: "text-amber-600 dark:text-amber-400",
+    bgColor: "bg-amber-500/10",
+    description: "โอนข้อมูล ประมวลผลตั้งลูกหนี้และบัญชี ใบแจ้งหนี้ ใบเสร็จรับเงิน และรายงานเงินจ่ายคืน",
   },
 }
 

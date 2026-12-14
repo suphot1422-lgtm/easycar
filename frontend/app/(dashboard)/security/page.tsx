@@ -19,8 +19,11 @@ import {
   CheckCircle2,
   Lock,
   Building2,
-  DollarSign
+  DollarSign,
+  Eye,
+  EyeOff
 } from "lucide-react"
+import { useVisibleSystems, setKickbackVisibility } from "@/lib/system-visibility"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -120,6 +123,19 @@ export default function SecurityHubPage() {
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState("")
   const [levelFilter, setLevelFilter] = useState("ALL")
+  const { visibleSystems, kickbackVisible } = useVisibleSystems()
+  const [togglingKb, setTogglingKb] = useState(false)
+
+  const handleToggleKickback = async () => {
+    setTogglingKb(true)
+    try {
+      await setKickbackVisibility(!kickbackVisible)
+    } catch (e) {
+      console.error(e)
+    } finally {
+      setTogglingKb(false)
+    }
+  }
 
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "https://opensoft.aimar.cloud"
 
@@ -226,7 +242,7 @@ export default function SecurityHubPage() {
             <div>
               <p className="text-xs font-medium text-slate-500">ระบบงานหลัก (Active Systems)</p>
               <h3 className="text-2xl font-bold text-slate-900 mt-1 font-mono">{kpis.total_systems}</h3>
-              <p className="text-[11px] text-slate-500 mt-0.5">ครอบคลุม 19 ระบบหลัก</p>
+              <p className="text-[11px] text-slate-500 mt-0.5">ครอบคลุม {visibleSystems.length} ระบบหลัก</p>
             </div>
             <div className="p-3 bg-emerald-50 text-emerald-600 rounded-xl border border-emerald-100">
               <Layers className="h-5 w-5" />
@@ -260,6 +276,37 @@ export default function SecurityHubPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* ── Per-Company Optional System Visibility ── */}
+      <Card className="border-slate-200 shadow-sm">
+        <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-lg bg-amber-50 text-amber-600 border border-amber-200">
+              {kickbackVisible ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+            </div>
+            <div>
+              <h4 className="text-xs font-bold text-slate-900">การแสดงผลระบบเสริมตามบริษัท — ระบบเงินจ่ายคืน</h4>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                บริษัทที่ใช้งานระบบเงินจ่ายคืนสามารถเปิดแสดงไว้ที่ท้ายเมนู ส่วนบริษัทที่ไม่ได้ใช้งานสามารถกดซ่อนไว้ได้
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <Badge className={kickbackVisible ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-slate-100 text-slate-600 border-slate-200"} variant="outline">
+              {kickbackVisible ? "กำลังแสดงในเมนู" : "ซ่อนไว้"}
+            </Badge>
+            <Button
+              size="sm"
+              variant={kickbackVisible ? "outline" : "default"}
+              disabled={togglingKb}
+              onClick={handleToggleKickback}
+              className="h-7 text-xs font-semibold"
+            >
+              {togglingKb ? "กำลังบันทึก..." : kickbackVisible ? "ซ่อนระบบเงินจ่ายคืน" : "เปิดแสดงระบบเงินจ่ายคืน"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* ── Category & Program List ── */}
       <Card className="border-slate-200 shadow-sm">

@@ -27,12 +27,14 @@ import {
   Calculator,
   ShieldCheck,
   Wrench,
+  Coins,
   Folder,
   FileText,
   X,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { MENU_SYSTEMS, SystemSection, MenuCategory, MenuItem } from "@/lib/menu-data"
+import { useVisibleSystems } from "@/lib/system-visibility"
 
 // Icon resolver
 const SYSTEM_ICONS: Record<string, React.ReactNode> = {
@@ -55,6 +57,7 @@ const SYSTEM_ICONS: Record<string, React.ReactNode> = {
   Calculator: <Calculator className="h-4 w-4 text-amber-700 shrink-0" />,
   ShieldCheck: <ShieldCheck className="h-4 w-4 text-indigo-700 shrink-0" />,
   Wrench: <Wrench className="h-4 w-4 text-orange-600 shrink-0" />,
+  Coins: <Coins className="h-4 w-4 text-amber-600 shrink-0" />,
 }
 
 export function Sidebar() {
@@ -63,6 +66,7 @@ export function Sidebar() {
   const searchParams = useSearchParams()
   const [searchQuery, setSearchQuery] = useState("")
   const { requestNavigation } = useNavigationGuard()
+  const { visibleSystems } = useVisibleSystems()
 
   // State for expanded system and category - strictly single active system & single active category (Accordion)
   const [expandedSystemId, setExpandedSystemId] = useState<string | null>(null)
@@ -174,9 +178,9 @@ export function Sidebar() {
   // Filtered menu tree based on search query
   const filteredSystems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
-    if (!q) return MENU_SYSTEMS
+    if (!q) return visibleSystems
 
-    return MENU_SYSTEMS.map((sys) => {
+    return visibleSystems.map((sys) => {
       const matchSys =
         sys.name.toLowerCase().includes(q) ||
         sys.number.toString() === q ||
@@ -212,7 +216,7 @@ export function Sidebar() {
       }
       return null
     }).filter(Boolean) as SystemSection[]
-  }, [searchQuery])
+  }, [searchQuery, visibleSystems])
 
   const isSearching = searchQuery.trim().length > 0
 
@@ -237,7 +241,7 @@ export function Sidebar() {
             <p className="text-slate-900 text-sm font-bold leading-tight tracking-wide flex items-center justify-between">
               <span>OpSoft ERP</span>
               <span className="text-[10px] font-mono font-bold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">
-                19 ระบบ
+                {visibleSystems.length} ระบบ
               </span>
             </p>
             <p className="text-slate-500 text-[10px] leading-tight mt-0.5 truncate font-medium">
@@ -497,7 +501,7 @@ export function Sidebar() {
         <span className="font-mono text-slate-800">OpSoft ERP</span>
         <span className="text-emerald-700 flex items-center gap-1">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          Ready (19 ระบบ)
+          Ready ({visibleSystems.length} ระบบ)
         </span>
       </div>
     </aside>
