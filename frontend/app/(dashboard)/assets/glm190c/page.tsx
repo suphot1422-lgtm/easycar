@@ -3,13 +3,12 @@
 import { useState, useEffect, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
-import { CheckCircle2, ArrowLeft, ArrowRight, LogOut } from "lucide-react"
+import { CheckCircle2, ArrowLeft, LogOut, Save } from "lucide-react"
 import { cn } from "@/lib/utils"
 import {
   LookupItem,
   AssetTypeItem,
   DepTypeItem,
-  ScheduleYearRow,
   Glm190FormData,
   Glm190Record,
   getDefaultTodayAS400,
@@ -17,7 +16,6 @@ import {
 import { Glm190LookupModals } from "./Glm190LookupModals"
 import { Glm190ListStep } from "./Glm190ListStep"
 import { Glm190EntryStep } from "./Glm190EntryStep"
-import { Glm190ConfirmStep } from "./Glm190ConfirmStep"
 
 const PAGE_SIZE = 10
 
@@ -57,7 +55,7 @@ function calcEndDatePreview(startStr: string, years: number): string {
 
 export default function GLM190CPage() {
   const router = useRouter()
-  const [step, setStep] = useState<1 | 2 | 3>(1)
+  const [step, setStep] = useState<1 | 2>(1)
   const [companyCode, setCompanyCode] = useState("99")
   const [branchCode, setBranchCode] = useState("00")
 
@@ -123,11 +121,6 @@ export default function GLM190CPage() {
     is_edit: false,
   })
 
-  const [scheduleRows, setScheduleRows] = useState<ScheduleYearRow[]>([])
-  const [dailyRate, setDailyRate] = useState(0)
-  const [wdays, setWdays] = useState(0)
-  const [totalScheduledDep, setTotalScheduledDep] = useState(0)
-  const [submittingPreview, setSubmittingPreview] = useState(false)
   const [saving, setSaving] = useState(false)
   const [toastMsg, setToastMsg] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
@@ -225,7 +218,6 @@ export default function GLM190CPage() {
       barcode: buildBarcodePreview(grp, defType.type_code, defDept.code, ser, dToday),
       is_edit: false,
     })
-    setScheduleRows([])
     setStep(2)
   }, [branches, branchCode, departments, accounts, assetTypes, expectedPrefix, nextDocNo, depTypes])
 
@@ -252,7 +244,6 @@ export default function GLM190CPage() {
       if (res.ok) {
         const json = await res.json()
         hdr = json.header
-        setScheduleRows(json.schedule || [])
       }
     } catch (err) {
       console.error("Error loading detail:", err)
@@ -295,52 +286,10 @@ export default function GLM190CPage() {
     setStep(2)
   }
 
-  const handleProceedToReview = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const handleSave = async (e?: React.FormEvent) => {
+    e?.preventDefault()
     setFormError(null)
     setErrorField(null)
-    setSubmittingPreview(true)
-    try {
-      const res = await fetch("/api/v1/assets/glm190/preview", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          company_code: companyCode,
-          branch_code: formData.branch,
-          ...formData,
-        }),
-      })
-      const json = await res.json()
-      if (!res.ok) {
-        const det = json.detail
-        setFormError(typeof det === "object" ? det.message : det || "ข้อมูลไม่ถูกต้อง")
-        setErrorField(typeof det === "object" ? det.field || null : null)
-        return
-      }
-      const norm = json.normalized
-      setFormData((prev) => ({
-        ...prev,
-        years: norm.years,
-        end_date: norm.end_date,
-        acc_dep: norm.acc_dep,
-        acc_dep_date: norm.acc_dep_date,
-        salvage_value: norm.salvage_value,
-        barcode: norm.barcode,
-      }))
-      setScheduleRows(json.schedule.rows || [])
-      setDailyRate(json.schedule.daily_rate || 0)
-      setWdays(json.schedule.wdays || 0)
-      setTotalScheduledDep(json.schedule.total_scheduled_dep || 0)
-      setStep(3)
-    } catch (err: any) {
-      setFormError(`เกิดข้อผิดพลาดในการตรวจสอบข้อมูล: ${err.message}`)
-    } finally {
-      setSubmittingPreview(false)
-    }
-  }
-
-  const handleSave = async () => {
-    setFormError(null)
     setSaving(true)
     try {
       const res = await fetch("/api/v1/assets/glm190/save", {
@@ -356,6 +305,7 @@ export default function GLM190CPage() {
       if (!res.ok) {
         const det = json.detail
         setFormError(typeof det === "object" ? det.message : det || `HTTP ${res.status}`)
+        setErrorField(typeof det === "object" ? det.field || null : null)
         return
       }
       setToastMsg(json.message || `บันทึกเรียบร้อย: ${json.asset_code}`)
@@ -386,7 +336,6 @@ export default function GLM190CPage() {
         else if (isAccOpen) setIsAccOpen(false)
         else if (isTypeOpen) setIsTypeOpen(false)
         else if (isVendorOpen) setIsVendorOpen(false)
-        else if (step === 3) setStep(2)
         else if (step === 2) setStep(1)
       }
     }
@@ -461,7 +410,7 @@ export default function GLM190CPage() {
           setFormData={setFormData}
           depTypes={depTypes}
           assetGroups={assetGroups}
-          submittingPreview={submittingPreview}
+          submittingPreview={saving}
           formError={formError}
           errorField={errorField}
           onClearError={(f) => {
@@ -510,23 +459,7 @@ export default function GLM190CPage() {
             }))
           }}
           onBack={() => setStep(1)}
-          onSubmit={handleProceedToReview}
-        />
-      )}
-
-      {step === 3 && (
-        <Glm190ConfirmStep
-          companyCode={companyCode}
-          companyName={companyName}
-          formData={formData}
-          scheduleRows={scheduleRows}
-          dailyRate={dailyRate}
-          wdays={wdays}
-          totalScheduledDep={totalScheduledDep}
-          saving={saving}
-          formError={formError}
-          onBack={() => setStep(2)}
-          onSave={handleSave}
+          onSubmit={handleSave}
         />
       )}
       </div>
@@ -628,8 +561,7 @@ export default function GLM190CPage() {
           <span className="text-slate-300 dark:text-slate-700">|</span>
           <span className="hidden sm:inline text-slate-500 text-[11px]">
             {step === 1 && "F6: บันทึกรายการใหม่ | ดับเบิลคลิกรายการเพื่อดูหรือแก้ไข"}
-            {step === 2 && "F4: ค้นหาข้อมูลหลัก | Enter: คำนวณตารางค่าเสื่อมและตรวจสอบ | F12: กลับ"}
-            {step === 3 && "Enter: ยืนยันบันทึก | F12: กลับไปแก้ไข"}
+            {step === 2 && "F4: ค้นหาข้อมูลหลัก | Enter: บันทึกข้อมูล | F12: กลับ"}
           </span>
         </div>
 
@@ -639,11 +571,11 @@ export default function GLM190CPage() {
               type="submit"
               form="glm190-entry-form"
               size="sm"
-              disabled={submittingPreview}
-              className="h-8 px-4 text-xs bg-rose-700 hover:bg-rose-800 text-white font-semibold"
+              disabled={saving}
+              className="h-8 px-4 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
             >
-              {submittingPreview ? "กำลังคำนวณ..." : "ตรวจสอบและคำนวณตารางค่าเสื่อม (Enter)"}
-              <ArrowRight className="h-3.5 w-3.5 ml-1" />
+              <Save className="h-3.5 w-3.5 mr-1.5" />
+              {saving ? "กำลังบันทึกข้อมูล..." : "บันทึกข้อมูล (Enter)"}
             </Button>
           )}
           {step > 1 && (
@@ -651,7 +583,7 @@ export default function GLM190CPage() {
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => (step === 3 ? setStep(2) : setStep(1))}
+              onClick={() => setStep(1)}
               className="h-8 px-3 text-xs font-medium border-slate-300 dark:border-slate-700"
             >
               <ArrowLeft className="h-3.5 w-3.5 mr-1" />
