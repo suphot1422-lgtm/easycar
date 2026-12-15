@@ -19,9 +19,11 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.api.gl.gl_master_router import router as gl_master_router
+from app.api.gl.gl_linking_router import router as gl_linking_router
 
 router = APIRouter()
 router.include_router(gl_master_router)
+router.include_router(gl_linking_router)
 
 
 def format_as400_date(num_date: Optional[Any]) -> str:

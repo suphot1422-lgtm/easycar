@@ -24,8 +24,20 @@ export default function System14ProgramPage({
     glm140c: "/gl/glm140",
     glm150: "/gl/glm150",
     glm150c: "/gl/glm150",
+    glm160: "/gl/glm160c",
+    glm160c: "/gl/glm160c",
+    glm170: "/gl/glm170c",
+    glm170c: "/gl/glm170c",
+    glm180: "/gl/glm180c",
+    glm180c: "/gl/glm180c",
+    glm181: "/gl/glm181c",
+    glm181c: "/gl/glm181c",
+    glm200: "/gl/glm200c",
+    glm200c: "/gl/glm200c",
     glm210: "/gl/glm210",
     glm210c: "/gl/glm210",
+    glm220: "/gl/glm220c",
+    glm220c: "/gl/glm220c",
     glq110: "/gl/glq110",
     glq110c: "/gl/glq110",
     glr110: "/gl/glr110",
@@ -67,11 +79,11 @@ export default function System14ProgramPage({
   }, [targetPath, router])
 
   if (targetPath) {
-    return <div className="p-6 text-xs text-muted-foreground">กำลังนำทางไปยัง {slug.toUpperCase()}...</div>
+    return <div className="p-6 text-xs text-muted-foreground">กำลังเปิดหน้าจอ...</div>
   }
 
   return (
-    <Suspense fallback={<div className="p-6 text-xs text-muted-foreground">กำลังโหลดโปรแกรม AS/400...</div>}>
+    <Suspense fallback={<div className="p-6 text-xs text-muted-foreground">กำลังโหลดหน้าจอ...</div>}>
       <AS400ProgramRenderer
         systemNumber={14}
         systemFolder="gl"
