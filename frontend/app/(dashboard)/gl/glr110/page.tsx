@@ -3,24 +3,23 @@
 import { GLReportView, GLReportColumn } from "../components/GLReportView"
 
 const columns: GLReportColumn[] = [
-  { header: "รหัสบัญชี (Account Code)", key: "full_account_code", width: "160px", align: "left" },
-  { header: "ชื่อบัญชี (Account Name)", key: "display_name", align: "left" },
-  { header: "ชื่อภาษาอังกฤษ", key: "eng_name", align: "left" },
-  { header: "ประเภทบัญชี", key: "account_type", width: "100px", align: "center", format: "badge" },
-  { header: "บริษัท", key: "company_code", width: "70px", align: "center" },
-  { header: "สถานะ", key: "status_type", width: "70px", align: "center", format: "badge" },
+  { header: "รหัสหมวด", key: "code_id", width: "90px", align: "center", format: "badge" },
+  { header: "รหัสย่อย", key: "code_no", width: "110px", align: "left" },
+  { header: "คำอธิบายภาษาไทย", key: "thai_name", align: "left" },
+  { header: "คำอธิบายภาษาอังกฤษ", key: "eng_name", align: "left" },
+  { header: "ชื่อย่อ", key: "short_name", width: "120px", align: "left" },
+  { header: "สถานะ", key: "status", width: "80px", align: "center", format: "status" },
 ]
 
 export default function GLR110Page() {
   return (
     <GLReportView
       programCode="GLR110"
-      programTitle="รายงานรหัสตารางบัญชี (Listing Coding Table File Run Book)"
-      as400Source="ISZLIB/GLSRC (GLR110PT)"
-      endpoint="/api/v1/gl/accounts"
+      programTitle="รายงานข้อมูลรหัสหลักของระบบ"
+      endpoint="/api/v1/gl/codes"
       columns={columns}
-      sortKey="full_account_code"
-      showCompanySelector={true}
+      sortKey="code_id"
+      showCompanySelector={false}
     />
   )
 }

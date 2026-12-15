@@ -1821,8 +1821,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "gl-cat-1-item-10",
-            "label": "บันทึกข้อมุลสินค้าคงเหลือกับระบบบัญชี",
-            "fullLabel": "บันทึกข้อมุลสินค้าคงเหลือกับระบบบัญชี (GLM200C)",
+            "label": "บันทึกข้อมูลสินค้าคงเหลือกับระบบบัญชี",
+            "fullLabel": "บันทึกข้อมูลสินค้าคงเหลือกับระบบบัญชี (GLM200C)",
             "code": "GLM200C",
             "href": "/gl/glm200c"
           },
@@ -1904,8 +1904,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "gl-cat-2-item-10",
-            "label": "ข้อมุลสินค้าคงเหลือกับระบบบัญชี",
-            "fullLabel": "รายงานข้อมุลสินค้าคงเหลือกับระบบบัญชี (GLR200C)",
+            "label": "ข้อมูลสินค้าคงเหลือกับระบบบัญชี",
+            "fullLabel": "รายงานข้อมูลสินค้าคงเหลือกับระบบบัญชี (GLR200C)",
             "code": "GLR200C",
             "href": "/gl/glr200c"
           },
@@ -1924,8 +1924,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
         "items": [
           {
             "id": "gl-cat-3-item-1",
-            "label": "บันทึการลงบัญชีประจำวัน",
-            "fullLabel": "บันทึการลงบัญชีประจำวัน (GLM210C)",
+            "label": "บันทึกการลงบัญชีประจำวัน",
+            "fullLabel": "บันทึกการลงบัญชีประจำวัน (GLM210C)",
             "code": "GLM210C",
             "href": "/gl/glm210c"
           },
