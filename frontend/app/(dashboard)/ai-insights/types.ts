@@ -3,6 +3,13 @@ export interface AiCompanyOption {
   name: string
 }
 
+export interface StockCategoryCount {
+  key: string
+  label: string
+  count: number
+  value: number
+}
+
 export interface DeadStockSummary {
   total_sku: number
   total_qty: number
@@ -42,6 +49,9 @@ export interface DeadStockItem {
   company_code: string
   item_code: string
   item_name: string
+  item_category_code: string
+  item_category_name: string
+  stock_category: string
   color_name: string
   frame_no: string
   warehouse: string
@@ -62,8 +72,11 @@ export interface DeadStockItem {
 
 export interface DeadStockResponse {
   company_code: string
+  stock_category: string
   as_of_date: string
+  as_of_date_iso: string
   carrying_rate_pct: number
+  category_counts: StockCategoryCount[]
   summary: DeadStockSummary
   by_tier: DeadStockTier[]
   by_warehouse: DeadStockWarehouse[]
@@ -168,29 +181,32 @@ export interface CashflowResponse {
   anomalies: CashflowAnomaly[]
 }
 
+export interface NiaLayerItem {
+  id: string
+  layer_no: string
+  title: string
+  status: string
+  role_summary: string
+  capabilities: string[]
+  connects_to: string
+}
+
 export interface NiaBlueprintResponse {
   company_code: string
+  budget_mode: "lean" | "full"
+  nia_track: string
   living_lab_baseline: {
     total_sku: number
     total_stock_value: number
+    vehicle_stock_value: number
+    parts_stock_value: number
     dead_stock_value: number
     dead_stock_pct: number
-    carrying_cost_day: number
     ar_open_total: number
     ap_open_total: number
     gl_cash_net: number
   }
-  parts: {
-    id: string
-    title: string
-    status: string
-    target_track: string
-    deliverables: string[]
-    ai_dev_accelerator: string
-    budget_total: number
-    nia_75: number
-    company_25: number
-  }[]
+  layers: NiaLayerItem[]
   budget_rows: {
     part: string
     category: string

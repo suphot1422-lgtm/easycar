@@ -2843,9 +2843,9 @@ export const MENU_SYSTEMS: SystemSection[] = [
         "id": "ai-cat-1",
         "name": "ต้นแบบวิเคราะห์ธุรกิจด้วย AI",
         "items": [
-          { "id": "ai-cat-1-item-1", "label": "วิเคราะห์ Dead Stock AI", "fullLabel": "วิเคราะห์ความเสี่ยง Dead Stock และเงินทุนจม", "code": "AI-DS", "href": "/ai-insights?tab=dead-stock" },
-          { "id": "ai-cat-1-item-2", "label": "พยากรณ์กระแสเงินสด & Anomaly", "fullLabel": "พยากรณ์กระแสเงินสด 90 วัน และตรวจจับความเสี่ยง", "code": "AI-CF", "href": "/ai-insights?tab=cashflow" },
-          { "id": "ai-cat-1-item-3", "label": "แผนพัฒนา AI 2 ส่วน & งบ NIA", "fullLabel": "แผนพัฒนา AI ออฟฟิศ/Production และงบประมาณ 75/25", "code": "AI-NIA", "href": "/ai-insights?tab=nia-plan" }
+          { "id": "ai-cat-1-item-1", "label": "วิเคราะห์สต็อกค้าง (AI)", "fullLabel": "วิเคราะห์ความเสี่ยงสต็อกค้างและเงินทุนจม", "code": "AI-DS", "href": "/ai-insights?tab=dead-stock" },
+          { "id": "ai-cat-1-item-2", "label": "พยากรณ์กระแสเงินสด", "fullLabel": "พยากรณ์กระแสเงินสด 90 วัน และตรวจจับความเสี่ยง", "code": "AI-CF", "href": "/ai-insights?tab=cashflow" },
+          { "id": "ai-cat-1-item-3", "label": "แผน AI 3 ชั้น & งบ NIA", "fullLabel": "แผนแพลตฟอร์ม AI 3 ชั้น และงบประมาณ 75/25", "code": "AI-NIA", "href": "/ai-insights?tab=nia-plan" }
         ]
       }
     ]
