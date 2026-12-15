@@ -1,543 +1,412 @@
 "use client"
 
-import { useState, useEffect, useMemo, useCallback } from "react"
+import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import {
-  Search,
-  RefreshCw,
-  Plus,
-  ArrowLeft,
+  AlertCircle,
+  BookOpen,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  BookOpen,
-  Filter,
+  Edit3,
+  Layers,
+  LogOut,
+  Plus,
+  Search,
 } from "lucide-react"
-import { cn, as400SortCompare } from "@/lib/utils"
+import { as400SortCompare } from "@/lib/utils"
+import { extractApiError, GL_API_BASE } from "../_shared/glUtils"
+import { Glm110Table, getGlm110RowKey } from "./Glm110Table"
+import { Glm110FormModal } from "./Glm110FormModal"
+import {
+  Glm110CategoryItem,
+  Glm110CodeItem,
+  Glm110ModalTab,
+} from "./types"
 
 const PAGE_SIZE = 10
 
-const COMMON_CODE_IDS = [
-  { id: "", label: "ทั้งหมด (All Categories)" },
-  { id: "DC", label: "DC — รหัสประเภทเอกสาร (Document Types)" },
-  { id: "DP", label: "DP — รหัสแผนก (Departments)" },
-  { id: "BN", label: "BN — รหัสสาขา (Branches)" },
-  { id: "CM", label: "CM — รหัสบริษัท (Companies)" },
-  { id: "TC", label: "TC — รหัสภาษี (Tax Codes)" },
-  { id: "PT", label: "PT — ประเภทภาษีหัก ณ ที่จ่าย (Withholding Tax)" },
-  { id: "BC", label: "BC — รหัสธนาคาร (Bank Codes)" },
-]
-
-export default function GLM110Page() {
+export default function Glm110Page() {
   const router = useRouter()
-  const [data, setData] = useState<any[]>([])
+
+  const [categories, setCategories] = useState<Glm110CategoryItem[]>([])
+  const [items, setItems] = useState<Glm110CodeItem[]>([])
   const [loading, setLoading] = useState(true)
-  const [search, setSearch] = useState("")
+  const [pageError, setPageError] = useState<string | null>(null)
+  const [pageMsg, setPageMsg] = useState<string | null>(null)
+
   const [codeIdFilter, setCodeIdFilter] = useState("")
+  const [statusFilter, setStatusFilter] = useState("ALL")
+  const [search, setSearch] = useState("")
   const [page, setPage] = useState(1)
-  const [selectedRow, setSelectedRow] = useState<number | null>(null)
-  const [showAddModal, setShowAddModal] = useState(false)
-  const [isEditMode, setIsEditMode] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
+  const [selectedKey, setSelectedKey] = useState<string | null>(null)
+  const [pendingJumpKey, setPendingJumpKey] = useState<string | null>(null)
 
-  // Form state for Add/Edit
-  const [formData, setFormData] = useState({
-    code_id: "DC",
-    code_no: "",
-    thai_name: "",
-    eng_name: "",
-    short_name: "",
-    status: "A",
-    val1: "",
-    val2: "",
-  })
+  const [modalOpen, setModalOpen] = useState(false)
+  const [modalTab, setModalTab] = useState<Glm110ModalTab>("detail")
+  const [editItem, setEditItem] = useState<Glm110CodeItem | null>(null)
 
-  const fetchData = useCallback(async () => {
-    setLoading(true)
+  const fetchCategories = useCallback(async () => {
     try {
-      let url = "/api/v1/gl/codes?limit=2000"
-      if (codeIdFilter) url += `&code_id=${encodeURIComponent(codeIdFilter)}`
-      const res = await fetch(url)
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const res = await fetch(`${GL_API_BASE}/codes/categories`)
+      if (!res.ok) return
       const json = await res.json()
-      const items = json.items || []
-      setData(items)
-      if (items.length > 0) setSelectedRow(0)
+      const list: Glm110CategoryItem[] = Array.isArray(json?.items) ? json.items : []
+      list.sort((a, b) => as400SortCompare(a.code_id, b.code_id))
+      setCategories(list)
+    } catch {
+      // keep existing categories on transient error
+    }
+  }, [])
+
+  const fetchCodes = useCallback(async () => {
+    setLoading(true)
+    setPageError(null)
+    try {
+      const qs = new URLSearchParams({ limit: "3000", offset: "0" })
+      if (codeIdFilter) qs.set("code_id", codeIdFilter)
+      const res = await fetch(`${GL_API_BASE}/codes?${qs.toString()}`)
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error(extractApiError(json, "ไม่สามารถโหลดข้อมูลรหัสหลักได้"))
+      }
+      setItems(Array.isArray(json?.items) ? json.items : [])
     } catch (err) {
-      console.error("Error loading GLM110:", err)
-      setData([])
+      setPageError(extractApiError(err, "ไม่สามารถโหลดข้อมูลรหัสหลักได้"))
+      setItems([])
     } finally {
       setLoading(false)
     }
   }, [codeIdFilter])
 
   useEffect(() => {
-    fetchData()
-  }, [fetchData])
-
-  const filteredData = useMemo(() => {
-    let result = [...data]
-    if (search.trim()) {
-      const q = search.trim().toLowerCase()
-      result = result.filter(
-        (r) =>
-          (r.code_id && r.code_id.toLowerCase().includes(q)) ||
-          (r.code_no && r.code_no.toLowerCase().includes(q)) ||
-          (r.thai_name && r.thai_name.toLowerCase().includes(q)) ||
-          (r.eng_name && r.eng_name.toLowerCase().includes(q)) ||
-          (r.val1 && String(r.val1).toLowerCase().includes(q)) ||
-          (r.val2 && String(r.val2).toLowerCase().includes(q))
-      )
-    }
-    result.sort((a, b) => {
-      const cmpId = as400SortCompare(String(a.code_id || ""), String(b.code_id || ""))
-      if (cmpId !== 0) return cmpId
-      return as400SortCompare(String(a.code_no || ""), String(b.code_no || ""))
-    })
-    return result
-  }, [data, search])
-
-  const totalPages = Math.max(1, Math.ceil(filteredData.length / PAGE_SIZE))
-  const paginatedData = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE
-    return filteredData.slice(start, start + PAGE_SIZE)
-  }, [filteredData, page])
-
-  const handleOpenAdd = () => {
-    setIsEditMode(false)
-    setFormData({
-      code_id: codeIdFilter || "DC",
-      code_no: "",
-      thai_name: "",
-      eng_name: "",
-      short_name: "",
-      status: "A",
-      val1: "",
-      val2: "",
-    })
-    setShowAddModal(true)
-  }
-
-  const handleOpenEdit = (row: any) => {
-    setIsEditMode(true)
-    setFormData({
-      code_id: row.code_id || "",
-      code_no: row.code_no || "",
-      thai_name: row.thai_name || "",
-      eng_name: row.eng_name || "",
-      short_name: row.short_name || "",
-      status: row.status || "A",
-      val1: row.val1 || "",
-      val2: row.val2 || "",
-    })
-    setShowAddModal(true)
-  }
-
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!formData.code_id || !formData.code_no) {
-      alert("กรุณากรอกประเภทข้อมูลและรหัส")
-      return
-    }
-    setSubmitting(true)
-    try {
-      const endpoint = isEditMode
-        ? `/api/v1/gl/codes/${encodeURIComponent(formData.code_id)}/${encodeURIComponent(formData.code_no)}`
-        : "/api/v1/gl/codes"
-      const method = isEditMode ? "PUT" : "POST"
-
-      const res = await fetch(endpoint, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
-      })
-      if (!res.ok) {
-        const err = await res.json()
-        throw new Error(err.detail || "Failed to save code")
-      }
-      alert(isEditMode ? "แก้ไขรหัสข้อมูล BIKCDE เรียบร้อยแล้ว" : "เพิ่มรหัสข้อมูล BIKCDE เรียบร้อยแล้ว")
-      setShowAddModal(false)
-      fetchData()
-    } catch (err: any) {
-      alert(`เกิดข้อผิดพลาด: ${err.message}`)
-    } finally {
-      setSubmitting(false)
-    }
-  }
+    fetchCategories()
+  }, [fetchCategories])
 
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "F3") {
-        e.preventDefault()
-        router.push("/gl")
-      } else if (e.key === "F5") {
-        e.preventDefault()
-        fetchData()
-      } else if (e.key === "F1") {
+    fetchCodes()
+  }, [fetchCodes])
+
+  const categoryMap = useMemo(() => {
+    const map: Record<string, string> = {}
+    for (const c of categories) {
+      map[c.code_id.trim()] = c.thai_name || c.eng_name || ""
+    }
+    return map
+  }, [categories])
+
+  const filteredData = useMemo(() => {
+    let list = [...items]
+    if (statusFilter !== "ALL") {
+      list = list.filter((r) => {
+        const st = (r.status || "A").trim().toUpperCase() || "A"
+        return st === statusFilter
+      })
+    }
+    if (search.trim()) {
+      const q = search.trim().toLowerCase()
+      list = list.filter(
+        (r) =>
+          (r.code_id || "").toLowerCase().includes(q) ||
+          (r.code_no || "").toLowerCase().includes(q) ||
+          (r.thai_name || "").toLowerCase().includes(q) ||
+          (r.eng_name || "").toLowerCase().includes(q) ||
+          (r.short_name || "").toLowerCase().includes(q)
+      )
+    }
+    list.sort((a, b) => {
+      const cmpCat = as400SortCompare(a.code_id, b.code_id)
+      if (cmpCat !== 0) return cmpCat
+      return as400SortCompare(a.code_no, b.code_no)
+    })
+    return list
+  }, [items, statusFilter, search])
+
+  // Jump to newly added record's sorted page without resetting page on normal edits
+  useEffect(() => {
+    if (!pendingJumpKey || filteredData.length === 0) return
+    const idx = filteredData.findIndex((r) => getGlm110RowKey(r) === pendingJumpKey)
+    if (idx >= 0) {
+      setPage(Math.floor(idx / PAGE_SIZE) + 1)
+      setSelectedKey(pendingJumpKey)
+      setPendingJumpKey(null)
+    }
+  }, [pendingJumpKey, filteredData])
+
+  const totalPages = Math.max(1, Math.ceil(filteredData.length / PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
+
+  const paginatedData = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE
+    return filteredData.slice(start, start + PAGE_SIZE)
+  }, [filteredData, safePage])
+
+  const selectedRow = useMemo(() => {
+    if (!selectedKey) return null
+    return filteredData.find((r) => getGlm110RowKey(r) === selectedKey) || null
+  }, [filteredData, selectedKey])
+
+  const handleOpenAdd = useCallback(() => {
+    setEditItem(null)
+    setModalTab("detail")
+    setModalOpen(true)
+  }, [])
+
+  const handleOpenCategories = useCallback(() => {
+    setEditItem(null)
+    setModalTab("category")
+    setModalOpen(true)
+  }, [])
+
+  const handleOpenEdit = useCallback((row: Glm110CodeItem) => {
+    setSelectedKey(getGlm110RowKey(row))
+    setEditItem(row)
+    setModalTab("detail")
+    setModalOpen(true)
+  }, [])
+
+  useEffect(() => {
+    if (modalOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "F1") {
         e.preventDefault()
         handleOpenAdd()
       } else if (e.key === "F2") {
         e.preventDefault()
-        if (selectedRow !== null && filteredData[selectedRow]) {
-          handleOpenEdit(filteredData[selectedRow])
+        handleOpenCategories()
+      } else if (e.key === "F3") {
+        e.preventDefault()
+        router.push("/gl")
+      } else if (e.key === "F5") {
+        e.preventDefault()
+        if (selectedRow) {
+          handleOpenEdit(selectedRow)
+        } else {
+          fetchCodes()
         }
       }
     }
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [router, fetchData, selectedRow, filteredData, codeIdFilter])
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [
+    modalOpen,
+    selectedRow,
+    router,
+    handleOpenAdd,
+    handleOpenCategories,
+    handleOpenEdit,
+    fetchCodes,
+  ])
 
   return (
-    <div className="flex flex-col h-full bg-background overflow-hidden text-xs">
-      {/* Top Banner */}
-      <div className="flex items-center justify-between bg-card border-b border-border px-4 py-2 shrink-0">
+    <div className="h-[calc(100vh-3.5rem)] flex flex-col overflow-hidden bg-slate-50 dark:bg-background text-slate-800 dark:text-foreground">
+      {/* Top Header (Icon + Thai Title + Short Subtitle — ZERO buttons) */}
+      <div className="shrink-0 bg-white dark:bg-card border-b border-slate-200 dark:border-border px-4 py-2.5 space-y-2">
         <div className="flex items-center gap-3">
-          <div className="p-1.5 bg-emerald-500/10 text-emerald-600 rounded">
-            <BookOpen className="h-5 w-5" />
+          <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400">
+            <BookOpen className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-sm text-foreground tracking-tight">
-                GLM110 — ปรับปรุงแฟ้มรหัสข้อมูลระบบบัญชี (Maintain Coding Table File)
-              </span>
-              <Badge variant="outline" className="font-mono text-[10px] text-emerald-600 bg-emerald-500/10 border-emerald-500/30">
-                ISZLIB/GLSRC (GLM110S / BIKCDE)
-              </Badge>
-            </div>
-            <p className="text-[11px] text-muted-foreground">
-              กำหนดรหัสระบบบัญชี: ประเภทเอกสาร (DC), แผนก (DP), สาขา (BN), รหัสภาษี (TC), ภ.ง.ด. (PT)
+            <h1 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-tight">
+              บันทึกข้อมูลรหัสหลักของระบบ
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              จัดการหมวดรหัสหลักและรหัสย่อยสำหรับใช้งานในระบบบัญชีแยกประเภท
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          {/* Category Filter */}
-          <div className="flex items-center gap-1 bg-muted/40 px-2 py-0.5 rounded border border-border">
-            <Filter className="h-3.5 w-3.5 text-muted-foreground" />
+        {/* Compact Inline Filter Bar */}
+        <div className="pt-2 border-t border-slate-100 dark:border-border/50 flex flex-wrap items-center gap-2 text-xs">
+          <div className="flex items-center gap-1.5">
+            <span className="font-semibold text-slate-600 dark:text-slate-300">
+              หมวดรหัสหลัก:
+            </span>
             <select
               value={codeIdFilter}
               onChange={(e) => {
                 setCodeIdFilter(e.target.value)
                 setPage(1)
               }}
-              className="bg-transparent font-medium text-xs outline-none cursor-pointer text-foreground"
+              className="h-7 px-2 rounded border border-slate-300 dark:border-border bg-white dark:bg-background text-xs text-slate-800 dark:text-foreground max-w-[260px]"
             >
-              {COMMON_CODE_IDS.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.label}
+              <option value="">ทั้งหมด ({categories.length} หมวด)</option>
+              {categories.map((c) => (
+                <option key={c.code_id} value={c.code_id}>
+                  {c.code_id} — {c.thai_name || c.eng_name || c.code_id}
                 </option>
               ))}
             </select>
           </div>
 
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-muted-foreground" />
+          <div className="flex items-center gap-1.5">
+            <span className="font-semibold text-slate-600 dark:text-slate-300">สถานะ:</span>
+            <select
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value)
+                setPage(1)
+              }}
+              className="h-7 px-2 rounded border border-slate-300 dark:border-border bg-white dark:bg-background text-xs text-slate-800 dark:text-foreground"
+            >
+              <option value="ALL">ทั้งหมด</option>
+              <option value="A">ปกติ</option>
+              <option value="I">ยกเลิก</option>
+            </select>
+          </div>
+
+          <div className="relative flex-1 min-w-[220px]">
+            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <Input
-              type="text"
-              placeholder="ค้นหารหัส / ชื่อภาษาไทย / อังกฤษ..."
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value)
                 setPage(1)
               }}
-              className="pl-8 h-7 text-xs w-60"
+              placeholder="ค้นหาหมวดรหัส รหัสย่อย ชื่อภาษาไทย ชื่อภาษาอังกฤษ หรือชื่อย่อ..."
+              className="h-7 pl-8 text-xs bg-white dark:bg-background border-slate-300 dark:border-border"
             />
           </div>
         </div>
-      </div>
 
-      {/* Main Table */}
-      <div className="flex-1 overflow-auto border-b border-border bg-card shadow-inner">
-        <Table>
-          <TableHeader className="sticky top-0 bg-muted/95 backdrop-blur z-10 border-b border-border">
-            <TableRow className="h-7 hover:bg-transparent">
-              <TableHead className="w-10 text-center font-mono text-[11px] py-1 px-2">#</TableHead>
-              <TableHead className="w-20 text-center font-semibold text-[11px] font-mono">ประเภท (ID)</TableHead>
-              <TableHead className="w-24 text-center font-semibold text-[11px] font-mono">รหัส (Code)</TableHead>
-              <TableHead className="font-semibold text-[11px]">ชื่อภาษาไทย (Thai Name)</TableHead>
-              <TableHead className="font-semibold text-[11px]">English Name</TableHead>
-              <TableHead className="w-28 text-center font-semibold text-[11px] font-mono">ค่าเสริม 1 (Val-1)</TableHead>
-              <TableHead className="w-28 text-center font-semibold text-[11px] font-mono">ค่าเสริม 2 (Val-2)</TableHead>
-              <TableHead className="w-20 text-center font-semibold text-[11px]">สถานะ</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {loading ? (
-              <TableRow>
-                <TableCell colSpan={8} className="h-64 text-center text-xs text-muted-foreground">
-                  <div className="flex flex-col items-center justify-center gap-2">
-                    <RefreshCw className="h-5 w-5 animate-spin text-emerald-600" />
-                    <span>กำลังโหลดตารางรหัส BIKCDE...</span>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : paginatedData.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={8} className="h-64 text-center text-xs text-muted-foreground">
-                  ไม่พบข้อมูลรหัสตามเงื่อนไขที่เลือก
-                </TableCell>
-              </TableRow>
-            ) : (
-              paginatedData.map((row, rIdx) => {
-                const globalIdx = (page - 1) * PAGE_SIZE + rIdx
-                const isSelected = selectedRow === globalIdx
-                return (
-                  <TableRow
-                    key={rIdx}
-                    onClick={() => setSelectedRow(globalIdx)}
-                    onDoubleClick={() => handleOpenEdit(row)}
-                    className={cn(
-                      "h-8 py-1 px-2.5 cursor-pointer text-xs transition-colors border-b border-border/50",
-                      isSelected
-                        ? "bg-emerald-500/10 hover:bg-emerald-500/15 font-medium"
-                        : "hover:bg-muted/40",
-                      rIdx % 2 === 1 && !isSelected && "bg-muted/15"
-                    )}
-                    title="ดับเบิลคลิกเพื่อแก้ไขข้อมูล (F2)"
-                  >
-                    <TableCell className="font-mono text-center text-muted-foreground text-[10px] py-1 px-2">
-                      {globalIdx + 1}
-                    </TableCell>
-                    <TableCell className="text-center font-mono">
-                      <Badge variant="outline" className="font-mono text-[10px] bg-slate-50 dark:bg-slate-900">
-                        {row.code_id}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400">
-                      {row.code_no}
-                    </TableCell>
-                    <TableCell className="font-medium text-foreground">{row.thai_name || "-"}</TableCell>
-                    <TableCell className="text-muted-foreground">{row.eng_name || "-"}</TableCell>
-                    <TableCell className="text-center font-mono text-[11px]">{row.val1 || "-"}</TableCell>
-                    <TableCell className="text-center font-mono text-[11px]">{row.val2 || "-"}</TableCell>
-                    <TableCell className="text-center">
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          "text-[10px]",
-                          row.status === "A"
-                            ? "text-emerald-600 bg-emerald-500/10 border-emerald-500/30"
-                            : "text-amber-600 bg-amber-500/10 border-amber-500/30"
-                        )}
-                      >
-                        {row.status === "A" ? "ใช้งาน" : "ระงับ"}
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
-                )
-              })
-            )}
-          </TableBody>
-        </Table>
-      </div>
-
-      {/* Footer — Pinned Action Bar & Pagination */}
-      <div className="border-t bg-muted/5 shrink-0">
-        <div className="flex items-center justify-between px-3 py-1.5 border-b border-border/40 text-[11px]">
-          <div className="flex items-center gap-4">
-            <span className="text-muted-foreground">
-              ทั้งหมด: <strong className="text-foreground font-mono">{filteredData.length.toLocaleString()}</strong> รายการ (แสดงหน้าละ {PAGE_SIZE} แถว)
-            </span>
+        {pageError && (
+          <div className="rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{pageError}</span>
           </div>
+        )}
+        {pageMsg && (
+          <div className="rounded border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 text-xs text-emerald-800 dark:text-emerald-300 font-semibold flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{pageMsg}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Data Table */}
+      <Glm110Table
+        items={paginatedData}
+        loading={loading}
+        page={safePage}
+        pageSize={PAGE_SIZE}
+        selectedKey={selectedKey}
+        categoryMap={categoryMap}
+        onSelect={(row) => setSelectedKey(getGlm110RowKey(row))}
+        onDoubleClick={handleOpenEdit}
+      />
+
+      {/* Pinned Sticky Bottom Footer */}
+      <div className="shrink-0 bg-white dark:bg-card border-t border-slate-200 dark:border-border px-4 py-2 space-y-1.5 text-xs select-none">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-slate-600 dark:text-slate-400">
           <div className="flex items-center gap-2">
-            <span className="text-[11px] text-muted-foreground font-mono">
-              หน้า {page} / {totalPages}
+            <span>
+              ทั้งหมด{" "}
+              <strong className="text-slate-900 dark:text-slate-100 font-mono">
+                {filteredData.length.toLocaleString()}
+              </strong>{" "}
+              รายการ (หน้าละ {PAGE_SIZE} แถว)
             </span>
-            <div className="flex items-center gap-1">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="h-6 w-6 p-0"
-              >
-                <ChevronLeft className="h-3.5 w-3.5" />
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="h-6 w-6 p-0"
-              >
-                <ChevronRight className="h-3.5 w-3.5" />
-              </Button>
-            </div>
+            <span className="text-[11px] text-slate-400">
+              (ดับเบิลคลิกที่แถวเพื่อแก้ไขข้อมูล)
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-6 w-6 p-0"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </Button>
+            <span className="font-mono px-1">
+              หน้า {safePage} / {totalPages}
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-6 w-6 p-0"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </Button>
           </div>
         </div>
 
-        {/* Function Keys Row */}
-        <div className="flex items-center gap-2 px-3 py-2">
-          <Button
-            size="sm"
-            onClick={handleOpenAdd}
-            className="h-7 text-[11px] px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white"
-          >
-            <Plus className="mr-1 h-3.5 w-3.5" /> เพิ่มรหัสใหม่ (F1)
-          </Button>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-border/50">
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleOpenAdd}
+              className="h-7 text-xs px-3 bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              เพิ่มรหัสย่อย (F1)
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={handleOpenCategories}
+              className="h-7 text-xs px-3 gap-1 border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-400"
+            >
+              <Layers className="w-3.5 h-3.5" />
+              จัดการหมวดรหัสหลัก (F2)
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!selectedRow}
+              onClick={() => selectedRow && handleOpenEdit(selectedRow)}
+              className="h-7 text-xs px-3 gap-1"
+            >
+              <Edit3 className="w-3.5 h-3.5" />
+              แก้ไข (F5)
+            </Button>
+          </div>
 
           <Button
+            type="button"
+            size="sm"
             variant="outline"
-            size="sm"
-            disabled={selectedRow === null || !filteredData[selectedRow]}
-            onClick={() => selectedRow !== null && filteredData[selectedRow] && handleOpenEdit(filteredData[selectedRow])}
-            className="h-7 text-[11px] px-2.5"
-          >
-            แก้ไข (F2)
-          </Button>
-
-          <Button variant="outline" size="sm" onClick={fetchData} className="h-7 text-[11px] px-2.5">
-            <RefreshCw className={cn("mr-1 h-3 w-3", loading && "animate-spin")} /> รีเฟรช (F5)
-          </Button>
-
-          <div className="flex-1" />
-
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 text-xs"
             onClick={() => router.push("/gl")}
+            className="h-7 text-xs px-3 gap-1"
           >
-            <ArrowLeft className="mr-1 h-3 w-3" /> ออก (F3)
+            <LogOut className="w-3.5 h-3.5" />
+            ออก (F3)
           </Button>
         </div>
       </div>
 
-      {/* Add / Edit Code Modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-card border border-border rounded-lg shadow-2xl max-w-lg w-full p-4 space-y-3">
-            <div className="flex items-center justify-between border-b border-border pb-2">
-              <div>
-                <span className="font-bold text-sm">
-                  {isEditMode ? "แก้ไขรหัสข้อมูลตารางระบบบัญชี (GLM110)" : "เพิ่มรหัสข้อมูลตารางระบบบัญชี (GLM110)"}
-                </span>
-                <p className="text-[11px] text-muted-foreground">บันทึกข้อมูลเข้าแฟ้ม BIKCDE</p>
-              </div>
-              <Button variant="ghost" size="sm" onClick={() => setShowAddModal(false)} className="h-6 w-6 p-0">
-                ✕
-              </Button>
-            </div>
-
-            <form onSubmit={handleSave} className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-muted-foreground block mb-0.5">ประเภทข้อมูล (Coding ID)</label>
-                  <Input
-                    value={formData.code_id}
-                    onChange={(e) => setFormData({ ...formData, code_id: e.target.value.toUpperCase() })}
-                    maxLength={3}
-                    disabled={isEditMode}
-                    className={cn(
-                      "h-7 text-xs font-mono font-bold",
-                      isEditMode && "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-900 border-slate-200"
-                    )}
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="text-muted-foreground block mb-0.5">รหัส (Code No.)</label>
-                  <Input
-                    value={formData.code_no}
-                    onChange={(e) => setFormData({ ...formData, code_no: e.target.value.toUpperCase() })}
-                    maxLength={10}
-                    disabled={isEditMode}
-                    className={cn(
-                      "h-7 text-xs font-mono font-bold",
-                      isEditMode && "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-900 border-slate-200"
-                    )}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-muted-foreground block mb-0.5">ชื่อภาษาไทย</label>
-                <Input
-                  value={formData.thai_name}
-                  onChange={(e) => setFormData({ ...formData, thai_name: e.target.value })}
-                  maxLength={40}
-                  className="h-7 text-xs"
-                />
-              </div>
-
-              <div>
-                <label className="text-muted-foreground block mb-0.5">ชื่อภาษาอังกฤษ</label>
-                <Input
-                  value={formData.eng_name}
-                  onChange={(e) => setFormData({ ...formData, eng_name: e.target.value })}
-                  maxLength={40}
-                  className="h-7 text-xs"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-muted-foreground block mb-0.5">ค่าเสริม 1 (Value-1)</label>
-                  <Input
-                    value={formData.val1}
-                    onChange={(e) => setFormData({ ...formData, val1: e.target.value })}
-                    maxLength={20}
-                    className="h-7 text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="text-muted-foreground block mb-0.5">ค่าเสริม 2 (Value-2 / อัตรา)</label>
-                  <Input
-                    value={formData.val2}
-                    onChange={(e) => setFormData({ ...formData, val2: e.target.value })}
-                    maxLength={20}
-                    className="h-7 text-xs font-mono"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-muted-foreground block mb-0.5">สถานะ</label>
-                <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={formData.status === "A" ? "default" : "outline"}
-                    onClick={() => setFormData({ ...formData, status: "A" })}
-                    className={cn("h-7 text-xs flex-1", formData.status === "A" && "bg-emerald-600 hover:bg-emerald-700 text-white")}
-                  >
-                    Active (ใช้งาน)
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={formData.status === "I" ? "default" : "outline"}
-                    onClick={() => setFormData({ ...formData, status: "I" })}
-                    className={cn("h-7 text-xs flex-1", formData.status === "I" && "bg-amber-600 hover:bg-amber-700 text-white")}
-                  >
-                    Inactive (ระงับ)
-                  </Button>
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2 border-t border-border">
-                <Button type="button" variant="outline" size="sm" onClick={() => setShowAddModal(false)} className="h-7 text-xs">
-                  ยกเลิก
-                </Button>
-                <Button type="submit" size="sm" disabled={submitting} className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white">
-                  {submitting ? "กำลังบันทึก..." : isEditMode ? "บันทึกการแก้ไข" : "บันทึกข้อมูล (Enter)"}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <Glm110FormModal
+        open={modalOpen}
+        onOpenChange={setModalOpen}
+        initialTab={modalTab}
+        editItem={editItem}
+        defaultCodeId={codeIdFilter}
+        categories={categories}
+        onSavedDetail={(savedKey, isEdit, msg) => {
+          setPageMsg(msg)
+          setSelectedKey(savedKey)
+          if (!isEdit) {
+            setPendingJumpKey(savedKey)
+          }
+          fetchCodes()
+          fetchCategories()
+        }}
+        onSavedCategory={(_cid, msg) => {
+          setPageMsg(msg)
+          fetchCategories()
+        }}
+      />
     </div>
   )
 }

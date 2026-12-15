@@ -1,288 +1,490 @@
 "use client"
 
-import { useState, useEffect, useMemo, useCallback } from "react"
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import {
-  Search,
-  RefreshCw,
-  ArrowLeft,
-  Coins,
+  AlertCircle,
+  Calculator,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Edit3,
+  LogOut,
+  Plus,
+  Search,
 } from "lucide-react"
-import { formatCurrency, cn, as400SortCompare } from "@/lib/utils"
-import { GLAccountDetailModal } from "../components/GLVoucherModals"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { as400SortCompare, formatCurrency } from "@/lib/utils"
+import {
+  CompanyOption,
+  extractApiError,
+  fetchGlCompanies,
+  fetchGlYears,
+} from "../_shared/glUtils"
+import { GlPrefixLookupModal } from "../_shared/GlLookupModals"
+import { Glm140Table } from "./Glm140Table"
+import { Glm140FormModal } from "./Glm140FormModal"
+import { GlBudgetItem, GlBudgetListResponse, getBudgetRowKey } from "./types"
 
 const PAGE_SIZE = 10
 
-export default function GLM140Page() {
-  const router = useRouter()
-  const [data, setData] = useState<any[]>([])
-  const [loading, setLoading] = useState(true)
-  const [search, setSearch] = useState("")
-  const [period, setPeriod] = useState(1)
-  const [page, setPage] = useState(1)
-  const [selectedRow, setSelectedRow] = useState<number | null>(null)
-  const [selectedAccount, setSelectedAccount] = useState<string | null>(null)
+function sortBudgetsEbcdic(list: GlBudgetItem[]): GlBudgetItem[] {
+  return [...list].sort((a, b) => {
+    const c1 = as400SortCompare(a.account_code, b.account_code)
+    if (c1 !== 0) return c1
+    return as400SortCompare(a.prefix_code, b.prefix_code)
+  })
+}
 
-  const fetchData = useCallback(async () => {
+export default function Glm140Page() {
+  const router = useRouter()
+
+  const [companies, setCompanies] = useState<CompanyOption[]>([])
+  const [years, setYears] = useState<string[]>([])
+  const [companyCode, setCompanyCode] = useState("")
+  const [year, setYear] = useState("")
+  const [prefixFilter, setPrefixFilter] = useState("")
+  const [statusFilter, setStatusFilter] = useState("")
+  const [search, setSearch] = useState("")
+  const [page, setPage] = useState(1)
+
+  const [items, setItems] = useState<GlBudgetItem[]>([])
+  const [grandTotal, setGrandTotal] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [pageError, setPageError] = useState<string | null>(null)
+  const [pageSuccess, setPageSuccess] = useState<string | null>(null)
+
+  const [selectedKey, setSelectedKey] = useState<string | null>(null)
+  const [modalOpen, setModalOpen] = useState(false)
+  const [editItem, setEditItem] = useState<GlBudgetItem | null>(null)
+  const [prefixLookupOpen, setPrefixLookupOpen] = useState(false)
+
+  const pendingJumpKeyRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    fetchGlCompanies()
+      .then((list) => {
+        if (!active) return
+        setCompanies(list)
+        if (list.length > 0) {
+          const defaultCmp = list.find((c) => c.code === "99")?.code || list[0].code
+          setCompanyCode((prev) => prev || defaultCmp)
+        } else {
+          setLoading(false)
+        }
+      })
+      .catch((err) => {
+        if (!active) return
+        setPageError(extractApiError(err, "ไม่สามารถโหลดรายชื่อบริษัทได้"))
+        setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!companyCode) return
+    let active = true
+    fetchGlYears(companyCode)
+      .then((yrList) => {
+        if (!active) return
+        const fallbackYr = String(new Date().getFullYear()).slice(-2)
+        const normalized = yrList.length > 0 ? yrList : [fallbackYr]
+        setYears(normalized)
+        setYear((prev) => (prev && normalized.includes(prev) ? prev : normalized[0]))
+      })
+      .catch(() => {
+        if (!active) return
+        const fallbackYr = String(new Date().getFullYear()).slice(-2)
+        setYears([fallbackYr])
+        setYear((prev) => prev || fallbackYr)
+      })
+    return () => {
+      active = false
+    }
+  }, [companyCode])
+
+  const fetchBudgets = useCallback(async () => {
+    if (!companyCode || !year) return
     setLoading(true)
+    setPageError(null)
     try {
-      const res = await fetch(`/api/v1/gl/trial-balance?period=${period}&limit=500`)
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const json = await res.json()
-      setData(json.items || [])
-      if (json.items?.length > 0) setSelectedRow(0)
+      const qs = new URLSearchParams({
+        company_code: companyCode,
+        year,
+        limit: "2000",
+        offset: "0",
+      })
+      if (prefixFilter.trim()) qs.set("prefix_code", prefixFilter.replace(/[^0-9A-Za-z]/g, "").trim())
+      if (statusFilter) qs.set("status", statusFilter)
+      if (search.trim()) qs.set("search", search.trim())
+
+      const res = await fetch(`/api/v1/gl/budgets?${qs.toString()}`)
+      const data: GlBudgetListResponse = await res
+        .json()
+        .catch(() => ({ total: 0, year, company_code: companyCode, grand_total: 0, items: [] }))
+      if (!res.ok) {
+        throw new Error(extractApiError(data, "ไม่สามารถโหลดข้อมูลค่างบประมาณได้"))
+      }
+
+      const sorted = sortBudgetsEbcdic(data.items || [])
+      setItems(sorted)
+      setGrandTotal(
+        typeof data.grand_total === "number"
+          ? data.grand_total
+          : sorted.reduce((s, r) => s + (Number(r.total_budget) || 0), 0)
+      )
+
+      const jumpKey = pendingJumpKeyRef.current
+      if (jumpKey) {
+        pendingJumpKeyRef.current = null
+        const idx = sorted.findIndex((r) => getBudgetRowKey(r) === jumpKey)
+        if (idx >= 0) {
+          setPage(Math.floor(idx / PAGE_SIZE) + 1)
+          setSelectedKey(jumpKey)
+        }
+      } else {
+        const maxPage = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE))
+        setPage((prev) => (prev > maxPage ? maxPage : prev))
+      }
     } catch (err) {
-      console.error("Error loading GLM140 budget:", err)
-      setData([])
+      setPageError(extractApiError(err, "ไม่สามารถโหลดข้อมูลค่างบประมาณได้"))
+      setItems([])
+      setGrandTotal(0)
     } finally {
       setLoading(false)
     }
-  }, [period])
+  }, [companyCode, year, prefixFilter, statusFilter, search])
 
   useEffect(() => {
-    fetchData()
-  }, [fetchData])
+    if (!companyCode || !year) return
+    const timer = setTimeout(() => {
+      fetchBudgets()
+    }, 120)
+    return () => clearTimeout(timer)
+  }, [companyCode, year, fetchBudgets])
 
-  const filteredData = useMemo(() => {
-    let result = [...data]
-    if (search.trim()) {
-      const q = search.trim().toLowerCase()
-      result = result.filter(
-        (r) =>
-          (r.account_code && r.account_code.toLowerCase().includes(q)) ||
-          (r.account_name && r.account_name.toLowerCase().includes(q)) ||
-          (r.prefix_code && r.prefix_code.toLowerCase().includes(q))
-      )
-    }
-    result.sort((a, b) => as400SortCompare(String(a.account_code || ""), String(b.account_code || "")))
-    return result
-  }, [data, search])
+  const selectedItem = useMemo(
+    () => items.find((r) => getBudgetRowKey(r) === selectedKey) || null,
+    [items, selectedKey]
+  )
 
-  const totalPages = Math.max(1, Math.ceil(filteredData.length / PAGE_SIZE))
-  const paginatedData = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE
-    return filteredData.slice(start, start + PAGE_SIZE)
-  }, [filteredData, page])
+  const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE))
+  const pagedItems = useMemo(
+    () => items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [items, page]
+  )
+
+  const handleOpenAdd = useCallback(() => {
+    setPageSuccess(null)
+    setEditItem(null)
+    setModalOpen(true)
+  }, [])
+
+  const handleOpenEdit = useCallback((row: GlBudgetItem) => {
+    setPageSuccess(null)
+    setSelectedKey(getBudgetRowKey(row))
+    setEditItem(row)
+    setModalOpen(true)
+  }, [])
 
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "F3") {
+    if (modalOpen || prefixLookupOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F1") {
         e.preventDefault()
-        router.push("/gl")
+        handleOpenAdd()
+      } else if (e.key === "F4") {
+        e.preventDefault()
+        if (companyCode) setPrefixLookupOpen(true)
       } else if (e.key === "F5") {
         e.preventDefault()
-        fetchData()
+        if (selectedItem) {
+          handleOpenEdit(selectedItem)
+        } else {
+          fetchBudgets()
+        }
+      } else if (e.key === "F3") {
+        e.preventDefault()
+        router.push("/gl")
+      } else if (e.key === "F12" || e.key === "Escape") {
+        if (selectedKey) {
+          e.preventDefault()
+          setSelectedKey(null)
+        } else if (prefixFilter) {
+          e.preventDefault()
+          setPrefixFilter("")
+          setPage(1)
+        }
       }
     }
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [router, fetchData])
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [
+    modalOpen,
+    prefixLookupOpen,
+    companyCode,
+    selectedItem,
+    selectedKey,
+    prefixFilter,
+    handleOpenAdd,
+    handleOpenEdit,
+    fetchBudgets,
+    router,
+  ])
+
+  const handleSaved = useCallback(
+    (savedKey: string, isEdit: boolean, message: string) => {
+      setPageSuccess(message)
+      if (isEdit) {
+        setSelectedKey(savedKey)
+      } else {
+        pendingJumpKeyRef.current = savedKey
+      }
+      fetchBudgets()
+    },
+    [fetchBudgets]
+  )
 
   return (
-    <div className="flex flex-col h-full bg-background overflow-hidden text-xs">
-      {/* Top Banner */}
-      <div className="flex items-center justify-between bg-card border-b border-border px-4 py-2 shrink-0">
+    <div className="h-[calc(100vh-3.5rem)] flex flex-col overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100">
+      <div className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 space-y-2">
         <div className="flex items-center gap-3">
-          <div className="p-1.5 bg-emerald-500/10 text-emerald-600 rounded">
-            <Coins className="h-5 w-5" />
+          <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400">
+            <Calculator className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-sm text-foreground tracking-tight">
-                GLM140 — บันทึกงบประมาณงบทดลอง (Maintain Budget Value For Trial Balance)
-              </span>
-              <Badge variant="outline" className="font-mono text-[10px] text-emerald-600 bg-emerald-500/10 border-emerald-500/30">
-                ISZLIB/GLSRC (GLM140S / GSKBYY)
-              </Badge>
-            </div>
-            <p className="text-[11px] text-muted-foreground">
-              กำหนดเป้าหมายงบประมาณรายรับ-รายจ่าย 12 งวด สำหรับเปรียบเทียบในงบทดลอง
+            <h1 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-tight">
+              บันทึกค่างบประมาณ
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              กำหนดและปรับปรุงค่างบประมาณรายงวดบัญชี (12 งวด) แยกตามบริษัท ปีบัญชี รหัสบัญชี และแผนก/หน่วยงาน
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 bg-muted/40 px-2 py-0.5 rounded border border-border">
-            <span className="text-[11px] text-muted-foreground">งวดที่:</span>
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-2 text-xs">
+          <div className="flex items-center gap-1.5">
+            <span className="font-semibold text-slate-600 dark:text-slate-300">บริษัท:</span>
             <select
-              value={period}
+              value={companyCode}
               onChange={(e) => {
-                setPeriod(Number(e.target.value))
+                setCompanyCode(e.target.value)
+                setPrefixFilter("")
+                setSelectedKey(null)
                 setPage(1)
               }}
-              className="bg-transparent font-bold font-mono text-xs outline-none cursor-pointer text-foreground"
+              className="h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
             >
-              {Array.from({ length: 12 }, (_, i) => i + 1).map((p) => (
-                <option key={p} value={p}>งวด {p} (เดือน {p})</option>
+              {companies.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.code} — {c.name}
+                </option>
               ))}
             </select>
           </div>
 
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-muted-foreground" />
+          <div className="flex items-center gap-1.5">
+            <span className="font-semibold text-slate-600 dark:text-slate-300">ปีบัญชี:</span>
+            <select
+              value={year}
+              onChange={(e) => {
+                setYear(e.target.value)
+                setSelectedKey(null)
+                setPage(1)
+              }}
+              className="h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono text-slate-800 dark:text-slate-100"
+            >
+              {years.map((y) => (
+                <option key={y} value={y}>
+                  ปี 20{y.padStart(2, "0")}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center gap-1">
+            <span className="font-semibold text-slate-600 dark:text-slate-300">รหัสแผนก/หน่วยงาน:</span>
             <Input
-              type="text"
-              placeholder="ค้นหารหัสบัญชี / ชื่อบัญชี..."
+              value={prefixFilter}
+              maxLength={8}
+              placeholder="ทั้งหมด"
+              onChange={(e) => {
+                setPrefixFilter(e.target.value.toUpperCase())
+                setPage(1)
+              }}
+              className="h-7 w-24 text-xs font-mono bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700"
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!companyCode}
+              className="h-7 px-2 text-xs gap-1"
+              onClick={() => setPrefixLookupOpen(true)}
+            >
+              <Search className="w-3 h-3" />
+              ค้นหา (F4)
+            </Button>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <span className="font-semibold text-slate-600 dark:text-slate-300">สถานะ:</span>
+            <select
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value)
+                setPage(1)
+              }}
+              className="h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
+            >
+              <option value="">ทั้งหมด</option>
+              <option value="A">ปกติ</option>
+              <option value="I">ยกเลิก</option>
+            </select>
+          </div>
+
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Input
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value)
                 setPage(1)
               }}
-              className="pl-8 h-7 text-xs w-52"
+              placeholder="ค้นหารหัสบัญชี ชื่อบัญชี หรือชื่อแผนก/หน่วยงาน..."
+              className="h-7 pl-8 text-xs bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700"
             />
           </div>
         </div>
-      </div>
 
-      {/* Main Table */}
-      <div className="flex-1 overflow-auto border border-border rounded-md bg-card shadow-inner">
-        <Table>
-          <TableHeader className="sticky top-0 bg-muted/95 backdrop-blur z-10 border-b border-border">
-            <TableRow className="h-7 hover:bg-transparent">
-              <TableHead className="w-10 text-center font-mono text-[11px] py-1 px-2">#</TableHead>
-              <TableHead className="w-36 text-[11px] font-semibold font-mono">รหัสบัญชี (Account Code)</TableHead>
-              <TableHead className="text-[11px] font-semibold">ชื่อบัญชี</TableHead>
-              <TableHead className="w-24 text-center text-[11px] font-semibold font-mono">Prefix Code</TableHead>
-              <TableHead className="w-20 text-center text-[11px] font-semibold">ประเภท</TableHead>
-              <TableHead className="w-36 text-right text-[11px] font-semibold font-mono">งบประมาณงวดนี้</TableHead>
-              <TableHead className="w-36 text-right text-[11px] font-semibold font-mono">งบประมาณสะสม</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {loading ? (
-              <TableRow>
-                <TableCell colSpan={7} className="h-64 text-center text-xs text-muted-foreground">
-                  <div className="flex flex-col items-center justify-center gap-2">
-                    <RefreshCw className="h-5 w-5 animate-spin text-emerald-600" />
-                    <span>กำลังโหลดข้อมูลงบประมาณ...</span>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : paginatedData.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={7} className="h-64 text-center text-xs text-muted-foreground">
-                  ไม่พบข้อมูลงบประมาณ
-                </TableCell>
-              </TableRow>
-            ) : (
-              paginatedData.map((row, rIdx) => {
-                const globalIdx = (page - 1) * PAGE_SIZE + rIdx
-                const isSelected = selectedRow === globalIdx
-                return (
-                  <TableRow
-                    key={rIdx}
-                    onClick={() => setSelectedRow(globalIdx)}
-                    onDoubleClick={() => row.account_code && setSelectedAccount(row.account_code)}
-                    title="ดับเบิลคลิกเพื่อดูการ์ดบัญชีและสั่งพิมพ์"
-                    className={cn(
-                      "h-8 py-1 px-2.5 cursor-pointer text-xs transition-colors border-b border-border/50",
-                      isSelected
-                        ? "bg-emerald-500/10 hover:bg-emerald-500/15 font-medium"
-                        : "hover:bg-muted/40",
-                      rIdx % 2 === 1 && !isSelected && "bg-muted/15"
-                    )}
-                  >
-                    <TableCell className="font-mono text-center text-muted-foreground text-[10px] py-1 px-2">
-                      {globalIdx + 1}
-                    </TableCell>
-                    <TableCell className="font-mono font-bold text-red-700 dark:text-red-400">
-                      {row.account_code}
-                    </TableCell>
-                    <TableCell className="font-medium truncate max-w-xs">{row.account_name || "-"}</TableCell>
-                    <TableCell className="text-center font-mono">
-                      <Badge variant="outline" className="font-mono text-[10px]">
-                        {row.prefix_code || "0000"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Badge variant="outline" className="text-[10px]">
-                        {row.account_type || "-"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right font-mono font-bold text-foreground">
-                      {formatCurrency(row.period_movement)}
-                    </TableCell>
-                    <TableCell className="text-right font-mono font-bold text-emerald-600">
-                      {formatCurrency(row.balance_amount)}
-                    </TableCell>
-                  </TableRow>
-                )
-              })
-            )}
-          </TableBody>
-        </Table>
-      </div>
-
-      {/* Footer — Pinned Action Bar & Pagination (SSM111 / AGENTS.md Gold Standard) */}
-      <div className="border-t bg-muted/5 shrink-0">
-        {/* Pagination & Totals Row */}
-        <div className="flex items-center justify-between px-3 py-1.5 border-b border-border/40 text-[11px]">
-          <div className="text-muted-foreground">
-            ทั้งหมด: <strong className="text-foreground font-mono">{filteredData.length.toLocaleString()}</strong> รายการบัญชี
+        {pageError && (
+          <div className="rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{pageError}</span>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] text-muted-foreground font-mono">
+        )}
+        {pageSuccess && (
+          <div className="rounded border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 text-xs text-emerald-800 dark:text-emerald-300 font-semibold flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{pageSuccess}</span>
+          </div>
+        )}
+      </div>
+
+      <div className="flex-1 min-h-0 overflow-hidden p-3 flex flex-col">
+        <Glm140Table
+          items={pagedItems}
+          loading={loading}
+          page={page}
+          pageSize={PAGE_SIZE}
+          selectedKey={selectedKey}
+          onSelect={(row) => setSelectedKey(getBudgetRowKey(row))}
+          onDoubleClick={handleOpenEdit}
+        />
+      </div>
+
+      <div className="shrink-0 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 py-2 space-y-1.5 text-xs select-none">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-slate-600 dark:text-slate-400">
+          <div className="flex flex-wrap items-center gap-4">
+            <span>
+              ทั้งหมด <strong className="text-slate-900 dark:text-slate-100 font-mono">{items.length.toLocaleString("th-TH")}</strong> รายการ
+            </span>
+            <span>
+              งบประมาณรวมทั้งปี{" "}
+              <strong className="text-emerald-700 dark:text-emerald-400 font-mono">
+                {formatCurrency(grandTotal)}
+              </strong>{" "}
+              บาท
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-6 w-6 p-0"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </Button>
+            <span className="font-mono px-1">
               หน้า {page} / {totalPages}
             </span>
-            <div className="flex items-center gap-1">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="h-6 w-6 p-0"
-              >
-                <ChevronLeft className="h-3.5 w-3.5" />
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="h-6 w-6 p-0"
-              >
-                <ChevronRight className="h-3.5 w-3.5" />
-              </Button>
-            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-6 w-6 p-0"
+              disabled={page >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </Button>
           </div>
         </div>
 
-        {/* Function Keys Row */}
-        <div className="flex items-center gap-2 px-3 py-2">
-          <Button variant="outline" size="sm" onClick={fetchData} className="h-7 text-[11px] px-2.5">
-            <RefreshCw className={cn("mr-1 h-3 w-3", loading && "animate-spin")} /> รีเฟรช (F5)
-          </Button>
-
-          <div className="flex-1" />
-
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 text-xs"
-            onClick={() => router.push("/gl")}
-          >
-            <ArrowLeft className="mr-1 h-3 w-3" /> ออก (F3)
-          </Button>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+          <div className="text-[11px] text-slate-500 dark:text-slate-400">
+            คลิกเลือกแถวแล้วกด F5 เพื่อแก้ไข · ดับเบิลคลิกที่แถวเพื่อแก้ไขทันที
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 text-xs gap-1"
+              disabled={!selectedItem}
+              onClick={() => selectedItem && handleOpenEdit(selectedItem)}
+            >
+              <Edit3 className="w-3.5 h-3.5" />
+              แก้ไข (F5)
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
+              onClick={handleOpenAdd}
+            >
+              <Plus className="w-3.5 h-3.5" />
+              เพิ่มค่างบประมาณ (F1)
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 text-xs px-3 gap-1"
+              onClick={() => router.push("/gl")}
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              ออก (F3)
+            </Button>
+          </div>
         </div>
       </div>
 
-      <GLAccountDetailModal
-        isOpen={!!selectedAccount}
-        onClose={() => setSelectedAccount(null)}
-        accountCode={selectedAccount}
+      <Glm140FormModal
+        open={modalOpen}
+        onOpenChange={setModalOpen}
+        companies={companies}
+        defaultCompany={companyCode}
+        defaultYear={year}
+        editItem={editItem}
+        onSaved={handleSaved}
+      />
+
+      <GlPrefixLookupModal
+        open={prefixLookupOpen}
+        onOpenChange={setPrefixLookupOpen}
+        companyCode={companyCode}
+        onSelect={(item) => {
+          setPrefixFilter(item.prefix_code)
+          setPage(1)
+        }}
       />
     </div>
   )

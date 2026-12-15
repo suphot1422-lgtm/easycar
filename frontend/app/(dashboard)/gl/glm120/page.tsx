@@ -1,422 +1,434 @@
 "use client"
 
-import { useState, useEffect, useMemo, useCallback } from "react"
+import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import {
-  Search,
-  RefreshCw,
-  Plus,
-  ArrowLeft,
+  AlertCircle,
   Building2,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  CheckCircle,
+  Edit3,
+  LogOut,
+  Plus,
+  Search,
 } from "lucide-react"
-import { cn, as400SortCompare } from "@/lib/utils"
+import { as400SortCompare } from "@/lib/utils"
+import {
+  CompanyOption,
+  extractApiError,
+  fetchGlCompanies,
+  GL_API_BASE,
+} from "../_shared/glUtils"
+import { Glm120Table, getGlm120RowKey } from "./Glm120Table"
+import { Glm120FormModal } from "./Glm120FormModal"
+import { Glm120OrgItem } from "./types"
 
 const PAGE_SIZE = 10
 
-export default function GLM120Page() {
+export default function Glm120Page() {
   const router = useRouter()
-  const [data, setData] = useState<any[]>([])
-  const [loading, setLoading] = useState(true)
-  const [search, setSearch] = useState("")
+
+  const [companies, setCompanies] = useState<CompanyOption[]>([])
   const [companyCode, setCompanyCode] = useState("99")
+  const [levelFilter, setLevelFilter] = useState("ALL")
+  const [statusFilter, setStatusFilter] = useState("ALL")
+  const [search, setSearch] = useState("")
   const [page, setPage] = useState(1)
-  const [selectedRow, setSelectedRow] = useState<number | null>(null)
-  const [showAddModal, setShowAddModal] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
 
-  // Form State
-  const [formData, setFormData] = useState({
-    company_code: "99",
-    division_code: "00",
-    department_code: "00",
-    section_code: "01",
-    thai_name: "",
-    eng_name: "",
-  })
+  const [items, setItems] = useState<Glm120OrgItem[]>([])
+  const [loading, setLoading] = useState(true)
+  const [pageError, setPageError] = useState<string | null>(null)
+  const [pageMsg, setPageMsg] = useState<string | null>(null)
 
-  const fetchData = useCallback(async () => {
+  const [selectedKey, setSelectedKey] = useState<string | null>(null)
+  const [pendingJumpKey, setPendingJumpKey] = useState<string | null>(null)
+
+  const [modalOpen, setModalOpen] = useState(false)
+  const [editItem, setEditItem] = useState<Glm120OrgItem | null>(null)
+
+  const loadCompanies = useCallback(async () => {
+    const list = await fetchGlCompanies()
+    setCompanies(list)
+    if (list.length > 0) {
+      setCompanyCode((prev) => {
+        if (prev === "ALL") return prev
+        if (list.some((c) => c.code === prev)) return prev
+        const default99 = list.find((c) => c.code === "99")
+        return default99 ? "99" : list[0].code
+      })
+    }
+  }, [])
+
+  const fetchOrgChart = useCallback(async () => {
     setLoading(true)
+    setPageError(null)
     try {
-      const res = await fetch(`/api/v1/gl/org-chart?company_code=${companyCode}&limit=500`)
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const json = await res.json()
-      const items = json.items || []
-      setData(items)
-      if (items.length > 0) setSelectedRow(0)
+      const qs = new URLSearchParams({ limit: "2000", offset: "0" })
+      if (companyCode && companyCode !== "ALL") {
+        qs.set("company_code", companyCode)
+      }
+      const res = await fetch(`${GL_API_BASE}/org-chart?${qs.toString()}`)
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error(extractApiError(json, "ไม่สามารถโหลดข้อมูลแผนผังองค์กรได้"))
+      }
+      const raw: Record<string, unknown>[] = Array.isArray(json?.items) ? json.items : []
+      const normalized: Glm120OrgItem[] = raw.map((r) => {
+        const div = String(r.div_code ?? r.division_code ?? "").trim()
+        const dep = String(r.dep_code ?? r.department_code ?? "").trim()
+        const sec = String(r.sec_code ?? r.section_code ?? "").trim()
+        const cmp = String(r.company_code ?? "").trim()
+        const lvl =
+          typeof r.level === "number"
+            ? r.level
+            : !div
+              ? 1
+              : !dep
+                ? 2
+                : !sec
+                  ? 3
+                  : 4
+        return {
+          status: String(r.status ?? "A").trim() || "A",
+          status_text: typeof r.status_text === "string" ? r.status_text : undefined,
+          company_code: cmp,
+          div_code: div,
+          dep_code: dep,
+          sec_code: sec,
+          prefix_code: String(r.prefix_code ?? `${div}${dep}${sec}`).trim(),
+          level: lvl,
+          level_label: typeof r.level_label === "string" ? r.level_label : undefined,
+          thai_name: String(r.thai_name ?? "").trim(),
+          eng_name: String(r.eng_name ?? "").trim(),
+          display_name: typeof r.display_name === "string" ? r.display_name : undefined,
+        }
+      })
+      setItems(normalized)
     } catch (err) {
-      console.error("Error loading GSKORG:", err)
-      setData([])
+      setPageError(extractApiError(err, "ไม่สามารถโหลดข้อมูลแผนผังองค์กรได้"))
+      setItems([])
     } finally {
       setLoading(false)
     }
   }, [companyCode])
 
   useEffect(() => {
-    fetchData()
-  }, [fetchData])
-
-  const filteredData = useMemo(() => {
-    let result = [...data]
-    if (search.trim()) {
-      const q = search.trim().toLowerCase()
-      result = result.filter(
-        (r) =>
-          (r.thai_name && r.thai_name.toLowerCase().includes(q)) ||
-          (r.eng_name && r.eng_name.toLowerCase().includes(q)) ||
-          (r.prefix_code && r.prefix_code.toLowerCase().includes(q)) ||
-          (r.department_code && r.department_code.toLowerCase().includes(q))
-      )
-    }
-    result.sort((a, b) => as400SortCompare(String(a.prefix_code || ""), String(b.prefix_code || "")))
-    return result
-  }, [data, search])
-
-  const totalPages = Math.max(1, Math.ceil(filteredData.length / PAGE_SIZE))
-  const paginatedData = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE
-    return filteredData.slice(start, start + PAGE_SIZE)
-  }, [filteredData, page])
-
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!formData.thai_name.trim()) {
-      alert("กรุณากรอกชื่อหน่วยงานภาษาไทย")
-      return
-    }
-    setSubmitting(true)
-    try {
-      const res = await fetch("/api/v1/gl/org-chart", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
-      })
-      if (!res.ok) throw new Error("Failed to save")
-      alert("บันทึกข้อมูลผังองค์กรสำเร็จ")
-      setShowAddModal(false)
-      setFormData({
-        company_code: companyCode,
-        division_code: "00",
-        department_code: "00",
-        section_code: "01",
-        thai_name: "",
-        eng_name: "",
-      })
-      fetchData()
-    } catch (err) {
-      alert("เกิดข้อผิดพลาดในการบันทึก")
-    } finally {
-      setSubmitting(false)
-    }
-  }
+    loadCompanies()
+  }, [loadCompanies])
 
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "F3") {
+    fetchOrgChart()
+  }, [fetchOrgChart])
+
+  const filteredData = useMemo(() => {
+    let list = [...items]
+    if (levelFilter !== "ALL") {
+      const targetLvl = Number(levelFilter)
+      list = list.filter((r) => r.level === targetLvl)
+    }
+    if (statusFilter !== "ALL") {
+      list = list.filter((r) => {
+        const st = (r.status || "A").trim().toUpperCase() || "A"
+        return st === statusFilter
+      })
+    }
+    if (search.trim()) {
+      const q = search.trim().toLowerCase()
+      const qNoDash = q.replace(/-/g, "")
+      list = list.filter((r) => {
+        const fullCode = `${r.company_code}${r.div_code}${r.dep_code}${r.sec_code}`.toLowerCase()
+        const pfx = (r.prefix_code || "").toLowerCase()
+        return (
+          fullCode.includes(qNoDash) ||
+          pfx.includes(qNoDash) ||
+          (r.thai_name || "").toLowerCase().includes(q) ||
+          (r.eng_name || "").toLowerCase().includes(q)
+        )
+      })
+    }
+    list.sort((a, b) => {
+      const c1 = as400SortCompare(a.company_code, b.company_code)
+      if (c1 !== 0) return c1
+      const c2 = as400SortCompare(a.div_code, b.div_code)
+      if (c2 !== 0) return c2
+      const c3 = as400SortCompare(a.dep_code, b.dep_code)
+      if (c3 !== 0) return c3
+      return as400SortCompare(a.sec_code, b.sec_code)
+    })
+    return list
+  }, [items, levelFilter, statusFilter, search])
+
+  useEffect(() => {
+    if (!pendingJumpKey || filteredData.length === 0) return
+    const idx = filteredData.findIndex((r) => getGlm120RowKey(r) === pendingJumpKey)
+    if (idx >= 0) {
+      setPage(Math.floor(idx / PAGE_SIZE) + 1)
+      setSelectedKey(pendingJumpKey)
+      setPendingJumpKey(null)
+    }
+  }, [pendingJumpKey, filteredData])
+
+  const totalPages = Math.max(1, Math.ceil(filteredData.length / PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
+
+  const paginatedData = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE
+    return filteredData.slice(start, start + PAGE_SIZE)
+  }, [filteredData, safePage])
+
+  const selectedRow = useMemo(() => {
+    if (!selectedKey) return null
+    return filteredData.find((r) => getGlm120RowKey(r) === selectedKey) || null
+  }, [filteredData, selectedKey])
+
+  const handleOpenAdd = useCallback(() => {
+    setEditItem(null)
+    setModalOpen(true)
+  }, [])
+
+  const handleOpenEdit = useCallback((row: Glm120OrgItem) => {
+    setSelectedKey(getGlm120RowKey(row))
+    setEditItem(row)
+    setModalOpen(true)
+  }, [])
+
+  useEffect(() => {
+    if (modalOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "F1") {
+        e.preventDefault()
+        handleOpenAdd()
+      } else if (e.key === "F3") {
         e.preventDefault()
         router.push("/gl")
       } else if (e.key === "F5") {
         e.preventDefault()
-        fetchData()
-      } else if (e.key === "F6" || e.key === "F1") {
-        e.preventDefault()
-        setShowAddModal(true)
+        if (selectedRow) {
+          handleOpenEdit(selectedRow)
+        } else {
+          fetchOrgChart()
+        }
       }
     }
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [router, fetchData])
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [modalOpen, selectedRow, router, handleOpenAdd, handleOpenEdit, fetchOrgChart])
 
   return (
-    <div className="flex flex-col h-full bg-background overflow-hidden text-xs">
-      {/* Top Banner */}
-      <div className="flex items-center justify-between bg-card border-b border-border px-4 py-2 shrink-0">
+    <div className="h-[calc(100vh-3.5rem)] flex flex-col overflow-hidden bg-slate-50 dark:bg-background text-slate-800 dark:text-foreground">
+      {/* Top Header (Icon + Thai Title + Short Subtitle — ZERO buttons) */}
+      <div className="shrink-0 bg-white dark:bg-card border-b border-slate-200 dark:border-border px-4 py-2.5 space-y-2">
         <div className="flex items-center gap-3">
-          <div className="p-1.5 bg-emerald-500/10 text-emerald-600 rounded">
-            <Building2 className="h-5 w-5" />
+          <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400">
+            <Building2 className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-sm text-foreground tracking-tight">
-                GLM120 — กำหนดแผนผังองค์กรและแผนก (Maintain Organization Chart Master)
-              </span>
-              <Badge variant="outline" className="font-mono text-[10px] text-emerald-600 bg-emerald-500/10 border-emerald-500/30">
-                ISZLIB/GLSRC (GLM120S / GSKORG)
-              </Badge>
-            </div>
-            <p className="text-[11px] text-muted-foreground">
-              กำหนดรหัสสาขา ฝ่าย แผนก และหน่วยงานย่อย สำหรับผูกกับรหัสบัญชีแยกประเภท
+            <h1 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-tight">
+              บันทึกแผนผังขององค์กร
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              จัดการโครงสร้างองค์กร 4 ระดับ ได้แก่ บริษัท สาขา ฝ่าย/แผนก และหน่วยงานย่อย
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 bg-muted/40 px-2 py-0.5 rounded border border-border">
-            <span className="text-[11px] text-muted-foreground">บริษัท:</span>
+        {/* Compact Inline Filter Bar */}
+        <div className="pt-2 border-t border-slate-100 dark:border-border/50 flex flex-wrap items-center gap-2 text-xs">
+          <div className="flex items-center gap-1.5">
+            <span className="font-semibold text-slate-600 dark:text-slate-300">บริษัท:</span>
             <select
               value={companyCode}
               onChange={(e) => {
                 setCompanyCode(e.target.value)
                 setPage(1)
               }}
-              className="bg-transparent font-bold font-mono text-xs outline-none cursor-pointer text-foreground"
+              className="h-7 px-2 rounded border border-slate-300 dark:border-border bg-white dark:bg-background text-xs text-slate-800 dark:text-foreground max-w-[260px]"
             >
-              <option value="99">99 - บ.ระยองอีซูซุเซลส์ จก.</option>
-              <option value="88">88 - บจก. สงวนไทยสเตนเลส</option>
-              <option value="77">77 - บจก. อีซูซุระยอง</option>
-              <option value="11">11 - บจก. เอ.ที.พร็อพเพอตี้</option>
+              <option value="ALL">ทั้งหมด</option>
+              {companies.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.code} — {c.name}
+                </option>
+              ))}
             </select>
           </div>
 
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-muted-foreground" />
+          <div className="flex items-center gap-1.5">
+            <span className="font-semibold text-slate-600 dark:text-slate-300">
+              ระดับโครงสร้าง:
+            </span>
+            <select
+              value={levelFilter}
+              onChange={(e) => {
+                setLevelFilter(e.target.value)
+                setPage(1)
+              }}
+              className="h-7 px-2 rounded border border-slate-300 dark:border-border bg-white dark:bg-background text-xs text-slate-800 dark:text-foreground"
+            >
+              <option value="ALL">ทั้งหมด</option>
+              <option value="1">บริษัท</option>
+              <option value="2">สาขา</option>
+              <option value="3">ฝ่าย/แผนก</option>
+              <option value="4">หน่วยงานย่อย</option>
+            </select>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <span className="font-semibold text-slate-600 dark:text-slate-300">สถานะ:</span>
+            <select
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value)
+                setPage(1)
+              }}
+              className="h-7 px-2 rounded border border-slate-300 dark:border-border bg-white dark:bg-background text-xs text-slate-800 dark:text-foreground"
+            >
+              <option value="ALL">ทั้งหมด</option>
+              <option value="A">ปกติ</option>
+              <option value="I">ยกเลิก</option>
+            </select>
+          </div>
+
+          <div className="relative flex-1 min-w-[220px]">
+            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <Input
-              type="text"
-              placeholder="ค้นหารหัสหน่วยงาน / ชื่อแผนก..."
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value)
                 setPage(1)
               }}
-              className="pl-8 h-7 text-xs w-52"
+              placeholder="ค้นหารหัสแผนก/หน่วยงาน ชื่อภาษาไทย หรือชื่อภาษาอังกฤษ..."
+              className="h-7 pl-8 text-xs bg-white dark:bg-background border-slate-300 dark:border-border"
             />
           </div>
         </div>
-      </div>
 
-      {/* Main Table */}
-      <div className="flex-1 overflow-auto border border-border rounded-md bg-card shadow-inner">
-        <Table>
-          <TableHeader className="sticky top-0 bg-muted/95 backdrop-blur z-10 border-b border-border">
-            <TableRow className="h-7 hover:bg-transparent">
-              <TableHead className="w-10 text-center font-mono text-[11px] py-1 px-2">#</TableHead>
-              <TableHead className="w-20 text-center text-[11px] font-semibold">บริษัท</TableHead>
-              <TableHead className="w-20 text-center text-[11px] font-semibold">สาขา (Div)</TableHead>
-              <TableHead className="w-20 text-center text-[11px] font-semibold">ฝ่าย (Dept)</TableHead>
-              <TableHead className="w-20 text-center text-[11px] font-semibold">แผนก (Sec)</TableHead>
-              <TableHead className="w-24 text-center text-[11px] font-semibold font-mono">Prefix Code</TableHead>
-              <TableHead className="text-[11px] font-semibold">ชื่อหน่วยงาน (ภาษาไทย)</TableHead>
-              <TableHead className="text-[11px] font-semibold">ชื่อหน่วยงาน (ภาษาอังกฤษ)</TableHead>
-              <TableHead className="w-20 text-center text-[11px] font-semibold">สถานะ</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {loading ? (
-              <TableRow>
-                <TableCell colSpan={9} className="h-64 text-center text-xs text-muted-foreground">
-                  <div className="flex flex-col items-center justify-center gap-2">
-                    <RefreshCw className="h-5 w-5 animate-spin text-emerald-600" />
-                    <span>กำลังโหลดข้อมูลผังองค์กร GSKORG...</span>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : paginatedData.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={9} className="h-64 text-center text-xs text-muted-foreground">
-                  ไม่พบข้อมูลแผนผังองค์กร
-                </TableCell>
-              </TableRow>
-            ) : (
-              paginatedData.map((row, rIdx) => {
-                const globalIdx = (page - 1) * PAGE_SIZE + rIdx
-                const isSelected = selectedRow === globalIdx
-                return (
-                  <TableRow
-                    key={rIdx}
-                    onClick={() => setSelectedRow(globalIdx)}
-                    className={cn(
-                      "h-8 py-1 px-2.5 cursor-pointer text-xs transition-colors border-b border-border/50",
-                      isSelected
-                        ? "bg-emerald-500/10 hover:bg-emerald-500/15 font-medium"
-                        : "hover:bg-muted/40",
-                      rIdx % 2 === 1 && !isSelected && "bg-muted/15"
-                    )}
-                  >
-                    <TableCell className="font-mono text-center text-muted-foreground text-[10px] py-1 px-2">
-                      {globalIdx + 1}
-                    </TableCell>
-                    <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400">
-                      {row.company_code}
-                    </TableCell>
-                    <TableCell className="text-center font-mono">{row.division_code || "-"}</TableCell>
-                    <TableCell className="text-center font-mono">{row.department_code || "-"}</TableCell>
-                    <TableCell className="text-center font-mono">{row.section_code || "-"}</TableCell>
-                    <TableCell className="text-center">
-                      <Badge variant="outline" className="font-mono text-[10px] text-emerald-600 bg-emerald-500/10 border-emerald-500/30">
-                        {row.prefix_code}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="font-medium truncate max-w-xs">{row.thai_name || "-"}</TableCell>
-                    <TableCell className="text-muted-foreground truncate max-w-xs">{row.eng_name || "-"}</TableCell>
-                    <TableCell className="text-center">
-                      <Badge variant="outline" className="text-[10px] text-emerald-600 bg-emerald-500/10 border-emerald-500/30">
-                        Active
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
-                )
-              })
-            )}
-          </TableBody>
-        </Table>
-      </div>
-
-      {/* Footer — Pinned Action Bar & Pagination (SSM111 / AGENTS.md Gold Standard) */}
-      <div className="border-t bg-muted/5 shrink-0">
-        {/* Pagination & Totals Row */}
-        <div className="flex items-center justify-between px-3 py-1.5 border-b border-border/40 text-[11px]">
-          <div className="text-muted-foreground">
-            ทั้งหมด: <strong className="text-foreground font-mono">{filteredData.length.toLocaleString()}</strong> แผนก/หน่วยงาน
+        {pageError && (
+          <div className="rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{pageError}</span>
           </div>
+        )}
+        {pageMsg && (
+          <div className="rounded border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 text-xs text-emerald-800 dark:text-emerald-300 font-semibold flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{pageMsg}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Data Table */}
+      <Glm120Table
+        items={paginatedData}
+        loading={loading}
+        page={safePage}
+        pageSize={PAGE_SIZE}
+        selectedKey={selectedKey}
+        onSelect={(row) => setSelectedKey(getGlm120RowKey(row))}
+        onDoubleClick={handleOpenEdit}
+      />
+
+      {/* Pinned Sticky Bottom Footer */}
+      <div className="shrink-0 bg-white dark:bg-card border-t border-slate-200 dark:border-border px-4 py-2 space-y-1.5 text-xs select-none">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-slate-600 dark:text-slate-400">
           <div className="flex items-center gap-2">
-            <span className="text-[11px] text-muted-foreground font-mono">
-              หน้า {page} / {totalPages}
+            <span>
+              ทั้งหมด{" "}
+              <strong className="text-slate-900 dark:text-slate-100 font-mono">
+                {filteredData.length.toLocaleString()}
+              </strong>{" "}
+              รายการ (หน้าละ {PAGE_SIZE} แถว)
             </span>
-            <div className="flex items-center gap-1">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="h-6 w-6 p-0"
-              >
-                <ChevronLeft className="h-3.5 w-3.5" />
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="h-6 w-6 p-0"
-              >
-                <ChevronRight className="h-3.5 w-3.5" />
-              </Button>
-            </div>
+            <span className="text-[11px] text-slate-400">
+              (ดับเบิลคลิกที่แถวเพื่อแก้ไขข้อมูล)
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-6 w-6 p-0"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </Button>
+            <span className="font-mono px-1">
+              หน้า {safePage} / {totalPages}
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-6 w-6 p-0"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </Button>
           </div>
         </div>
 
-        {/* Function Keys Row */}
-        <div className="flex items-center gap-2 px-3 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-border/50">
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleOpenAdd}
+              className="h-7 text-xs px-3 bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              เพิ่มหน่วยงาน (F1)
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!selectedRow}
+              onClick={() => selectedRow && handleOpenEdit(selectedRow)}
+              className="h-7 text-xs px-3 gap-1"
+            >
+              <Edit3 className="w-3.5 h-3.5" />
+              แก้ไข (F5)
+            </Button>
+          </div>
+
           <Button
+            type="button"
             size="sm"
-            onClick={() => setShowAddModal(true)}
-            className="h-7 text-[11px] px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white"
-          >
-            <Plus className="mr-1 h-3.5 w-3.5" /> เพิ่มหน่วยงาน (F1)
-          </Button>
-
-          <Button variant="outline" size="sm" onClick={fetchData} className="h-7 text-[11px] px-2.5">
-            <RefreshCw className={cn("mr-1 h-3 w-3", loading && "animate-spin")} /> รีเฟรช (F5)
-          </Button>
-
-          <div className="flex-1" />
-
-          <Button
             variant="outline"
-            size="sm"
-            className="h-7 text-xs"
             onClick={() => router.push("/gl")}
+            className="h-7 text-xs px-3 gap-1"
           >
-            <ArrowLeft className="mr-1 h-3 w-3" /> ออก (F3)
+            <LogOut className="w-3.5 h-3.5" />
+            ออก (F3)
           </Button>
         </div>
       </div>
 
-      {/* Add Modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-card border border-border rounded-lg shadow-2xl max-w-md w-full p-4 space-y-3">
-            <div className="flex items-center justify-between border-b border-border pb-2">
-              <span className="font-bold text-sm">เพิ่มแผนผังหน่วยงานใหม่ (GLM120)</span>
-              <Button variant="ghost" size="sm" onClick={() => setShowAddModal(false)} className="h-6 w-6 p-0">
-                ✕
-              </Button>
-            </div>
-            <form onSubmit={handleSave} className="space-y-2.5 text-xs">
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-muted-foreground block mb-0.5">รหัสบริษัท (2 หลัก)</label>
-                  <Input
-                    maxLength={2}
-                    value={formData.company_code}
-                    onChange={(e) => setFormData({ ...formData, company_code: e.target.value })}
-                    className="h-7 text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="text-muted-foreground block mb-0.5">รหัสสาขา (2 หลัก)</label>
-                  <Input
-                    maxLength={2}
-                    value={formData.division_code}
-                    onChange={(e) => setFormData({ ...formData, division_code: e.target.value })}
-                    className="h-7 text-xs font-mono"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-muted-foreground block mb-0.5">รหัสฝ่าย (2 หลัก)</label>
-                  <Input
-                    maxLength={2}
-                    value={formData.department_code}
-                    onChange={(e) => setFormData({ ...formData, department_code: e.target.value })}
-                    className="h-7 text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="text-muted-foreground block mb-0.5">รหัสแผนกย่อย (2 หลัก)</label>
-                  <Input
-                    maxLength={2}
-                    value={formData.section_code}
-                    onChange={(e) => setFormData({ ...formData, section_code: e.target.value })}
-                    className="h-7 text-xs font-mono"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="text-muted-foreground block mb-0.5">ชื่อหน่วยงานภาษาไทย</label>
-                <Input
-                  maxLength={40}
-                  value={formData.thai_name}
-                  onChange={(e) => setFormData({ ...formData, thai_name: e.target.value })}
-                  className="h-7 text-xs"
-                  required
-                />
-              </div>
-              <div>
-                <label className="text-muted-foreground block mb-0.5">ชื่อหน่วยงานภาษาอังกฤษ</label>
-                <Input
-                  maxLength={35}
-                  value={formData.eng_name}
-                  onChange={(e) => setFormData({ ...formData, eng_name: e.target.value })}
-                  className="h-7 text-xs"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2 border-t border-border">
-                <Button type="button" variant="outline" size="sm" onClick={() => setShowAddModal(false)} className="h-7 text-xs">
-                  ยกเลิก
-                </Button>
-                <Button type="submit" size="sm" disabled={submitting} className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white">
-                  {submitting ? "กำลังบันทึก..." : "บันทึกข้อมูล"}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <Glm120FormModal
+        open={modalOpen}
+        onOpenChange={setModalOpen}
+        editItem={editItem}
+        defaultCompanyCode={companyCode}
+        companies={companies}
+        allOrgItems={items}
+        onSaved={(savedKey, isEdit, level, msg) => {
+          setPageMsg(msg)
+          setSelectedKey(savedKey)
+          if (!isEdit) {
+            setPendingJumpKey(savedKey)
+          }
+          fetchOrgChart()
+          if (level === 1) {
+            loadCompanies()
+          }
+        }}
+      />
     </div>
   )
 }

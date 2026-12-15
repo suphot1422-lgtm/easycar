@@ -1,381 +1,457 @@
 "use client"
 
-import { useState, useEffect, useMemo, useCallback } from "react"
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import {
-  Search,
-  RefreshCw,
-  ArrowLeft,
+  AlertCircle,
   BookOpen,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Eye,
-  Building2,
+  Edit3,
+  LogOut,
+  Plus,
+  Search,
 } from "lucide-react"
-import { cn, as400SortCompare } from "@/lib/utils"
-import { GLAccountDetailModal } from "../components/GLVoucherModals"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { as400SortCompare } from "@/lib/utils"
+import {
+  CompanyOption,
+  extractApiError,
+  fetchGlCompanies,
+} from "../_shared/glUtils"
+import { Glm130Table } from "./Glm130Table"
+import { Glm130FormModal } from "./Glm130FormModal"
+import {
+  ACCOUNT_GROUP_OPTIONS,
+  ACCOUNT_LEVEL_OPTIONS,
+  GlAccountItem,
+  GlAccountListResponse,
+  STATEMENT_TYPE_OPTIONS,
+  getAccountRowKey,
+} from "./types"
 
 const PAGE_SIZE = 10
 
-export default function GLM130Page() {
-  const router = useRouter()
-  const [data, setData] = useState<any[]>([])
-  const [loading, setLoading] = useState(true)
-  const [search, setSearch] = useState("")
-  const [companyCode, setCompanyCode] = useState("99")
-  const [accountType, setAccountType] = useState("")
-  const [page, setPage] = useState(1)
-  const [selectedRow, setSelectedRow] = useState<number | null>(null)
-  const [selectedAccount, setSelectedAccount] = useState<string | null>(null)
+function sortAccountsEbcdic(list: GlAccountItem[]): GlAccountItem[] {
+  return [...list].sort((a, b) => {
+    const c1 = as400SortCompare(a.acc_grp, b.acc_grp)
+    if (c1 !== 0) return c1
+    const c2 = as400SortCompare(a.acc_subgrp, b.acc_subgrp)
+    if (c2 !== 0) return c2
+    const c3 = as400SortCompare(a.acc_type_code, b.acc_type_code)
+    if (c3 !== 0) return c3
+    return as400SortCompare(a.acc_running, b.acc_running)
+  })
+}
 
-  const fetchData = useCallback(async () => {
+export default function Glm130Page() {
+  const router = useRouter()
+
+  const [companies, setCompanies] = useState<CompanyOption[]>([])
+  const [companyCode, setCompanyCode] = useState("")
+  const [accGrpFilter, setAccGrpFilter] = useState("")
+  const [sttFilter, setSttFilter] = useState("")
+  const [levelFilter, setLevelFilter] = useState("")
+  const [statusFilter, setStatusFilter] = useState("")
+  const [search, setSearch] = useState("")
+  const [page, setPage] = useState(1)
+
+  const [items, setItems] = useState<GlAccountItem[]>([])
+  const [loading, setLoading] = useState(true)
+  const [pageError, setPageError] = useState<string | null>(null)
+  const [pageSuccess, setPageSuccess] = useState<string | null>(null)
+
+  const [selectedKey, setSelectedKey] = useState<string | null>(null)
+  const [modalOpen, setModalOpen] = useState(false)
+  const [editItem, setEditItem] = useState<GlAccountItem | null>(null)
+
+  const pendingJumpKeyRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    fetchGlCompanies()
+      .then((list) => {
+        if (!active) return
+        setCompanies(list)
+        if (list.length > 0) {
+          const defaultCmp = list.find((c) => c.code === "99")?.code || list[0].code
+          setCompanyCode((prev) => prev || defaultCmp)
+        } else {
+          setLoading(false)
+        }
+      })
+      .catch((err) => {
+        if (!active) return
+        setPageError(extractApiError(err, "ไม่สามารถโหลดรายชื่อบริษัทได้"))
+        setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const fetchAccounts = useCallback(async () => {
+    if (!companyCode) return
     setLoading(true)
+    setPageError(null)
     try {
-      let url = `/api/v1/gl/accounts?company_code=${companyCode}&limit=1000`
-      if (accountType) url += `&account_type=${accountType}`
-      const res = await fetch(url)
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const json = await res.json()
-      const items = json.items || []
-      setData(items)
-      if (items.length > 0) setSelectedRow(0)
+      const qs = new URLSearchParams({
+        company_code: companyCode,
+        limit: "5000",
+        offset: "0",
+      })
+      if (accGrpFilter) qs.set("account_type", accGrpFilter)
+      if (sttFilter) qs.set("stt_code", sttFilter)
+      if (levelFilter) qs.set("level", levelFilter)
+      if (statusFilter) qs.set("status", statusFilter)
+      if (search.trim()) qs.set("search", search.trim())
+
+      const res = await fetch(`/api/v1/gl/accounts?${qs.toString()}`)
+      const data: GlAccountListResponse = await res.json().catch(() => ({ total: 0, items: [] }))
+      if (!res.ok) {
+        throw new Error(extractApiError(data, "ไม่สามารถโหลดข้อมูลแผนผังรหัสบัญชีได้"))
+      }
+
+      const sorted = sortAccountsEbcdic(data.items || [])
+      setItems(sorted)
+
+      const jumpKey = pendingJumpKeyRef.current
+      if (jumpKey) {
+        pendingJumpKeyRef.current = null
+        const idx = sorted.findIndex((r) => getAccountRowKey(r) === jumpKey)
+        if (idx >= 0) {
+          setPage(Math.floor(idx / PAGE_SIZE) + 1)
+          setSelectedKey(jumpKey)
+        }
+      } else {
+        const maxPage = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE))
+        setPage((prev) => (prev > maxPage ? maxPage : prev))
+      }
     } catch (err) {
-      console.error("Error loading GSKAC1:", err)
-      setData([])
+      setPageError(extractApiError(err, "ไม่สามารถโหลดข้อมูลแผนผังรหัสบัญชีได้"))
+      setItems([])
     } finally {
       setLoading(false)
     }
-  }, [companyCode, accountType])
+  }, [companyCode, accGrpFilter, sttFilter, levelFilter, statusFilter, search])
 
   useEffect(() => {
-    fetchData()
-  }, [fetchData])
+    if (!companyCode) return
+    const timer = setTimeout(() => {
+      fetchAccounts()
+    }, 120)
+    return () => clearTimeout(timer)
+  }, [companyCode, fetchAccounts])
 
-  const filteredData = useMemo(() => {
-    let result = [...data]
-    if (search.trim()) {
-      const q = search.trim().toLowerCase()
-      result = result.filter(
-        (r) =>
-          (r.full_account_code && r.full_account_code.toLowerCase().includes(q)) ||
-          (r.thai_name && r.thai_name.toLowerCase().includes(q)) ||
-          (r.eng_name && r.eng_name.toLowerCase().includes(q)) ||
-          (r.acc_grp && String(r.acc_grp).includes(q))
-      )
-    }
-    result.sort((a, b) => as400SortCompare(String(a.full_account_code || ""), String(b.full_account_code || "")))
-    return result
-  }, [data, search])
+  const selectedItem = useMemo(
+    () => items.find((r) => getAccountRowKey(r) === selectedKey) || null,
+    [items, selectedKey]
+  )
 
-  const totalPages = Math.max(1, Math.ceil(filteredData.length / PAGE_SIZE))
-  const paginatedData = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE
-    return filteredData.slice(start, start + PAGE_SIZE)
-  }, [filteredData, page])
+  const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE))
+  const pagedItems = useMemo(
+    () => items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [items, page]
+  )
 
-  const getTypeLabel = (typ: string, r?: any) => {
-    if (r && r.category_name) {
-      const col =
-        r.category_color === "emerald"
-          ? "text-emerald-700 bg-emerald-50 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400"
-          : r.category_color === "amber"
-          ? "text-amber-700 bg-amber-50 border-amber-300 dark:bg-amber-950/40 dark:text-amber-400"
-          : r.category_color === "purple"
-          ? "text-purple-700 bg-purple-50 border-purple-300 dark:bg-purple-950/40 dark:text-purple-400"
-          : r.category_color === "blue"
-          ? "text-blue-700 bg-blue-50 border-blue-300 dark:bg-blue-950/40 dark:text-blue-400"
-          : "text-rose-700 bg-rose-50 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400"
-      return { label: r.category_name, color: col }
-    }
-    const grp = String(r?.acc_grp || typ || "").trim()
-    if (["0", "1", "2", "3", "4", "A"].includes(grp)) {
-      return { label: "สินทรัพย์ (Asset)", color: "text-emerald-700 bg-emerald-50 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400" }
-    } else if (["5", "6", "L"].includes(grp)) {
-      return { label: "หนี้สิน (Liability)", color: "text-amber-700 bg-amber-50 border-amber-300 dark:bg-amber-950/40 dark:text-amber-400" }
-    } else if (["7", "Q"].includes(grp)) {
-      return { label: "ส่วนของผู้ถือหุ้น (Equity)", color: "text-purple-700 bg-purple-50 border-purple-300 dark:bg-purple-950/40 dark:text-purple-400" }
-    } else if (["8", "R"].includes(grp)) {
-      return { label: "รายได้ (Revenue)", color: "text-blue-700 bg-blue-50 border-blue-300 dark:bg-blue-950/40 dark:text-blue-400" }
-    } else if (["9", "E"].includes(grp)) {
-      return { label: "ค่าใช้จ่าย (Expense)", color: "text-rose-700 bg-rose-50 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400" }
-    }
-    return { label: "สินทรัพย์ (Asset)", color: "text-emerald-700 bg-emerald-50 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400" }
-  }
+  const activeCount = useMemo(
+    () => items.filter((r) => (r.status || "A").trim().toUpperCase() !== "I").length,
+    [items]
+  )
+  const inactiveCount = items.length - activeCount
 
-  const handleRowDoubleClick = (row: any) => {
-    if (row && row.full_account_code) {
-      setSelectedAccount(row.full_account_code)
-    }
-  }
+  const handleOpenAdd = useCallback(() => {
+    setPageSuccess(null)
+    setEditItem(null)
+    setModalOpen(true)
+  }, [])
 
-  const handleViewCurrent = () => {
-    if (selectedRow !== null && paginatedData[selectedRow % PAGE_SIZE]) {
-      handleRowDoubleClick(paginatedData[selectedRow % PAGE_SIZE])
-    } else if (paginatedData.length > 0) {
-      handleRowDoubleClick(paginatedData[0])
-    }
-  }
+  const handleOpenEdit = useCallback((row: GlAccountItem) => {
+    setPageSuccess(null)
+    setSelectedKey(getAccountRowKey(row))
+    setEditItem(row)
+    setModalOpen(true)
+  }, [])
 
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "F3") {
+    if (modalOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F1") {
         e.preventDefault()
-        router.push("/gl")
+        handleOpenAdd()
       } else if (e.key === "F5") {
         e.preventDefault()
-        fetchData()
-      } else if (e.key === "Enter" && !selectedAccount) {
-        if (selectedRow !== null) {
+        if (selectedItem) {
+          handleOpenEdit(selectedItem)
+        } else {
+          fetchAccounts()
+        }
+      } else if (e.key === "F3") {
+        e.preventDefault()
+        router.push("/gl")
+      } else if (e.key === "F12" || e.key === "Escape") {
+        if (selectedKey) {
           e.preventDefault()
-          handleViewCurrent()
+          setSelectedKey(null)
         }
       }
     }
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [router, fetchData, selectedRow, paginatedData, selectedAccount])
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [modalOpen, selectedItem, selectedKey, handleOpenAdd, handleOpenEdit, fetchAccounts, router])
+
+  const handleSaved = useCallback(
+    (savedKey: string, isEdit: boolean, message: string) => {
+      setPageSuccess(message)
+      if (isEdit) {
+        setSelectedKey(savedKey)
+      } else {
+        pendingJumpKeyRef.current = savedKey
+      }
+      fetchAccounts()
+    },
+    [fetchAccounts]
+  )
 
   return (
-    <div className="flex flex-col h-full bg-background overflow-hidden text-xs">
-      {/* Top Banner */}
-      <div className="flex items-center justify-between bg-card border-b border-border px-4 py-2 shrink-0">
+    <div className="h-[calc(100vh-3.5rem)] flex flex-col overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100">
+      <div className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 space-y-2">
         <div className="flex items-center gap-3">
-          <div className="p-1.5 bg-emerald-500/10 text-emerald-600 rounded">
-            <BookOpen className="h-5 w-5" />
+          <div className="p-2 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400">
+            <BookOpen className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-sm text-foreground tracking-tight">
-                GLM130 — กำหนดผังบัญชีแยกประเภท (Maintain Account Code Master File)
-              </span>
-              <Badge variant="outline" className="font-mono text-[10px] text-emerald-600 bg-emerald-500/10 border-emerald-500/30">
-                ISZLIB/GLSRC (GLM130S / GSKAC1)
-              </Badge>
+            <h1 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-tight">
+              บันทึกแผนผังของรหัสบัญชี
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              จัดการโครงสร้างผังรหัสบัญชี 4 ระดับ ชื่อบัญชี ลักษณะบัญชี ประเภทงบ และสถานะการใช้งาน
+            </p>
+          </div>
+        </div>
+
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5">
+              <span className="font-semibold text-slate-600 dark:text-slate-300">บริษัท:</span>
+              <select
+                value={companyCode}
+                onChange={(e) => {
+                  setCompanyCode(e.target.value)
+                  setSelectedKey(null)
+                  setPage(1)
+                }}
+                className="h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
+              >
+                {companies.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.code} — {c.name}
+                  </option>
+                ))}
+              </select>
             </div>
-            <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-              <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)
-              </span>
-              <span>•</span>
-              <span>กำหนดหมวดบัญชี, ประเภท, ลำดับรหัส (ดับเบิลคลิกแถวเพื่อดูการ์ดบัญชี 12 งวด และสั่งพิมพ์)</span>
+
+            <div className="flex items-center gap-1.5">
+              <span className="font-semibold text-slate-600 dark:text-slate-300">หมวดบัญชี:</span>
+              <select
+                value={accGrpFilter}
+                onChange={(e) => {
+                  setAccGrpFilter(e.target.value)
+                  setPage(1)
+                }}
+                className="h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
+              >
+                {ACCOUNT_GROUP_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <span className="font-semibold text-slate-600 dark:text-slate-300">ประเภทงบ:</span>
+              <select
+                value={sttFilter}
+                onChange={(e) => {
+                  setSttFilter(e.target.value)
+                  setPage(1)
+                }}
+                className="h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
+              >
+                {STATEMENT_TYPE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <span className="font-semibold text-slate-600 dark:text-slate-300">ระดับบัญชี:</span>
+              <select
+                value={levelFilter}
+                onChange={(e) => {
+                  setLevelFilter(e.target.value)
+                  setPage(1)
+                }}
+                className="h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
+              >
+                {ACCOUNT_LEVEL_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5">
+              <span className="font-semibold text-slate-600 dark:text-slate-300">สถานะ:</span>
+              <select
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value)
+                  setPage(1)
+                }}
+                className="h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
+              >
+                <option value="">ทั้งหมด</option>
+                <option value="A">ปกติ</option>
+                <option value="I">ยกเลิก</option>
+              </select>
+            </div>
+
+            <div className="relative flex-1 min-w-[240px]">
+              <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Input
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value)
+                  setPage(1)
+                }}
+                placeholder="ค้นหารหัสบัญชี ชื่อบัญชีภาษาไทย หรือชื่อภาษาอังกฤษ..."
+                className="h-7 pl-8 text-xs bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700"
+              />
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 bg-muted/40 px-2 py-0.5 rounded border border-border">
-            <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
-            <select
-              value={companyCode}
-              onChange={(e) => {
-                setCompanyCode(e.target.value)
-                setPage(1)
-              }}
-              className="bg-transparent font-bold font-mono text-xs outline-none cursor-pointer text-foreground"
-            >
-              <option value="99">99 - บ.ระยองอีซูซุเซลส์ จก.</option>
-              <option value="88">88 - บจก. สงวนไทยสเตนเลส</option>
-              <option value="77">77 - บจก. อีซูซุระยอง</option>
-              <option value="11">11 - บจก. เอ.ที.พร็อพเพอตี้</option>
-            </select>
+        {pageError && (
+          <div className="rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{pageError}</span>
           </div>
-
-          <div className="flex items-center gap-1 bg-muted/40 px-2 py-0.5 rounded border border-border mr-1">
-            <span className="text-[11px] text-muted-foreground">ประเภท:</span>
-            <select
-              value={accountType}
-              onChange={(e) => {
-                setAccountType(e.target.value)
-                setPage(1)
-              }}
-              className="bg-transparent font-bold font-mono text-xs outline-none cursor-pointer text-foreground"
-            >
-              <option value="">ทั้งหมด (All)</option>
-              <option value="A">1 - สินทรัพย์ (Asset)</option>
-              <option value="L">2 - หนี้สิน (Liability)</option>
-              <option value="Q">3 - ส่วนของผู้ถือหุ้น (Equity)</option>
-              <option value="R">4 - รายได้ (Revenue)</option>
-              <option value="E">5 - ค่าใช้จ่าย (Expense)</option>
-            </select>
+        )}
+        {pageSuccess && (
+          <div className="rounded border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 text-xs text-emerald-800 dark:text-emerald-300 font-semibold flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{pageSuccess}</span>
           </div>
-
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-muted-foreground" />
-            <Input
-              type="text"
-              placeholder="ค้นหารหัส / ชื่อบัญชี..."
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value)
-                setPage(1)
-              }}
-              className="pl-8 h-7 text-xs w-48"
-            />
-          </div>
-        </div>
+        )}
       </div>
 
-      {/* Main Table */}
-      <div className="flex-1 overflow-auto border-b border-border bg-card shadow-inner">
-        <Table>
-          <TableHeader className="sticky top-0 bg-muted/95 backdrop-blur z-10 border-b border-border">
-            <TableRow className="h-7 hover:bg-transparent">
-              <TableHead className="w-10 text-center font-mono text-[11px] py-1 px-2">#</TableHead>
-              <TableHead className="w-36 text-[11px] font-semibold font-mono">รหัสบัญชี (Account Code)</TableHead>
-              <TableHead className="w-14 text-center text-[11px] font-semibold">หมวด</TableHead>
-              <TableHead className="w-16 text-center text-[11px] font-semibold">หมวดย่อย</TableHead>
-              <TableHead className="w-16 text-center text-[11px] font-semibold">ประเภท</TableHead>
-              <TableHead className="w-16 text-center text-[11px] font-semibold">ลำดับ</TableHead>
-              <TableHead className="text-[11px] font-semibold">ชื่อบัญชี (ภาษาไทย)</TableHead>
-              <TableHead className="text-[11px] font-semibold">ชื่อบัญชี (ภาษาอังกฤษ)</TableHead>
-              <TableHead className="w-40 text-center text-[11px] font-semibold">ประเภทบัญชี</TableHead>
-              <TableHead className="w-16 text-center text-[11px] font-semibold">สถานะ</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {loading ? (
-              <TableRow>
-                <TableCell colSpan={10} className="h-64 text-center text-xs text-muted-foreground">
-                  <div className="flex flex-col items-center justify-center gap-2">
-                    <RefreshCw className="h-5 w-5 animate-spin text-emerald-600" />
-                    <span>กำลังโหลดผังบัญชีแยกประเภท GSKAC1...</span>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : paginatedData.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={10} className="h-64 text-center text-xs text-muted-foreground">
-                  ไม่พบข้อมูลผังบัญชี (บริษัท {companyCode})
-                </TableCell>
-              </TableRow>
-            ) : (
-              paginatedData.map((row, rIdx) => {
-                const globalIdx = (page - 1) * PAGE_SIZE + rIdx
-                const isSelected = selectedRow === globalIdx
-                const typeInfo = getTypeLabel(row.account_type, row)
-                return (
-                  <TableRow
-                    key={rIdx}
-                    onClick={() => setSelectedRow(globalIdx)}
-                    onDoubleClick={() => handleRowDoubleClick(row)}
-                    title="ดับเบิลคลิกเพื่อดูการ์ดบัญชี 12 งวด และสั่งพิมพ์"
-                    className={cn(
-                      "h-8 py-1 px-2.5 cursor-pointer text-xs transition-colors border-b border-border/50",
-                      isSelected
-                        ? "bg-emerald-500/10 hover:bg-emerald-500/15 font-medium"
-                        : "hover:bg-muted/40",
-                      rIdx % 2 === 1 && !isSelected && "bg-muted/15"
-                    )}
-                  >
-                    <TableCell className="font-mono text-center text-muted-foreground text-[10px] py-1 px-2">
-                      {globalIdx + 1}
-                    </TableCell>
-                    <TableCell className="font-mono font-bold text-red-700 dark:text-red-400">
-                      {row.full_account_code}
-                    </TableCell>
-                    <TableCell className="text-center font-mono">{row.acc_grp || "-"}</TableCell>
-                    <TableCell className="text-center font-mono">{row.acc_subgrp || "-"}</TableCell>
-                    <TableCell className="text-center font-mono">{row.acc_type_code || "-"}</TableCell>
-                    <TableCell className="text-center font-mono">{row.acc_running || "-"}</TableCell>
-                    <TableCell className="font-medium truncate max-w-xs">{row.thai_name || "-"}</TableCell>
-                    <TableCell className="text-muted-foreground truncate max-w-xs">{row.eng_name || "-"}</TableCell>
-                    <TableCell className="text-center">
-                      <Badge variant="outline" className={cn("font-mono text-[10px] py-0 px-1.5", typeInfo.color)}>
-                        {typeInfo.label}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Badge variant="outline" className="text-[10px] text-emerald-600 bg-emerald-500/10 border-emerald-500/30">
-                        Active
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
-                )
-              })
-            )}
-          </TableBody>
-        </Table>
+      <div className="flex-1 min-h-0 overflow-hidden p-3 flex flex-col">
+        <Glm130Table
+          items={pagedItems}
+          loading={loading}
+          page={page}
+          pageSize={PAGE_SIZE}
+          selectedKey={selectedKey}
+          onSelect={(row) => setSelectedKey(getAccountRowKey(row))}
+          onDoubleClick={handleOpenEdit}
+        />
       </div>
 
-      {/* Footer — Pinned Action Bar & Pagination */}
-      <div className="border-t bg-muted/5 shrink-0">
-        <div className="flex items-center justify-between px-3 py-1.5 border-b border-border/40 text-[11px]">
-          <div className="text-muted-foreground">
-            ทั้งหมด: <strong className="text-foreground font-mono">{filteredData.length.toLocaleString()}</strong> บัญชีในผัง (แสดงหน้าละ {PAGE_SIZE} แถว)
+      <div className="shrink-0 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 py-2 space-y-1.5 text-xs select-none">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-slate-600 dark:text-slate-400">
+          <div className="flex flex-wrap items-center gap-3">
+            <span>
+              ทั้งหมด <strong className="text-slate-900 dark:text-slate-100 font-mono">{items.length.toLocaleString("th-TH")}</strong> รายการ
+            </span>
+            <span>
+              ปกติ <strong className="text-emerald-700 dark:text-emerald-400 font-mono">{activeCount.toLocaleString("th-TH")}</strong>
+            </span>
+            <span>
+              ยกเลิก <strong className="text-rose-700 dark:text-rose-400 font-mono">{inactiveCount.toLocaleString("th-TH")}</strong>
+            </span>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] text-muted-foreground font-mono">
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-6 w-6 p-0"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </Button>
+            <span className="font-mono px-1">
               หน้า {page} / {totalPages}
             </span>
-            <div className="flex items-center gap-1">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="h-6 w-6 p-0"
-              >
-                <ChevronLeft className="h-3.5 w-3.5" />
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="h-6 w-6 p-0"
-              >
-                <ChevronRight className="h-3.5 w-3.5" />
-              </Button>
-            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-6 w-6 p-0"
+              disabled={page >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </Button>
           </div>
         </div>
 
-        {/* Function Keys Row */}
-        <div className="flex items-center gap-2 px-3 py-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleViewCurrent}
-            disabled={paginatedData.length === 0}
-            className="h-7 text-[11px] px-2.5 text-blue-600 hover:text-blue-700 hover:bg-blue-50 border-blue-200"
-          >
-            <Eye className="mr-1 h-3.5 w-3.5" /> ดูการ์ดบัญชี / สั่งพิมพ์ (Enter)
-          </Button>
-
-          <Button variant="outline" size="sm" onClick={fetchData} className="h-7 text-[11px] px-2.5">
-            <RefreshCw className={cn("mr-1 h-3 w-3", loading && "animate-spin")} /> รีเฟรช (F5)
-          </Button>
-
-          <div className="flex-1" />
-
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 text-xs"
-            onClick={() => router.push("/gl")}
-          >
-            <ArrowLeft className="mr-1 h-3 w-3" /> ออก (F3)
-          </Button>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+          <div className="text-[11px] text-slate-500 dark:text-slate-400">
+            คลิกเลือกแถวแล้วกด F5 เพื่อแก้ไข · ดับเบิลคลิกที่แถวเพื่อแก้ไขทันที
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 text-xs gap-1"
+              disabled={!selectedItem}
+              onClick={() => selectedItem && handleOpenEdit(selectedItem)}
+            >
+              <Edit3 className="w-3.5 h-3.5" />
+              แก้ไข (F5)
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              className="h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white gap-1"
+              onClick={handleOpenAdd}
+            >
+              <Plus className="w-3.5 h-3.5" />
+              เพิ่มรหัสบัญชี (F1)
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 text-xs px-3 gap-1"
+              onClick={() => router.push("/gl")}
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              ออก (F3)
+            </Button>
+          </div>
         </div>
       </div>
 
-      {/* Universal Account Ledger Card Preview & Print Modal */}
-      <GLAccountDetailModal
-        isOpen={!!selectedAccount}
-        onClose={() => setSelectedAccount(null)}
-        accountCode={selectedAccount}
-        companyCode={companyCode}
+      <Glm130FormModal
+        open={modalOpen}
+        onOpenChange={setModalOpen}
+        companies={companies}
+        defaultCompany={companyCode}
+        editItem={editItem}
+        onSaved={handleSaved}
       />
     </div>
   )

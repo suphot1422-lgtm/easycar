@@ -1,0 +1,482 @@
+"use client"
+
+import React, { useEffect, useMemo, useState } from "react"
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
+import { AlertCircle } from "lucide-react"
+import { cn } from "@/lib/utils"
+import {
+  CompanyOption,
+  ERROR_INPUT_CLASS,
+  extractApiError,
+  GL_API_BASE,
+} from "../_shared/glUtils"
+import { getGlm120RowKey } from "./Glm120Table"
+import { Glm120OrgForm, Glm120OrgItem, ORG_LEVEL_LABEL_MAP } from "./types"
+
+interface Glm120FormModalProps {
+  open: boolean
+  onOpenChange: (o: boolean) => void
+  editItem: Glm120OrgItem | null
+  defaultCompanyCode: string
+  companies: CompanyOption[]
+  allOrgItems: Glm120OrgItem[]
+  onSaved: (savedKey: string, isEdit: boolean, level: number, msg: string) => void
+}
+
+function detectOrgLevel(divCode: string, depCode: string, secCode: string): number {
+  if (!divCode.trim()) return 1
+  if (!depCode.trim()) return 2
+  if (!secCode.trim()) return 3
+  return 4
+}
+
+export function Glm120FormModal({
+  open,
+  onOpenChange,
+  editItem,
+  defaultCompanyCode,
+  companies,
+  allOrgItems,
+  onSaved,
+}: Glm120FormModalProps) {
+  const isEdit = Boolean(editItem)
+  const [submitting, setSubmitting] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [errorFields, setErrorFields] = useState<Record<string, boolean>>({})
+
+  const [form, setForm] = useState<Glm120OrgForm>({
+    company_code: "",
+    div_code: "",
+    dep_code: "",
+    sec_code: "",
+    thai_name: "",
+    eng_name: "",
+    status: "A",
+  })
+
+  useEffect(() => {
+    if (!open) return
+    setFormError(null)
+    setErrorFields({})
+
+    if (editItem) {
+      setForm({
+        company_code: (editItem.company_code || "").trim(),
+        div_code: (editItem.div_code || "").trim(),
+        dep_code: (editItem.dep_code || "").trim(),
+        sec_code: (editItem.sec_code || "").trim(),
+        thai_name: editItem.thai_name || "",
+        eng_name: editItem.eng_name || "",
+        status: (editItem.status || "A").trim().toUpperCase() === "I" ? "I" : "A",
+      })
+    } else {
+      const initCompany =
+        defaultCompanyCode && defaultCompanyCode !== "ALL"
+          ? defaultCompanyCode
+          : companies[0]?.code || ""
+      setForm({
+        company_code: initCompany,
+        div_code: "",
+        dep_code: "",
+        sec_code: "",
+        thai_name: "",
+        eng_name: "",
+        status: "A",
+      })
+    }
+  }, [open, editItem, defaultCompanyCode, companies])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "F12" || e.key === "Escape") {
+        e.preventDefault()
+        onOpenChange(false)
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [open, onOpenChange])
+
+  const clearFieldError = (field: string) => {
+    setErrorFields((prev) => {
+      if (!prev[field]) return prev
+      const next = { ...prev }
+      delete next[field]
+      return next
+    })
+    if (formError) setFormError(null)
+  }
+
+  const currentLevel = detectOrgLevel(form.div_code, form.dep_code, form.sec_code)
+
+  // Parent context lookup (mirrors AS/400 SCRN02..SCRN05 parent display)
+  const parentInfo = useMemo(() => {
+    const cmp = form.company_code.trim().toUpperCase()
+    const div = form.div_code.trim().toUpperCase()
+    const dep = form.dep_code.trim().toUpperCase()
+
+    const findByKey = (c: string, d: string, p: string, s: string) =>
+      allOrgItems.find(
+        (item) =>
+          (item.company_code || "").trim().toUpperCase() === c &&
+          (item.div_code || "").trim().toUpperCase() === d &&
+          (item.dep_code || "").trim().toUpperCase() === p &&
+          (item.sec_code || "").trim().toUpperCase() === s
+      )
+
+    const companyRow = cmp ? findByKey(cmp, "", "", "") : undefined
+    const companyOption = companies.find((c) => c.code === cmp)
+    const branchRow = cmp && div ? findByKey(cmp, div, "", "") : undefined
+    const deptRow = cmp && div && dep ? findByKey(cmp, div, dep, "") : undefined
+
+    return {
+      companyName: companyRow?.thai_name || companyOption?.name || "",
+      branchName: branchRow?.thai_name || "",
+      deptName: deptRow?.thai_name || "",
+    }
+  }, [form.company_code, form.div_code, form.dep_code, allOrgItems, companies])
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const cmp = form.company_code.trim().toUpperCase()
+    const div = form.div_code.trim().toUpperCase()
+    const dep = form.dep_code.trim().toUpperCase()
+    const sec = form.sec_code.trim().toUpperCase()
+    const tnm = form.thai_name.trim()
+    const enm = form.eng_name.trim()
+
+    const errs: Record<string, boolean> = {}
+    if (!cmp || cmp.length > 2) errs.company_code = true
+    if (sec && (!dep || !div)) {
+      if (!div) errs.div_code = true
+      if (!dep) errs.dep_code = true
+    } else if (dep && !div) {
+      errs.div_code = true
+    }
+    if (!tnm) errs.thai_name = true
+
+    if (Object.keys(errs).length > 0) {
+      setErrorFields(errs)
+      if (errs.company_code) {
+        setFormError("กรุณาระบุรหัสบริษัท (1–2 ตัวอักษร)")
+      } else if (errs.div_code || errs.dep_code) {
+        setFormError("ไม่สามารถข้ามระดับโครงสร้างได้ กรุณาระบุรหัสระดับก่อนหน้าให้ครบถ้วน")
+      } else {
+        setFormError("กรุณาระบุชื่อหน่วยงานภาษาไทย")
+      }
+      return
+    }
+
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      const res = await fetch(`${GL_API_BASE}/org-chart`, {
+        method: isEdit ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          company_code: cmp,
+          div_code: div,
+          dep_code: dep,
+          sec_code: sec,
+          thai_name: tnm,
+          eng_name: enm,
+          status: form.status,
+        }),
+      })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        const msg = extractApiError(json, "ไม่สามารถบันทึกข้อมูลแผนผังองค์กรได้")
+        setFormError(msg)
+        const nextErrs: Record<string, boolean> = {}
+        if (msg.includes("บริษัท")) nextErrs.company_code = true
+        if (msg.includes("สาขา")) nextErrs.div_code = true
+        if (msg.includes("ฝ่าย") || msg.includes("แผนก")) nextErrs.dep_code = true
+        if (msg.includes("ซ้ำ") || msg.includes("มีอยู่ในระบบ")) {
+          if (sec) nextErrs.sec_code = true
+          else if (dep) nextErrs.dep_code = true
+          else if (div) nextErrs.div_code = true
+          else nextErrs.company_code = true
+        }
+        if (Object.keys(nextErrs).length > 0) setErrorFields(nextErrs)
+        return
+      }
+
+      const savedKey = getGlm120RowKey({
+        company_code: cmp,
+        div_code: div,
+        dep_code: dep,
+        sec_code: sec,
+      })
+      const lvl = detectOrgLevel(div, dep, sec)
+      const codeLabel = [cmp, div, dep, sec].filter(Boolean).join("-")
+      onSaved(
+        savedKey,
+        isEdit,
+        lvl,
+        isEdit
+          ? `แก้ไขข้อมูลแผนผังองค์กร ${codeLabel} เรียบร้อยแล้ว`
+          : `เพิ่มข้อมูลแผนผังองค์กร ${codeLabel} เรียบร้อยแล้ว`
+      )
+      onOpenChange(false)
+    } catch (err) {
+      setFormError(extractApiError(err, "เกิดข้อผิดพลาดในการเชื่อมต่อระบบ"))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        showClose={false}
+        className="max-w-xl w-[95vw] max-h-[90vh] flex flex-col overflow-hidden p-0 gap-0"
+      >
+        <DialogHeader className="shrink-0 px-4 py-3 border-b bg-slate-50 dark:bg-slate-900">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <DialogTitle className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                {isEdit ? "แก้ไขข้อมูลแผนผังองค์กร" : "เพิ่มข้อมูลแผนผังองค์กรใหม่"}
+              </DialogTitle>
+              <p className="text-xs text-slate-500 mt-0.5">
+                เว้นว่างรหัสระดับที่ไม่ได้ใช้งาน (ห้ามข้ามระดับโครงสร้าง)
+              </p>
+            </div>
+            <Badge
+              variant="outline"
+              className="text-[11px] font-semibold bg-emerald-50 text-emerald-700 border-emerald-300 shrink-0"
+            >
+              ระดับ {currentLevel} : {ORG_LEVEL_LABEL_MAP[currentLevel]}
+            </Badge>
+          </div>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
+          <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3 text-xs">
+            {formError && (
+              <div className="rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>{formError}</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-4 gap-2.5">
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  รหัสบริษัท <span className="text-rose-600">*</span>
+                </label>
+                <Input
+                  value={form.company_code}
+                  maxLength={2}
+                  disabled={isEdit}
+                  onChange={(e) => {
+                    clearFieldError("company_code")
+                    setForm((p) => ({ ...p, company_code: e.target.value.toUpperCase() }))
+                  }}
+                  placeholder="2 หลัก"
+                  className={cn(
+                    "h-8 text-xs font-mono font-bold text-center",
+                    isEdit && "bg-slate-100 dark:bg-slate-900 text-emerald-700",
+                    errorFields.company_code && ERROR_INPUT_CLASS
+                  )}
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  รหัสสาขา
+                </label>
+                <Input
+                  value={form.div_code}
+                  maxLength={2}
+                  disabled={isEdit}
+                  onChange={(e) => {
+                    clearFieldError("div_code")
+                    setForm((p) => ({ ...p, div_code: e.target.value.toUpperCase() }))
+                  }}
+                  placeholder="เว้นว่างได้"
+                  className={cn(
+                    "h-8 text-xs font-mono font-bold text-center",
+                    isEdit && "bg-slate-100 dark:bg-slate-900 text-slate-600",
+                    errorFields.div_code && ERROR_INPUT_CLASS
+                  )}
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  รหัสฝ่าย/แผนก
+                </label>
+                <Input
+                  value={form.dep_code}
+                  maxLength={2}
+                  disabled={isEdit}
+                  onChange={(e) => {
+                    clearFieldError("dep_code")
+                    setForm((p) => ({ ...p, dep_code: e.target.value.toUpperCase() }))
+                  }}
+                  placeholder="เว้นว่างได้"
+                  className={cn(
+                    "h-8 text-xs font-mono font-bold text-center",
+                    isEdit && "bg-slate-100 dark:bg-slate-900 text-slate-600",
+                    errorFields.dep_code && ERROR_INPUT_CLASS
+                  )}
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  รหัสหน่วยงานย่อย
+                </label>
+                <Input
+                  value={form.sec_code}
+                  maxLength={2}
+                  disabled={isEdit}
+                  onChange={(e) => {
+                    clearFieldError("sec_code")
+                    setForm((p) => ({ ...p, sec_code: e.target.value.toUpperCase() }))
+                  }}
+                  placeholder="เว้นว่างได้"
+                  className={cn(
+                    "h-8 text-xs font-mono font-bold text-center",
+                    isEdit && "bg-slate-100 dark:bg-slate-900 text-slate-600",
+                    errorFields.sec_code && ERROR_INPUT_CLASS
+                  )}
+                />
+              </div>
+            </div>
+
+            {currentLevel >= 2 && (
+              <div className="rounded-md border border-slate-200 dark:border-border bg-slate-50 dark:bg-slate-900/50 px-3 py-2 space-y-1 text-[11px] text-slate-600 dark:text-slate-300">
+                <div className="font-semibold text-slate-700 dark:text-slate-200">
+                  โครงสร้างต้นสังกัด:
+                </div>
+                <div className="flex flex-wrap gap-x-4 gap-y-0.5">
+                  <span>
+                    บริษัท <strong className="font-mono">{form.company_code || "-"}</strong>:{" "}
+                    {parentInfo.companyName || (
+                      <span className="text-rose-600">ยังไม่พบข้อมูลบริษัทนี้</span>
+                    )}
+                  </span>
+                  {currentLevel >= 3 && (
+                    <span>
+                      สาขา <strong className="font-mono">{form.div_code || "-"}</strong>:{" "}
+                      {parentInfo.branchName || (
+                        <span className="text-rose-600">ยังไม่พบข้อมูลสาขานี้</span>
+                      )}
+                    </span>
+                  )}
+                  {currentLevel >= 4 && (
+                    <span>
+                      ฝ่าย/แผนก <strong className="font-mono">{form.dep_code || "-"}</strong>:{" "}
+                      {parentInfo.deptName || (
+                        <span className="text-rose-600">ยังไม่พบข้อมูลฝ่าย/แผนกนี้</span>
+                      )}
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                ชื่อหน่วยงาน (ภาษาไทย — ไม่เกิน 40 ตัวอักษร) <span className="text-rose-600">*</span>
+              </label>
+              <Input
+                value={form.thai_name}
+                maxLength={40}
+                onChange={(e) => {
+                  clearFieldError("thai_name")
+                  setForm((p) => ({ ...p, thai_name: e.target.value }))
+                }}
+                placeholder="ระบุชื่อหน่วยงานภาษาไทย"
+                className={cn("h-8 text-xs", errorFields.thai_name && ERROR_INPUT_CLASS)}
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                ชื่อหน่วยงาน (ภาษาอังกฤษ — ไม่เกิน 35 ตัวอักษร)
+              </label>
+              <Input
+                value={form.eng_name}
+                maxLength={35}
+                onChange={(e) => {
+                  clearFieldError("eng_name")
+                  setForm((p) => ({ ...p, eng_name: e.target.value }))
+                }}
+                placeholder="ระบุชื่อหน่วยงานภาษาอังกฤษ (ถ้ามี)"
+                className="h-8 text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                สถานะรายการ <span className="text-rose-600">*</span>
+              </label>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={form.status === "A" ? "default" : "outline"}
+                  onClick={() => setForm((p) => ({ ...p, status: "A" }))}
+                  className={cn(
+                    "h-8 text-xs flex-1",
+                    form.status === "A" && "bg-emerald-600 hover:bg-emerald-700 text-white"
+                  )}
+                >
+                  ปกติ
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={form.status === "I" ? "default" : "outline"}
+                  onClick={() => setForm((p) => ({ ...p, status: "I" }))}
+                  className={cn(
+                    "h-8 text-xs flex-1",
+                    form.status === "I" && "bg-rose-600 hover:bg-rose-700 text-white"
+                  )}
+                >
+                  ยกเลิก
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter className="shrink-0 px-4 py-2.5 border-t bg-slate-50 dark:bg-slate-900 flex flex-row justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 px-3 text-xs"
+              onClick={() => onOpenChange(false)}
+            >
+              ยกเลิก (F12)
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              disabled={submitting}
+              className="h-8 px-4 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+            >
+              {submitting
+                ? "กำลังบันทึก..."
+                : isEdit
+                  ? "บันทึกการแก้ไข (Enter)"
+                  : "บันทึกข้อมูล (Enter)"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
