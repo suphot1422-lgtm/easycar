@@ -123,6 +123,12 @@ export default function GLM190CPage() {
 
   const [saving, setSaving] = useState(false)
   const [toastMsg, setToastMsg] = useState<string | null>(null)
+  const [origKey, setOrigKey] = useState<{
+    orig_branch_code: string
+    orig_group_code: string
+    orig_type_code: string
+    orig_serial_no: number
+  } | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [errorField, setErrorField] = useState<string | null>(null)
 
@@ -188,6 +194,7 @@ export default function GLM190CPage() {
       assetTypes.find((t) => t.group_code === grp) || { group_code: grp, type_code: "RYAD", name: "", next_serial: 0 }
     const ser = Number(defType.next_serial || 0) + 1
     const dToday = getDefaultTodayAS400()
+    setOrigKey(null)
     setFormData({
       doc_no: nextDocNo,
       doc_date: dToday,
@@ -253,6 +260,12 @@ export default function GLM190CPage() {
     const yr = hdr?.years ?? item.years ?? 5
     const accCode = hdr?.account_code || matchAcc?.code || `${grp}00000`
     const accName = hdr?.account_name || matchAcc?.name || ""
+    setOrigKey({
+      orig_branch_code: hdr?.branch || item.branch_code || branchCode,
+      orig_group_code: grp,
+      orig_type_code: typ,
+      orig_serial_no: item.serial_no || 1,
+    })
     setFormData({
       doc_no: hdr?.doc_no || item.doc_no || nextDocNo,
       doc_date: hdr?.doc_date || item.doc_date || today,
@@ -299,6 +312,7 @@ export default function GLM190CPage() {
           company_code: companyCode,
           branch_code: formData.branch,
           ...formData,
+          ...(formData.is_edit && origKey ? origKey : {}),
         }),
       })
       const json = await res.json()

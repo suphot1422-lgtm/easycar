@@ -286,7 +286,7 @@ def _validate_and_preview_lines(db: Session, req: Any) -> Dict[str, Any]:
         snap = _fetch_source_asset_snapshot(db, cmp_c, brn_c, grp, typ, ser)
         if not snap:
             raise HTTPException(status_code=400, detail={"message": f"รายการที่ {idx}: ไม่พบทรัพย์สิน {parsed['barcode']} ที่ใช้งานอยู่", "field": "lines"})
-        if snap["as2"] and str(snap["as2"].get("VUPAS2") or "N").strip() in ("T", "S"):
+        if snap.get("is_disposed") or (snap["as2"] and str(snap["as2"].get("VUPAS2") or "N").strip() in ("T", "S")):
             raise HTTPException(status_code=400, detail={"message": f"รายการที่ {idx}: ทรัพย์สินนี้ถูกโอนย้ายหรือตัดจำหน่ายไปแล้ว", "field": "lines"})
 
         sale_price_d = _d2(ln.sale_price)
@@ -366,7 +366,19 @@ def _validate_and_preview_lines(db: Session, req: Any) -> Dict[str, Any]:
 
 
 def preview_glm330_voucher(db: Session, req: Any) -> Dict[str, Any]:
-    res = _validate_and_preview_lines(db, req)
+    edit_doc_no = getattr(req, "edit_doc_no", None)
+    if edit_doc_no:
+        cmp_c = (req.company_code or "99").strip()
+        brn_c = (req.branch_code or "00").strip()
+        try:
+            _reverse_glm330_voucher_in_tx(db, cmp_c, brn_c, int(edit_doc_no), mark_inactive=False)
+            db.flush()
+            res = _validate_and_preview_lines(db, req)
+            res["next_doc_no"] = int(edit_doc_no)
+        finally:
+            db.rollback()
+    else:
+        res = _validate_and_preview_lines(db, req)
     clean_lines = [{k: v for k, v in ln.items() if k != "snap"} for ln in res["lines"]]
     tot_price = round(sum(l["sale_price"] for l in clean_lines), 2)
     tot_vat = round(sum(l["vat_amount"] for l in clean_lines), 2)
@@ -385,15 +397,13 @@ def preview_glm330_voucher(db: Session, req: Any) -> Dict[str, Any]:
     }
 
 
-def create_glm330_voucher(db: Session, req: Any) -> Dict[str, Any]:
-    res = _validate_and_preview_lines(db, req)
+def _write_glm330_voucher_rows(db: Session, req: Any, res: Dict[str, Any], dno: int) -> List[Dict[str, Any]]:
     cmp_c = (req.company_code or "99").strip()
     brn_c = (req.branch_code or "00").strip()
     yar, prd = res["yar"], res["prd"]
     doc_date_num, eidt_num = res["doc_date_num"], res["eidt_num"]
     cus_c = res["cus_row"]["code"]
     cus = res["cus_row"]
-    dno = allocate_monthly_doc_no(db, yar, cmp_c, brn_c, RCD_SALE, prd)
     rno_as2 = f"{yar:02d}/{dno}"
     dno_ref = f"604-{dno:06d}"
     desc = (req.description or "").strip()[:30]
@@ -508,6 +518,15 @@ def create_glm330_voucher(db: Session, req: Any) -> Dict[str, Any]:
         "tp": float(tot_price), "vpc": float(res["vat_rate"]), "tvat": float(tot_vat),
     })
 
+    return saved_gl
+
+
+def create_glm330_voucher(db: Session, req: Any) -> Dict[str, Any]:
+    res = _validate_and_preview_lines(db, req)
+    cmp_c = (req.company_code or "99").strip()
+    brn_c = (req.branch_code or "00").strip()
+    dno = allocate_monthly_doc_no(db, res["yar"], cmp_c, brn_c, RCD_SALE, res["prd"])
+    saved_gl = _write_glm330_voucher_rows(db, req, res, dno)
     db.commit()
     return {
         "status": "success",
@@ -517,7 +536,13 @@ def create_glm330_voucher(db: Session, req: Any) -> Dict[str, Any]:
     }
 
 
-def cancel_glm330_voucher(db: Session, company_code: str, branch_code: str, doc_no: int) -> Dict[str, Any]:
+def _reverse_glm330_voucher_in_tx(
+    db: Session,
+    company_code: str,
+    branch_code: str,
+    doc_no: int,
+    mark_inactive: bool = True,
+) -> None:
     rows = db.execute(text("""
         SELECT * FROM iszdta."BIKIT2"
         WHERE "CMPIT2"=:cmp AND "BRNIT2"=:brn AND TRIM("DCDIT2")=:dcd AND "DNOIT2"=:dno
@@ -525,22 +550,34 @@ def cancel_glm330_voucher(db: Session, company_code: str, branch_code: str, doc_
         ORDER BY "SEQIT2" ASC
     """), {"cmp": company_code, "brn": branch_code, "dcd": RCD_SALE, "dno": doc_no}).mappings().fetchall()
     if not rows:
-        raise HTTPException(status_code=404, detail="ไม่พบใบสำคัญขายทรัพย์สินที่ต้องการยกเลิก")
+        raise HTTPException(status_code=404, detail="ไม่พบใบสำคัญขายทรัพย์สินที่ระบุ")
+
+    active_rows = [r for r in rows if str(r["STSIT2"] or "A").strip() == "A"]
+    if not mark_inactive and not active_rows:
+        raise HTTPException(status_code=400, detail="ไม่สามารถแก้ไขเอกสารที่ถูกยกเลิกแล้ว")
 
     raw_date = int(rows[0]["IDTIT2"] or 0)
+    if not mark_inactive:
+        check_asset_lock_date(db, raw_date)
     yar, prd = raw_date // 10000, (raw_date % 10000) // 100
     can_cancel, reason = _check_sale_cancel_locks(db, yar, company_code, branch_code, doc_no)
     if not can_cancel:
-        raise HTTPException(status_code=400, detail=reason or "ไม่สามารถยกเลิกใบขายทรัพย์สินได้")
+        raise HTTPException(status_code=400, detail=reason or "ไม่สามารถแก้ไขหรือยกเลิกใบขายทรัพย์สินได้")
 
     rno_as2 = f"{yar:02d}/{doc_no}"
     dno_ref = f"604-{doc_no:06d}"
     sv_brn = "00" if branch_code == "02" else branch_code
 
-    db.execute(text("""
-        UPDATE iszdta."BIKIT2" SET "STSIT2" = 'I'
-        WHERE "CMPIT2"=:cmp AND "BRNIT2"=:brn AND TRIM("DCDIT2")=:dcd AND "DNOIT2"=:dno
-    """), {"cmp": company_code, "brn": branch_code, "dcd": RCD_SALE, "dno": doc_no})
+    if mark_inactive:
+        db.execute(text("""
+            UPDATE iszdta."BIKIT2" SET "STSIT2" = 'I'
+            WHERE "CMPIT2"=:cmp AND "BRNIT2"=:brn AND TRIM("DCDIT2")=:dcd AND "DNOIT2"=:dno
+        """), {"cmp": company_code, "brn": branch_code, "dcd": RCD_SALE, "dno": doc_no})
+    else:
+        db.execute(text("""
+            DELETE FROM iszdta."BIKIT2"
+            WHERE "CMPIT2"=:cmp AND "BRNIT2"=:brn AND TRIM("DCDIT2")=:dcd AND "DNOIT2"=:dno
+        """), {"cmp": company_code, "brn": branch_code, "dcd": RCD_SALE, "dno": doc_no})
 
     delete_gl_voucher_lines(db, yar, company_code, branch_code, prd, doc_no, ref_dcd=RCD_SALE, gl_dcd=GL_DCD_SALE)
 
@@ -556,9 +593,7 @@ def cancel_glm330_voucher(db: Session, company_code: str, branch_code: str, doc_
           AND "RCDSV1"='112' AND TRIM("RNOSV1")=:dno_ref AND "RSQSV1"=1
     """), {"yar": yar, "cmp": company_code, "brn": branch_code, "sv_brn": sv_brn, "dno_ref": dno_ref})
 
-    for r in rows:
-        if str(r["STSIT2"] or "A").strip() != "A":
-            continue
+    for r in active_rows:
         p = parse_asset_barcode(str(r["ITNIT2"] or ""))
 
         db.execute(text("""
@@ -593,5 +628,24 @@ def cancel_glm330_voucher(db: Session, company_code: str, branch_code: str, doc_
                 "rdv": snap["start_date_num"],
             })
 
+
+def update_glm330_voucher(db: Session, doc_no: int, req: Any) -> Dict[str, Any]:
+    cmp_c = (req.company_code or "99").strip()
+    brn_c = (req.branch_code or "00").strip()
+    _reverse_glm330_voucher_in_tx(db, cmp_c, brn_c, doc_no, mark_inactive=False)
+    db.flush()
+    res = _validate_and_preview_lines(db, req)
+    saved_gl = _write_glm330_voucher_rows(db, req, res, doc_no)
+    db.commit()
+    return {
+        "status": "success",
+        "doc_no": doc_no,
+        "message": f"แก้ไขใบสำคัญขายทรัพย์สินเลขที่ {doc_no} ({len(res['lines'])} รายการ) และอัปเดตรายการบัญชีเรียบร้อยแล้ว",
+        "gl_lines": saved_gl,
+    }
+
+
+def cancel_glm330_voucher(db: Session, company_code: str, branch_code: str, doc_no: int) -> Dict[str, Any]:
+    _reverse_glm330_voucher_in_tx(db, company_code, branch_code, doc_no, mark_inactive=True)
     db.commit()
     return {"status": "success", "message": f"ยกเลิกใบสำคัญขายทรัพย์สินเลขที่ {doc_no} และคืนสถานะทรัพย์สินพร้อมลบลูกหนี้ ภาษีขาย และรายการบัญชีเรียบร้อยแล้ว"}

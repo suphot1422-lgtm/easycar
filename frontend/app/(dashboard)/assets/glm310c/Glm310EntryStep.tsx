@@ -41,6 +41,10 @@ interface Glm310EntryStepProps {
   loadingPreview: boolean
   formError: string | null
   onClearError: () => void
+  editingDocNo?: number | null
+  editingStatus?: "A" | "I"
+  readOnly?: boolean
+  readOnlyReason?: string | null
 }
 
 export function Glm310EntryStep({
@@ -66,6 +70,10 @@ export function Glm310EntryStep({
   loadingPreview,
   formError,
   onClearError,
+  editingDocNo = null,
+  editingStatus = "A",
+  readOnly = false,
+  readOnlyReason = null,
 }: Glm310EntryStepProps) {
   const [activeTab, setActiveTab] = useState<"items" | "gl">("items")
 
@@ -109,8 +117,26 @@ export function Glm310EntryStep({
   return (
     <div className="flex flex-col flex-1 min-h-0 gap-2.5">
       <div className="shrink-0 bg-card border border-border rounded-lg px-3.5 py-2.5 space-y-2 shadow-xs">
-        <div className="border-b border-border pb-1.5 text-xs font-bold text-foreground">
-          1. ข้อมูลหัวใบสำคัญโอนย้ายทรัพย์สิน
+        <div className="flex items-center justify-between border-b border-border pb-1.5">
+          <span className="text-xs font-bold text-foreground">
+            1. ข้อมูลหัวใบสำคัญโอนย้ายทรัพย์สิน
+          </span>
+          {editingDocNo !== null && (
+            <div className="flex items-center gap-2 text-[11px]">
+              <span className="font-mono font-bold text-rose-700 dark:text-rose-400">
+                เลขที่: 607-{editingDocNo}
+              </span>
+              <span className={`px-2 py-0.5 rounded-full font-semibold ${
+                editingStatus === "I"
+                  ? "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                  : readOnly
+                    ? "bg-slate-100 text-slate-700"
+                    : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+              }`}>
+                {editingStatus === "I" ? "ยกเลิกแล้ว (ดูอย่างเดียว)" : readOnly ? "ดูอย่างเดียว" : "แก้ไข"}
+              </span>
+            </div>
+          )}
         </div>
         <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center text-xs">
           <div className="md:col-span-4 flex items-center gap-2 min-w-0">
@@ -121,11 +147,12 @@ export function Glm310EntryStep({
             <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">สาขาต้นทาง *</label>
             <select
               value={branchCode}
+              disabled={editingDocNo !== null || readOnly}
               onChange={(e) => {
                 onClearError()
                 onBranchChange(e.target.value)
               }}
-              className="h-7 flex-1 min-w-0 px-2 text-xs rounded border border-input bg-background font-semibold"
+              className="h-7 flex-1 min-w-0 px-2 text-xs rounded border border-input bg-background font-semibold disabled:opacity-60"
             >
               {(branches.length > 0 ? branches : [{ code: "00", name: "สำนักงานใหญ่" }]).map((b) => (
                 <option key={b.code} value={b.code}>
@@ -138,6 +165,7 @@ export function Glm310EntryStep({
             <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">งวด (ดด/ปป) *</label>
             <Input
               value={period}
+              readOnly={readOnly}
               onChange={(e) => {
                 onClearError()
                 onPeriodChange(e.target.value)
@@ -151,6 +179,7 @@ export function Glm310EntryStep({
             <div className="flex-1 min-w-0">
               <AS400DatePicker
                 value={docDate}
+                disabled={readOnly}
                 onChange={(d) => {
                   onClearError()
                   onDocDateChange(d)
@@ -163,6 +192,7 @@ export function Glm310EntryStep({
             <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">คำอธิบาย / หมายเหตุ</label>
             <Input
               value={description}
+              readOnly={readOnly}
               onChange={(e) => {
                 onClearError()
                 onDescriptionChange(e.target.value)
@@ -172,6 +202,13 @@ export function Glm310EntryStep({
             />
           </div>
         </div>
+
+        {readOnly && readOnlyReason && (
+          <div className="mt-1.5 rounded border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-300 font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>{readOnlyReason}</span>
+          </div>
+        )}
 
         {formError && (
           <div className="mt-1.5 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
@@ -212,7 +249,7 @@ export function Glm310EntryStep({
               )}
             </button>
           </div>
-          {activeTab === "items" && (
+          {activeTab === "items" && !readOnly && (
             <Button type="button" size="sm" variant="outline" onClick={addLine} disabled={lines.length >= 20} className="h-7 text-xs my-1">
               <Plus className="h-3.5 w-3.5 mr-1" />
               เพิ่มรายการ
@@ -233,7 +270,7 @@ export function Glm310EntryStep({
               <TableHead className="w-44">แผนกปลายทาง *</TableHead>
               <TableHead className="w-28 text-right">ราคาทุน</TableHead>
               <TableHead className="w-28 text-right">ค่าเสื่อมสะสม</TableHead>
-              <TableHead className="w-12 text-center">ลบ</TableHead>
+              {!readOnly && <TableHead className="w-12 text-center">ลบ</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -244,21 +281,25 @@ export function Glm310EntryStep({
                   <div className="flex gap-1">
                     <Input
                       value={ln.from_barcode}
+                      readOnly={readOnly}
                       onChange={(e) => updateLine(idx, { from_barcode: e.target.value.toUpperCase() })}
                       className="h-7 text-xs font-mono font-bold"
                     />
-                    <Button type="button" variant="outline" size="sm" onClick={() => onOpenAssetPicker(idx)} className="h-7 px-2 text-xs" title="ค้นหาทรัพย์สิน (F2)">
-                      <Search className="h-3 w-3 mr-0.5" />
-                      F2
-                    </Button>
+                    {!readOnly && (
+                      <Button type="button" variant="outline" size="sm" onClick={() => onOpenAssetPicker(idx)} className="h-7 px-2 text-xs" title="ค้นหาทรัพย์สิน (F2)">
+                        <Search className="h-3 w-3 mr-0.5" />
+                        F2
+                      </Button>
+                    )}
                   </div>
                 </TableCell>
                 <TableCell className="truncate max-w-[200px] font-medium">{ln.asset_name || "-"}</TableCell>
                 <TableCell>
                   <select
                     value={ln.to_branch}
+                    disabled={readOnly}
                     onChange={(e) => updateLine(idx, { to_branch: e.target.value })}
-                    className="h-7 w-full px-1.5 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+                    className="h-7 w-full px-1.5 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 disabled:opacity-60"
                   >
                     {(branches.length > 0 ? branches : [{ code: "00", name: "สำนักงานใหญ่" }]).map((b) => (
                       <option key={b.code} value={b.code}>
@@ -270,8 +311,9 @@ export function Glm310EntryStep({
                 <TableCell>
                   <select
                     value={ln.to_dept}
+                    disabled={readOnly}
                     onChange={(e) => updateLine(idx, { to_dept: e.target.value })}
-                    className="h-7 w-full px-1.5 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+                    className="h-7 w-full px-1.5 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 disabled:opacity-60"
                   >
                     {(departments.length > 0 ? departments : [{ code: "00", name: "ส่วนกลาง" }]).map((d) => (
                       <option key={d.code} value={d.code}>
@@ -282,11 +324,13 @@ export function Glm310EntryStep({
                 </TableCell>
                 <TableCell className="text-right font-mono">{formatCurrency(ln.cost)}</TableCell>
                 <TableCell className="text-right font-mono text-rose-600">{formatCurrency(ln.acc_dep)}</TableCell>
-                <TableCell className="text-center">
-                  <Button type="button" variant="ghost" size="sm" onClick={() => removeLine(idx)} className="h-7 px-1.5 text-rose-600">
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                </TableCell>
+                {!readOnly && (
+                  <TableCell className="text-center">
+                    <Button type="button" variant="ghost" size="sm" onClick={() => removeLine(idx)} className="h-7 px-1.5 text-rose-600">
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </TableCell>
+                )}
               </TableRow>
             ))}
           </TableBody>
@@ -307,6 +351,7 @@ export function Glm310EntryStep({
             defaultNarration={description || "โอนย้ายทรัพย์สินระหว่างสาขา"}
             onAutoPreview={async () => { await onAutoPreviewGl() }}
             loadingPreview={loadingPreview}
+            readOnly={readOnly}
           />
         )}
       </div>

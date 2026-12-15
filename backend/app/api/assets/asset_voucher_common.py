@@ -682,7 +682,7 @@ def resolve_org_prefix(db: Session, cmp: str, desired_pfx: str, fallback_pfx: st
 def search_customers_for_voucher(
     db: Session,
     search: Optional[str] = None,
-    limit: int = 100,
+    limit: int = 500,
 ) -> List[Dict[str, Any]]:
     where = ['COALESCE(NULLIF(TRIM("STSCM1"), \'\'), \'A\') != \'I\'']
     params: Dict[str, Any] = {"limit": limit}

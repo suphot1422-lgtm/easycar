@@ -27,7 +27,7 @@ export function CustomerPickerModal({ open, onOpenChange, onSelect }: CustomerPi
     if (!open) return
     let active = true
     setLoading(true)
-    fetch(`/api/v1/assets/glm330/customers?search=${encodeURIComponent(search)}&limit=100`)
+    fetch(`/api/v1/assets/glm330/customers?search=${encodeURIComponent(search)}&limit=500`)
       .then((r) => r.json())
       .then((json) => {
         if (active) setItems(json.items || [])
@@ -41,8 +41,13 @@ export function CustomerPickerModal({ open, onOpenChange, onSelect }: CustomerPi
     return () => { active = false }
   }, [open, search])
 
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) setSearch("")
+    onOpenChange(nextOpen)
+  }
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
         showClose={false}
         className="max-w-3xl bg-white dark:bg-slate-900 p-0 overflow-hidden shadow-2xl flex flex-col max-h-[85vh]"
@@ -114,8 +119,11 @@ export function CustomerPickerModal({ open, onOpenChange, onSelect }: CustomerPi
           </div>
         </div>
 
-        <DialogFooter className="p-2.5 bg-slate-50 dark:bg-slate-900 border-t">
-          <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)} className="h-7 text-xs">
+        <DialogFooter className="p-2.5 px-4 bg-slate-50 dark:bg-slate-900 border-t flex items-center justify-between sm:justify-between">
+          <span className="text-[11px] text-slate-500">
+            แสดง {items.length.toLocaleString("en-US")} รายการ
+          </span>
+          <Button type="button" variant="outline" size="sm" onClick={() => handleOpenChange(false)} className="h-7 text-xs">
             ปิด (F12)
           </Button>
         </DialogFooter>

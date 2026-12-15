@@ -46,7 +46,7 @@ export function Glp610ParamForm({
   onSubmit,
 }: Glp610ParamFormProps) {
   return (
-    <Card className="border-slate-200 dark:border-slate-800 shadow-xs">
+    <Card className="shrink-0 border-slate-200 dark:border-slate-800 shadow-xs">
       <CardHeader className="bg-slate-100/70 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 pb-3">
         <div className="flex items-center gap-2">
           <Calculator className="h-4 w-4 text-rose-600" />
@@ -90,11 +90,14 @@ export function Glp610ParamForm({
                 onChange={(e) => onMonthSelect(Number(e.target.value))}
                 className="flex-1 min-w-0 h-7 px-2 text-xs rounded border border-input bg-background font-medium"
               >
-                {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                  <option key={m} value={m}>
-                    งวดที่ {String(m).padStart(2, "0")} ({String(m).padStart(2, "0")}/26)
-                  </option>
-                ))}
+                {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => {
+                  const yy = (period.split("/")[1] || "26").slice(0, 2)
+                  return (
+                    <option key={m} value={m}>
+                      งวดที่ {String(m).padStart(2, "0")} ({String(m).padStart(2, "0")}/{yy})
+                    </option>
+                  )
+                })}
               </select>
             </div>
           </div>

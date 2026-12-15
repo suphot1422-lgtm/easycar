@@ -10,7 +10,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog"
-import { CheckCircle2, ArrowLeft, LogOut, Plus, Save } from "lucide-react"
+import { CheckCircle2, ArrowLeft, LogOut, Plus, Printer, Save, XCircle } from "lucide-react"
 import { AssetPickerModal, ActiveAssetCandidate } from "../components/AssetPickerModal"
 import { GlJournalLine } from "../components/AssetVoucherGlStep"
 import { AssetVoucherPrintModal } from "../components/AssetVoucherPrintModal"
@@ -49,6 +49,8 @@ export default function GLM310CPage() {
     { from_barcode: "", asset_name: "", cost: 0, acc_dep: 0, nbv: 0, to_branch: "01", to_dept: "00" },
   ])
   const [glLines, setGlLines] = useState<GlJournalLine[]>([])
+  const [editingDocNo, setEditingDocNo] = useState<number | null>(null)
+  const [editingStatus, setEditingStatus] = useState<"A" | "I">("A")
 
   const [pickerRowIdx, setPickerRowIdx] = useState<number | null>(null)
   const [loadingPreview, setLoadingPreview] = useState(false)
@@ -114,6 +116,9 @@ export default function GLM310CPage() {
 
   const handleStartNew = useCallback(() => {
     setFormError(null)
+    setEditingDocNo(null)
+    setEditingStatus("A")
+    setSelectedVoucher(null)
     const r = getMonthDateRangeAS400()
     setPeriod(r.period)
     setDocDate(r.dateTo)
@@ -142,6 +147,7 @@ export default function GLM310CPage() {
           doc_date: docDate,
           description,
           lines: validLines.map((l) => ({ from_barcode: l.from_barcode, to_branch: l.to_branch, to_dept: l.to_dept })),
+          ...(editingDocNo !== null ? { edit_doc_no: editingDocNo } : {}),
         }),
       })
       const json = await res.json()
@@ -173,8 +179,12 @@ export default function GLM310CPage() {
 
     setSaving(true)
     try {
-      const res = await fetch("/api/v1/assets/glm310/vouchers", {
-        method: "POST",
+      const url = editingDocNo !== null
+        ? `/api/v1/assets/glm310/vouchers/${editingDocNo}`
+        : "/api/v1/assets/glm310/vouchers"
+      const method = editingDocNo !== null ? "PUT" : "POST"
+      const res = await fetch(url, {
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           company_code: companyCode,
@@ -194,6 +204,8 @@ export default function GLM310CPage() {
       }
       setToastMsg(json.message)
       setTimeout(() => setToastMsg(null), 5000)
+      setEditingDocNo(null)
+      setSelectedVoucher(null)
       setStep(1)
       loadVouchers()
       loadActiveAssets()
@@ -208,8 +220,31 @@ export default function GLM310CPage() {
     try {
       const res = await fetch(`/api/v1/assets/glm310/vouchers/${v.doc_no}?company_code=${companyCode}&branch_code=${v.branch_code}`)
       if (!res.ok) return
-      setSelectedVoucher(await res.json())
-      setPrintOpen(true)
+      const json = await res.json()
+      const hdr = json.header || {}
+      setSelectedVoucher(json)
+      setEditingDocNo(hdr.doc_no || v.doc_no)
+      setEditingStatus(hdr.status === "I" ? "I" : "A")
+      setBranchCode(hdr.branch_code || v.branch_code || "00")
+      setPeriod(hdr.period || initRange.period)
+      setDocDate(hdr.doc_date || initRange.dateTo)
+      setDescription(hdr.description || "")
+      setLines(
+        (json.lines || []).length > 0
+          ? json.lines.map((l: any) => ({
+              from_barcode: l.from_barcode || "",
+              asset_name: l.asset_name || "",
+              cost: Number(l.cost) || 0,
+              acc_dep: Number(l.acc_dep) || 0,
+              nbv: Number(l.nbv) ?? Math.max(0, (Number(l.cost) || 0) - (Number(l.acc_dep) || 0)),
+              to_branch: l.to_branch || "01",
+              to_dept: l.to_dept || "00",
+            }))
+          : [{ from_barcode: "", asset_name: "", cost: 0, acc_dep: 0, nbv: 0, to_branch: "01", to_dept: "00" }]
+      )
+      setGlLines(json.gl_lines || [])
+      setFormError(null)
+      setStep(2)
     } catch (err) {
       console.error("Open voucher error:", err)
     }
@@ -227,6 +262,9 @@ export default function GLM310CPage() {
       if (!res.ok) throw new Error(json.detail || "ยกเลิกไม่สำเร็จ")
       setCancelConfirmOpen(false)
       setPrintOpen(false)
+      setEditingDocNo(null)
+      setSelectedVoucher(null)
+      setStep(1)
       setToastMsg(json.message)
       setTimeout(() => setToastMsg(null), 5000)
       loadVouchers()
@@ -245,13 +283,20 @@ export default function GLM310CPage() {
         handleStartNew()
       } else if (e.key === "F3") {
         e.preventDefault()
-        if (step > 1) setStep(1)
-        else router.push("/assets")
+        if (step > 1) {
+          setEditingDocNo(null)
+          setSelectedVoucher(null)
+          setStep(1)
+        } else router.push("/assets")
       } else if (e.key === "F12") {
         e.preventDefault()
         if (pickerRowIdx !== null) setPickerRowIdx(null)
         else if (printOpen) setPrintOpen(false)
-        else if (step === 2) setStep(1)
+        else if (step === 2) {
+          setEditingDocNo(null)
+          setSelectedVoucher(null)
+          setStep(1)
+        }
       }
     }
     window.addEventListener("keydown", onKey)
@@ -326,6 +371,10 @@ export default function GLM310CPage() {
           loadingPreview={loadingPreview}
           formError={formError}
           onClearError={() => setFormError(null)}
+          editingDocNo={editingDocNo}
+          editingStatus={editingStatus}
+          readOnly={editingDocNo !== null && editingStatus !== "A"}
+          readOnlyReason={editingDocNo !== null && editingStatus !== "A" ? "เอกสารนี้ถูกยกเลิกแล้ว (แสดงข้อมูลแบบดูอย่างเดียว)" : null}
         />
       )}
       </div>
@@ -388,17 +437,33 @@ export default function GLM310CPage() {
           )}
           {step === 2 && (
             <>
-              <Button type="button" size="sm" onClick={handleSave} disabled={saving || loadingPreview} className="h-8 px-4 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">
-                <Save className="h-3.5 w-3.5 mr-1.5" />
-                {saving || loadingPreview ? "กำลังบันทึก..." : "บันทึกข้อมูล (Enter)"}
-              </Button>
-              <Button type="button" variant="outline" size="sm" onClick={() => setStep(1)} className="h-8 px-3 text-xs">
+              {editingDocNo !== null && (
+                <>
+                  <Button type="button" variant="outline" size="sm" onClick={() => setPrintOpen(true)} className="h-8 px-3 text-xs">
+                    <Printer className="h-3.5 w-3.5 mr-1.5" />
+                    พิมพ์ใบสำคัญ
+                  </Button>
+                  {editingStatus === "A" && (
+                    <Button type="button" variant="outline" size="sm" onClick={() => setCancelConfirmOpen(true)} className="h-8 px-3 text-xs border-rose-300 text-rose-700 hover:bg-rose-50">
+                      <XCircle className="h-3.5 w-3.5 mr-1.5" />
+                      ยกเลิกเอกสาร
+                    </Button>
+                  )}
+                </>
+              )}
+              {!(editingDocNo !== null && editingStatus !== "A") && (
+                <Button type="button" size="sm" onClick={handleSave} disabled={saving || loadingPreview} className="h-8 px-4 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">
+                  <Save className="h-3.5 w-3.5 mr-1.5" />
+                  {saving || loadingPreview ? "กำลังบันทึก..." : editingDocNo !== null ? "บันทึกแก้ไข (Enter)" : "บันทึกข้อมูล (Enter)"}
+                </Button>
+              )}
+              <Button type="button" variant="outline" size="sm" onClick={() => { setEditingDocNo(null); setSelectedVoucher(null); setStep(1) }} className="h-8 px-3 text-xs">
                 <ArrowLeft className="h-3.5 w-3.5 mr-1" />
                 กลับ (F12)
               </Button>
             </>
           )}
-          <Button type="button" variant="outline" size="sm" onClick={() => (step > 1 ? setStep(1) : router.push("/assets"))} className="h-8 px-3 text-xs">
+          <Button type="button" variant="outline" size="sm" onClick={() => { if (step > 1) { setEditingDocNo(null); setSelectedVoucher(null); setStep(1) } else router.push("/assets") }} className="h-8 px-3 text-xs">
             <LogOut className="h-3.5 w-3.5 mr-1.5" />
             ออก (F3)
           </Button>

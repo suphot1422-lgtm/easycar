@@ -16,6 +16,7 @@ from app.api.assets.glm330_service import (
     get_glm330_voucher_detail,
     preview_glm330_voucher,
     create_glm330_voucher,
+    update_glm330_voucher,
     cancel_glm330_voucher,
 )
 
@@ -38,6 +39,7 @@ class Glm330VoucherRequest(BaseModel):
     description2: str = ""
     lines: List[Glm330LineInput]
     gl_lines: Optional[List[Dict[str, Any]]] = None
+    edit_doc_no: Optional[int] = None
 
 
 @router.get("/glm330/vouchers")
@@ -94,6 +96,11 @@ def api_preview_glm330(req: Glm330VoucherRequest, db: Session = Depends(get_db))
 @router.post("/glm330/vouchers")
 def api_create_glm330(req: Glm330VoucherRequest, db: Session = Depends(get_db)):
     return create_glm330_voucher(db, req)
+
+
+@router.put("/glm330/vouchers/{doc_no}")
+def api_update_glm330(doc_no: int, req: Glm330VoucherRequest, db: Session = Depends(get_db)):
+    return update_glm330_voucher(db, doc_no, req)
 
 
 @router.post("/glm330/vouchers/{doc_no}/cancel")

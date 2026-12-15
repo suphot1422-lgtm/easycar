@@ -757,25 +757,73 @@ def save_glm190_entry(db: Session, req: Any) -> Dict[str, Any]:
     doc_no = (req.doc_no or "").strip()
     is_edit = bool(getattr(req, "is_edit", False))
 
+    orig_brn = (getattr(req, "orig_branch_code", None) or v["branch_code"]).strip()
+    orig_grp = (getattr(req, "orig_group_code", None) or v["group_code"]).strip()
+    orig_typ = (getattr(req, "orig_type_code", None) or v["type_code"]).strip()
+    orig_ser = int(getattr(req, "orig_serial_no", None) or req.serial_no or 0)
+
     existing_as2 = None
     if doc_no and doc_no.upper() != "NEW":
         existing_as2 = db.execute(text("""
-            SELECT "CMPAS2", "BRNAS2", "ASBAS2", "ASTAS2", "SERAS2"
+            SELECT "CMPAS2", "BRNAS2", "ASBAS2", "ASTAS2", "SERAS2", TRIM("RNOAS2") AS rno
             FROM iszdta."BIKAS2"
             WHERE "CMPAS2" = :cmp AND "BRNAS2" = :brn AND "RCDAS2" = :rcd AND TRIM("RNOAS2") = :doc_no AND "RSQAS2" = 1
             LIMIT 1
-        """), {"cmp": v["company_code"], "brn": v["branch_code"], "rcd": RCD_PURCHASE_BF, "doc_no": doc_no}).mappings().fetchone()
+        """), {"cmp": v["company_code"], "brn": orig_brn, "rcd": RCD_PURCHASE_BF, "doc_no": doc_no}).mappings().fetchone()
 
-    if existing_as2:
-        db.execute(text("""
-            DELETE FROM iszdta."BIKAS1"
+    existing_as1 = None
+    if is_edit and orig_ser > 0:
+        existing_as1 = db.execute(text("""
+            SELECT "CMPAS1", "BRNAS1", "ASBAS1", "ASTAS1", "SERAS1", TRIM("RNOAS1") AS rno
+            FROM iszdta."BIKAS1"
             WHERE "CMPAS1" = :cmp AND "BRNAS1" = :brn AND "ASBAS1" = :grp AND "ASTAS1" = :typ AND "SERAS1" = :ser
-        """), {"cmp": existing_as2["CMPAS2"], "brn": existing_as2["BRNAS2"], "grp": existing_as2["ASBAS2"], "typ": existing_as2["ASTAS2"], "ser": existing_as2["SERAS2"]})
-        db.execute(text("""
-            DELETE FROM iszdta."BIKAS2"
-            WHERE "CMPAS2" = :cmp AND "BRNAS2" = :brn AND "RCDAS2" = :rcd AND TRIM("RNOAS2") = :doc_no AND "RSQAS2" = 1
-        """), {"cmp": v["company_code"], "brn": v["branch_code"], "rcd": RCD_PURCHASE_BF, "doc_no": doc_no})
-        serial_no = int(req.serial_no or existing_as2["SERAS2"])
+            ORDER BY "YPSAS1" DESC
+            LIMIT 1
+        """), {"cmp": v["company_code"], "brn": orig_brn, "grp": orig_grp, "typ": orig_typ, "ser": orig_ser}).mappings().fetchone()
+        if not existing_as2:
+            existing_as2 = db.execute(text("""
+                SELECT "CMPAS2", "BRNAS2", "ASBAS2", "ASTAS2", "SERAS2", TRIM("RNOAS2") AS rno
+                FROM iszdta."BIKAS2"
+                WHERE "CMPAS2" = :cmp AND "BRNAS2" = :brn AND "ASBAS2" = :grp AND "ASTAS2" = :typ AND "SERAS2" = :ser
+                  AND "RCDAS2" = :rcd
+                LIMIT 1
+            """), {"cmp": v["company_code"], "brn": orig_brn, "grp": orig_grp, "typ": orig_typ, "ser": orig_ser, "rcd": RCD_PURCHASE_BF}).mappings().fetchone()
+
+    if existing_as2 or existing_as1:
+        if existing_as1:
+            db.execute(text("""
+                DELETE FROM iszdta."BIKAS1"
+                WHERE "CMPAS1" = :cmp AND "BRNAS1" = :brn AND "ASBAS1" = :grp AND "ASTAS1" = :typ AND "SERAS1" = :ser
+            """), {"cmp": existing_as1["CMPAS1"], "brn": existing_as1["BRNAS1"], "grp": existing_as1["ASBAS1"], "typ": existing_as1["ASTAS1"], "ser": existing_as1["SERAS1"]})
+        if existing_as2:
+            db.execute(text("""
+                DELETE FROM iszdta."BIKAS1"
+                WHERE "CMPAS1" = :cmp AND "BRNAS1" = :brn AND "ASBAS1" = :grp AND "ASTAS1" = :typ AND "SERAS1" = :ser
+            """), {"cmp": existing_as2["CMPAS2"], "brn": existing_as2["BRNAS2"], "grp": existing_as2["ASBAS2"], "typ": existing_as2["ASTAS2"], "ser": existing_as2["SERAS2"]})
+            db.execute(text("""
+                DELETE FROM iszdta."BIKAS2"
+                WHERE "CMPAS2" = :cmp AND "BRNAS2" = :brn AND "RCDAS2" = :rcd
+                  AND (("ASBAS2" = :grp AND "ASTAS2" = :typ AND "SERAS2" = :ser) OR TRIM("RNOAS2") = :doc_no)
+            """), {
+                "cmp": existing_as2["CMPAS2"], "brn": existing_as2["BRNAS2"], "rcd": RCD_PURCHASE_BF,
+                "grp": existing_as2["ASBAS2"], "typ": existing_as2["ASTAS2"], "ser": existing_as2["SERAS2"],
+                "doc_no": existing_as2["rno"] or doc_no,
+            })
+
+        if not doc_no or doc_no.upper() == "NEW":
+            doc_no = (existing_as2["rno"] if existing_as2 else "") or (existing_as1["rno"] if existing_as1 else "") or allocate_next_glm190_doc_no(db, v["company_code"])
+
+        same_group_type = (v["group_code"] == orig_grp and v["type_code"] == orig_typ)
+        if same_group_type and (orig_ser > 0 or existing_as2):
+            serial_no = int(orig_ser or (existing_as2["SERAS2"] if existing_as2 else 0) or req.serial_no or 1)
+        else:
+            upd_cde = db.execute(text("""
+                UPDATE iszdta."BIKCDE"
+                SET "VA1CDE" = COALESCE("VA1CDE", 0) + 1
+                WHERE TRIM("CIDCDE") = :grp AND TRIM("CNOCDE") = :typ
+                RETURNING "VA1CDE"
+            """), {"grp": v["group_code"], "typ": v["type_code"]}).fetchone()
+            serial_no = int(upd_cde[0]) if upd_cde else (int(req.serial_no or 0) or 1)
     else:
         if not doc_no or doc_no.upper() == "NEW" or not is_edit:
             doc_no = allocate_next_glm190_doc_no(db, v["company_code"])

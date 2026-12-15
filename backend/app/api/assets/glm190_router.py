@@ -43,6 +43,10 @@ class GLM190EntryRequest(BaseModel):
     desc1: Optional[str] = ""
     desc2: Optional[str] = ""
     is_edit: bool = False
+    orig_branch_code: Optional[str] = None
+    orig_group_code: Optional[str] = None
+    orig_type_code: Optional[str] = None
+    orig_serial_no: Optional[int] = None
 
 
 @router.get("/lookups")

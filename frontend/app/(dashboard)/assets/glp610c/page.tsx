@@ -145,10 +145,10 @@ export default function GLP610CPage() {
         </p>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
+      <div className="flex-1 min-h-0 flex flex-col overflow-hidden p-3 gap-2.5">
 
       {toastMsg && (
-        <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 p-2.5 rounded-lg flex items-center gap-2 text-xs text-emerald-800 font-semibold">
+        <div className="shrink-0 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 p-2.5 rounded-lg flex items-center gap-2 text-xs text-emerald-800 font-semibold">
           <CheckCircle2 className="h-4 w-4 text-emerald-600" />
           <span>{toastMsg}</span>
         </div>

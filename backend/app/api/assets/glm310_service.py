@@ -62,9 +62,17 @@ def _fetch_source_asset_snapshot(db: Session, cmp: str, brn: str, grp: str, typ:
         LIMIT 1
     """), {"cmp": cmp, "grp": grp, "typ": typ, "ser": ser}).mappings().fetchone()
 
+    disposed = db.execute(text("""
+        SELECT 1 FROM iszdta."BIKAS2"
+        WHERE "CMPAS2"=:cmp AND "ASBAS2"=:grp AND "ASTAS2"=:typ AND "SERAS2"=:ser
+          AND COALESCE(TRIM("VUPAS2"), 'N') IN ('T', 'S')
+        LIMIT 1
+    """), {"cmp": cmp, "grp": grp, "typ": typ, "ser": ser}).fetchone()
+
     return {
         "as1": dict(row),
         "as2": dict(as2) if as2 else None,
+        "is_disposed": bool(disposed),
         "end_date_num": int((as2["FDTAS2"] if as2 and as2["FDTAS2"] else None) or row["EDTAS1"] or row["ENDAS1"] or 0),
         "start_date_num": int((as2["RDVAS2"] if as2 and as2["RDVAS2"] else None) or row["SDTAS1"] or row["RDVAS1"] or 0),
         "acc_dep_date_num": int((as2["ADTAS2"] if as2 and as2["ADTAS2"] else None) or row["ADTAS1"] or sub_one_day_yymmdd(int(row["SDTAS1"] or row["RDVAS1"] or 260101))),
@@ -148,13 +156,18 @@ def list_glm310_vouchers(
 
 def get_glm310_voucher_detail(db: Session, company_code: str, branch_code: str, doc_no: int) -> Dict[str, Any]:
     rows = db.execute(text("""
-        SELECT t.*, TRIM(a1."PD1AS1") AS asset_name
+        SELECT t.*, TRIM(a1."PD1AS1") AS asset_name,
+               COALESCE(a2."ADPAS2", 0) AS transfer_acc_dep
         FROM iszdta."BIKIT2" t
         LEFT JOIN LATERAL (
             SELECT "PD1AS1" FROM iszdta."BIKAS1" a
             WHERE a."CMPAS1" = t."CMPIT2" AND TRIM(a."BARAS1") IN (TRIM(t."ITNIT2"), TRIM(t."SERIT2"))
             LIMIT 1
         ) a1 ON TRUE
+        LEFT JOIN iszdta."BIKAS2" a2
+            ON a2."CMPAS2" = t."CMPIT2" AND a2."BRNAS2" = t."BRNIT2"
+           AND a2."RCDAS2" = :dcd AND a2."AMPAS2" = 'RC'
+           AND a2."RDNAS2" = t."DNOIT2" AND a2."RSQAS2" = (t."SEQIT2" + 1)
         WHERE t."CMPIT2"=:cmp AND t."BRNIT2"=:brn AND TRIM(t."DCDIT2")=:dcd AND t."DNOIT2"=:dno
           AND MOD(CAST(t."SEQIT2" AS INTEGER), 10) = 0
         ORDER BY t."SEQIT2" ASC
@@ -174,6 +187,8 @@ def get_glm310_voucher_detail(db: Session, company_code: str, branch_code: str, 
     for idx, r in enumerate(rows, start=1):
         to_brn = str(r["FWHIT2"] or "").strip()
         to_dep = str(r["TWHIT2"] or "").strip()
+        cst = float(_d2(r["CT1IT2"]))
+        dep = float(_d2(r["transfer_acc_dep"]))
         lines.append({
             "rrn": idx,
             "seq": int(r["SEQIT2"] or 0),
@@ -185,7 +200,9 @@ def get_glm310_voucher_detail(db: Session, company_code: str, branch_code: str, 
             "to_dept": to_dep,
             "to_dept_name": dept_names.get(to_dep, ""),
             "asset_name": str(r["asset_name"] or r["ITNIT2"] or "").strip(),
-            "cost": float(_d2(r["CT1IT2"])),
+            "cost": cst,
+            "acc_dep": dep,
+            "nbv": round(max(0.0, cst - dep), 2),
             "from_serial": int(r["UP1IT2"] or 0),
             "to_serial": int(r["UP2IT2"] or 0),
         })
@@ -254,7 +271,7 @@ def _validate_and_preview_lines(db: Session, req: Any, allocate_serials: bool = 
         snap = _fetch_source_asset_snapshot(db, cmp_c, brn_c, grp, typ, ser)
         if not snap:
             raise HTTPException(status_code=400, detail={"message": f"รายการที่ {idx}: ไม่พบทรัพย์สิน {parsed['barcode']} ที่ใช้งานอยู่", "field": "lines"})
-        if snap["as2"] and str(snap["as2"].get("VUPAS2") or "N").strip() in ("T", "S"):
+        if snap.get("is_disposed") or (snap["as2"] and str(snap["as2"].get("VUPAS2") or "N").strip() in ("T", "S")):
             raise HTTPException(status_code=400, detail={"message": f"รายการที่ {idx}: ทรัพย์สินนี้ถูกโอนย้ายหรือจำหน่ายไปแล้ว", "field": "lines"})
 
         to_abbr = expected_asset_prefix(cmp_c, to_brn) or "RY"
@@ -336,7 +353,19 @@ def _validate_and_preview_lines(db: Session, req: Any, allocate_serials: bool = 
 
 
 def preview_glm310_voucher(db: Session, req: Any) -> Dict[str, Any]:
-    res = _validate_and_preview_lines(db, req, allocate_serials=False)
+    edit_doc_no = getattr(req, "edit_doc_no", None)
+    if edit_doc_no:
+        cmp_c = (req.company_code or "99").strip()
+        brn_c = (req.branch_code or "00").strip()
+        try:
+            _reverse_glm310_voucher_in_tx(db, cmp_c, brn_c, int(edit_doc_no), mark_inactive=False)
+            db.flush()
+            res = _validate_and_preview_lines(db, req, allocate_serials=False)
+            res["next_doc_no"] = int(edit_doc_no)
+        finally:
+            db.rollback()
+    else:
+        res = _validate_and_preview_lines(db, req, allocate_serials=False)
     clean_lines = [{k: v for k, v in ln.items() if k != "snap"} for ln in res["lines"]]
     return {
         "next_doc_no": res["next_doc_no"],
@@ -382,13 +411,11 @@ def _build_transferred_bikas1_schedule(
     return sched
 
 
-def create_glm310_voucher(db: Session, req: Any) -> Dict[str, Any]:
-    res = _validate_and_preview_lines(db, req, allocate_serials=True)
+def _write_glm310_voucher_rows(db: Session, req: Any, res: Dict[str, Any], dno: int) -> List[Dict[str, Any]]:
     cmp_c = (req.company_code or "99").strip()
     brn_c = (req.branch_code or "00").strip()
     yar, prd = res["yar"], res["prd"]
     doc_date_num, eidt_num = res["doc_date_num"], res["eidt_num"]
-    dno = allocate_monthly_doc_no(db, yar, cmp_c, brn_c, RCD_TRANSFER, prd)
     rno_as2 = f"{yar:02d}/{dno}"
     desc = (req.description or "").strip()[:30]
 
@@ -490,6 +517,15 @@ def create_glm310_voucher(db: Session, req: Any) -> Dict[str, Any]:
                 "vno": snap["vendor_no"], "bar": ln["to_barcode"],
             })
 
+    return saved_gl
+
+
+def create_glm310_voucher(db: Session, req: Any) -> Dict[str, Any]:
+    res = _validate_and_preview_lines(db, req, allocate_serials=True)
+    cmp_c = (req.company_code or "99").strip()
+    brn_c = (req.branch_code or "00").strip()
+    dno = allocate_monthly_doc_no(db, res["yar"], cmp_c, brn_c, RCD_TRANSFER, res["prd"])
+    saved_gl = _write_glm310_voucher_rows(db, req, res, dno)
     db.commit()
     return {
         "status": "success",
@@ -499,7 +535,13 @@ def create_glm310_voucher(db: Session, req: Any) -> Dict[str, Any]:
     }
 
 
-def cancel_glm310_voucher(db: Session, company_code: str, branch_code: str, doc_no: int) -> Dict[str, Any]:
+def _reverse_glm310_voucher_in_tx(
+    db: Session,
+    company_code: str,
+    branch_code: str,
+    doc_no: int,
+    mark_inactive: bool = True,
+) -> None:
     rows = db.execute(text("""
         SELECT * FROM iszdta."BIKIT2"
         WHERE "CMPIT2"=:cmp AND "BRNIT2"=:brn AND TRIM("DCDIT2")=:dcd AND "DNOIT2"=:dno
@@ -507,25 +549,32 @@ def cancel_glm310_voucher(db: Session, company_code: str, branch_code: str, doc_
         ORDER BY "SEQIT2" ASC
     """), {"cmp": company_code, "brn": branch_code, "dcd": RCD_TRANSFER, "dno": doc_no}).mappings().fetchall()
     if not rows:
-        raise HTTPException(status_code=404, detail="ไม่พบใบโอนย้ายทรัพย์สินที่ต้องการยกเลิก")
+        raise HTTPException(status_code=404, detail="ไม่พบใบโอนย้ายทรัพย์สินที่ระบุ")
+
+    active_rows = [r for r in rows if str(r["STSIT2"] or "A").strip() == "A"]
+    if not mark_inactive and not active_rows:
+        raise HTTPException(status_code=400, detail="ไม่สามารถแก้ไขเอกสารที่ถูกยกเลิกแล้ว")
 
     raw_date = int(rows[0]["IDTIT2"] or 0)
+    if not mark_inactive:
+        check_asset_lock_date(db, raw_date)
     yar, prd = raw_date // 10000, (raw_date % 10000) // 100
     rno_as2 = f"{yar:02d}/{doc_no}"
 
-    # 1. Mark BIKIT2 inactive
-    db.execute(text("""
-        UPDATE iszdta."BIKIT2" SET "STSIT2" = 'I'
-        WHERE "CMPIT2"=:cmp AND "BRNIT2"=:brn AND TRIM("DCDIT2")=:dcd AND "DNOIT2"=:dno
-    """), {"cmp": company_code, "brn": branch_code, "dcd": RCD_TRANSFER, "dno": doc_no})
+    if mark_inactive:
+        db.execute(text("""
+            UPDATE iszdta."BIKIT2" SET "STSIT2" = 'I'
+            WHERE "CMPIT2"=:cmp AND "BRNIT2"=:brn AND TRIM("DCDIT2")=:dcd AND "DNOIT2"=:dno
+        """), {"cmp": company_code, "brn": branch_code, "dcd": RCD_TRANSFER, "dno": doc_no})
+    else:
+        db.execute(text("""
+            DELETE FROM iszdta."BIKIT2"
+            WHERE "CMPIT2"=:cmp AND "BRNIT2"=:brn AND TRIM("DCDIT2")=:dcd AND "DNOIT2"=:dno
+        """), {"cmp": company_code, "brn": branch_code, "dcd": RCD_TRANSFER, "dno": doc_no})
 
-    # 2. Delete GL entries
     delete_gl_voucher_lines(db, yar, company_code, branch_code, prd, doc_no, ref_dcd=RCD_TRANSFER)
 
-    # 3. Restore source & remove destination assets per RETFAS + RETTAS
-    for r in rows:
-        if str(r["STSIT2"] or "A").strip() != "A":
-            continue
+    for r in active_rows:
         from_p = parse_asset_barcode(str(r["ITNIT2"] or ""))
         to_p = parse_asset_barcode(str(r["SERIT2"] or ""))
         to_brn = str(r["FWHIT2"] or "").strip()
@@ -567,5 +616,24 @@ def cancel_glm310_voucher(db: Session, company_code: str, branch_code: str, doc_
                 "rdv": snap["start_date_num"],
             })
 
+
+def update_glm310_voucher(db: Session, doc_no: int, req: Any) -> Dict[str, Any]:
+    cmp_c = (req.company_code or "99").strip()
+    brn_c = (req.branch_code or "00").strip()
+    _reverse_glm310_voucher_in_tx(db, cmp_c, brn_c, doc_no, mark_inactive=False)
+    db.flush()
+    res = _validate_and_preview_lines(db, req, allocate_serials=True)
+    saved_gl = _write_glm310_voucher_rows(db, req, res, doc_no)
+    db.commit()
+    return {
+        "status": "success",
+        "doc_no": doc_no,
+        "message": f"แก้ไขใบสำคัญโอนย้ายทรัพย์สินเลขที่ {doc_no} ({len(res['lines'])} รายการ) และอัปเดตรายการบัญชีเรียบร้อยแล้ว",
+        "gl_lines": saved_gl,
+    }
+
+
+def cancel_glm310_voucher(db: Session, company_code: str, branch_code: str, doc_no: int) -> Dict[str, Any]:
+    _reverse_glm310_voucher_in_tx(db, company_code, branch_code, doc_no, mark_inactive=True)
     db.commit()
     return {"status": "success", "message": f"ยกเลิกใบสำคัญโอนย้ายทรัพย์สินเลขที่ {doc_no} และคืนสถานะทรัพย์สินพร้อมลบรายการบัญชีเรียบร้อยแล้ว"}

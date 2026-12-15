@@ -49,6 +49,10 @@ interface Glm330EntryStepProps {
   loadingPreview: boolean
   formError: string | null
   onClearError: () => void
+  editingDocNo?: number | null
+  editingStatus?: "A" | "I"
+  readOnly?: boolean
+  readOnlyReason?: string | null
 }
 
 export function Glm330EntryStep({
@@ -81,6 +85,10 @@ export function Glm330EntryStep({
   loadingPreview,
   formError,
   onClearError,
+  editingDocNo = null,
+  editingStatus = "A",
+  readOnly = false,
+  readOnlyReason = null,
 }: Glm330EntryStepProps) {
   const [activeTab, setActiveTab] = useState<"items" | "gl">("items")
 
@@ -121,8 +129,26 @@ export function Glm330EntryStep({
   return (
     <div className="flex flex-col flex-1 min-h-0 gap-2.5">
       <div className="shrink-0 bg-card border border-border rounded-lg px-3.5 py-2.5 space-y-2 shadow-xs">
-        <div className="text-xs font-bold text-foreground border-b border-border pb-1.5">
-          1. ข้อมูลหัวเอกสารขายทรัพย์สินและผู้ซื้อ
+        <div className="flex items-center justify-between border-b border-border pb-1.5">
+          <span className="text-xs font-bold text-foreground">
+            1. ข้อมูลหัวเอกสารขายทรัพย์สินและผู้ซื้อ
+          </span>
+          {editingDocNo !== null && (
+            <div className="flex items-center gap-2 text-[11px]">
+              <span className="font-mono font-bold text-rose-700 dark:text-rose-400">
+                เลขที่: 604-{editingDocNo}
+              </span>
+              <span className={`px-2 py-0.5 rounded-full font-semibold ${
+                editingStatus === "I"
+                  ? "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                  : readOnly
+                    ? "bg-slate-100 text-slate-700"
+                    : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+              }`}>
+                {editingStatus === "I" ? "ยกเลิกแล้ว (ดูอย่างเดียว)" : readOnly ? "ดูอย่างเดียว" : "แก้ไข"}
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center text-xs">
@@ -135,8 +161,9 @@ export function Glm330EntryStep({
             <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">สาขา *</label>
             <select
               value={branchCode}
+              disabled={editingDocNo !== null || readOnly}
               onChange={(e) => { onClearError(); onBranchChange(e.target.value) }}
-              className="h-7 flex-1 min-w-0 px-2 text-xs rounded border border-input bg-background font-semibold"
+              className="h-7 flex-1 min-w-0 px-2 text-xs rounded border border-input bg-background font-semibold disabled:opacity-60"
             >
               {(branches.length > 0 ? branches : [{ code: "00", name: "สำนักงานใหญ่" }]).map((b) => (
                 <option key={b.code} value={b.code}>
@@ -150,6 +177,7 @@ export function Glm330EntryStep({
             <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">งวด (ดด/ปป) *</label>
             <Input
               value={period}
+              readOnly={readOnly}
               onChange={(e) => { onClearError(); onPeriodChange(e.target.value) }}
               maxLength={5}
               className="h-7 flex-1 min-w-0 text-xs font-mono"
@@ -159,7 +187,7 @@ export function Glm330EntryStep({
           <div className="md:col-span-3 flex items-center gap-2 min-w-0">
             <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">วันที่ขาย *</label>
             <div className="flex-1 min-w-0">
-              <AS400DatePicker value={docDate} onChange={(d) => { onClearError(); onDocDateChange(d) }} inputClassName="h-7 text-xs" />
+              <AS400DatePicker value={docDate} disabled={readOnly} onChange={(d) => { onClearError(); onDocDateChange(d) }} inputClassName="h-7 text-xs" />
             </div>
           </div>
 
@@ -168,32 +196,42 @@ export function Glm330EntryStep({
             <div className="flex flex-1 min-w-0 items-center gap-1">
               <Input
                 value={customerCode}
+                readOnly={readOnly}
                 onChange={(e) => { onClearError(); onCustomerCodeChange(e.target.value) }}
                 maxLength={7}
                 className="h-7 w-24 text-xs font-mono shrink-0"
               />
-              <Button type="button" variant="outline" size="sm" onClick={onOpenCustomerPicker} title="ค้นหาผู้ซื้อ (F2)" className="h-7 px-2 shrink-0">
-                <Search className="h-3 w-3" />
-              </Button>
+              {!readOnly && (
+                <Button type="button" variant="outline" size="sm" onClick={onOpenCustomerPicker} title="ค้นหาผู้ซื้อ (F2)" className="h-7 px-2 shrink-0">
+                  <Search className="h-3 w-3" />
+                </Button>
+              )}
               <Input value={customerName} readOnly className="h-7 flex-1 min-w-0 text-xs bg-muted/50" />
             </div>
           </div>
 
           <div className="md:col-span-6 flex items-center gap-2 min-w-0">
             <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">คำอธิบายรายการ (1)</label>
-            <Input value={description} onChange={(e) => { onClearError(); onDescriptionChange(e.target.value) }} maxLength={30} className="h-7 flex-1 min-w-0 text-xs" />
+            <Input value={description} readOnly={readOnly} onChange={(e) => { onClearError(); onDescriptionChange(e.target.value) }} maxLength={30} className="h-7 flex-1 min-w-0 text-xs" />
           </div>
 
           <div className="md:col-span-6 flex items-center gap-2 min-w-0">
             <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">รายละเอียดเพิ่มเติม (2)</label>
-            <Input value={description1} onChange={(e) => { onClearError(); onDescription1Change(e.target.value) }} maxLength={30} className="h-7 flex-1 min-w-0 text-xs" />
+            <Input value={description1} readOnly={readOnly} onChange={(e) => { onClearError(); onDescription1Change(e.target.value) }} maxLength={30} className="h-7 flex-1 min-w-0 text-xs" />
           </div>
 
           <div className="md:col-span-6 flex items-center gap-2 min-w-0">
             <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">หมายเหตุเพิ่มเติม (3)</label>
-            <Input value={description2} onChange={(e) => { onClearError(); onDescription2Change(e.target.value) }} maxLength={30} className="h-7 flex-1 min-w-0 text-xs" />
+            <Input value={description2} readOnly={readOnly} onChange={(e) => { onClearError(); onDescription2Change(e.target.value) }} maxLength={30} className="h-7 flex-1 min-w-0 text-xs" />
           </div>
         </div>
+
+        {readOnly && readOnlyReason && (
+          <div className="mt-1.5 rounded border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-300 font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>{readOnlyReason}</span>
+          </div>
+        )}
 
         {formError && (
           <div className="mt-1.5 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
@@ -234,7 +272,7 @@ export function Glm330EntryStep({
               )}
             </button>
           </div>
-          {activeTab === "items" && (
+          {activeTab === "items" && !readOnly && (
             <Button type="button" size="sm" variant="outline" onClick={addLine} disabled={lines.length >= 20} className="h-7 text-xs my-1">
               <Plus className="h-3.5 w-3.5 mr-1" />
               เพิ่มแถว
@@ -256,7 +294,7 @@ export function Glm330EntryStep({
                     <TableHead className="w-24 text-right">มูลค่าบัญชี</TableHead>
                     <TableHead className="w-32 text-right">ราคาขายก่อนภาษี *</TableHead>
                     <TableHead className="w-24 text-right">กำไร/(ขาดทุน)</TableHead>
-                    <TableHead className="w-10 text-center">ลบ</TableHead>
+                    {!readOnly && <TableHead className="w-10 text-center">ลบ</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -267,10 +305,12 @@ export function Glm330EntryStep({
                         <TableCell className="text-center font-mono text-slate-400">{idx + 1}</TableCell>
                         <TableCell>
                           <div className="flex items-center gap-1">
-                            <Input value={row.barcode} onChange={(e) => updateLine(idx, { barcode: e.target.value })} className="h-7 text-xs font-mono" />
-                            <Button type="button" variant="outline" size="sm" onClick={() => onOpenAssetPicker(idx)} title="ค้นหาทรัพย์สิน (F2)" className="h-7 px-2 shrink-0">
-                              <Search className="h-3 w-3" />
-                            </Button>
+                            <Input value={row.barcode} readOnly={readOnly} onChange={(e) => updateLine(idx, { barcode: e.target.value })} className="h-7 text-xs font-mono" />
+                            {!readOnly && (
+                              <Button type="button" variant="outline" size="sm" onClick={() => onOpenAssetPicker(idx)} title="ค้นหาทรัพย์สิน (F2)" className="h-7 px-2 shrink-0">
+                                <Search className="h-3 w-3" />
+                              </Button>
+                            )}
                           </div>
                         </TableCell>
                         <TableCell className="truncate max-w-44">{row.asset_name || "-"}</TableCell>
@@ -281,6 +321,7 @@ export function Glm330EntryStep({
                           <AS400AmountInput
                             value={row.sale_price}
                             decimals={2}
+                            readOnly={readOnly}
                             onChange={(v) => updateLine(idx, { sale_price: v })}
                             className="h-7 text-xs text-right font-mono"
                           />
@@ -288,11 +329,13 @@ export function Glm330EntryStep({
                         <TableCell className={`text-right font-mono font-semibold ${gl >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
                           {formatCurrency(gl)}
                         </TableCell>
-                        <TableCell className="text-center">
-                          <Button type="button" variant="ghost" size="sm" onClick={() => removeLine(idx)} className="h-7 px-1.5 text-rose-600">
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </TableCell>
+                        {!readOnly && (
+                          <TableCell className="text-center">
+                            <Button type="button" variant="ghost" size="sm" onClick={() => removeLine(idx)} className="h-7 px-1.5 text-rose-600">
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </TableCell>
+                        )}
                       </TableRow>
                     )
                   })}
@@ -301,7 +344,7 @@ export function Glm330EntryStep({
                     <TableCell className="text-right font-mono">{formatCurrency(totalCost)}</TableCell>
                     <TableCell colSpan={2} />
                     <TableCell className="text-right font-mono">{formatCurrency(totalPrice)}</TableCell>
-                    <TableCell colSpan={2} />
+                    <TableCell colSpan={readOnly ? 1 : 2} />
                   </TableRow>
                 </TableBody>
               </Table>
@@ -320,6 +363,7 @@ export function Glm330EntryStep({
             defaultNarration={description || "ขายทรัพย์สินถาวร"}
             onAutoPreview={async () => { await onAutoPreviewGl() }}
             loadingPreview={loadingPreview}
+            readOnly={readOnly}
           />
         )}
       </div>

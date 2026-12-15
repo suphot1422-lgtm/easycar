@@ -38,7 +38,7 @@ export function AssetCardModal({ open, onOpenChange, asset }: AssetCardModalProp
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-800 p-0 overflow-hidden shadow-2xl">
+      <DialogContent showClose={false} className="max-w-2xl bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-800 p-0 overflow-hidden shadow-2xl">
         <DialogHeader className="bg-slate-900 text-white px-5 py-3 flex flex-row items-center justify-between border-b border-slate-800">
           <div className="flex items-center gap-2.5">
             <Building2 className="h-4 w-4 text-rose-400" />

@@ -13,6 +13,7 @@ from app.api.assets.glm310_service import (
     get_glm310_voucher_detail,
     preview_glm310_voucher,
     create_glm310_voucher,
+    update_glm310_voucher,
     cancel_glm310_voucher,
 )
 
@@ -33,6 +34,7 @@ class Glm310VoucherRequest(BaseModel):
     description: Optional[str] = ""
     lines: List[Glm310LineInput]
     gl_lines: Optional[List[Dict[str, Any]]] = None
+    edit_doc_no: Optional[int] = None
 
 
 @router.get("/glm310/vouchers")
@@ -79,6 +81,11 @@ def post_glm310_preview(req: Glm310VoucherRequest, db: Session = Depends(get_db)
 @router.post("/glm310/vouchers")
 def post_glm310_voucher(req: Glm310VoucherRequest, db: Session = Depends(get_db)):
     return create_glm310_voucher(db, req)
+
+
+@router.put("/glm310/vouchers/{doc_no}")
+def put_glm310_voucher(doc_no: int, req: Glm310VoucherRequest, db: Session = Depends(get_db)):
+    return update_glm310_voucher(db, doc_no, req)
 
 
 @router.post("/glm310/vouchers/{doc_no}/cancel")

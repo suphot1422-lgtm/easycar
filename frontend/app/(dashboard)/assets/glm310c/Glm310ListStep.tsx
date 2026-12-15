@@ -110,10 +110,6 @@ export function Glm310ListStep({
           </div>
 
           <div className="flex items-center gap-2">
-            <Button type="button" onClick={onNewVoucher} className="h-7 px-3 text-xs bg-rose-700 hover:bg-rose-800 text-white font-semibold">
-              <Plus className="h-3.5 w-3.5 mr-1" />
-              เพิ่มใบโอนทรัพย์สิน (F1)
-            </Button>
             <Button type="button" variant="outline" size="sm" onClick={onRefresh} disabled={loading} className="h-7 text-xs">
               <RefreshCw className={cn("h-3.5 w-3.5 mr-1", loading && "animate-spin")} />
               รีเฟรช

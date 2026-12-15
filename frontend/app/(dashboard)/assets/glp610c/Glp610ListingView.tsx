@@ -29,8 +29,8 @@ export function Glp610ListingView({ result, reportLang }: Glp610ListingViewProps
   }
 
   return (
-    <Card className="border-slate-200 dark:border-slate-800 shadow-xs">
-      <CardHeader className="bg-slate-100/70 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 py-3 px-4 flex flex-row items-center justify-between">
+    <Card className="flex-1 min-h-0 flex flex-col overflow-hidden border-slate-200 dark:border-slate-800 shadow-xs">
+      <CardHeader className="shrink-0 bg-slate-100/70 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 py-3 px-4 flex flex-row items-center justify-between">
         <div>
           <CardTitle className="text-sm font-bold text-slate-800 dark:text-slate-100">
             {result.is_preview ? "รายงานตรวจสอบการผ่านรายการค่าเสื่อมราคาเข้าบัญชีแยกประเภท" : "ผลลัพธ์การผ่านรายการค่าเสื่อมราคาเข้าบัญชีแยกประเภท"}
@@ -45,7 +45,7 @@ export function Glp610ListingView({ result, reportLang }: Glp610ListingViewProps
         </Button>
       </CardHeader>
 
-      <CardContent className="p-4">
+      <CardContent className="flex-1 min-h-0 overflow-auto p-4">
         <div ref={printRef} className="space-y-5 text-xs text-slate-800 dark:text-slate-200">
           <div className="border-b border-slate-300 pb-2 flex justify-between items-end">
             <div>

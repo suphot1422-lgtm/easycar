@@ -13,6 +13,7 @@ from app.api.assets.glm340_service import (
     get_glm340_voucher_detail,
     preview_glm340_voucher,
     create_glm340_voucher,
+    update_glm340_voucher,
     cancel_glm340_voucher,
 )
 
@@ -31,6 +32,7 @@ class Glm340VoucherRequest(BaseModel):
     description: str = ""
     lines: List[Glm340LineInput]
     gl_lines: Optional[List[Dict[str, Any]]] = None
+    edit_doc_no: Optional[int] = None
 
 
 @router.get("/glm340/vouchers")
@@ -78,6 +80,11 @@ def api_preview_glm340(req: Glm340VoucherRequest, db: Session = Depends(get_db))
 @router.post("/glm340/vouchers")
 def api_create_glm340(req: Glm340VoucherRequest, db: Session = Depends(get_db)):
     return create_glm340_voucher(db, req)
+
+
+@router.put("/glm340/vouchers/{doc_no}")
+def api_update_glm340(doc_no: int, req: Glm340VoucherRequest, db: Session = Depends(get_db)):
+    return update_glm340_voucher(db, doc_no, req)
 
 
 @router.post("/glm340/vouchers/{doc_no}/cancel")
