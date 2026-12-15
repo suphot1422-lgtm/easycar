@@ -386,13 +386,10 @@ export default function GLM190CPage() {
 
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden text-xs rounded-lg border border-border shadow-xs">
-      <div className="shrink-0 bg-card border-b border-border px-4 py-2.5">
+      <div className="shrink-0 bg-card border-b border-border px-4 py-2">
         <h1 className="text-sm font-bold text-foreground">
           บันทึก ยอดค่าเสื่อมสะสมคงค้างของระบบทรัพย์สิน
         </h1>
-        <p className="text-[11px] text-muted-foreground mt-0.5">
-          บันทึกและปรับปรุงทะเบียนทรัพย์สิน ตารางค่าเสื่อมราคารายปี และยอดค่าเสื่อมสะสมยกมา
-        </p>
       </div>
 
       <div className={cn("flex-1 min-h-0 p-3", step === 1 ? "flex flex-col overflow-hidden gap-2.5" : "overflow-y-auto space-y-2.5")}>
