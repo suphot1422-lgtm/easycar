@@ -259,24 +259,7 @@ export default function GLM320CPage() {
         <h1 className="text-sm font-bold text-foreground">บันทึก/แก้ไข การตัดบัญชีทรัพย์สินเสียหาย/สูญหาย</h1>
         <p className="text-[11px] text-muted-foreground mt-0.5">จัดทำใบสำคัญตัดบัญชีทรัพย์สิน คำนวณค่าเสื่อมสะสมและผลขาดทุน และผ่านรายการบัญชี</p>
       </div>
-      <div className="shrink-0 bg-muted/30 border-b border-border px-4 py-1.5 flex items-center gap-1.5">
-        {[1, 2, 3].map((n) => (
-          <button
-            key={n}
-            type="button"
-            onClick={() => {
-              if (n === 1) setStep(1)
-              else if (n === 2 && step >= 2) setStep(2)
-              else if (n === 3 && glLines.length > 0) setStep(3)
-            }}
-            className={cn("px-3 py-1 rounded text-xs font-medium transition-colors", step === n ? "bg-card text-rose-700 border border-border shadow-xs font-bold" : "text-muted-foreground hover:text-foreground")}
-          >
-            {n === 1 ? "1. รายการตัดบัญชี" : n === 2 ? "2. เลือกทรัพย์สิน" : "3. ตรวจสอบคู่บัญชี"}
-          </button>
-        ))}
-      </div>
-
-      <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
+      <div className={cn("flex-1 min-h-0 p-3", step === 1 ? "flex flex-col overflow-hidden gap-2.5" : "overflow-y-auto space-y-2.5")}>
 
       {toastMsg && (
         <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 p-2.5 rounded-lg flex items-center gap-2 text-xs text-emerald-800 font-semibold">

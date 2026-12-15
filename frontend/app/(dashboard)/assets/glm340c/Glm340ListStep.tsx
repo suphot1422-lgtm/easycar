@@ -66,16 +66,16 @@ export function Glm340ListStep({
   onOpenVoucher,
 }: Glm340ListStepProps) {
   return (
-    <div className="space-y-4">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3.5 rounded-lg space-y-3 shadow-xs">
+    <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+      <div className="shrink-0 bg-card border border-border px-3.5 py-2.5 rounded-lg space-y-2 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3 text-xs">
             <div className="flex items-center gap-1.5">
-              <span className="font-semibold text-slate-600">บริษัท:</span>
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">บริษัท:</span>
               <select
                 value={companyCode}
                 onChange={(e) => onCompanyChange(e.target.value)}
-                className="h-8 px-2 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
+                className="h-7 px-2 text-xs rounded border border-input bg-background font-semibold"
               >
                 {(companies.length > 0 ? companies : [{ code: "99", name: "บริษัท ระยองอีซูซุเซลส์ จำกัด" }]).map((c) => (
                   <option key={c.code} value={c.code}>
@@ -86,11 +86,11 @@ export function Glm340ListStep({
             </div>
 
             <div className="flex items-center gap-1.5">
-              <span className="font-semibold text-slate-600">สาขา:</span>
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">สาขา:</span>
               <select
                 value={branchCode}
                 onChange={(e) => onBranchChange(e.target.value)}
-                className="h-8 px-2 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
+                className="h-7 px-2 text-xs rounded border border-input bg-background font-semibold"
               >
                 <option value="">ทุกสาขา</option>
                 {(branches.length > 0 ? branches : [{ code: "00", name: "สำนักงานใหญ่" }]).map((b) => (
@@ -102,19 +102,19 @@ export function Glm340ListStep({
             </div>
 
             <div className="flex items-center gap-1.5">
-              <span className="font-semibold text-slate-600">ตั้งแต่:</span>
-              <AS400DatePicker value={dateFrom} onChange={onDateFromChange} />
-              <span className="font-semibold text-slate-600">ถึง:</span>
-              <AS400DatePicker value={dateTo} onChange={onDateToChange} />
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">ตั้งแต่:</span>
+              <AS400DatePicker value={dateFrom} onChange={onDateFromChange} inputClassName="h-7 text-xs" />
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">ถึง:</span>
+              <AS400DatePicker value={dateTo} onChange={onDateToChange} inputClassName="h-7 text-xs" />
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <Button type="button" onClick={onNewVoucher} className="h-8 px-3 text-xs bg-rose-700 hover:bg-rose-800 text-white font-semibold">
+            <Button type="button" onClick={onNewVoucher} className="h-7 px-3 text-xs bg-rose-700 hover:bg-rose-800 text-white font-semibold">
               <Plus className="h-3.5 w-3.5 mr-1" />
               เพิ่มใบสำคัญบริจาคทรัพย์สิน (F1)
             </Button>
-            <Button type="button" variant="outline" size="sm" onClick={onRefresh} disabled={loading} className="h-8 text-xs">
+            <Button type="button" variant="outline" size="sm" onClick={onRefresh} disabled={loading} className="h-7 text-xs">
               <RefreshCw className={cn("h-3.5 w-3.5 mr-1", loading && "animate-spin")} />
               รีเฟรช
             </Button>
@@ -122,23 +122,23 @@ export function Glm340ListStep({
         </div>
 
         <div className="relative">
-          <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+          <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
           <Input
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             aria-label="ค้นหาเลขที่ใบบริจาค คำอธิบาย หรือรหัสทรัพย์สิน"
-            className="h-8 pl-8.5 text-xs"
+            className="h-7 pl-8 text-xs"
           />
         </div>
       </div>
 
-      <div className="text-[11px] text-slate-500">
+      <div className="shrink-0 text-[11px] text-muted-foreground">
         * ดับเบิลคลิกที่แถวเพื่อดูรายละเอียด พิมพ์ใบสำคัญบริจาค หรือยกเลิกการบริจาคทรัพย์สิน
       </div>
 
-      <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden bg-white dark:bg-slate-900 shadow-xs">
-        <Table>
-          <TableHeader className="bg-slate-100/80 dark:bg-slate-800/80">
+      <div className="flex-1 min-h-0 flex flex-col border border-border rounded-lg overflow-hidden bg-card shadow-xs">
+        <Table containerClassName="flex-1 min-h-0 overflow-auto">
+          <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800">
             <TableRow className="h-8 text-[11px] font-bold">
               <TableHead className="w-12 text-center">#</TableHead>
               <TableHead className="w-24">สถานะ</TableHead>
@@ -193,7 +193,7 @@ export function Glm340ListStep({
         </Table>
       </div>
 
-      <div className="flex items-center justify-between text-xs text-slate-600 px-1">
+      <div className="shrink-0 flex items-center justify-between text-xs text-muted-foreground px-1">
         <span>
           แสดง {total === 0 ? 0 : (page - 1) * pageSize + 1} - {Math.min(page * pageSize, total)} จากทั้งหมด {total} รายการ
         </span>

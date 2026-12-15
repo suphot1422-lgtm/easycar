@@ -120,9 +120,9 @@ export default function GLR560CPage() {
         <p className="text-[11px] text-muted-foreground mt-0.5">วิเคราะห์ราคาทุน ค่าเสื่อมราคาสะสม มูลค่าตามบัญชี ราคาขาย ภาษีขาย 7% และผลกำไร/ขาดทุนจากการขายทรัพย์สินถาวร</p>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
+      <div className="flex-1 min-h-0 flex flex-col overflow-hidden p-3 gap-2.5">
 
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3.5 rounded-lg space-y-3 shadow-xs text-xs">
+      <div className="shrink-0 bg-card border border-border p-3 rounded-lg space-y-2.5 shadow-xs text-xs">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1.5">
             <span className="font-semibold text-slate-600">บริษัท:</span>
@@ -196,21 +196,21 @@ export default function GLR560CPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-        <div className="bg-white dark:bg-slate-900 border rounded-lg p-3"><div className="text-slate-500">จำนวนรายการขาย</div><div className="text-base font-bold font-mono">{filtered.length.toLocaleString()} รายการ</div></div>
-        <div className="bg-white dark:bg-slate-900 border rounded-lg p-3"><div className="text-slate-500">ราคาขายรวม (ก่อนภาษี)</div><div className="text-base font-bold font-mono">฿{formatCurrency(gt.sale_price)}</div></div>
-        <div className="bg-white dark:bg-slate-900 border rounded-lg p-3"><div className="text-slate-500">ภาษีขายรวม</div><div className="text-base font-bold font-mono">฿{formatCurrency(gt.vat_amount)}</div></div>
-        <div className="bg-white dark:bg-slate-900 border rounded-lg p-3">
-          <div className="text-slate-500">กำไร / (ขาดทุน) สุทธิ</div>
+      <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-2.5 text-xs">
+        <div className="bg-card border rounded-lg p-2.5"><div className="text-muted-foreground">จำนวนรายการขาย</div><div className="text-base font-bold font-mono">{filtered.length.toLocaleString()} รายการ</div></div>
+        <div className="bg-card border rounded-lg p-2.5"><div className="text-muted-foreground">ราคาขายรวม (ก่อนภาษี)</div><div className="text-base font-bold font-mono">฿{formatCurrency(gt.sale_price)}</div></div>
+        <div className="bg-card border rounded-lg p-2.5"><div className="text-muted-foreground">ภาษีขายรวม</div><div className="text-base font-bold font-mono">฿{formatCurrency(gt.vat_amount)}</div></div>
+        <div className="bg-card border rounded-lg p-2.5">
+          <div className="text-muted-foreground">กำไร / (ขาดทุน) สุทธิ</div>
           <div className={cn("text-base font-bold font-mono", gt.gain_loss >= 0 ? "text-emerald-700" : "text-rose-700")}>
             ฿{formatCurrency(gt.gain_loss)}
           </div>
         </div>
       </div>
 
-      <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-x-auto bg-white dark:bg-slate-900 shadow-xs">
-        <Table>
-          <TableHeader className="bg-slate-100/80 dark:bg-slate-800/80">
+      <div className="flex-1 min-h-0 flex flex-col border border-border rounded-lg overflow-hidden bg-card shadow-xs">
+        <Table containerClassName="flex-1 min-h-0 overflow-auto">
+          <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800">
             <TableRow className="h-8 text-[11px] font-bold">
               <TableHead className="w-10 text-center">#</TableHead>
               {columns.map((c) => <TableHead key={c.key} className={c.align === "right" ? "text-right" : c.align === "center" ? "text-center" : ""}>{c.header}</TableHead>)}
@@ -241,7 +241,7 @@ export default function GLR560CPage() {
         </Table>
       </div>
 
-      <div className="flex items-center justify-between text-xs text-slate-600 px-1">
+      <div className="shrink-0 flex items-center justify-between text-xs text-muted-foreground px-1">
         <span>แสดง {filtered.length === 0 ? 0 : (page - 1) * PAGE_SIZE + 1} - {Math.min(page * PAGE_SIZE, filtered.length)} จากทั้งหมด {filtered.length} รายการ</span>
         <div className="flex items-center gap-1">
           <Button type="button" variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)} className="h-7 px-2"><ChevronLeft className="h-3.5 w-3.5" /></Button>

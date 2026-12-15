@@ -395,29 +395,7 @@ export default function GLM190CPage() {
         </p>
       </div>
 
-      <div className="shrink-0 bg-muted/30 border-b border-border px-4 py-1.5 flex items-center gap-1.5">
-        {[1, 2, 3].map((n) => (
-          <button
-            key={n}
-            type="button"
-            onClick={() => {
-              if (n === 1) setStep(1)
-              else if (n === 2 && (step >= 2 || formData.desc1)) setStep(2)
-              else if (n === 3 && scheduleRows.length > 0) setStep(3)
-            }}
-            className={cn(
-              "px-3 py-1 rounded text-xs font-medium transition-colors",
-              step === n
-                ? "bg-card text-rose-700 dark:text-rose-400 border border-border shadow-xs font-bold"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            {n === 1 ? "1. เลือกเอกสาร" : n === 2 ? "2. ป้อนข้อมูลทรัพย์สิน" : "3. ยืนยันข้อมูล"}
-          </button>
-        ))}
-      </div>
-
-      <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
+      <div className={cn("flex-1 min-h-0 p-3", step === 1 ? "flex flex-col overflow-hidden gap-2.5" : "overflow-y-auto space-y-2.5")}>
 
       {toastMsg && (
         <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 p-2.5 rounded-lg flex items-center gap-2 text-xs text-emerald-800 dark:text-emerald-300">

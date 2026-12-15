@@ -67,15 +67,16 @@ export function Glm190ListStep({
   onPageChange,
 }: Glm190ListStepProps) {
   return (
-    <div className="space-y-4">
-      <div className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3.5 rounded-lg flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-4">
+    <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+      <div className="shrink-0 space-y-2">
+      <div className="bg-card border border-border px-3.5 py-2 rounded-lg flex flex-wrap items-center justify-between gap-3 shadow-xs">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-slate-700 dark:text-slate-300">บริษัท:</span>
+            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">บริษัท:</span>
             <select
               value={companyCode}
               onChange={(e) => onCompanyChange(e.target.value)}
-              className="h-8 px-2.5 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold text-slate-900 dark:text-white"
+              className="h-7 px-2 text-xs rounded border border-input bg-background font-semibold text-foreground"
             >
               {(companies.length > 0 ? companies : [{ code: "99", name: "บริษัท ระยองอีซูซุเซลส์ จำกัด" }]).map((c) => (
                 <option key={c.code} value={c.code}>
@@ -86,11 +87,11 @@ export function Glm190ListStep({
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-slate-700 dark:text-slate-300">สาขา:</span>
+            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">สาขา:</span>
             <select
               value={branchCode}
               onChange={(e) => onBranchChange(e.target.value)}
-              className="h-8 px-2.5 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold text-slate-900 dark:text-white"
+              className="h-7 px-2 text-xs rounded border border-input bg-background font-semibold text-foreground"
             >
               {(branches.length > 0 ? branches : [{ code: "00", name: "สำนักงานใหญ่" }]).map((b) => (
                 <option key={b.code} value={b.code}>
@@ -105,7 +106,7 @@ export function Glm190ListStep({
           <Button
             type="button"
             onClick={onNewEntry}
-            className="h-8 px-3 text-xs font-semibold bg-rose-700 hover:bg-rose-800 text-white shadow-xs"
+            className="h-7 px-3 text-xs font-semibold bg-rose-700 hover:bg-rose-800 text-white shadow-xs"
           >
             <Plus className="h-3.5 w-3.5 mr-1" />
             บันทึกรายการใหม่ (F6)
@@ -116,7 +117,7 @@ export function Glm190ListStep({
             size="sm"
             onClick={onRefresh}
             disabled={loading}
-            className="h-8 px-2.5 text-xs border-slate-300 dark:border-slate-700"
+            className="h-7 px-2.5 text-xs"
           >
             <RefreshCw className={cn("h-3.5 w-3.5 mr-1 text-slate-500", loading && "animate-spin")} />
             รีเฟรช
@@ -125,17 +126,17 @@ export function Glm190ListStep({
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
-        <span className="text-slate-500 font-medium mr-1">หมวดทรัพย์สิน:</span>
+        <span className="text-[11px] text-muted-foreground font-semibold mr-1">หมวดทรัพย์สิน:</span>
         {[{ code: "ALL", name: "ทั้งหมด" }, ...assetGroups].map((grp) => (
           <button
             key={grp.code}
             type="button"
             onClick={() => onGroupChange(grp.code)}
             className={cn(
-              "px-2.5 py-1 rounded-full border text-[11px] transition-colors",
+              "px-2.5 py-0.5 rounded-full border text-[11px] transition-colors",
               selectedGroup === grp.code
                 ? "bg-rose-700 border-rose-700 text-white font-semibold"
-                : "bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-rose-400"
+                : "bg-card border-border text-foreground hover:border-rose-400"
             )}
           >
             {grp.code === "ALL" ? grp.name : `${grp.code} ${grp.name}`}
@@ -144,22 +145,23 @@ export function Glm190ListStep({
       </div>
 
       <div className="relative">
-        <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+        <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
         <Input
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
-          className="h-8.5 pl-8.5 text-xs bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700"
+          className="h-7 pl-8 text-xs bg-card"
           aria-label="ค้นหาข้อมูลทรัพย์สิน"
         />
       </div>
 
-      <div className="text-[11px] text-slate-500">
+      <div className="text-[11px] text-muted-foreground">
         (ดับเบิลคลิกที่แถวเพื่อดูหรือแก้ไขแบบฟอร์มบันทึกข้อมูล หรือกด F6 เพื่อสร้างรายการใหม่)
       </div>
+      </div>
 
-      <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden bg-white dark:bg-slate-900 shadow-xs">
-        <Table>
-          <TableHeader className="bg-slate-100/80 dark:bg-slate-800/80">
+      <div className="flex-1 min-h-0 flex flex-col border border-border rounded-lg overflow-hidden bg-card shadow-xs">
+        <Table containerClassName="flex-1 min-h-0 overflow-auto">
+          <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800">
             <TableRow className="h-8 text-[11px] border-b border-slate-200 dark:border-slate-700 font-bold">
               <TableHead className="w-12 text-center">#</TableHead>
               <TableHead className="w-24">เลขที่เอกสาร</TableHead>
@@ -249,7 +251,7 @@ export function Glm190ListStep({
         </Table>
       </div>
 
-      <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
+      <div className="shrink-0 flex items-center justify-between text-xs text-muted-foreground pt-0.5">
         <span>
           แสดง {records.length > 0 ? (page - 1) * pageSize + 1 : 0} - {Math.min(page * pageSize, totalRecords)} จากทั้งหมด{" "}
           {totalRecords.toLocaleString()} รายการ
