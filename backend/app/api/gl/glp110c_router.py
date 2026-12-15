@@ -18,7 +18,7 @@ router = APIRouter(prefix="/api/v1/gl/glp110c", tags=["GL GLP110C"])
 class Glp110cProcessRequest(BaseModel):
     company_code: str = "99"
     year: str = "26"
-    end_period: str = "12"
+    end_period: str = "01"
     reup: str = "N"
 
 
@@ -31,7 +31,8 @@ def api_glp110c_options(db: Session = Depends(get_db)):
 def api_glp110c_preview(
     company_code: str = Query("99"),
     year: str = Query("26"),
-    end_period: str = Query("12"),
+    end_period: str = Query("01"),
+    reup: str = Query("N"),
     search: Optional[str] = Query(None),
     limit: int = Query(300, ge=1, le=1000),
     db: Session = Depends(get_db),
@@ -41,6 +42,7 @@ def api_glp110c_preview(
         company_code=company_code,
         year=year,
         end_period=end_period,
+        reup=reup,
         search=search,
         limit=limit,
     )
@@ -53,4 +55,5 @@ def api_glp110c_process(req: Glp110cProcessRequest, db: Session = Depends(get_db
         company_code=req.company_code,
         year=req.year,
         end_period=req.end_period,
+        reup=req.reup,
     )

@@ -1,0 +1,460 @@
+"use client"
+
+import React from "react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import {
+  ArrowDownUp,
+  CheckCircle2,
+  Link2,
+  Plus,
+  Search,
+  Trash2,
+  XCircle,
+} from "lucide-react"
+import { cn, formatCurrency } from "@/lib/utils"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
+import {
+  ERROR_INPUT_CLASS,
+  formatGlAccountCode,
+  formatGlPrefix,
+} from "../_shared/glUtils"
+import { getSubLedgerThaiLabel, Glm210LineForm } from "./types"
+
+interface Glm210LineTableProps {
+  lines: Glm210LineForm[]
+  isReadOnly: boolean
+  batchAmount: number
+  errorLineIndex: number | null
+  errorField: string | null
+  onUpdateLine: (idx: number, patch: Partial<Glm210LineForm>) => void
+  onAddLine: () => void
+  onRemoveLine: (idx: number) => void
+  onResequence: () => void
+  onOpenPrefixLookup: (idx: number) => void
+  onOpenAccountLookup: (idx: number) => void
+  onOpenSubLedger: (idx: number) => void
+}
+
+export function Glm210LineTable({
+  lines,
+  isReadOnly,
+  batchAmount,
+  errorLineIndex,
+  errorField,
+  onUpdateLine,
+  onAddLine,
+  onRemoveLine,
+  onResequence,
+  onOpenPrefixLookup,
+  onOpenAccountLookup,
+  onOpenSubLedger,
+}: Glm210LineTableProps) {
+  const activeLines = lines.filter((l) => l.status !== "I")
+  const totalDebit = activeLines.reduce((acc, l) => acc + (Number(l.debit) || 0), 0)
+  const totalCredit = activeLines.reduce((acc, l) => acc + (Number(l.credit) || 0), 0)
+  const diff = Math.round((totalDebit - totalCredit) * 100) / 100
+  const isBalanced = Math.abs(diff) < 0.005 && totalDebit > 0
+  const batchVariance =
+    batchAmount > 0 ? Math.round((totalDebit - batchAmount) * 100) / 100 : 0
+
+  return (
+    <div className="flex-1 min-h-0 flex flex-col overflow-hidden p-3 gap-2">
+      {/* Sub-header toolbar (shrink-0) */}
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex items-center gap-2">
+          <span className="font-bold text-slate-900 dark:text-slate-100">
+            2. รายการลงบัญชี (เดบิต / เครดิต)
+          </span>
+          <span className="text-[11px] text-slate-500">
+            ทั้งหมด {lines.length} บรรทัด
+          </span>
+        </div>
+
+        {!isReadOnly && (
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={onResequence}
+              className="h-7 px-2.5 text-xs gap-1"
+            >
+              <ArrowDownUp className="w-3.5 h-3.5" />
+              จัดเรียงลำดับ (F9)
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={onAddLine}
+              className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              เพิ่มบรรทัด
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {/* Scrollable Editable Table (ONLY this scrolls!) */}
+      <div className="flex-1 min-h-0 flex flex-col border border-border rounded-lg overflow-hidden bg-card shadow-xs">
+        <Table containerClassName="flex-1 min-h-0 overflow-auto">
+          <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800">
+            <TableRow className="h-8 border-b border-slate-200 dark:border-border hover:bg-transparent">
+              <TableHead className="w-10 text-center font-mono text-xs font-semibold">
+                #
+              </TableHead>
+              <TableHead className="w-32 text-center text-xs font-semibold">
+                หน่วยงาน
+              </TableHead>
+              <TableHead className="w-44 text-xs font-semibold">
+                รหัสบัญชี
+              </TableHead>
+              <TableHead className="min-w-[200px] text-xs font-semibold">
+                คำอธิบายรายการ
+              </TableHead>
+              <TableHead className="w-28 text-center text-xs font-semibold">
+                เลขที่เช็ค
+              </TableHead>
+              <TableHead className="w-32 text-right text-xs font-semibold">
+                เดบิต
+              </TableHead>
+              <TableHead className="w-32 text-right text-xs font-semibold">
+                เครดิต
+              </TableHead>
+              <TableHead className="w-32 text-center text-xs font-semibold">
+                เชื่อมระบบย่อย
+              </TableHead>
+              {!isReadOnly && (
+                <TableHead className="w-12 text-center text-xs font-semibold">
+                  ลบ
+                </TableHead>
+              )}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {lines.map((line, idx) => {
+              const isErrRow = errorLineIndex === idx
+              const subLabel = getSubLedgerThaiLabel(line.link_type)
+              const hasLink = line.link_type !== "N" && Boolean(subLabel)
+              return (
+                <TableRow
+                  key={line.id}
+                  className={cn(
+                    "border-b border-slate-100 dark:border-border/50 align-top",
+                    line.status === "I" && "bg-rose-50/40 opacity-60"
+                  )}
+                >
+                  <TableCell className="p-0.5 text-center font-mono text-[11px] text-slate-500 align-middle">
+                    {line.seq_no || idx + 1}
+                  </TableCell>
+
+                  {/* หน่วยงาน (Prefix + F4) */}
+                  <TableCell className="p-0.5">
+                    <div className="flex items-center gap-0.5">
+                      <Input
+                        value={
+                          isReadOnly
+                            ? formatGlPrefix(line.prefix_code) || line.prefix_code
+                            : line.prefix_code
+                        }
+                        maxLength={6}
+                        disabled={isReadOnly}
+                        onKeyDown={(e) => {
+                          if (e.key === "F4" && !isReadOnly) {
+                            e.preventDefault()
+                            onOpenPrefixLookup(idx)
+                          }
+                        }}
+                        onChange={(e) =>
+                          onUpdateLine(idx, {
+                            prefix_code: e.target.value
+                              .replace(/[-\s]/g, "")
+                              .toUpperCase(),
+                            prefix_name: "",
+                          })
+                        }
+                        className={cn(
+                          "h-7 flex-1 min-w-0 px-1.5 text-xs font-mono uppercase text-center",
+                          isErrRow &&
+                            errorField === "prefix_code" &&
+                            ERROR_INPUT_CLASS
+                        )}
+                      />
+                      {!isReadOnly && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => onOpenPrefixLookup(idx)}
+                          className="h-7 w-7 p-0 shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white"
+                          title="ค้นหารหัสหน่วยงาน (F4)"
+                        >
+                          <Search className="w-3 h-3" />
+                        </Button>
+                      )}
+                    </div>
+                    {line.prefix_name && (
+                      <div
+                        className="text-[10px] text-slate-500 truncate px-1 mt-0.5 max-w-[120px]"
+                        title={line.prefix_name}
+                      >
+                        {line.prefix_name}
+                      </div>
+                    )}
+                  </TableCell>
+
+                  {/* รหัสบัญชี (Account + F4) */}
+                  <TableCell className="p-0.5">
+                    <div className="flex items-center gap-0.5">
+                      <Input
+                        value={
+                          isReadOnly
+                            ? line.full_account_code ||
+                              formatGlAccountCode(line.account_code)
+                            : line.account_code
+                        }
+                        maxLength={10}
+                        disabled={isReadOnly}
+                        onKeyDown={(e) => {
+                          if (e.key === "F4" && !isReadOnly) {
+                            e.preventDefault()
+                            onOpenAccountLookup(idx)
+                          }
+                        }}
+                        onChange={(e) => {
+                          const clean = e.target.value
+                            .replace(/[-\s]/g, "")
+                            .toUpperCase()
+                          onUpdateLine(idx, {
+                            account_code: clean,
+                            full_account_code: formatGlAccountCode(clean),
+                            account_name: "",
+                          })
+                        }}
+                        className={cn(
+                          "h-7 flex-1 min-w-0 px-1.5 text-xs font-mono font-bold uppercase",
+                          isErrRow &&
+                            errorField === "account_code" &&
+                            ERROR_INPUT_CLASS
+                        )}
+                      />
+                      {!isReadOnly && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => onOpenAccountLookup(idx)}
+                          className="h-7 w-7 p-0 shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white"
+                          title="ค้นหารหัสบัญชี (F4)"
+                        >
+                          <Search className="w-3 h-3" />
+                        </Button>
+                      )}
+                    </div>
+                    {line.account_name && (
+                      <div
+                        className="text-[10px] text-slate-600 dark:text-slate-400 truncate px-1 mt-0.5 max-w-[170px]"
+                        title={line.account_name}
+                      >
+                        {line.account_name}
+                      </div>
+                    )}
+                  </TableCell>
+
+                  {/* คำอธิบายรายการ */}
+                  <TableCell className="p-0.5">
+                    <Input
+                      value={line.narration}
+                      maxLength={60}
+                      disabled={isReadOnly}
+                      onChange={(e) =>
+                        onUpdateLine(idx, { narration: e.target.value })
+                      }
+                      className="h-7 w-full px-1.5 text-xs"
+                    />
+                  </TableCell>
+
+                  {/* เลขที่เช็ค */}
+                  <TableCell className="p-0.5">
+                    <Input
+                      value={line.cheque_no}
+                      maxLength={12}
+                      disabled={isReadOnly}
+                      onChange={(e) =>
+                        onUpdateLine(idx, {
+                          cheque_no: e.target.value.toUpperCase(),
+                        })
+                      }
+                      className="h-7 w-full px-1.5 text-xs font-mono text-center"
+                    />
+                  </TableCell>
+
+                  {/* เดบิต */}
+                  <TableCell className="p-0.5">
+                    <AS400AmountInput
+                      value={line.debit}
+                      decimals={2}
+                      disabled={isReadOnly}
+                      onChange={(val) =>
+                        onUpdateLine(idx, {
+                          debit: Math.max(0, val),
+                          credit: val > 0 ? 0 : line.credit,
+                        })
+                      }
+                      className={cn(
+                        "h-7 w-full px-1.5 text-xs font-mono font-semibold text-right",
+                        isErrRow &&
+                          errorField === "amount" &&
+                          ERROR_INPUT_CLASS
+                      )}
+                    />
+                  </TableCell>
+
+                  {/* เครดิต */}
+                  <TableCell className="p-0.5">
+                    <AS400AmountInput
+                      value={line.credit}
+                      decimals={2}
+                      disabled={isReadOnly}
+                      onChange={(val) =>
+                        onUpdateLine(idx, {
+                          credit: Math.max(0, val),
+                          debit: val > 0 ? 0 : line.debit,
+                        })
+                      }
+                      className={cn(
+                        "h-7 w-full px-1.5 text-xs font-mono font-semibold text-right",
+                        isErrRow &&
+                          errorField === "amount" &&
+                          ERROR_INPUT_CLASS
+                      )}
+                    />
+                  </TableCell>
+
+                  {/* เชื่อมระบบย่อย */}
+                  <TableCell className="p-0.5 text-center">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={hasLink ? "default" : "outline"}
+                      disabled={isReadOnly && !hasLink}
+                      onClick={() => onOpenSubLedger(idx)}
+                      className={cn(
+                        "h-7 px-2 text-[11px] w-full gap-1 truncate",
+                        hasLink
+                          ? "bg-amber-600 hover:bg-amber-700 text-white"
+                          : "text-slate-600 dark:text-slate-300"
+                      )}
+                    >
+                      <Link2 className="w-3 h-3 shrink-0" />
+                      <span className="truncate">
+                        {hasLink
+                          ? subLabel
+                          : isReadOnly
+                            ? "ไม่มี"
+                            : "เชื่อมระบบย่อย"}
+                      </span>
+                    </Button>
+                  </TableCell>
+
+                  {/* ลบ */}
+                  {!isReadOnly && (
+                    <TableCell className="p-0.5 text-center">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        disabled={lines.length <= 1}
+                        onClick={() => onRemoveLine(idx)}
+                        className="h-7 w-7 p-0 text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                        title="ลบบรรทัดนี้"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    </TableCell>
+                  )}
+                </TableRow>
+              )
+            })}
+          </TableBody>
+        </Table>
+      </div>
+
+      {/* Totals Strip (shrink-0) */}
+      <div className="shrink-0 bg-card border border-border rounded-lg px-4 py-2 flex flex-wrap items-center justify-between gap-3 text-xs shadow-xs">
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="flex items-center gap-1.5">
+            <span className="text-slate-500 font-semibold">รวมเดบิต:</span>
+            <span className="font-mono font-bold text-sm text-emerald-700 dark:text-emerald-400">
+              {formatCurrency(totalDebit)}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="text-slate-500 font-semibold">รวมเครดิต:</span>
+            <span className="font-mono font-bold text-sm text-sky-700 dark:text-sky-400">
+              {formatCurrency(totalCredit)}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="text-slate-500 font-semibold">ผลต่าง:</span>
+            <span
+              className={cn(
+                "font-mono font-bold text-sm",
+                Math.abs(diff) < 0.005
+                  ? "text-emerald-700 dark:text-emerald-400"
+                  : "text-rose-600 dark:text-rose-400"
+              )}
+            >
+              {formatCurrency(Math.abs(diff))}
+            </span>
+          </div>
+          {batchAmount > 0 && (
+            <div className="flex items-center gap-1.5 border-l border-border pl-3">
+              <span className="text-slate-500 font-semibold">
+                ผลต่างยอดคุมชุด:
+              </span>
+              <span
+                className={cn(
+                  "font-mono font-bold",
+                  Math.abs(batchVariance) < 0.005
+                    ? "text-emerald-700 dark:text-emerald-400"
+                    : "text-amber-700 dark:text-amber-400"
+                )}
+              >
+                {formatCurrency(batchVariance)}
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div
+          className={cn(
+            "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border",
+            isBalanced
+              ? "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+              : "bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
+          )}
+        >
+          {isBalanced ? (
+            <>
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              สมดุล
+            </>
+          ) : (
+            <>
+              <XCircle className="w-3.5 h-3.5" />
+              ไม่สมดุล
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -4,11 +4,12 @@ import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import {
   AlertCircle,
-  ArrowLeft,
   CalendarRange,
   CheckCircle2,
-  Database,
+  ChevronLeft,
+  ChevronRight,
   Loader2,
+  LogOut,
   Play,
   RefreshCw,
   Search,
@@ -32,30 +33,38 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { cn, formatCurrency } from "@/lib/utils"
-
-interface LookupOption {
-  code: string
-  name: string
-}
+import {
+  CompanyOption,
+  extractApiError,
+  fetchGlCompanies,
+  fetchGlYears,
+  GL_API_BASE,
+} from "../_shared/glUtils"
+import { GlStatusBadge } from "../_shared/GlStatusBadge"
 
 interface FiscalWindow {
   found: boolean
   company_code: string
   input_year: string
   end_period: string
-  target_ymd: number
-  target_ymd_formatted: string
   fiscal_year: string
-  start_date: number
   start_date_formatted: string
-  end_date: number
   end_date_formatted: string
+  active_end_date_formatted?: string
+  reup?: string
 }
 
 interface Glp110Summary {
+  blank_bf_clear_count: number
+  closing_999_clear_count: number
+  will_clear_closing_999: boolean
+  tyy_reset_count: number
+  active_tx_count: number
+  active_debit_sum: number
+  active_credit_sum: number
+  diff_amount: number
+  is_balanced: boolean
   target_delete_count: number
-  target_debit_sum: number
-  target_credit_sum: number
   all_fiscal_count: number
   all_debit_sum: number
   all_credit_sum: number
@@ -63,41 +72,55 @@ interface Glp110Summary {
 
 interface Glp110Row {
   status: string
+  status_text?: string
   year: number
   period: number
   branch_code: string
   doc_code: string
   doc_no: number
+  doc_no_formatted?: string
   seq_no: number
   doc_date_formatted: string
   prefix_code: string
   account_code: string
+  account_name?: string
   dcr: string
+  debit?: number
+  credit?: number
   amount: number
   narration: string
 }
 
+const PAGE_SIZE = 10
 const PERIOD_OPTIONS = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0"))
+const LBL =
+  "text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap"
 
 export default function Glp110cPage() {
   const router = useRouter()
 
-  const [companies, setCompanies] = useState<LookupOption[]>([
-    { code: "99", name: "บ.ระยองอีซูซุเซลส์ จก." },
-  ])
-  const [years, setYears] = useState<string[]>(["26", "25"])
-
+  const [companies, setCompanies] = useState<CompanyOption[]>([])
+  const [years, setYears] = useState<string[]>([])
   const [companyCode, setCompanyCode] = useState("99")
-  const [year, setYear] = useState("26")
+  const [year, setYear] = useState(() => String(new Date().getFullYear()).slice(-2))
   const [endPeriod, setEndPeriod] = useState(() => String(new Date().getMonth() + 1).padStart(2, "0"))
+  const [reup, setReup] = useState<"N" | "Y">("N")
   const [searchQuery, setSearchQuery] = useState("")
-  const [activeTab, setActiveTab] = useState<"TARGET" | "ALL">("TARGET")
+  const [activeTab, setActiveTab] = useState<"ALL" | "TARGET">("ALL")
+  const [page, setPage] = useState(1)
 
   const [windowInfo, setWindowInfo] = useState<FiscalWindow | null>(null)
   const [summary, setSummary] = useState<Glp110Summary>({
+    blank_bf_clear_count: 0,
+    closing_999_clear_count: 0,
+    will_clear_closing_999: false,
+    tyy_reset_count: 0,
+    active_tx_count: 0,
+    active_debit_sum: 0,
+    active_credit_sum: 0,
+    diff_amount: 0,
+    is_balanced: true,
     target_delete_count: 0,
-    target_debit_sum: 0,
-    target_credit_sum: 0,
     all_fiscal_count: 0,
     all_debit_sum: 0,
     all_credit_sum: 0,
@@ -105,56 +128,73 @@ export default function Glp110cPage() {
   const [targetRows, setTargetRows] = useState<Glp110Row[]>([])
   const [fiscalRows, setFiscalRows] = useState<Glp110Row[]>([])
 
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [processing, setProcessing] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const [errorMsg, setErrorMsg] = useState("")
-  const [successMsg, setSuccessMsg] = useState("")
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [successMsg, setSuccessMsg] = useState<string | null>(null)
 
   useEffect(() => {
-    const loadOptions = async () => {
-      try {
-        const res = await fetch("/api/v1/gl/glp110c/options")
-        if (!res.ok) return
-        const d = await res.json()
-        if (Array.isArray(d.companies) && d.companies.length > 0) setCompanies(d.companies)
-        if (Array.isArray(d.years) && d.years.length > 0) {
-          setYears(d.years)
-          setYear((prev) => (d.years.includes(prev) ? prev : d.years[0]))
-        }
-      } catch {
-        // คงค่าเริ่มต้น
+    fetchGlCompanies().then((list) => {
+      if (list.length > 0) {
+        setCompanies(list)
+        setCompanyCode((prev) => (list.some((c) => c.code === prev) ? prev : list[0].code))
       }
-    }
-    loadOptions()
+    })
   }, [])
+
+  useEffect(() => {
+    fetchGlYears(companyCode).then((yrs) => {
+      if (yrs.length > 0) {
+        setYears(yrs)
+        setYear((prev) => (yrs.includes(prev) ? prev : yrs[0]))
+      }
+    })
+  }, [companyCode])
 
   const fetchPreview = useCallback(async () => {
     setLoading(true)
-    setErrorMsg("")
+    setErrorMsg(null)
     try {
       const qs = new URLSearchParams({
         company_code: companyCode,
         year,
         end_period: endPeriod,
-        limit: "300",
+        reup,
+        limit: "500",
       })
       if (searchQuery.trim()) qs.set("search", searchQuery.trim())
-      const res = await fetch(`/api/v1/gl/glp110c/preview?${qs.toString()}`)
+      const res = await fetch(`${GL_API_BASE}/glp110c/preview?${qs.toString()}`)
       const d = await res.json().catch(() => ({}))
       if (!res.ok) {
-        throw new Error(d.detail || "ไม่สามารถโหลดข้อมูลตรวจสอบก่อนประมวลผลได้")
+        throw new Error(extractApiError(d, "ไม่สามารถโหลดข้อมูลตรวจสอบก่อนประมวลผลได้"))
       }
       setWindowInfo(d.window || null)
-      if (d.summary) setSummary(d.summary)
+      if (d.summary) {
+        setSummary({
+          blank_bf_clear_count: Number(d.summary.blank_bf_clear_count ?? d.summary.target_delete_count ?? 0),
+          closing_999_clear_count: Number(d.summary.closing_999_clear_count ?? 0),
+          will_clear_closing_999: Boolean(d.summary.will_clear_closing_999),
+          tyy_reset_count: Number(d.summary.tyy_reset_count ?? 0),
+          active_tx_count: Number(d.summary.active_tx_count ?? 0),
+          active_debit_sum: Number(d.summary.active_debit_sum ?? 0),
+          active_credit_sum: Number(d.summary.active_credit_sum ?? 0),
+          diff_amount: Number(d.summary.diff_amount ?? 0),
+          is_balanced: d.summary.is_balanced !== false,
+          target_delete_count: Number(d.summary.target_delete_count ?? 0),
+          all_fiscal_count: Number(d.summary.all_fiscal_count ?? 0),
+          all_debit_sum: Number(d.summary.all_debit_sum ?? 0),
+          all_credit_sum: Number(d.summary.all_credit_sum ?? 0),
+        })
+      }
       setTargetRows(Array.isArray(d.target_rows) ? d.target_rows : [])
-      setFiscalRows(Array.isArray(d.fiscal_rows) ? d.fiscal_rows : [])
+      setFiscalRows(Array.isArray(d.fiscal_rows) ? d.fiscal_rows : Array.isArray(d.items) ? d.items : [])
     } catch (e: unknown) {
-      setErrorMsg(e instanceof Error ? e.message : "เกิดข้อผิดพลาดในการโหลดข้อมูล")
+      setErrorMsg(extractApiError(e, "เกิดข้อผิดพลาดในการโหลดข้อมูล"))
     } finally {
       setLoading(false)
     }
-  }, [companyCode, year, endPeriod, searchQuery])
+  }, [companyCode, year, endPeriod, reup, searchQuery])
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -166,33 +206,33 @@ export default function Glp110cPage() {
   const handleRunProcess = useCallback(async () => {
     if (processing) return
     setProcessing(true)
-    setErrorMsg("")
-    setSuccessMsg("")
+    setErrorMsg(null)
+    setSuccessMsg(null)
     try {
-      const res = await fetch("/api/v1/gl/glp110c/process", {
+      const res = await fetch(`${GL_API_BASE}/glp110c/process`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           company_code: companyCode,
           year,
           end_period: endPeriod,
-          reup: "N",
+          reup,
         }),
       })
       const d = await res.json().catch(() => ({}))
       if (!res.ok) {
-        throw new Error(d.detail || "ไม่สามารถประมวลผลได้")
+        throw new Error(extractApiError(d, "ไม่สามารถประมวลผลลงงบทดลองได้"))
       }
       setConfirmOpen(false)
-      setSuccessMsg(d.message || "ประมวลผลเรียบร้อยแล้ว")
+      setSuccessMsg(d.message || "ประมวลผลลงงบทดลองเรียบร้อยแล้ว")
       await fetchPreview()
     } catch (e: unknown) {
       setConfirmOpen(false)
-      setErrorMsg(e instanceof Error ? e.message : "เกิดข้อผิดพลาดระหว่างประมวลผล")
+      setErrorMsg(extractApiError(e, "เกิดข้อผิดพลาดระหว่างประมวลผล"))
     } finally {
       setProcessing(false)
     }
-  }, [processing, companyCode, year, endPeriod, fetchPreview])
+  }, [processing, companyCode, year, endPeriod, reup, fetchPreview])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -223,43 +263,36 @@ export default function Glp110cPage() {
     [activeTab, targetRows, fiscalRows]
   )
 
+  const totalPages = Math.max(1, Math.ceil(displayRows.length / PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
+  const pagedRows = useMemo(
+    () => displayRows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [displayRows, safePage]
+  )
+
   const companyName = companies.find((c) => c.code === companyCode)?.name || companyCode
 
   return (
-    <div className="flex flex-col h-full bg-background overflow-hidden text-xs">
-      {/* ส่วนหัวหน้าจอแบบ Zero-Action Header ภาษาไทยล้วน */}
-      <div className="border-b bg-card px-4 py-2 shrink-0 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-md bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 flex items-center justify-center shrink-0">
-            <Database className="w-4 h-4 text-blue-600" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
-              ประมวลข้อมูลระบบบัญชีแยกประเภทลงงบทดลอง (รอบบัญชี)
-            </h1>
-            <p className="text-[11px] text-muted-foreground truncate">
-              ตรวจสอบช่วงวันที่รอบบัญชีประจำปีและล้างรายการบัญชีแยกประเภทที่ไม่มีรหัสเอกสารในรอบบัญชีที่เลือก
-            </p>
-          </div>
-        </div>
+    <div className="flex flex-col h-full bg-background overflow-hidden text-xs rounded-lg border border-border shadow-xs">
+      <div className="shrink-0 bg-card border-b border-border px-4 py-2">
+        <h1 className="text-sm font-bold text-foreground">
+          ประมวลข้อมูลระบบบัญชีแยกประเภทลงงบทดลอง
+        </h1>
       </div>
 
-      {/* พื้นที่หลัก */}
-      <div className="flex-1 min-h-0 flex flex-col gap-2.5 p-3 overflow-hidden">
-        {/* แถบเงื่อนไขตามหน้าจอต้นฉบับ */}
-        <div className="rounded-md border bg-card px-3.5 py-2.5 shadow-xs space-y-2 shrink-0">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2 min-w-[240px]">
-              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 whitespace-nowrap">
-                บริษัท
-              </span>
+      <div className="flex-1 min-h-0 flex flex-col gap-2 p-3 overflow-hidden">
+        <div className="shrink-0 bg-card border border-border rounded-lg px-3.5 py-2 shadow-xs space-y-2">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+            <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+              <label className={LBL}>บริษัท</label>
               <select
                 value={companyCode}
                 onChange={(e) => {
                   setCompanyCode(e.target.value)
-                  setSuccessMsg("")
+                  setPage(1)
+                  setSuccessMsg(null)
                 }}
-                className="h-7 flex-1 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs"
+                className="h-7 flex-1 min-w-0 px-2 text-xs rounded border border-input bg-background font-semibold text-foreground"
               >
                 {companies.map((c) => (
                   <option key={c.code} value={c.code}>
@@ -269,19 +302,18 @@ export default function Glp110cPage() {
               </select>
             </div>
 
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 whitespace-nowrap">
-                ปี (ค.ศ.)
-              </span>
+            <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+              <label className={LBL}>ปีบัญชี</label>
               <select
                 value={year}
                 onChange={(e) => {
                   setYear(e.target.value)
-                  setSuccessMsg("")
+                  setPage(1)
+                  setSuccessMsg(null)
                 }}
-                className="h-7 w-20 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs font-mono font-bold"
+                className="h-7 flex-1 min-w-0 px-2 text-xs rounded border border-input bg-background font-mono font-bold"
               >
-                {years.map((y) => (
+                {(years.length > 0 ? years : [year]).map((y) => (
                   <option key={y} value={y}>
                     {y}
                   </option>
@@ -289,17 +321,16 @@ export default function Glp110cPage() {
               </select>
             </div>
 
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 whitespace-nowrap">
-                งวดสิ้นสุด (01 - 12)
-              </span>
+            <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+              <label className={LBL}>ถึงงวดที่</label>
               <select
                 value={endPeriod}
                 onChange={(e) => {
                   setEndPeriod(e.target.value)
-                  setSuccessMsg("")
+                  setPage(1)
+                  setSuccessMsg(null)
                 }}
-                className="h-7 w-24 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs font-mono font-bold"
+                className="h-7 flex-1 min-w-0 px-2 text-xs rounded border border-input bg-background font-mono font-bold"
               >
                 {PERIOD_OPTIONS.map((p) => (
                   <option key={p} value={p}>
@@ -309,211 +340,318 @@ export default function Glp110cPage() {
               </select>
             </div>
 
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 whitespace-nowrap">
-                โอนกำไรสะสมใหม่
-              </span>
-              <Input
-                disabled
-                value="N"
-                className="h-7 w-12 text-center text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 disabled:opacity-100"
-              />
+            <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+              <label className={LBL}>ประมวลผลรวมรายการปิดบัญชีสิ้นปี</label>
+              <div className="flex flex-1 min-w-0 items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReup("N")
+                    setSuccessMsg(null)
+                  }}
+                  className={cn(
+                    "h-7 flex-1 px-2 rounded text-xs font-semibold border transition-colors whitespace-nowrap",
+                    reup === "N"
+                      ? "bg-emerald-600 text-white border-emerald-600"
+                      : "bg-muted/40 text-muted-foreground border-border hover:bg-muted"
+                  )}
+                >
+                  ไม่รวม
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReup("Y")
+                    setSuccessMsg(null)
+                  }}
+                  className={cn(
+                    "h-7 flex-1 px-2 rounded text-xs font-semibold border transition-colors whitespace-nowrap",
+                    reup === "Y"
+                      ? "bg-amber-600 text-white border-amber-600"
+                      : "bg-muted/40 text-muted-foreground border-border hover:bg-muted"
+                  )}
+                >
+                  รวม
+                </button>
+              </div>
             </div>
 
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <Input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="ค้นหารหัสบัญชี, เลขที่เอกสาร, คำอธิบาย..."
-                className="h-7 pl-7 pr-2 text-xs bg-white dark:bg-slate-800"
-              />
+            <div className="md:col-span-10 flex items-center gap-2 min-w-0">
+              <label className={LBL}>ค้นหา</label>
+              <div className="relative flex-1 min-w-0">
+                <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Input
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value)
+                    setPage(1)
+                  }}
+                  placeholder="ค้นหารหัสบัญชี, ชื่อบัญชี, เลขที่เอกสาร, คำอธิบายรายการ..."
+                  className="h-7 pl-7 pr-2 text-xs bg-background"
+                />
+              </div>
+            </div>
+
+            <div className="md:col-span-2 flex items-center justify-end min-w-0">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={loading}
+                onClick={fetchPreview}
+                className="h-7 px-2.5 text-xs shrink-0"
+              >
+                <RefreshCw className={cn("h-3.5 w-3.5 mr-1 text-slate-500", loading && "animate-spin")} />
+                รีเฟรช (F5)
+              </Button>
             </div>
           </div>
 
-          {/* แถบสรุปสถานะรอบบัญชี */}
-          <div className="flex flex-wrap items-center gap-2 pt-1 border-t">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-200 font-semibold text-[11px]">
+          <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-border text-[11px]">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-200 font-semibold">
               <CalendarRange className="w-3.5 h-3.5" />
               {windowInfo?.found
-                ? `รอบบัญชีปี ${windowInfo.fiscal_year}: ${windowInfo.start_date_formatted} ถึง ${windowInfo.end_date_formatted}`
+                ? `รอบบัญชีปี ${windowInfo.fiscal_year}: ${windowInfo.start_date_formatted} ถึง ${windowInfo.end_date_formatted} (ประมวลถึง ${windowInfo.active_end_date_formatted || windowInfo.end_date_formatted})`
                 : "ไม่พบตารางรอบบัญชีสำหรับเงื่อนไขที่เลือก"}
             </span>
-
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 font-semibold text-[11px]">
-              รายการรอประมวลผล (รหัสเอกสารว่าง): {summary.target_delete_count.toLocaleString("en-US")} รายการ
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-muted/40 text-foreground font-semibold">
+              1. ล้างยอดยกมาเดิม: {summary.blank_bf_clear_count.toLocaleString("en-US")}
             </span>
-
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 font-semibold text-[11px]">
-              รายการทั้งหมดในรอบบัญชี: {summary.all_fiscal_count.toLocaleString("en-US")} รายการ (เดบิต{" "}
-              {formatCurrency(summary.all_debit_sum)} / เครดิต {formatCurrency(summary.all_credit_sum)} บาท)
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 px-2 py-0.5 rounded border font-semibold",
+                reup === "Y"
+                  ? "border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300"
+                  : "border-slate-200 dark:border-slate-700 bg-muted/40 text-muted-foreground"
+              )}
+            >
+              2. ล้างปิดบัญชีสิ้นปี: {reup === "Y" ? `${summary.closing_999_clear_count.toLocaleString("en-US")} รายการ` : "ข้าม"}
             </span>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-muted/40 text-foreground font-semibold">
+              3. รีเซ็ตงบทดลอง: {summary.tyy_reset_count.toLocaleString("en-US")} บัญชี
+            </span>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 font-semibold">
+              4-5. คำนวณงวด 01-{endPeriod}: {summary.active_tx_count.toLocaleString("en-US")} รายการ (เดบิต{" "}
+              {formatCurrency(summary.active_debit_sum)} / เครดิต {formatCurrency(summary.active_credit_sum)})
+            </span>
+            {!summary.is_balanced && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 font-bold">
+                ผลต่างเดบิต-เครดิต: {formatCurrency(summary.diff_amount)} บาท
+              </span>
+            )}
           </div>
-
-          {errorMsg && (
-            <div className="rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
-
-          {successMsg && (
-            <div className="rounded border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 px-3 py-1.5 text-xs text-emerald-800 dark:text-emerald-200 font-semibold flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>{successMsg}</span>
-            </div>
-          )}
         </div>
 
-        {/* ตารางแสดงรายการ */}
-        <div className="rounded-md border bg-card shadow-xs flex flex-col flex-1 min-h-0 overflow-hidden">
-          <div className="px-3 py-1.5 border-b bg-slate-50/70 dark:bg-slate-900/40 flex items-center justify-between gap-2 shrink-0">
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setActiveTab("TARGET")}
-                className={cn(
-                  "h-7 px-3 rounded text-xs font-semibold transition-colors",
-                  activeTab === "TARGET"
-                    ? "bg-blue-600 text-white shadow-xs"
-                    : "bg-white dark:bg-slate-800 border text-slate-600 dark:text-slate-300 hover:bg-slate-100"
-                )}
-              >
-                1. รายการเข้าเงื่อนไขประมวลผล ({summary.target_delete_count})
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("ALL")}
-                className={cn(
-                  "h-7 px-3 rounded text-xs font-semibold transition-colors",
-                  activeTab === "ALL"
-                    ? "bg-blue-600 text-white shadow-xs"
-                    : "bg-white dark:bg-slate-800 border text-slate-600 dark:text-slate-300 hover:bg-slate-100"
-                )}
-              >
-                2. รายการบัญชีแยกประเภททั้งหมดในรอบบัญชี ({summary.all_fiscal_count})
-              </button>
-            </div>
+        {errorMsg && (
+          <div className="shrink-0 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{errorMsg}</span>
           </div>
+        )}
 
-          <div className="flex-1 min-h-0 overflow-auto">
-            <Table>
-              <TableHeader className="sticky top-0 z-10 bg-slate-100/95 dark:bg-slate-900/95">
-                <TableRow className="text-[11px] hover:bg-transparent">
-                  <TableHead className="w-12 text-center py-2 font-bold">ลำดับ</TableHead>
-                  <TableHead className="py-2 font-bold text-center">วันที่เอกสาร</TableHead>
-                  <TableHead className="py-2 font-bold text-center">งวด</TableHead>
-                  <TableHead className="py-2 font-bold text-center">สาขา</TableHead>
-                  <TableHead className="py-2 font-bold text-center">ประเภท</TableHead>
-                  <TableHead className="py-2 font-bold text-center">เลขที่เอกสาร</TableHead>
-                  <TableHead className="py-2 font-bold">รหัสบัญชี</TableHead>
-                  <TableHead className="py-2 font-bold">คำอธิบายรายการ</TableHead>
-                  <TableHead className="py-2 font-bold text-right">เดบิต (บาท)</TableHead>
-                  <TableHead className="py-2 font-bold text-right">เครดิต (บาท)</TableHead>
+        {successMsg && (
+          <div className="shrink-0 rounded border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 px-3 py-1.5 text-xs text-emerald-800 dark:text-emerald-200 font-semibold flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{successMsg}</span>
+          </div>
+        )}
+
+        <div className="shrink-0 flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("ALL")
+              setPage(1)
+            }}
+            className={cn(
+              "h-7 px-3 rounded text-xs font-semibold border transition-colors",
+              activeTab === "ALL"
+                ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                : "bg-card border-border text-muted-foreground hover:bg-muted"
+            )}
+          >
+            รายการบัญชีแยกประเภทในรอบบัญชี ({summary.all_fiscal_count.toLocaleString("en-US")})
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("TARGET")
+              setPage(1)
+            }}
+            className={cn(
+              "h-7 px-3 rounded text-xs font-semibold border transition-colors",
+              activeTab === "TARGET"
+                ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                : "bg-card border-border text-muted-foreground hover:bg-muted"
+            )}
+          >
+            รายการยอดยกมาเดิมที่รอสร้างใหม่ ({summary.blank_bf_clear_count.toLocaleString("en-US")})
+          </button>
+        </div>
+
+        <div className="flex-1 min-h-0 flex flex-col border border-border rounded-lg overflow-hidden bg-card shadow-xs">
+          <Table containerClassName="flex-1 min-h-0 overflow-auto">
+            <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800">
+              <TableRow className="h-8 text-[11px] border-b border-slate-200 dark:border-slate-700 font-bold">
+                <TableHead className="w-10 text-center">#</TableHead>
+                <TableHead className="w-20 text-center whitespace-nowrap">สถานะ</TableHead>
+                <TableHead className="w-24 text-center whitespace-nowrap">วันที่</TableHead>
+                <TableHead className="w-14 text-center whitespace-nowrap">งวด</TableHead>
+                <TableHead className="w-16 text-center whitespace-nowrap">สาขา</TableHead>
+                <TableHead className="w-20 text-center whitespace-nowrap">ประเภท</TableHead>
+                <TableHead className="w-24 text-center whitespace-nowrap">เลขที่เอกสาร</TableHead>
+                <TableHead className="w-32 whitespace-nowrap">รหัสบัญชี</TableHead>
+                <TableHead className="min-w-[160px]">คำอธิบายรายการ</TableHead>
+                <TableHead className="w-28 text-right whitespace-nowrap">เดบิต (บาท)</TableHead>
+                <TableHead className="w-28 text-right whitespace-nowrap">เครดิต (บาท)</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={11} className="h-32 text-center text-xs text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin inline mr-2 text-emerald-600" />
+                    กำลังตรวจสอบข้อมูลบัญชีแยกประเภท...
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading ? (
-                  <TableRow>
-                    <TableCell colSpan={10} className="py-12 text-center text-muted-foreground">
-                      <Loader2 className="w-5 h-5 animate-spin mx-auto mb-1.5 text-blue-600" />
-                      กำลังตรวจสอบข้อมูลบัญชีแยกประเภท...
-                    </TableCell>
-                  </TableRow>
-                ) : displayRows.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={10} className="py-12 text-center text-muted-foreground">
-                      {activeTab === "TARGET"
-                        ? "ไม่มีรายการที่รหัสเอกสารว่างในรอบบัญชีนี้"
-                        : "ไม่พบรายการบัญชีแยกประเภทในรอบบัญชีที่เลือก"}
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  displayRows.map((r, idx) => (
-                    <TableRow key={`${r.doc_code}-${r.doc_no}-${r.seq_no}-${idx}`} className="text-xs">
-                      <TableCell className="py-1.5 text-center font-mono text-muted-foreground">{idx + 1}</TableCell>
-                      <TableCell className="py-1.5 text-center font-mono">{r.doc_date_formatted}</TableCell>
-                      <TableCell className="py-1.5 text-center font-mono">{String(r.period).padStart(2, "0")}</TableCell>
-                      <TableCell className="py-1.5 text-center font-mono">{r.branch_code || "-"}</TableCell>
-                      <TableCell className="py-1.5 text-center font-mono">{r.doc_code || "(ว่าง)"}</TableCell>
-                      <TableCell className="py-1.5 text-center font-mono font-semibold text-blue-700 dark:text-blue-400">
-                        {r.doc_no ? String(r.doc_no).padStart(6, "0") : "-"}
+              ) : pagedRows.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={11} className="h-32 text-center text-xs text-muted-foreground">
+                    {activeTab === "TARGET"
+                      ? "ไม่มีรายการยอดยกมาเดิมที่รอสร้างใหม่ในรอบบัญชีนี้"
+                      : "ไม่พบรายการบัญชีแยกประเภทในรอบบัญชีที่เลือก"}
+                  </TableCell>
+                </TableRow>
+              ) : (
+                pagedRows.map((r, idx) => {
+                  const rowNum = (safePage - 1) * PAGE_SIZE + idx + 1
+                  const docNoText =
+                    r.doc_no_formatted || (r.doc_no ? String(r.doc_no).padStart(6, "0") : "-")
+                  return (
+                    <TableRow
+                      key={`${r.doc_code}-${r.doc_no}-${r.seq_no}-${idx}`}
+                      className="h-8 text-xs border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                    >
+                      <TableCell className="text-center font-mono text-slate-400 py-1">{rowNum}</TableCell>
+                      <TableCell className="text-center py-1">
+                        <GlStatusBadge status={r.status} statusText={r.status_text} />
                       </TableCell>
-                      <TableCell className="py-1.5 font-mono font-semibold">{r.account_code}</TableCell>
-                      <TableCell className="py-1.5 text-muted-foreground max-w-[260px] truncate">
-                        {r.narration || "-"}
+                      <TableCell className="text-center font-mono py-1 whitespace-nowrap">{r.doc_date_formatted}</TableCell>
+                      <TableCell className="text-center font-mono py-1">{String(r.period).padStart(2, "0")}</TableCell>
+                      <TableCell className="text-center font-mono py-1">{r.branch_code || "-"}</TableCell>
+                      <TableCell className="text-center font-mono py-1">{r.doc_code || "(ยอดยกมา)"}</TableCell>
+                      <TableCell className="text-center font-mono font-semibold text-emerald-700 dark:text-emerald-400 py-1">
+                        {docNoText}
                       </TableCell>
-                      <TableCell className="py-1.5 text-right font-mono font-semibold">
+                      <TableCell className="font-mono font-semibold py-1 whitespace-nowrap">{r.account_code}</TableCell>
+                      <TableCell className="text-muted-foreground py-1 max-w-[240px] truncate">
+                        {r.narration || r.account_name || "-"}
+                      </TableCell>
+                      <TableCell className="text-right font-mono font-semibold py-1 whitespace-nowrap">
                         {r.dcr === "D" ? formatCurrency(r.amount) : ""}
                       </TableCell>
-                      <TableCell className="py-1.5 text-right font-mono font-semibold">
+                      <TableCell className="text-right font-mono font-semibold py-1 whitespace-nowrap">
                         {r.dcr === "C" ? formatCurrency(r.amount) : ""}
                       </TableCell>
                     </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
+                  )
+                })
+              )}
+            </TableBody>
+          </Table>
+        </div>
+
+        <div className="shrink-0 flex items-center justify-between text-xs text-muted-foreground pt-0.5">
+          <span>
+            แสดง {pagedRows.length > 0 ? (safePage - 1) * PAGE_SIZE + 1 : 0} -{" "}
+            {Math.min(safePage * PAGE_SIZE, displayRows.length)} จากทั้งหมด{" "}
+            {displayRows.length.toLocaleString("en-US")} รายการ
+          </span>
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="h-7 px-2 text-xs"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </Button>
+            <span className="font-mono px-2">
+              หน้า {safePage} / {totalPages}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="h-7 px-2 text-xs"
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </Button>
           </div>
         </div>
       </div>
 
-      {/* แถบปุ่มคำสั่งด้านล่างตรึงติดขอบ */}
-      <div className="px-4 py-2 border-t border-border bg-card flex items-center justify-between gap-2 shrink-0">
+      <footer className="shrink-0 bg-card border-t border-border px-4 py-2 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-3 text-xs text-slate-500">
+          <div className="flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span>ระบบบัญชีแยกประเภทพร้อมใช้งาน</span>
+          </div>
+          <span className="text-slate-300 dark:text-slate-700">|</span>
+          <span className="hidden sm:inline text-slate-500 text-[11px]">
+            F5: รีเฟรช | F10: ประมวลผลลงงบทดลอง | F3: ออก
+          </span>
+        </div>
+
         <div className="flex items-center gap-2">
           <Button
             type="button"
             size="sm"
             disabled={processing || !windowInfo?.found}
             onClick={() => setConfirmOpen(true)}
-            className="h-7 px-3.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1.5"
+            className="h-7 px-3.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
           >
-            <Play className="w-3.5 h-3.5" />
-            {processing ? "กำลังประมวลผล..." : "ประมวลผลข้อมูล (F10)"}
+            <Play className="h-3.5 w-3.5 mr-1.5" />
+            {processing ? "กำลังประมวลผล..." : "ประมวลผลลงงบทดลอง (F10)"}
           </Button>
           <Button
             type="button"
             variant="outline"
             size="sm"
-            disabled={loading}
-            onClick={fetchPreview}
-            className="h-7 px-3 text-xs gap-1.5"
+            onClick={() => router.push("/gl")}
+            className="h-7 px-3 text-xs font-medium border-slate-300 dark:border-slate-700"
           >
-            <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
-            รีเฟรช (F5)
+            <LogOut className="h-3.5 w-3.5 mr-1.5 text-slate-500" />
+            ออก (F3)
           </Button>
         </div>
+      </footer>
 
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => router.push("/gl")}
-          className="h-7 px-3 text-xs gap-1.5"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          ออก (F3)
-        </Button>
-      </div>
-
-      {/* กล่องยืนยันก่อนประมวลผล */}
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <DialogContent className="max-w-md text-xs">
+        <DialogContent showClose={false} className="max-w-md text-xs">
           <DialogHeader>
-            <DialogTitle className="text-sm font-bold">ยืนยันการประมวลผลระบบบัญชีแยกประเภท</DialogTitle>
-            <DialogDescription className="text-xs pt-1 space-y-1">
+            <DialogTitle className="text-sm font-bold">
+              ยืนยันการประมวลผลระบบบัญชีแยกประเภทลงงบทดลอง
+            </DialogTitle>
+            <DialogDescription className="text-xs pt-1.5 space-y-1">
               <span className="block">
                 บริษัท: <strong>{companyCode} — {companyName}</strong>
               </span>
               <span className="block">
-                รอบบัญชีปี <strong>{windowInfo?.fiscal_year || year}</strong> ช่วงวันที่{" "}
-                <strong>
-                  {windowInfo?.start_date_formatted} ถึง {windowInfo?.end_date_formatted}
-                </strong>
+                รอบบัญชีปี <strong>{windowInfo?.fiscal_year || year}</strong> ถึงงวดที่{" "}
+                <strong>{endPeriod}</strong> ({windowInfo?.start_date_formatted} ถึง{" "}
+                {windowInfo?.active_end_date_formatted || windowInfo?.end_date_formatted})
+              </span>
+              <span className="block">
+                รายการปิดบัญชีสิ้นปี:{" "}
+                <strong>{reup === "Y" ? "รวม (ล้างและคำนวณใหม่)" : "ไม่รวม"}</strong>
               </span>
               <span className="block text-amber-700 dark:text-amber-400 font-semibold">
-                รายการที่เข้าเงื่อนไขล้างข้อมูล (รหัสเอกสารว่าง):{" "}
-                {summary.target_delete_count.toLocaleString("en-US")} รายการ
+                ระบบจะล้างยอดยกมาเดิม รีเซ็ตยอดเคลื่อนไหวในงบทดลอง (คงยอดยกมาต้นปี) และคำนวณงวดที่ 01 ถึง {endPeriod} ใหม่ทั้งหมด
               </span>
             </DialogDescription>
           </DialogHeader>

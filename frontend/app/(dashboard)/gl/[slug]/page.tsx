@@ -66,8 +66,20 @@ export default function System14ProgramPage({
     glr350c: "/gl/glr350",
     glr410: "/gl/glr410",
     glr410c: "/gl/glr410",
-    glp310: "/gl/glp310",
-    glp310c: "/gl/glp310",
+    apr410: "/gl/apr410c",
+    apr410c: "/gl/apr410c",
+    glp110: "/gl/glp110c",
+    glp110c: "/gl/glp110c",
+    glp120: "/gl/glp120c",
+    glp120c: "/gl/glp120c",
+    glp210: "/gl/glp210c",
+    glp210c: "/gl/glp210c",
+    glp310: "/gl/glp110c",
+    glp310c: "/gl/glp110c",
+    glp420: "/gl/glp420c",
+    glp420c: "/gl/glp420c",
+    glp430: "/gl/glp430c",
+    glp430c: "/gl/glp430c",
   }
 
   const targetPath = KNOWN_GL_PAGES[slug]

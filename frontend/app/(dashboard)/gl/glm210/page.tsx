@@ -1,666 +1,467 @@
 "use client"
 
-import { useState, useEffect, useMemo, useCallback } from "react"
+import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
+import { BookOpen } from "lucide-react"
+import { as400SortCompare } from "@/lib/utils"
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
+  CompanyOption,
+  extractApiError,
+  fetchGlCompanies,
+  fetchGlYears,
+  formatGlAccountCode,
+  GL_API_BASE,
+} from "../_shared/glUtils"
+import { GlDocCodeLookupModal } from "../_shared/GlLinkingLookups"
+import { Glm210ListStep } from "./Glm210ListStep"
+import { Glm210EntryStep } from "./Glm210EntryStep"
 import {
-  Search,
-  RefreshCw,
-  Plus,
-  Trash2,
-  ArrowLeft,
-  ReceiptText,
-  ChevronLeft,
-  ChevronRight,
-  CheckCircle2,
-  AlertCircle,
-  Eye,
-  Building2,
-} from "lucide-react"
-import { formatCurrency, cn, as400SortCompare } from "@/lib/utils"
-import { GLJournalVoucherModal } from "../components/GLVoucherModals"
+  createBlankLine,
+  getCurrentMonthRange,
+  getTodayDmy,
+  Glm210BranchOption,
+  Glm210HeaderForm,
+  Glm210LineForm,
+  Glm210MetaResponse,
+  Glm210VoucherSummary,
+  SubLedgerLinkType,
+} from "./types"
 
 const PAGE_SIZE = 10
 
-export default function GLM210Page() {
+export default function Glm210Page() {
   const router = useRouter()
-  const [data, setData] = useState<any[]>([])
-  const [loading, setLoading] = useState(true)
-  const [search, setSearch] = useState("")
-  const [docCodeFilter, setDocCodeFilter] = useState("")
+  const initRange = useMemo(() => getCurrentMonthRange(), [])
+  const fallbackYear = String(new Date().getFullYear()).slice(-2)
+
+  const [step, setStep] = useState<1 | 2>(1)
+
+  const [companies, setCompanies] = useState<CompanyOption[]>([])
+  const [branches, setBranches] = useState<Glm210BranchOption[]>([])
+  const [years, setYears] = useState<string[]>([fallbackYear])
+  const [lockDateDmy, setLockDateDmy] = useState("")
+
+  // Screen 1 filters
   const [companyCode, setCompanyCode] = useState("99")
+  const [branchCode, setBranchCode] = useState("")
+  const [docCode, setDocCode] = useState("")
+  const [yearFilter, setYearFilter] = useState("")
+  const [periodFilter, setPeriodFilter] = useState("")
+  const [dateFrom, setDateFrom] = useState(initRange.from)
+  const [dateTo, setDateTo] = useState(initRange.to)
+  const [statusFilter, setStatusFilter] = useState("")
+  const [actionModeFilter, setActionModeFilter] = useState("")
+  const [search, setSearch] = useState("")
+
+  const [vouchers, setVouchers] = useState<Glm210VoucherSummary[]>([])
+  const [totalDebit, setTotalDebit] = useState(0)
+  const [totalCredit, setTotalCredit] = useState(0)
+  const [loading, setLoading] = useState(true)
   const [page, setPage] = useState(1)
-  const [selectedRow, setSelectedRow] = useState<number | null>(null)
-  const [showAddModal, setShowAddModal] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
+  const [selectedKey, setSelectedKey] = useState<string | null>(null)
 
-  // Voucher preview modal state
-  const [selectedVoucher, setSelectedVoucher] = useState<{ doc_code: string; doc_no: number } | null>(null)
+  const [pageError, setPageError] = useState<string | null>(null)
+  const [pageMsg, setPageMsg] = useState<string | null>(null)
+  const [listDocLookupOpen, setListDocLookupOpen] = useState(false)
 
-  // Voucher Form State (Strictly empty, no dummy data per AGENTS.md Rule 5)
-  const [voucherForm, setVoucherForm] = useState({
-    company_code: "99",
-    branch_code: "00",
-    doc_code: "JV",
-    doc_no: 0,
-    doc_date: 260101,
-    batch_no: 1,
-    narration: "",
-    lines: [
-      { account_code: "", narration: "", debit_credit: "D", amount: 0, prefix_code: "0000" },
-      { account_code: "", narration: "", debit_credit: "C", amount: 0, prefix_code: "0000" },
-    ],
-  })
+  // Screen 2 state
+  const [entryKey, setEntryKey] = useState(0)
+  const [entryHeader, setEntryHeader] = useState<Glm210HeaderForm | null>(null)
+  const [entryLines, setEntryLines] = useState<Glm210LineForm[]>([])
 
-  const fetchData = useCallback(async () => {
-    setLoading(true)
+  const loadMeta = useCallback(async (cmpCode: string) => {
     try {
-      let url = `/api/v1/gl/daily-transactions?limit=500&company_code=${companyCode}`
-      if (docCodeFilter) url += `&doc_code=${docCodeFilter}`
-      const res = await fetch(url)
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const json = await res.json()
-      setData(json.items || [])
-      if (json.items?.length > 0) setSelectedRow(0)
+      const qs = new URLSearchParams({ company_code: cmpCode || "99" })
+      const res = await fetch(`${GL_API_BASE}/glm210/meta?${qs.toString()}`)
+      if (res.ok) {
+        const meta: Glm210MetaResponse = await res.json()
+        if (Array.isArray(meta.companies) && meta.companies.length > 0) {
+          setCompanies(meta.companies)
+        } else {
+          const fallbackCmps = await fetchGlCompanies()
+          if (fallbackCmps.length > 0) setCompanies(fallbackCmps)
+        }
+        if (Array.isArray(meta.branches)) {
+          setBranches(meta.branches)
+        }
+        if (Array.isArray(meta.years) && meta.years.length > 0) {
+          setYears(meta.years)
+        } else {
+          const fallbackYrs = await fetchGlYears(cmpCode)
+          setYears(fallbackYrs)
+        }
+        setLockDateDmy(meta.lock_date_dmy || "")
+        return
+      }
+      const [fallbackCmps, fallbackYrs] = await Promise.all([
+        fetchGlCompanies(),
+        fetchGlYears(cmpCode),
+      ])
+      if (fallbackCmps.length > 0) setCompanies(fallbackCmps)
+      if (fallbackYrs.length > 0) setYears(fallbackYrs)
+    } catch {
+      const [fallbackCmps, fallbackYrs] = await Promise.all([
+        fetchGlCompanies(),
+        fetchGlYears(cmpCode),
+      ])
+      if (fallbackCmps.length > 0) setCompanies(fallbackCmps)
+      if (fallbackYrs.length > 0) setYears(fallbackYrs)
+    }
+  }, [])
+
+  useEffect(() => {
+    loadMeta(companyCode)
+  }, [companyCode, loadMeta])
+
+  const fetchVouchers = useCallback(async () => {
+    setLoading(true)
+    setPageError(null)
+    try {
+      const qs = new URLSearchParams({
+        company_code: companyCode || "99",
+        limit: "500",
+        offset: "0",
+      })
+      if (branchCode) qs.set("branch_code", branchCode)
+      if (docCode.trim()) qs.set("doc_code", docCode.trim().toUpperCase())
+      if (yearFilter) qs.set("year", yearFilter)
+      if (periodFilter) qs.set("period", periodFilter)
+      if (dateFrom.trim()) qs.set("date_from", dateFrom.trim())
+      if (dateTo.trim()) qs.set("date_to", dateTo.trim())
+      if (statusFilter) qs.set("status", statusFilter)
+      if (actionModeFilter) qs.set("action_mode", actionModeFilter)
+      if (search.trim()) qs.set("search", search.trim())
+
+      const res = await fetch(`${GL_API_BASE}/glm210/vouchers?${qs.toString()}`)
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error(
+          extractApiError(json, "ไม่สามารถโหลดรายการใบสำคัญประจำวันได้")
+        )
+      }
+      setVouchers(Array.isArray(json?.items) ? json.items : [])
+      setTotalDebit(Number(json?.total_debit || 0))
+      setTotalCredit(Number(json?.total_credit || 0))
     } catch (err) {
-      console.error("Error loading GLM210:", err)
-      setData([])
+      setPageError(
+        extractApiError(err, "ไม่สามารถโหลดรายการใบสำคัญประจำวันได้")
+      )
+      setVouchers([])
+      setTotalDebit(0)
+      setTotalCredit(0)
     } finally {
       setLoading(false)
     }
-  }, [docCodeFilter, companyCode])
+  }, [
+    companyCode,
+    branchCode,
+    docCode,
+    yearFilter,
+    periodFilter,
+    dateFrom,
+    dateTo,
+    statusFilter,
+    actionModeFilter,
+    search,
+  ])
 
   useEffect(() => {
-    fetchData()
-  }, [fetchData])
+    const timer = setTimeout(fetchVouchers, 120)
+    return () => clearTimeout(timer)
+  }, [fetchVouchers])
 
-  const filteredData = useMemo(() => {
-    let result = [...data]
-    if (search.trim()) {
-      const q = search.trim().toLowerCase()
-      result = result.filter(
-        (r) =>
-          (r.doc_no && String(r.doc_no).toLowerCase().includes(q)) ||
-          (r.narration && r.narration.toLowerCase().includes(q)) ||
-          (r.account_code && r.account_code.toLowerCase().includes(q)) ||
-          (r.prefix_code && r.prefix_code.toLowerCase().includes(q))
-      )
-    }
-    result.sort((a, b) => as400SortCompare(String(a.doc_no || ""), String(b.doc_no || "")))
-    return result
-  }, [data, search])
-
-  const totalPages = Math.max(1, Math.ceil(filteredData.length / PAGE_SIZE))
-  const paginatedData = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE
-    return filteredData.slice(start, start + PAGE_SIZE)
-  }, [filteredData, page])
-
-  const totals = useMemo(() => {
-    let totDr = 0
-    let totCr = 0
-    filteredData.forEach((r) => {
-      const amt = Number(r.amount) || 0
-      if (r.debit_credit === "D") totDr += amt
-      else totCr += amt
+  const sortedVouchers = useMemo(() => {
+    return [...vouchers].sort((a, b) => {
+      if (a.doc_date !== b.doc_date) return (b.doc_date || 0) - (a.doc_date || 0)
+      const c1 = as400SortCompare(a.doc_code, b.doc_code)
+      if (c1 !== 0) return c1
+      return (b.doc_no || 0) - (a.doc_no || 0)
     })
-    return { totDr, totCr }
-  }, [filteredData])
+  }, [vouchers])
 
-  // Modal Line calculations
-  const modalDrTotal = useMemo(() => {
-    return voucherForm.lines
-      .filter((l) => l.debit_credit === "D")
-      .reduce((sum, l) => sum + (Number(l.amount) || 0), 0)
-  }, [voucherForm.lines])
+  const totalPages = Math.max(1, Math.ceil(sortedVouchers.length / PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
+  const pagedVouchers = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE
+    return sortedVouchers.slice(start, start + PAGE_SIZE)
+  }, [sortedVouchers, safePage])
 
-  const modalCrTotal = useMemo(() => {
-    return voucherForm.lines
-      .filter((l) => l.debit_credit === "C")
-      .reduce((sum, l) => sum + (Number(l.amount) || 0), 0)
-  }, [voucherForm.lines])
+  const handleCreateNew = useCallback(() => {
+    setPageError(null)
+    setPageMsg(null)
+    const now = new Date()
+    const defaultBrn = branchCode || branches[0]?.code || "00"
+    const cmpObj = companies.find((c) => c.code === companyCode)
+    const brnObj = branches.find((b) => b.code === defaultBrn)
+    const yrNum = parseInt(yearFilter || years[0] || fallbackYear, 10) || (now.getFullYear() % 100)
+    const prdNum = parseInt(periodFilter, 10) || now.getMonth() + 1
 
-  const isModalBalanced = Math.abs(modalDrTotal - modalCrTotal) < 0.01
-
-  const addVoucherLine = () => {
-    setVoucherForm({
-      ...voucherForm,
-      lines: [
-        ...voucherForm.lines,
-        { account_code: "", narration: "", debit_credit: "D", amount: 0, prefix_code: "0000" },
-      ],
+    setEntryHeader({
+      company_code: companyCode,
+      company_name: cmpObj?.name || companyCode,
+      branch_code: defaultBrn,
+      branch_name: brnObj?.name || brnObj?.thai_name || defaultBrn,
+      year: yrNum,
+      period: prdNum,
+      batch_no: 1,
+      batch_amount: 0,
+      doc_code: docCode.trim().toUpperCase(),
+      doc_name: "",
+      doc_no: 0,
+      doc_date: getTodayDmy(),
+      ref_code: "",
+      ref_name: "",
+      narration: "",
+      status: "A",
+      in_daily_file: true,
+      is_locked_by_date: false,
+      is_editable: true,
+      is_cancellable: false,
+      is_edit: false,
     })
-  }
+    setEntryLines([createBlankLine(1), createBlankLine(2)])
+    setEntryKey((k) => k + 1)
+    setStep(2)
+  }, [
+    branchCode,
+    branches,
+    companies,
+    companyCode,
+    yearFilter,
+    years,
+    fallbackYear,
+    periodFilter,
+    docCode,
+  ])
 
-  const removeVoucherLine = (index: number) => {
-    if (voucherForm.lines.length <= 1) return
-    const nextLines = [...voucherForm.lines]
-    nextLines.splice(index, 1)
-    setVoucherForm({ ...voucherForm, lines: nextLines })
-  }
-
-  const updateVoucherLine = (index: number, field: string, val: any) => {
-    const nextLines = [...voucherForm.lines]
-    nextLines[index] = { ...nextLines[index], [field]: val }
-    setVoucherForm({ ...voucherForm, lines: nextLines })
-  }
-
-  const handleRowDoubleClick = (row: any) => {
-    if (row && row.doc_no) {
-      setSelectedVoucher({
-        doc_code: row.doc_code || "JV",
-        doc_no: Number(row.doc_no),
-      })
-    }
-  }
-
-  const handleViewCurrent = () => {
-    if (selectedRow !== null && paginatedData[selectedRow % PAGE_SIZE]) {
-      handleRowDoubleClick(paginatedData[selectedRow % PAGE_SIZE])
-    } else if (paginatedData.length > 0) {
-      handleRowDoubleClick(paginatedData[0])
-    }
-  }
-
-  const handleSaveVoucher = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!isModalBalanced) {
-      alert("ยอดเดบิตและเครดิตไม่สมดุลกัน กรุณาตรวจสอบ")
-      return
-    }
-    setSubmitting(true)
+  const handleOpenVoucher = useCallback(async (v: Glm210VoucherSummary) => {
+    setPageError(null)
+    setPageMsg(null)
     try {
-      const res = await fetch("/api/v1/gl/daily-transactions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(voucherForm),
-      })
+      const qs = new URLSearchParams()
+      if (v.year) qs.set("year", String(v.year))
+      const url = `${GL_API_BASE}/glm210/vouchers/${encodeURIComponent(v.company_code)}/${encodeURIComponent(v.branch_code)}/${encodeURIComponent(v.doc_code)}/${v.doc_no}?${qs.toString()}`
+      const res = await fetch(url)
+      const json = await res.json().catch(() => ({}))
       if (!res.ok) {
-        const err = await res.json()
-        throw new Error(err.detail || "Failed to save voucher")
+        throw new Error(extractApiError(json, "ไม่สามารถโหลดรายละเอียดใบสำคัญได้"))
       }
-      alert("บันทึกใบสำคัญรายวันเรียบร้อยแล้ว")
-      setShowAddModal(false)
-      fetchData()
-    } catch (err: any) {
-      alert(`เกิดข้อผิดพลาด: ${err.message}`)
-    } finally {
-      setSubmitting(false)
+
+      const rawLines: Record<string, unknown>[] = Array.isArray(json.lines)
+        ? json.lines
+        : []
+      const mappedLines: Glm210LineForm[] = rawLines.map((ln, idx) => {
+        const acc = String(ln.account_code || "")
+        return {
+          id: `loaded-${idx}-${ln.seq_no || idx + 1}`,
+          seq_no: Number(ln.seq_no || idx + 1),
+          prefix_code: String(ln.prefix_code || ""),
+          prefix_name: String(ln.prefix_name || ""),
+          account_code: acc,
+          full_account_code: String(
+            ln.full_account_code || formatGlAccountCode(acc)
+          ),
+          account_name: String(ln.account_name || ""),
+          narration: String(ln.narration || ""),
+          cheque_no: String(ln.cheque_no || ""),
+          debit: Number(ln.debit || 0),
+          credit: Number(ln.credit || 0),
+          status:
+            String(ln.status || "A").toUpperCase() === "I" ? "I" : "A",
+          link_type: (String(ln.link_type || "N").trim().toUpperCase() ||
+            "N") as SubLedgerLinkType,
+          ref_code: String(ln.ref_code || ""),
+          ref_doc_code: String(ln.ref_doc_code || ""),
+          ref_doc_no: String(ln.ref_doc_no || ""),
+          ref_date_formatted: String(ln.ref_date_formatted || ""),
+          sub_ledger: null,
+        }
+      })
+
+      setEntryHeader({
+        company_code: String(json.company_code || v.company_code),
+        company_name: String(json.company_name || v.company_code),
+        branch_code: String(json.branch_code || v.branch_code),
+        branch_name: String(json.branch_name || v.branch_code),
+        year: Number(json.year || v.year),
+        period: Number(json.period || v.period),
+        batch_no: Number(json.batch_no || v.batch_no || 0),
+        batch_amount: Number(json.batch_amount || v.batch_amount || 0),
+        doc_code: String(json.doc_code || v.doc_code),
+        doc_name: String(json.doc_name || v.doc_name || ""),
+        doc_no: Number(json.doc_no || v.doc_no),
+        doc_date: String(json.doc_date_formatted || v.doc_date_formatted || ""),
+        ref_code: String(json.ref_code || v.ref_code || ""),
+        ref_name: "",
+        narration: String(json.narration || v.narration || ""),
+        status: String(json.status || "A").toUpperCase() === "I" ? "I" : "A",
+        in_daily_file: Boolean(json.in_daily_file),
+        is_locked_by_date: Boolean(json.is_locked_by_date),
+        is_editable: Boolean(json.is_editable),
+        is_cancellable: Boolean(json.is_cancellable),
+        is_edit: true,
+      })
+      setEntryLines(
+        mappedLines.length > 0
+          ? mappedLines
+          : [createBlankLine(1), createBlankLine(2)]
+      )
+      if (json.lock_date_dmy) setLockDateDmy(String(json.lock_date_dmy))
+      setEntryKey((k) => k + 1)
+      setStep(2)
+    } catch (err) {
+      setPageError(extractApiError(err, "ไม่สามารถโหลดรายละเอียดใบสำคัญได้"))
     }
-  }
+  }, [])
 
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "F3") {
+    if (step !== 1 || listDocLookupOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "F1") {
+        e.preventDefault()
+        handleCreateNew()
+      } else if (e.key === "F3") {
         e.preventDefault()
         router.push("/gl")
-      } else if (e.key === "F5") {
-        e.preventDefault()
-        fetchData()
-      } else if (e.key === "F6" || e.key === "F1") {
-        e.preventDefault()
-        setShowAddModal(true)
-      } else if (e.key === "Enter" && !showAddModal && !selectedVoucher) {
-        if (selectedRow !== null) {
-          e.preventDefault()
-          handleViewCurrent()
-        }
       }
     }
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [router, fetchData, showAddModal, selectedVoucher, selectedRow, paginatedData])
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [step, listDocLookupOpen, handleCreateNew, router])
 
   return (
-    <div className="flex flex-col h-full bg-background overflow-hidden text-xs">
-      {/* Top Banner */}
-      <div className="flex items-center justify-between bg-card border-b border-border px-4 py-2 shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="p-1.5 bg-emerald-500/10 text-emerald-600 rounded">
-            <ReceiptText className="h-5 w-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-sm text-foreground tracking-tight">
-                GLM210 — บันทึกรายการสมุดรายวันทั่วไปประจำวัน (Process Daily G/L Transaction)
-              </span>
-              <Badge variant="outline" className="font-mono text-[10px] text-emerald-600 bg-emerald-500/10 border-emerald-500/30">
-                ISZLIB/GLSRC (GLM210S / GSKGT1)
-              </Badge>
-            </div>
-            <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-              <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)
-              </span>
-              <span>•</span>
-              <span>บันทึกรายการรายวันตาม Batch No, ใบสำคัญ (JV/RV/PV), ตรวจสอบดุลเดบิต-เครดิต (ดับเบิลคลิกแถวเพื่อดูใบสำคัญและพิมพ์)</span>
-            </div>
-          </div>
+    <div className="flex flex-col h-full bg-background overflow-hidden text-xs rounded-lg border border-border shadow-xs">
+      {/* Top Header (ZERO buttons, pure Thai) */}
+      <div className="shrink-0 bg-card border-b border-border px-4 py-2.5 flex items-center gap-3">
+        <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400">
+          <BookOpen className="w-5 h-5" />
         </div>
-
-        <div className="flex items-center gap-2">
-          {/* Company Selector */}
-          <div className="flex items-center gap-1 bg-muted/40 px-2 py-0.5 rounded border border-border">
-            <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
-            <select
-              value={companyCode}
-              onChange={(e) => {
-                setCompanyCode(e.target.value)
-                setPage(1)
-              }}
-              className="bg-transparent font-bold font-mono text-xs outline-none cursor-pointer text-foreground"
-            >
-              <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก.</option>
-              <option value="88">88 — บจก. สงวนไทยสเตนเลส</option>
-              <option value="77">77 — บจก. อีซูซุระยอง</option>
-              <option value="11">11 — บจก. เอ.ที.พร็อพเพอตี้</option>
-            </select>
-          </div>
-
-          <div className="flex items-center gap-1 bg-muted/40 px-2 py-0.5 rounded border border-border">
-            <span className="text-[11px] text-muted-foreground">ประเภทเอกสาร:</span>
-            <select
-              value={docCodeFilter}
-              onChange={(e) => {
-                setDocCodeFilter(e.target.value)
-                setPage(1)
-              }}
-              className="bg-transparent font-bold font-mono text-xs outline-none cursor-pointer text-foreground"
-            >
-              <option value="">ทั้งหมด (All)</option>
-              <option value="JV">JV - รายวันทั่วไป</option>
-              <option value="RV">RV - ใบสำคัญรับ</option>
-              <option value="PV">PV - ใบสำคัญจ่าย</option>
-              <option value="A00">A00 - รายการปรับปรุง</option>
-            </select>
-          </div>
-
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-muted-foreground" />
-            <Input
-              type="text"
-              placeholder="ค้นหาเลขที่ / บัญชี / คำอธิบาย..."
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value)
-                setPage(1)
-              }}
-              className="pl-8 h-7 text-xs w-56"
-            />
-          </div>
+        <div>
+          <h1 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-tight">
+            บันทึกการลงบัญชีประจำวัน
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            {step === 1
+              ? "รายการใบสำคัญลงบัญชีประจำวัน ตรวจสอบสถานะ ค้นหา และเลือกเอกสารเพื่อแก้ไขหรือดูข้อมูล"
+              : "บันทึก แก้ไข ตรวจสอบสมดุลเดบิต-เครดิต เชื่อมระบบย่อย และสั่งพิมพ์ใบสำคัญ"}
+          </p>
         </div>
       </div>
 
-      {/* Main Table */}
-      <div className="flex-1 overflow-auto border-b border-border bg-card shadow-inner">
-        <Table>
-          <TableHeader className="sticky top-0 bg-muted/95 backdrop-blur z-10 border-b border-border">
-            <TableRow className="h-7 hover:bg-transparent">
-              <TableHead className="w-10 text-center font-mono text-[11px] py-1 px-2">#</TableHead>
-              <TableHead className="w-16 text-center text-[11px] font-semibold">ประเภท</TableHead>
-              <TableHead className="w-28 text-center text-[11px] font-semibold font-mono">เลขที่ใบสำคัญ</TableHead>
-              <TableHead className="w-24 text-center text-[11px] font-semibold">วันที่เอกสาร</TableHead>
-              <TableHead className="w-16 text-center text-[11px] font-semibold">Batch</TableHead>
-              <TableHead className="w-16 text-center text-[11px] font-semibold">Prefix</TableHead>
-              <TableHead className="w-32 text-[11px] font-semibold font-mono">รหัสบัญชี</TableHead>
-              <TableHead className="text-[11px] font-semibold">คำอธิบายรายการ (Narration)</TableHead>
-              <TableHead className="w-16 text-center text-[11px] font-semibold">Dr/Cr</TableHead>
-              <TableHead className="w-32 text-right text-[11px] font-semibold font-mono">จำนวนเงิน</TableHead>
-              <TableHead className="w-20 text-center text-[11px] font-semibold">ผู้บันทึก</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {loading ? (
-              <TableRow>
-                <TableCell colSpan={11} className="h-64 text-center text-xs text-muted-foreground">
-                  <div className="flex flex-col items-center justify-center gap-2">
-                    <RefreshCw className="h-5 w-5 animate-spin text-emerald-600" />
-                    <span>กำลังโหลดรายการรายวัน GSKGT1...</span>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : paginatedData.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={11} className="h-64 text-center text-xs text-muted-foreground">
-                  ไม่พบรายการรายวัน (บริษัท {companyCode})
-                </TableCell>
-              </TableRow>
-            ) : (
-              paginatedData.map((row, rIdx) => {
-                const globalIdx = (page - 1) * PAGE_SIZE + rIdx
-                const isSelected = selectedRow === globalIdx
-                return (
-                  <TableRow
-                    key={rIdx}
-                    onClick={() => setSelectedRow(globalIdx)}
-                    onDoubleClick={() => handleRowDoubleClick(row)}
-                    title="ดับเบิลคลิกเพื่อดูใบสำคัญลงบัญชี (Journal Voucher) และสั่งพิมพ์"
-                    className={cn(
-                      "h-8 py-1 px-2.5 cursor-pointer text-xs transition-colors border-b border-border/50",
-                      isSelected
-                        ? "bg-emerald-500/10 hover:bg-emerald-500/15 font-medium"
-                        : "hover:bg-muted/40",
-                      rIdx % 2 === 1 && !isSelected && "bg-muted/15"
-                    )}
-                  >
-                    <TableCell className="font-mono text-center text-muted-foreground text-[10px] py-1 px-2">
-                      {globalIdx + 1}
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Badge variant="outline" className="font-mono text-[10px]">
-                        {row.doc_code}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400">
-                      {row.doc_no}
-                    </TableCell>
-                    <TableCell className="text-center font-mono">{row.doc_date_formatted || "-"}</TableCell>
-                    <TableCell className="text-center font-mono">{row.batch_no || "0"}</TableCell>
-                    <TableCell className="text-center font-mono">{row.prefix_code || "0000"}</TableCell>
-                    <TableCell className="font-mono font-semibold text-emerald-600">
-                      {row.account_code}
-                    </TableCell>
-                    <TableCell className="truncate max-w-xs">{row.narration || "-"}</TableCell>
-                    <TableCell className="text-center">
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          "font-mono font-bold text-[10px]",
-                          row.debit_credit === "D"
-                            ? "text-emerald-600 bg-emerald-500/10 border-emerald-500/30"
-                            : "text-indigo-600 bg-indigo-500/10 border-indigo-500/30"
-                        )}
-                      >
-                        {row.debit_credit}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right font-mono font-bold text-foreground">
-                      {formatCurrency(row.amount)}
-                    </TableCell>
-                    <TableCell className="text-center text-[10px] text-muted-foreground">{row.user_id || "-"}</TableCell>
-                  </TableRow>
-                )
-              })
-            )}
-          </TableBody>
-        </Table>
-      </div>
-
-      {/* Footer — Pinned Action Bar & Pagination (PAGE_SIZE = 10 Standard) */}
-      <div className="border-t bg-muted/5 shrink-0">
-        {/* Pagination & Totals Row */}
-        <div className="flex items-center justify-between px-3 py-1.5 border-b border-border/40 text-[11px]">
-          <div className="flex items-center gap-4">
-            <span className="text-muted-foreground">
-              ทั้งหมด: <strong className="text-foreground font-mono">{filteredData.length.toLocaleString()}</strong> รายการ (แสดงหน้าละ {PAGE_SIZE} แถว)
-            </span>
-            <span className="text-muted-foreground">
-              รวมเดบิต (Dr): <strong className="text-emerald-600 font-mono font-bold">฿{formatCurrency(totals.totDr)}</strong>
-            </span>
-            <span className="text-muted-foreground">
-              รวมเครดิต (Cr): <strong className="text-indigo-600 font-mono font-bold">฿{formatCurrency(totals.totCr)}</strong>
-            </span>
-            {Math.abs(totals.totDr - totals.totCr) < 0.01 ? (
-              <Badge variant="outline" className="text-emerald-600 bg-emerald-500/10 border-emerald-500/30 text-[10px]">
-                <CheckCircle2 className="mr-1 h-3 w-3" /> Balanced
-              </Badge>
-            ) : (
-              <Badge variant="destructive" className="text-[10px]">
-                <AlertCircle className="mr-1 h-3 w-3" /> Diff: ฿{formatCurrency(Math.abs(totals.totDr - totals.totCr))}
-              </Badge>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] text-muted-foreground font-mono">
-              หน้า {page} / {totalPages}
-            </span>
-            <div className="flex items-center gap-1">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="h-6 w-6 p-0"
-              >
-                <ChevronLeft className="h-3.5 w-3.5" />
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="h-6 w-6 p-0"
-              >
-                <ChevronRight className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          </div>
-        </div>
-
-        {/* Function Keys Row */}
-        <div className="flex items-center gap-2 px-3 py-2">
-          <Button
-            size="sm"
-            onClick={() => setShowAddModal(true)}
-            className="h-7 text-[11px] px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white"
-          >
-            <Plus className="mr-1 h-3.5 w-3.5" /> บันทึกใบสำคัญ (F1)
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleViewCurrent}
-            disabled={paginatedData.length === 0}
-            className="h-7 text-[11px] px-2.5 text-blue-600 hover:text-blue-700 hover:bg-blue-50 border-blue-200"
-          >
-            <Eye className="mr-1 h-3.5 w-3.5" /> ดูใบสำคัญ / สั่งพิมพ์ (Enter)
-          </Button>
-
-          <Button variant="outline" size="sm" onClick={fetchData} className="h-7 text-[11px] px-2.5">
-            <RefreshCw className={cn("mr-1 h-3 w-3", loading && "animate-spin")} /> รีเฟรช (F5)
-          </Button>
-
-          <div className="flex-1" />
-
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 text-xs"
-            onClick={() => router.push("/gl")}
-          >
-            <ArrowLeft className="mr-1 h-3 w-3" /> ออก (F3)
-          </Button>
-        </div>
-      </div>
-
-      {/* Add Voucher Modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-card border border-border rounded-lg shadow-2xl max-w-3xl w-full p-4 space-y-3 max-h-[90vh] flex flex-col">
-            <div className="flex items-center justify-between border-b border-border pb-2 shrink-0">
-              <div>
-                <span className="font-bold text-sm">บันทึกใบสำคัญสมุดรายวันทั่วไป (GLM210)</span>
-                <p className="text-[11px] text-muted-foreground">
-                  บริษัท: <span className="font-semibold text-emerald-700">99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)</span>
-                </p>
-              </div>
-              <Button variant="ghost" size="sm" onClick={() => setShowAddModal(false)} className="h-6 w-6 p-0">
-                ✕
-              </Button>
-            </div>
-
-            <form onSubmit={handleSaveVoucher} className="space-y-3 flex-1 overflow-auto text-xs">
-              {/* Header Fields */}
-              <div className="grid grid-cols-4 gap-2 bg-muted/30 p-2.5 rounded border border-border">
-                <div>
-                  <label className="text-muted-foreground block mb-0.5">ประเภทเอกสาร</label>
-                  <select
-                    value={voucherForm.doc_code}
-                    onChange={(e) => setVoucherForm({ ...voucherForm, doc_code: e.target.value })}
-                    className="w-full h-7 border border-border rounded px-2 bg-background font-mono text-xs"
-                  >
-                    <option value="JV">JV - รายวันทั่วไป</option>
-                    <option value="RV">RV - ใบสำคัญรับ</option>
-                    <option value="PV">PV - ใบสำคัญจ่าย</option>
-                    <option value="A00">A00 - รายการปรับปรุง</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="text-muted-foreground block mb-0.5">เลขที่ใบสำคัญ</label>
-                  <Input
-                    type="number"
-                    value={voucherForm.doc_no === 0 ? "" : voucherForm.doc_no}
-                    onChange={(e) => setVoucherForm({ ...voucherForm, doc_no: Number(e.target.value) })}
-                    onFocus={(e) => e.target.select()}
-                    className="h-7 text-xs font-mono font-bold"
-                    placeholder="0"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="text-muted-foreground block mb-0.5">วันที่เอกสาร (YYMMDD)</label>
-                  <Input
-                    type="number"
-                    value={voucherForm.doc_date}
-                    onChange={(e) => setVoucherForm({ ...voucherForm, doc_date: Number(e.target.value) })}
-                    onFocus={(e) => e.target.select()}
-                    className="h-7 text-xs font-mono"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="text-muted-foreground block mb-0.5">Batch No.</label>
-                  <Input
-                    type="number"
-                    value={voucherForm.batch_no}
-                    onChange={(e) => setVoucherForm({ ...voucherForm, batch_no: Number(e.target.value) })}
-                    onFocus={(e) => e.target.select()}
-                    className="h-7 text-xs font-mono"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-muted-foreground block mb-0.5">คำอธิบายรายการรวม</label>
-                <Input
-                  value={voucherForm.narration}
-                  onChange={(e) => setVoucherForm({ ...voucherForm, narration: e.target.value })}
-                  maxLength={70}
-                  className="h-7 text-xs"
-                />
-              </div>
-
-              {/* Lines Table */}
-              <div className="border border-border rounded overflow-hidden">
-                <div className="bg-muted/50 px-3 py-1.5 font-semibold text-xs flex justify-between items-center border-b border-border">
-                  <span>รายการบันทึกบัญชี (Debit / Credit Lines)</span>
-                  <Button type="button" size="sm" onClick={addVoucherLine} className="h-6 text-[11px] px-2 bg-emerald-600 hover:bg-emerald-700 text-white">
-                    <Plus className="mr-1 h-3 w-3" /> เพิ่มบรรทัด
-                  </Button>
-                </div>
-
-                <div className="p-2 space-y-1.5 max-h-56 overflow-auto">
-                  {voucherForm.lines.map((line, idx) => (
-                    <div key={idx} className="flex items-center gap-2 bg-card p-1.5 rounded border border-border/70">
-                      <span className="w-6 text-center font-mono text-muted-foreground">{idx + 1}</span>
-                      <Input
-                        value={line.account_code}
-                        onChange={(e) => updateVoucherLine(idx, "account_code", e.target.value)}
-                        placeholder="รหัสบัญชี"
-                        maxLength={10}
-                        className="w-36 h-7 text-xs font-mono"
-                        required
-                      />
-                      <Input
-                        value={line.narration}
-                        onChange={(e) => updateVoucherLine(idx, "narration", e.target.value)}
-                        placeholder="คำอธิบายบรรทัด"
-                        maxLength={40}
-                        className="flex-1 h-7 text-xs"
-                      />
-                      <select
-                        value={line.debit_credit}
-                        onChange={(e) => updateVoucherLine(idx, "debit_credit", e.target.value)}
-                        className="w-16 h-7 border border-border rounded px-1 font-mono font-bold text-xs bg-background"
-                      >
-                        <option value="D">Dr.</option>
-                        <option value="C">Cr.</option>
-                      </select>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        value={line.amount}
-                        onFocus={(e) => e.target.select()}
-                        onChange={(e) => updateVoucherLine(idx, "amount", Number(e.target.value))}
-                        className="w-32 h-7 text-xs font-mono text-right"
-                        required
-                      />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => removeVoucherLine(idx)}
-                        className="h-7 w-7 p-0 text-red-500 hover:text-red-700 hover:bg-red-50"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Summary Balance Bar */}
-              <div className="flex items-center justify-between p-2.5 bg-muted/40 rounded border border-border text-xs">
-                <div className="flex items-center gap-4">
-                  <span>รวมเดบิต: <strong className="text-emerald-600 font-mono font-bold">฿{formatCurrency(modalDrTotal)}</strong></span>
-                  <span>รวมเครดิต: <strong className="text-indigo-600 font-mono font-bold">฿{formatCurrency(modalCrTotal)}</strong></span>
-                </div>
-                {isModalBalanced ? (
-                  <Badge variant="outline" className="text-emerald-600 bg-emerald-500/10 border-emerald-500/30">
-                    <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> สมดุลแล้ว (Balanced)
-                  </Badge>
-                ) : (
-                  <Badge variant="destructive">
-                    <AlertCircle className="mr-1 h-3.5 w-3.5" /> ต่างกัน ฿{formatCurrency(Math.abs(modalDrTotal - modalCrTotal))}
-                  </Badge>
-                )}
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2 border-t border-border shrink-0">
-                <Button type="button" variant="outline" size="sm" onClick={() => setShowAddModal(false)} className="h-7 text-xs">
-                  ยกเลิก
-                </Button>
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={submitting || !isModalBalanced}
-                  className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
-                >
-                  {submitting ? "กำลังบันทึก..." : "บันทึกใบสำคัญ (Enter)"}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {step === 1 && (
+        <Glm210ListStep
+          companies={companies}
+          branches={branches}
+          years={years}
+          lockDateDmy={lockDateDmy}
+          companyCode={companyCode}
+          onCompanyChange={(c) => {
+            setCompanyCode(c)
+            setBranchCode("")
+            setPage(1)
+          }}
+          branchCode={branchCode}
+          onBranchChange={(b) => {
+            setBranchCode(b)
+            setPage(1)
+          }}
+          docCode={docCode}
+          onDocCodeChange={(d) => {
+            setDocCode(d)
+            setPage(1)
+          }}
+          onOpenDocCodeLookup={() => setListDocLookupOpen(true)}
+          year={yearFilter}
+          onYearChange={(y) => {
+            setYearFilter(y)
+            setPage(1)
+          }}
+          period={periodFilter}
+          onPeriodChange={(p) => {
+            setPeriodFilter(p)
+            setPage(1)
+          }}
+          dateFrom={dateFrom}
+          onDateFromChange={(d) => {
+            setDateFrom(d)
+            setPage(1)
+          }}
+          dateTo={dateTo}
+          onDateToChange={(d) => {
+            setDateTo(d)
+            setPage(1)
+          }}
+          onClearDates={() => {
+            setDateFrom("")
+            setDateTo("")
+            setPage(1)
+          }}
+          statusFilter={statusFilter}
+          onStatusFilterChange={(s) => {
+            setStatusFilter(s)
+            setPage(1)
+          }}
+          actionModeFilter={actionModeFilter}
+          onActionModeFilterChange={(m) => {
+            setActionModeFilter(m)
+            setPage(1)
+          }}
+          search={search}
+          onSearchChange={(s) => {
+            setSearch(s)
+            setPage(1)
+          }}
+          vouchers={pagedVouchers}
+          totalCount={sortedVouchers.length}
+          totalDebit={totalDebit}
+          totalCredit={totalCredit}
+          loading={loading}
+          page={safePage}
+          totalPages={totalPages}
+          pageSize={PAGE_SIZE}
+          selectedKey={selectedKey}
+          onSelectKey={setSelectedKey}
+          onPageChange={setPage}
+          onOpenVoucher={handleOpenVoucher}
+          onCreateNew={handleCreateNew}
+          onExit={() => router.push("/gl")}
+          pageError={pageError}
+          pageMsg={pageMsg}
+        />
       )}
 
-      {/* Universal Journal Voucher Preview & Print Modal */}
-      <GLJournalVoucherModal
-        isOpen={!!selectedVoucher}
-        onClose={() => setSelectedVoucher(null)}
-        docCode={selectedVoucher?.doc_code}
-        docNo={selectedVoucher?.doc_no}
+      {step === 2 && entryHeader && (
+        <Glm210EntryStep
+          key={entryKey}
+          initialHeader={entryHeader}
+          initialLines={entryLines}
+          companies={companies}
+          branches={branches}
+          years={years}
+          lockDateDmy={lockDateDmy}
+          onCompanyChange={(cmp) => loadMeta(cmp)}
+          onBack={() => setStep(1)}
+          onSaved={(msg) => {
+            setPageMsg(msg)
+            setStep(1)
+            fetchVouchers()
+          }}
+          onCancelled={(msg) => {
+            setPageMsg(msg)
+            setStep(1)
+            fetchVouchers()
+          }}
+        />
+      )}
+
+      <GlDocCodeLookupModal
+        open={listDocLookupOpen}
+        onOpenChange={setListDocLookupOpen}
+        onSelect={(item) => {
+          setDocCode(item.code.slice(0, 3).toUpperCase())
+          setPage(1)
+          setListDocLookupOpen(false)
+        }}
       />
     </div>
   )

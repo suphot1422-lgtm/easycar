@@ -1961,8 +1961,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "id": "gl-cat-3-item-6",
             "label": "ขั้นตอนของการห้ามแก้ไขข้อมูล",
             "fullLabel": "ขั้นตอนของการห้ามแก้ไขข้อมูล",
-            "code": "",
-            "href": "/gl?action=ขั้นตอนของการห้ามแก้ไขข้อมูล"
+            "code": "GLP210C",
+            "href": "/gl/glp210c"
           }
         ]
       },
