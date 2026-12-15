@@ -484,6 +484,19 @@ def get_glm190_lookups(db: Session, company_code: str = "99", branch_code: Optio
     }
 
 
+def _resolve_acc_dep_date(adt_val: Any, start_val: Any, dep_type: Any) -> str:
+    """Return ADTAS2/ADTAS1 formatted date, or compute AS/400 GLM190 brought-forward date when 0."""
+    adt_num = int(adt_val or 0)
+    if adt_num > 0:
+        return format_as400_date(adt_num)
+    start_num = int(start_val or 0)
+    if start_num <= 0:
+        return ""
+    if str(dep_type or "").strip() == "100":
+        return format_as400_date(start_num)
+    return format_as400_date(sub_one_day_yymmdd(start_num))
+
+
 def list_glm190_records(
     db: Session,
     company_code: str = "99",
@@ -525,16 +538,30 @@ def list_glm190_records(
                TRIM(d."TNMORG") AS dept_name, TRIM(a1."RNOAS1") AS doc_no, a1."RDVAS1" AS doc_date,
                a1."ASBAS1" AS group_code, a1."ASTAS1" AS type_code, a1."SERAS1" AS serial_no,
                COALESCE(NULLIF(TRIM(a1."PD1AS1"), ''), a1."ASTAS1") AS asset_name,
-               COALESCE(a1."CSTAS1", 0) AS cost, COALESCE(a1."ADPAS1", 0) AS prior_dep,
+               COALESCE(a1."CSTAS1", 0) AS cost,
+               COALESCE(a2."ADPAS2", a1."ADPAS1", 0) AS prior_dep,
                COALESCE(a1."TATAS1", 0) AS current_year_dep,
-               (COALESCE(a1."ADPAS1", 0) + COALESCE(a1."TATAS1", 0)) AS acc_dep,
-               (COALESCE(a1."CSTAS1", 0) - (COALESCE(a1."ADPAS1", 0) + COALESCE(a1."TATAS1", 0))) AS net_book_value,
-               COALESCE(a1."SALAS1", 0) AS salvage_value, a1."ADTAS1" AS acc_dep_date,
+               (COALESCE(a2."ADPAS2", a1."ADPAS1", 0) + COALESCE(a1."TATAS1", 0)) AS acc_dep,
+               (COALESCE(a1."CSTAS1", 0) - (COALESCE(a2."ADPAS2", a1."ADPAS1", 0) + COALESCE(a1."TATAS1", 0))) AS net_book_value,
+               COALESCE(a1."SALAS1", 0) AS salvage_value,
+               COALESCE(NULLIF(a2."ADTAS2", 0), a1."ADTAS1", 0) AS acc_dep_date,
                a1."SDTAS1" AS start_date, a1."EDTAS1" AS end_date, a1."YARAS1" AS years,
                a1."TYPAS1" AS dep_type, TRIM(a1."VNOAS1") AS vendor_no, TRIM(v."TNMVM1") AS vendor_name,
                TRIM(a1."BARAS1") AS barcode, TRIM(a1."PD1AS1") AS desc1, TRIM(a1."PD2AS1") AS desc2,
                COALESCE(NULLIF(TRIM(a1."STSAS1"), ''), 'A') AS status
         FROM dedup a1
+        LEFT JOIN LATERAL (
+            SELECT a2."ADPAS2", a2."ADTAS2"
+            FROM iszdta."BIKAS2" a2
+            WHERE a2."CMPAS2" = a1."CMPAS1"
+              AND a2."BRNAS2" = a1."BRNAS1"
+              AND a2."ASBAS2" = a1."ASBAS1"
+              AND a2."ASTAS2" = a1."ASTAS1"
+              AND a2."SERAS2" = a1."SERAS1"
+              AND a2."RCDAS2" = a1."RCDAS1"
+            ORDER BY a2."RSQAS2" ASC
+            LIMIT 1
+        ) a2 ON TRUE
         LEFT JOIN iszdta."GSKORG" d
             ON d."CMPORG" = a1."CMPAS1" AND d."DIVORG" = a1."BRNAS1" AND d."DEPORG" = a1."DEPAS1" AND (d."SECORG" IS NULL OR TRIM(d."SECORG") = '')
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(a1."VNOAS1")
@@ -571,7 +598,7 @@ def list_glm190_records(
             "prior_dep": float(r["prior_dep"] or 0),
             "current_year_dep": float(r["current_year_dep"] or 0),
             "acc_dep": float(r["acc_dep"] or 0),
-            "acc_dep_date": format_as400_date(r["acc_dep_date"]),
+            "acc_dep_date": _resolve_acc_dep_date(r["acc_dep_date"], r["start_date"], r["dep_type"]),
             "net_book_value": float(r["net_book_value"] or 0),
             "salvage_value": float(r["salvage_value"] or 1.0),
             "start_date": format_as400_date(r["start_date"]),
@@ -597,8 +624,23 @@ def get_glm190_detail(
     serial_no: int,
     doc_no: Optional[str] = None,
 ) -> Dict[str, Any]:
-    as2 = None
-    if doc_no:
+    as2 = db.execute(text("""
+        SELECT a2.*, TRIM(v."TNMVM1") AS vendor_name
+        FROM iszdta."BIKAS2" a2
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(a2."VNOAS2")
+        WHERE a2."CMPAS2" = :cmp AND a2."BRNAS2" = :brn AND a2."RCDAS2" = :rcd
+          AND a2."ASBAS2" = :grp AND a2."ASTAS2" = :typ AND a2."SERAS2" = :ser
+        ORDER BY a2."RSQAS2" ASC
+        LIMIT 1
+    """), {
+        "cmp": company_code,
+        "brn": branch_code,
+        "rcd": RCD_PURCHASE_BF,
+        "grp": group_code,
+        "typ": type_code,
+        "ser": serial_no,
+    }).mappings().fetchone()
+    if not as2 and doc_no:
         as2 = db.execute(text("""
             SELECT a2.*, TRIM(v."TNMVM1") AS vendor_name
             FROM iszdta."BIKAS2" a2
@@ -655,7 +697,7 @@ def get_glm190_detail(
             "cost": float(as2["CSTAS2"] or 0),
             "salvage_value": float(as2["SALAS2"] or 1.0),
             "acc_dep": float(as2["ADPAS2"] or 0),
-            "acc_dep_date": format_as400_date(as2["ADTAS2"]),
+            "acc_dep_date": _resolve_acc_dep_date(as2["ADTAS2"], as2["STDAS2"] or as2["RDVAS2"], as2["TYPAS2"]),
             "desc1": str(as2["PD1AS2"] or "").strip(),
             "desc2": str(as2["PD2AS2"] or "").strip(),
             "barcode": str(as2["BARAS2"] or "").strip(),
@@ -683,7 +725,7 @@ def get_glm190_detail(
             "cost": float(first["CSTAS1"] or 0),
             "salvage_value": float(first["SALAS1"] or 1.0),
             "acc_dep": float(first["ADPAS1"] or 0),
-            "acc_dep_date": format_as400_date(first["ADTAS1"]),
+            "acc_dep_date": _resolve_acc_dep_date(first["ADTAS1"], first["SDTAS1"] or first["RDVAS1"], first["TYPAS1"]),
             "desc1": str(first["PD1AS1"] or "").strip(),
             "desc2": str(first["PD2AS1"] or "").strip(),
             "barcode": str(first["BARAS1"] or "").strip(),
