@@ -249,6 +249,9 @@ export default function Icm230ReceiveFromWorkshopPage() {
     return () => { active = false }
   }, [screen, formMode, companyCode, branchCode, docCode, docDate])
 
+  const makeItemKey = (frameNo?: string, itemCode?: string) =>
+    `${(frameNo || "").trim().toUpperCase()}|${(itemCode || "").trim().toUpperCase()}`
+
   const displayWorkshopVehicles = useMemo<WorkshopVehicleLookupItem[]>(() => {
     const base = workshopVehicles.filter((v) => !fromWhs || v.current_whs === fromWhs)
     const list = base.length > 0 ? base : workshopVehicles
@@ -311,9 +314,6 @@ export default function Icm230ReceiveFromWorkshopPage() {
     },
     [fromWhs, toWhs]
   )
-
-  const makeItemKey = (frameNo?: string, itemCode?: string) =>
-    `${(frameNo || "").trim().toUpperCase()}|${(itemCode || "").trim().toUpperCase()}`
 
   const handleToggleVehicle = useCallback(
     (v: WorkshopVehicleLookupItem) => {
