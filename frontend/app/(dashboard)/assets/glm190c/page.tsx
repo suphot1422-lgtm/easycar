@@ -385,39 +385,39 @@ export default function GLM190CPage() {
   const totalPages = Math.max(1, Math.ceil(totalRecords / PAGE_SIZE))
 
   return (
-    <div className="p-4 md:p-6 space-y-4 max-w-7xl mx-auto pb-24 text-slate-800 dark:text-slate-200">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
-        <div>
-          <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">
-            บันทึก ยอดค่าเสื่อมสะสมคงค้างของระบบทรัพย์สิน
-          </h1>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-            บันทึกและปรับปรุงทะเบียนทรัพย์สิน ตารางค่าเสื่อมราคารายปี และยอดค่าเสื่อมสะสมยกมา
-          </p>
-        </div>
-
-        <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg text-xs">
-          {[1, 2, 3].map((n) => (
-            <button
-              key={n}
-              type="button"
-              onClick={() => {
-                if (n === 1) setStep(1)
-                else if (n === 2 && (step >= 2 || formData.desc1)) setStep(2)
-                else if (n === 3 && scheduleRows.length > 0) setStep(3)
-              }}
-              className={cn(
-                "px-3 py-1 rounded font-medium transition-colors",
-                step === n
-                  ? "bg-white dark:bg-slate-900 text-rose-700 dark:text-rose-400 shadow-xs font-bold"
-                  : "text-slate-500 hover:text-slate-800"
-              )}
-            >
-              {n === 1 ? "1. เลือกเอกสาร" : n === 2 ? "2. ป้อนข้อมูลทรัพย์สิน" : "3. ยืนยันข้อมูล"}
-            </button>
-          ))}
-        </div>
+    <div className="flex flex-col h-full bg-background overflow-hidden text-xs rounded-lg border border-border shadow-xs">
+      <div className="shrink-0 bg-card border-b border-border px-4 py-2.5">
+        <h1 className="text-sm font-bold text-foreground">
+          บันทึก ยอดค่าเสื่อมสะสมคงค้างของระบบทรัพย์สิน
+        </h1>
+        <p className="text-[11px] text-muted-foreground mt-0.5">
+          บันทึกและปรับปรุงทะเบียนทรัพย์สิน ตารางค่าเสื่อมราคารายปี และยอดค่าเสื่อมสะสมยกมา
+        </p>
       </div>
+
+      <div className="shrink-0 bg-muted/30 border-b border-border px-4 py-1.5 flex items-center gap-1.5">
+        {[1, 2, 3].map((n) => (
+          <button
+            key={n}
+            type="button"
+            onClick={() => {
+              if (n === 1) setStep(1)
+              else if (n === 2 && (step >= 2 || formData.desc1)) setStep(2)
+              else if (n === 3 && scheduleRows.length > 0) setStep(3)
+            }}
+            className={cn(
+              "px-3 py-1 rounded text-xs font-medium transition-colors",
+              step === n
+                ? "bg-card text-rose-700 dark:text-rose-400 border border-border shadow-xs font-bold"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            {n === 1 ? "1. เลือกเอกสาร" : n === 2 ? "2. ป้อนข้อมูลทรัพย์สิน" : "3. ยืนยันข้อมูล"}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
 
       {toastMsg && (
         <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 p-2.5 rounded-lg flex items-center gap-2 text-xs text-emerald-800 dark:text-emerald-300">
@@ -531,6 +531,7 @@ export default function GLM190CPage() {
           onSave={handleSave}
         />
       )}
+      </div>
 
       <Glm190LookupModals
         branches={branches}
@@ -602,7 +603,7 @@ export default function GLM190CPage() {
         }}
       />
 
-      <footer className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border-t border-slate-200 dark:border-slate-800 shadow-lg px-4 py-2 flex items-center justify-between">
+      <footer className="shrink-0 bg-card border-t border-border px-4 py-2 flex items-center justify-between gap-2">
         <div className="flex items-center gap-3 text-xs text-slate-500">
           <div className="flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />

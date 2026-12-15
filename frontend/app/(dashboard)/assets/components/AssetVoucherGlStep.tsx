@@ -98,16 +98,16 @@ export function AssetVoucherGlStep({
 
   return (
     <div className="space-y-4">
-      <div className="bg-slate-900 text-white p-4 rounded-lg flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-card border border-border px-4 py-2.5 rounded-lg flex flex-wrap items-center justify-between gap-3 shadow-xs">
         <div>
-          <h2 className="text-sm font-bold">{title} — ตรวจสอบและปรับปรุงคู่บัญชีแยกประเภท</h2>
-          <p className="text-[11px] text-slate-400">
-            เลขที่ใบสำคัญอ้างอิง: <span className="font-mono font-bold text-rose-400">{docNoLabel}</span> | วันที่:{" "}
-            <span className="font-mono">{docDate}</span> | รายการ:{" "}
-            <span className="text-slate-200">{description || "-"}</span>
+          <h2 className="text-sm font-bold text-foreground">{title} — ตรวจสอบและปรับปรุงคู่บัญชีแยกประเภท</h2>
+          <p className="text-[11px] text-muted-foreground">
+            เลขที่ใบสำคัญอ้างอิง: <span className="font-mono font-bold text-rose-700 dark:text-rose-400">{docNoLabel}</span> | วันที่:{" "}
+            <span className="font-mono font-semibold text-foreground">{docDate}</span> | รายการ:{" "}
+            <span className="text-foreground font-medium">{description || "-"}</span>
           </p>
         </div>
-        <Button type="button" size="sm" variant="outline" onClick={addLine} className="h-7 text-xs text-slate-900 bg-white">
+        <Button type="button" size="sm" variant="outline" onClick={addLine} className="h-7 text-xs">
           <Plus className="h-3.5 w-3.5 mr-1" />
           เพิ่มบรรทัดบัญชี
         </Button>

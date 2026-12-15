@@ -135,15 +135,17 @@ export default function GLP610CPage() {
   }, [router])
 
   return (
-    <div className="p-4 md:p-6 space-y-4 max-w-6xl mx-auto pb-24">
-      <div className="border-b border-slate-200 dark:border-slate-800 pb-3">
-        <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">
+    <div className="flex flex-col h-full bg-background overflow-hidden text-xs rounded-lg border border-border shadow-xs">
+      <div className="shrink-0 bg-card border-b border-border px-4 py-2.5">
+        <h1 className="text-sm font-bold text-foreground">
           ประมวลผลค่าเสื่อมราคาสิ้นเดือนเข้าบัญชีแยกประเภท
         </h1>
-        <p className="text-[11px] text-slate-500">
+        <p className="text-[11px] text-muted-foreground mt-0.5">
           พิมพ์รายงานตรวจสอบการโอนค่าเสื่อมราคา และผ่านรายการบัญชีค่าเสื่อมราคาประจำเดือนเข้าบัญชีแยกประเภททั่วไป
         </p>
       </div>
+
+      <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
 
       {toastMsg && (
         <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 p-2.5 rounded-lg flex items-center gap-2 text-xs text-emerald-800 font-semibold">
@@ -173,6 +175,7 @@ export default function GLP610CPage() {
       />
 
       {result && <Glp610ListingView result={result} reportLang={reportLang} />}
+      </div>
 
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent showClose={false} className="max-w-md bg-white dark:bg-slate-900">
@@ -203,7 +206,7 @@ export default function GLP610CPage() {
         </DialogContent>
       </Dialog>
 
-      <footer className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 border-t px-4 py-2 flex items-center justify-between shadow-lg">
+      <footer className="shrink-0 bg-card border-t border-border px-4 py-2 flex items-center justify-between gap-2">
         <span className="text-xs text-slate-500">ระบบประมวลผลค่าเสื่อมราคาสิ้นเดือนพร้อมใช้งาน</span>
         <Button type="button" variant="outline" size="sm" onClick={() => router.push("/assets")} className="h-8 px-3 text-xs">
           <LogOut className="h-3.5 w-3.5 mr-1.5" />

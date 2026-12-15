@@ -47,14 +47,14 @@ export function Glm190ConfirmStep({
 
   return (
     <div className="space-y-4">
-      <div className="bg-slate-900 text-white p-4 rounded-lg flex items-center justify-between shadow-xs">
+      <div className="bg-card border border-border px-4 py-2.5 rounded-lg flex flex-wrap items-center justify-between gap-2 shadow-xs">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded bg-emerald-600/40 text-emerald-300 font-mono font-bold flex items-center justify-center text-sm border border-emerald-500/50">
+          <div className="w-7 h-7 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-mono font-bold flex items-center justify-center text-xs border border-emerald-200 dark:border-emerald-800">
             03
           </div>
           <div>
-            <h2 className="text-sm font-bold tracking-wide">ตรวจสอบและยืนยันการบันทึกข้อมูล</h2>
-            <p className="text-[11px] text-slate-400">
+            <h2 className="text-sm font-bold text-foreground tracking-wide">ตรวจสอบและยืนยันการบันทึกข้อมูล</h2>
+            <p className="text-[11px] text-muted-foreground">
               กรุณาตรวจสอบความถูกต้องของข้อมูลและตารางค่าเสื่อมราคาก่อนยืนยันบันทึกลงในระบบทะเบียนทรัพย์สิน
             </p>
           </div>

@@ -227,9 +227,9 @@ export function AssetReportView({
   return (
     <div className="flex flex-col min-h-[calc(100vh-3.5rem)] bg-slate-50 dark:bg-slate-950 font-sans">
       {/* ── Screen Header ── */}
-      <header className="bg-slate-900 text-white px-4 py-2 flex items-center justify-between border-b border-slate-800 shrink-0">
+      <header className="bg-card border-b border-border px-4 py-2.5 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2">
-          <h1 className="text-sm font-semibold tracking-wide text-slate-100">
+          <h1 className="text-sm font-bold tracking-wide text-foreground">
             {programTitle}
           </h1>
         </div>

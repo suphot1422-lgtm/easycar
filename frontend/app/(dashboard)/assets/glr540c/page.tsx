@@ -109,11 +109,13 @@ export default function GLR540CPage() {
   const gt = data?.grand_total || { count: 0, cost: 0, acc_dep: 0, book_value: 0 }
 
   return (
-    <div className="p-4 md:p-6 space-y-4 max-w-7xl mx-auto pb-24">
-      <div className="border-b border-slate-200 dark:border-slate-800 pb-3">
-        <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">รายงานความเคลื่อนไหวทรัพย์สินตามประเภท</h1>
-        <p className="text-[11px] text-slate-500">ติดตามประวัติการซื้อ ขาย โอนออก รับโอน ตัดเสียหาย และบริจาคทรัพย์สิน พร้อมค่าเสื่อมราคาสะสม</p>
+    <div className="flex flex-col h-full bg-background overflow-hidden text-xs rounded-lg border border-border shadow-xs">
+      <div className="shrink-0 bg-card border-b border-border px-4 py-2.5">
+        <h1 className="text-sm font-bold text-foreground">รายงานความเคลื่อนไหวทรัพย์สินตามประเภท</h1>
+        <p className="text-[11px] text-muted-foreground mt-0.5">ติดตามประวัติการซื้อ ขาย โอนออก รับโอน ตัดเสียหาย และบริจาคทรัพย์สิน พร้อมค่าเสื่อมราคาสะสม</p>
       </div>
+
+      <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
 
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3.5 rounded-lg space-y-3 shadow-xs text-xs">
         <div className="flex flex-wrap items-center gap-3">
@@ -245,10 +247,11 @@ export default function GLR540CPage() {
           <Button type="button" variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage(page + 1)} className="h-7 px-2"><ChevronRight className="h-3.5 w-3.5" /></Button>
         </div>
       </div>
+      </div>
 
       <AssetReportPrintModal open={printOpen} onOpenChange={setPrintOpen} title="รายงานความเคลื่อนไหวทรัพย์สินตามประเภท" companyName={data?.company_name_th || "บริษัท ระยองอีซูซุเซลส์ จำกัด"} subtitle={dateFrom || dateTo ? `ช่วงวันที่ ${dateFrom || "-"} ถึง ${dateTo || "-"}` : "ประวัติเคลื่อนไหวทั้งหมด"} columns={columns} rows={filtered} grandTotal={gt} />
       <AssetCardModal open={selectedAsset !== null} onOpenChange={(o) => !o && setSelectedAsset(null)} asset={selectedAsset} />
-      <footer className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 border-t px-4 py-2 flex items-center justify-between shadow-lg">
+      <footer className="shrink-0 bg-card border-t border-border px-4 py-2 flex items-center justify-between gap-2">
         <span className="text-xs text-slate-500">รายงานความเคลื่อนไหวทรัพย์สินพร้อมใช้งาน</span>
         <Button type="button" variant="outline" size="sm" onClick={() => router.push("/assets")} className="h-8 px-3 text-xs"><LogOut className="h-3.5 w-3.5 mr-1.5" />ออก (F3)</Button>
       </footer>
