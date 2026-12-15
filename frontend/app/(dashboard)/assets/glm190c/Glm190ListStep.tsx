@@ -163,18 +163,18 @@ export function Glm190ListStep({
         <Table containerClassName="flex-1 min-h-0 overflow-auto">
           <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800">
             <TableRow className="h-8 text-[11px] border-b border-slate-200 dark:border-slate-700 font-bold">
-              <TableHead className="w-12 text-center">#</TableHead>
-              <TableHead className="w-24">เลขที่เอกสาร</TableHead>
-              <TableHead className="w-24">วันที่ได้มา</TableHead>
+              <TableHead className="w-10 text-center">#</TableHead>
+              <TableHead className="w-24 whitespace-nowrap">เลขที่เอกสาร</TableHead>
+              <TableHead className="w-24 whitespace-nowrap">วันที่ได้มา</TableHead>
               <TableHead className="w-40 whitespace-nowrap">รหัสทรัพย์สิน</TableHead>
-              <TableHead className="min-w-[180px]">ชื่อทรัพย์สิน / รายการ</TableHead>
-              <TableHead className="w-24">แผนก</TableHead>
-              <TableHead className="w-28 text-right">ราคาทุน (บาท)</TableHead>
+              <TableHead className="min-w-[160px]">ชื่อทรัพย์สิน / รายการ</TableHead>
+              <TableHead className="w-28 text-right whitespace-nowrap">ราคาทุน (บาท)</TableHead>
               <TableHead className="w-24 text-center whitespace-nowrap">วันที่เริ่ม</TableHead>
               <TableHead className="w-24 text-center whitespace-nowrap">วันสิ้นสุด</TableHead>
-              <TableHead className="w-28 text-right">ค่าเสื่อมสะสม</TableHead>
-              <TableHead className="w-28 text-right">มูลค่าคงเหลือ</TableHead>
-              <TableHead className="w-20 text-center">สถานะ</TableHead>
+              <TableHead className="w-16 text-center whitespace-nowrap">จำนวนปี</TableHead>
+              <TableHead className="w-32 text-right whitespace-nowrap">ค่าเสื่อมสะสมยกมา</TableHead>
+              <TableHead className="w-24 text-center whitespace-nowrap">วันที่ยกมา</TableHead>
+              <TableHead className="w-16 text-center whitespace-nowrap">สถานะ</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -215,10 +215,7 @@ export function Glm190ListStep({
                     <TableCell className="font-mono font-bold text-slate-900 dark:text-slate-100 py-1 whitespace-nowrap">
                       {item.barcode || item.asset_code}
                     </TableCell>
-                    <TableCell className="font-medium py-1 truncate max-w-[240px]">{item.asset_name}</TableCell>
-                    <TableCell className="text-slate-600 dark:text-slate-400 py-1 truncate max-w-[100px]">
-                      {item.dept_code} {item.dept_name}
-                    </TableCell>
+                    <TableCell className="font-medium py-1 truncate max-w-[220px]">{item.asset_name}</TableCell>
                     <TableCell className="text-right font-mono font-semibold py-1 whitespace-nowrap">
                       {formatCurrency(item.cost)}
                     </TableCell>
@@ -228,11 +225,14 @@ export function Glm190ListStep({
                     <TableCell className="text-center font-mono text-slate-600 dark:text-slate-400 py-1 whitespace-nowrap">
                       {item.end_date || "-"}
                     </TableCell>
-                    <TableCell className="text-right font-mono text-rose-600 dark:text-rose-400 py-1">
-                      {formatCurrency(item.acc_dep)}
+                    <TableCell className="text-center font-mono text-slate-700 dark:text-slate-300 py-1 whitespace-nowrap">
+                      {item.years ?? 0}
                     </TableCell>
-                    <TableCell className="text-right font-mono font-bold text-emerald-700 dark:text-emerald-400 py-1">
-                      {formatCurrency(item.net_book_value)}
+                    <TableCell className="text-right font-mono text-rose-600 dark:text-rose-400 py-1 whitespace-nowrap">
+                      {formatCurrency(item.prior_dep)}
+                    </TableCell>
+                    <TableCell className="text-center font-mono text-slate-600 dark:text-slate-400 py-1 whitespace-nowrap">
+                      {item.acc_dep_date || "-"}
                     </TableCell>
                     <TableCell className="text-center py-1">
                       <Badge
