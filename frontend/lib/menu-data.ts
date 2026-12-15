@@ -2360,35 +2360,35 @@ export const MENU_SYSTEMS: SystemSection[] = [
         "items": [
           {
             "id": "assets-cat-1-item-1",
-            "label": "บันทึก ยอดค่าเสื่อมสะสมคงค้างของระบบทรัพย์สิน",
+            "label": "ค่าเสื่อมสะสมคงค้าง",
             "fullLabel": "บันทึก ยอดค่าเสื่อมสะสมคงค้างของระบบทรัพย์สิน (GLM190C)",
             "code": "GLM190C",
             "href": "/assets/glm190c"
           },
           {
             "id": "assets-cat-1-item-2",
-            "label": "บันทึก/แก้ไข การตัดทรัพย์สินเสียหาย",
+            "label": "ทรัพย์สินเสียหาย",
             "fullLabel": "บันทึก/แก้ไข การตัดทรัพย์สินเสียหาย (GLM320C)",
             "code": "GLM320C",
             "href": "/assets/glm320c"
           },
           {
             "id": "assets-cat-1-item-3",
-            "label": "บันทึก/แก้ไข การขายทรัพย์สิน",
+            "label": "ขายทรัพย์สิน",
             "fullLabel": "บันทึก/แก้ไข การขายทรัพย์สิน (GLM330C)",
             "code": "GLM330C",
             "href": "/assets/glm330c"
           },
           {
             "id": "assets-cat-1-item-4",
-            "label": "บันทึก/แก้ไข การบริจาคทรัพย์สิน",
+            "label": "บริจาคทรัพย์สิน",
             "fullLabel": "บันทึก/แก้ไข การบริจาคทรัพย์สิน  (GLM340C)",
             "code": "GLM340C",
             "href": "/assets/glm340c"
           },
           {
             "id": "assets-cat-1-item-5",
-            "label": "บันทึก/แก้ไข การโอน ทรัพย์สินระหว่างสาขา",
+            "label": "โอน ระหว่างสาขา",
             "fullLabel": "บันทึก/แก้ไข การโอน ทรัพย์สินระหว่างสาขา (GLM310C)",
             "code": "GLM310C",
             "href": "/assets/glm310c"
@@ -2422,22 +2422,28 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "assets-cat-2-item-4",
-            "label": "ประเภทเคลื่อนไหวทรัพย์สิน",
+            "label": "ประเภทเคลื่อนไหว",
             "fullLabel": "รายงาน ประเภทเคลื่อนไหวทรัพย์สิน (GLR540C)",
             "code": "GLR540C",
             "href": "/assets/glr540c"
           },
           {
             "id": "assets-cat-2-item-5",
-            "label": "ผลกำไร/ขาดทุน การขายทรัพย์สิน",
+            "label": "ผลกำไร / ขาดทุน",
             "fullLabel": "รายงาน ผลกำไร/ขาดทุน การขายทรัพย์สิน (GLR560C)",
             "code": "GLR560C",
             "href": "/assets/glr560c"
-          },
+          }
+        ]
+      },
+      {
+        "id": "assets-cat-3",
+        "name": "ประมวลผล",
+        "items": [
           {
-            "id": "assets-cat-2-item-6",
-            "label": "ประมวลผล ระบบทรัพย์สิน เข้าระบบบัญชี - สิ้นเดือน",
-            "fullLabel": "ประมวลผล ระบบทรัพย์สิน เข้าระบบบัญชี - สิ้นเดือน  (GLP610C)",
+            "id": "assets-cat-3-item-1",
+            "label": "ประมวลผล",
+            "fullLabel": "ประมวลผล ระบบทรัพย์สิน เข้าระบบบัญชี - สิ้นเดือน (GLP610C)",
             "code": "GLP610C",
             "href": "/assets/glp610c"
           }

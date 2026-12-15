@@ -271,8 +271,8 @@ export default function System16AssetsHubPage() {
         </Card>
       )}
 
-      {/* ── Program Navigation Cards (2 Categories) ── */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      {/* ── Program Navigation Cards (3 Categories) ── */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {system?.categories.map((cat) => (
           <Card key={cat.id} className="border-slate-200 dark:border-slate-800 shadow-xs hover:shadow-md transition-shadow">
             <CardHeader className="pb-3 bg-slate-50/70 dark:bg-slate-900/70 border-b border-slate-100 dark:border-slate-800">
