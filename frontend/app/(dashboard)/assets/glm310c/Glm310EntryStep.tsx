@@ -90,24 +90,24 @@ export function Glm310EntryStep({
 
   return (
     <div className="space-y-4">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3 shadow-xs">
-        <div className="border-b border-slate-100 dark:border-slate-800 pb-2 text-xs font-bold text-slate-900 dark:text-slate-100">
+      <div className="bg-card border border-border rounded-lg px-3.5 py-2.5 space-y-2 shadow-xs">
+        <div className="border-b border-border pb-1.5 text-xs font-bold text-foreground">
           1. ข้อมูลหัวใบสำคัญโอนย้ายทรัพย์สิน
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 text-xs">
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">บริษัท</label>
-            <Input value={`${companyCode} — ${companyName}`} disabled className="h-8 text-xs font-bold text-red-700 bg-slate-50 [&:disabled]:[-webkit-text-fill-color:currentColor]" />
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center text-xs">
+          <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">บริษัท</label>
+            <Input value={`${companyCode} — ${companyName}`} disabled className="h-7 flex-1 min-w-0 text-xs font-bold text-red-700 bg-muted/50 [&:disabled]:[-webkit-text-fill-color:currentColor]" />
           </div>
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">สาขาต้นทาง *</label>
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">สาขาต้นทาง *</label>
             <select
               value={branchCode}
               onChange={(e) => {
                 onClearError()
                 onBranchChange(e.target.value)
               }}
-              className="h-8 w-full px-2 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
+              className="h-7 flex-1 min-w-0 px-2 text-xs rounded border border-input bg-background font-semibold"
             >
               {(branches.length > 0 ? branches : [{ code: "00", name: "สำนักงานใหญ่" }]).map((b) => (
                 <option key={b.code} value={b.code}>
@@ -116,8 +116,8 @@ export function Glm310EntryStep({
               ))}
             </select>
           </div>
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">งวดบัญชี (MM/YY) *</label>
+          <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">งวด (ดด/ปป) *</label>
             <Input
               value={period}
               onChange={(e) => {
@@ -125,21 +125,24 @@ export function Glm310EntryStep({
                 onPeriodChange(e.target.value)
               }}
               maxLength={5}
-              className="h-8 text-xs font-mono font-bold"
+              className="h-7 flex-1 min-w-0 text-xs font-mono font-bold"
             />
           </div>
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">วันที่โอนย้าย *</label>
-            <AS400DatePicker
-              value={docDate}
-              onChange={(d) => {
-                onClearError()
-                onDocDateChange(d)
-              }}
-            />
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">วันที่โอนย้าย *</label>
+            <div className="flex-1 min-w-0">
+              <AS400DatePicker
+                value={docDate}
+                onChange={(d) => {
+                  onClearError()
+                  onDocDateChange(d)
+                }}
+                inputClassName="h-7 text-xs"
+              />
+            </div>
           </div>
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">คำอธิบาย / หมายเหตุ</label>
+          <div className="md:col-span-12 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">คำอธิบาย / หมายเหตุ</label>
             <Input
               value={description}
               onChange={(e) => {
@@ -147,7 +150,7 @@ export function Glm310EntryStep({
                 onDescriptionChange(e.target.value)
               }}
               maxLength={30}
-              className="h-8 text-xs"
+              className="h-7 flex-1 min-w-0 text-xs"
             />
           </div>
         </div>

@@ -59,14 +59,14 @@ export function Glp610ParamForm({
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="p-5 space-y-4 text-xs">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="space-y-1.5">
-            <label className="font-semibold text-slate-700 dark:text-slate-300 block">บริษัท *</label>
+      <CardContent className="p-4 space-y-3 text-xs">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2.5 items-center">
+          <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">บริษัท *</label>
             <select
               value={companyCode}
               onChange={(e) => onCompanyChange(e.target.value)}
-              className="w-full h-8 px-2.5 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold"
+              className="flex-1 min-w-0 h-7 px-2 text-xs rounded border border-input bg-background font-semibold"
             >
               {(companies.length > 0 ? companies : [{ code: "99", name: "บริษัท ระยองอีซูซุเซลส์ จำกัด" }]).map((c) => (
                 <option key={c.code} value={c.code}>
@@ -76,19 +76,19 @@ export function Glp610ParamForm({
             </select>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="font-semibold text-slate-700 dark:text-slate-300 block">ประจำงวด / เดือน (ดด/ปป) *</label>
-            <div className="flex gap-2">
+          <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">ประจำงวด / เดือน (ดด/ปป) *</label>
+            <div className="flex flex-1 min-w-0 gap-1.5">
               <Input
                 value={period}
                 onChange={(e) => onPeriodChange(e.target.value)}
                 maxLength={5}
-                className="h-8 w-28 text-xs font-mono font-bold"
+                className="h-7 w-24 text-xs font-mono font-bold shrink-0"
               />
               <select
                 value={monthNum}
                 onChange={(e) => onMonthSelect(Number(e.target.value))}
-                className="flex-1 h-8 px-2 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium"
+                className="flex-1 min-w-0 h-7 px-2 text-xs rounded border border-input bg-background font-medium"
               >
                 {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                   <option key={m} value={m}>
@@ -99,9 +99,9 @@ export function Glp610ParamForm({
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="font-semibold text-slate-700 dark:text-slate-300 block">ประเภทการประมวลผล</label>
-            <div className="flex flex-wrap items-center gap-4 pt-1">
+          <div className="md:col-span-6 flex items-center gap-3 min-w-0 flex-wrap">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">ประเภทการประมวลผล</label>
+            <div className="flex flex-wrap items-center gap-3">
               <label className="flex items-center gap-1.5 cursor-pointer">
                 <input type="radio" name="proc" checked={processType === "1"} onChange={() => onProcessTypeChange("1")} className="accent-rose-600" />
                 <span>1. พิมพ์รายงานตรวจสอบก่อนผ่านรายการ</span>
@@ -114,9 +114,9 @@ export function Glp610ParamForm({
           </div>
 
           {processType === "1" ? (
-            <div className="space-y-1.5">
-              <label className="font-semibold text-slate-700 dark:text-slate-300 block">ภาษาของชื่อบัญชีในรายงาน</label>
-              <div className="flex flex-wrap items-center gap-4 pt-1">
+            <div className="md:col-span-6 flex items-center gap-3 min-w-0 flex-wrap">
+              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">ภาษาของชื่อบัญชีในรายงาน</label>
+              <div className="flex flex-wrap items-center gap-3">
                 <label className="flex items-center gap-1.5 cursor-pointer">
                   <input type="radio" name="lang" checked={reportLang === "1"} onChange={() => onReportLangChange("1")} className="accent-rose-600" />
                   <span>1. ภาษาไทย</span>
@@ -132,9 +132,9 @@ export function Glp610ParamForm({
               </div>
             </div>
           ) : (
-            <div className="space-y-1.5">
-              <label className="font-semibold text-slate-700 dark:text-slate-300 block">การจัดการหากมีรายการเดิมในงวดนี้</label>
-              <div className="flex flex-wrap items-center gap-4 pt-1">
+            <div className="md:col-span-6 flex items-center gap-3 min-w-0 flex-wrap">
+              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">การจัดการหากมีรายการเดิมในงวดนี้</label>
+              <div className="flex flex-wrap items-center gap-3">
                 <label className="flex items-center gap-1.5 cursor-pointer">
                   <input type="radio" name="reup" checked={reUpdate === "N"} onChange={() => onReUpdateChange("N")} className="accent-rose-600" />
                   <span>N. อัปเดตทับตามเลขเอกสารเดิม</span>

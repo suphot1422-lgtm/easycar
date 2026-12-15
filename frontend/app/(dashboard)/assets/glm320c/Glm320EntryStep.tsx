@@ -87,23 +87,23 @@ export function Glm320EntryStep({
 
   return (
     <div className="space-y-4">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3 shadow-xs">
-        <div className="text-xs font-bold text-slate-800 dark:text-slate-100 border-b border-slate-200 dark:border-slate-800 pb-2">
+      <div className="bg-card border border-border rounded-lg px-3.5 py-2.5 space-y-2 shadow-xs">
+        <div className="text-xs font-bold text-foreground border-b border-border pb-1.5">
           1. ข้อมูลหัวเอกสารตัดบัญชีทรัพย์สินเสียหาย/สูญหาย
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-          <div>
-            <label className="font-semibold text-slate-600 block mb-1">บริษัท</label>
-            <Input value={`${companyCode} — ${companyName}`} readOnly className="h-8 text-xs bg-slate-100 dark:bg-slate-800 font-semibold" />
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center text-xs">
+          <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">บริษัท</label>
+            <Input value={`${companyCode} — ${companyName}`} readOnly className="h-7 flex-1 min-w-0 text-xs bg-muted/50 font-semibold" />
           </div>
 
-          <div>
-            <label className="font-semibold text-slate-600 block mb-1">สาขา *</label>
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">สาขา *</label>
             <select
               value={branchCode}
               onChange={(e) => { onClearError(); onBranchChange(e.target.value) }}
-              className="w-full h-8 px-2 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
+              className="h-7 flex-1 min-w-0 px-2 text-xs rounded border border-input bg-background font-semibold"
             >
               {(branches.length > 0 ? branches : [{ code: "00", name: "สำนักงานใหญ่" }]).map((b) => (
                 <option key={b.code} value={b.code}>
@@ -113,28 +113,30 @@ export function Glm320EntryStep({
             </select>
           </div>
 
-          <div>
-            <label className="font-semibold text-slate-600 block mb-1">งวดบัญชี (ดด/ปป) *</label>
+          <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">งวด (ดด/ปป) *</label>
             <Input
               value={period}
               onChange={(e) => { onClearError(); onPeriodChange(e.target.value) }}
               maxLength={5}
-              className="h-8 text-xs font-mono"
+              className="h-7 flex-1 min-w-0 text-xs font-mono"
             />
           </div>
 
-          <div>
-            <label className="font-semibold text-slate-600 block mb-1">วันที่ตัดบัญชี *</label>
-            <AS400DatePicker value={docDate} onChange={(d) => { onClearError(); onDocDateChange(d) }} />
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">วันที่ตัดบัญชี *</label>
+            <div className="flex-1 min-w-0">
+              <AS400DatePicker value={docDate} onChange={(d) => { onClearError(); onDocDateChange(d) }} inputClassName="h-7 text-xs" />
+            </div>
           </div>
 
-          <div className="md:col-span-4">
-            <label className="font-semibold text-slate-600 block mb-1">หมายเหตุ / สาเหตุการตัดบัญชี</label>
+          <div className="md:col-span-12 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">หมายเหตุ / สาเหตุการตัดบัญชี</label>
             <Input
               value={description}
               onChange={(e) => { onClearError(); onDescriptionChange(e.target.value) }}
               maxLength={45}
-              className="h-8 text-xs"
+              className="h-7 flex-1 min-w-0 text-xs"
             />
           </div>
         </div>

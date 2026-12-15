@@ -130,6 +130,7 @@ graph TD
     - [ ] เขียน unit test สคริปต์ในโฟลเดอร์ `/scratch` และรันตรวจสอบผล
 
 [ ] ขั้นที่ 4: ออกแบบหน้าจอเว็บ (Next.js Client Components)
+    - [ ] **บังคับวาง `[Label] [Input]` ในบรรทัดเดียวกัน (Inline Horizontal 100%):** ทุกฟอร์มเอกสารและแถบตัวกรองต้องใช้ `grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center` คู่กับ `flex items-center gap-2 min-w-0` และความสูง **`h-7`** ทั้งหมด (`<Input>`, `<select>`, `AS400DatePicker`, ปุ่ม F4) **ห้ามใช้ `<label className="block mb-1">` แยกบรรทัดบน-ล่างและห้ามใช้ `h-8` เด็ดขาด**
     - [ ] สร้าง UI ที่มี Table เรียงคอลัมน์ตาม DSPF Subfile เป๊ะๆ
     - [ ] ออกแบบหน้ากรอกข้อมูลในรูป Dialog / Modal โดยไม่มีการเพิ่มปุ่มหรือฟิลด์ที่นอกเหนือจาก AS/400
     - [ ] ติดตั้งแป้นพิมพ์ลัด F1, F3, F5, F12, Enter

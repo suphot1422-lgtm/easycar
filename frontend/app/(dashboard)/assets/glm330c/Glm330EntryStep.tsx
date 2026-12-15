@@ -101,23 +101,23 @@ export function Glm330EntryStep({
 
   return (
     <div className="space-y-4">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3 shadow-xs">
-        <div className="text-xs font-bold text-slate-800 dark:text-slate-100 border-b border-slate-200 dark:border-slate-800 pb-2">
+      <div className="bg-card border border-border rounded-lg px-3.5 py-2.5 space-y-2 shadow-xs">
+        <div className="text-xs font-bold text-foreground border-b border-border pb-1.5">
           1. ข้อมูลหัวเอกสารขายทรัพย์สินและผู้ซื้อ
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-          <div>
-            <label className="font-semibold text-slate-600 block mb-1">บริษัท</label>
-            <Input value={`${companyCode} — ${companyName}`} readOnly className="h-8 text-xs bg-slate-100 dark:bg-slate-800 font-semibold" />
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center text-xs">
+          <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">บริษัท</label>
+            <Input value={`${companyCode} — ${companyName}`} readOnly className="h-7 flex-1 min-w-0 text-xs bg-muted/50 font-semibold" />
           </div>
 
-          <div>
-            <label className="font-semibold text-slate-600 block mb-1">สาขา *</label>
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">สาขา *</label>
             <select
               value={branchCode}
               onChange={(e) => { onClearError(); onBranchChange(e.target.value) }}
-              className="w-full h-8 px-2 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
+              className="h-7 flex-1 min-w-0 px-2 text-xs rounded border border-input bg-background font-semibold"
             >
               {(branches.length > 0 ? branches : [{ code: "00", name: "สำนักงานใหญ่" }]).map((b) => (
                 <option key={b.code} value={b.code}>
@@ -127,50 +127,52 @@ export function Glm330EntryStep({
             </select>
           </div>
 
-          <div>
-            <label className="font-semibold text-slate-600 block mb-1">งวดบัญชี (ดด/ปป) *</label>
+          <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">งวด (ดด/ปป) *</label>
             <Input
               value={period}
               onChange={(e) => { onClearError(); onPeriodChange(e.target.value) }}
               maxLength={5}
-              className="h-8 text-xs font-mono"
+              className="h-7 flex-1 min-w-0 text-xs font-mono"
             />
           </div>
 
-          <div>
-            <label className="font-semibold text-slate-600 block mb-1">วันที่ขาย *</label>
-            <AS400DatePicker value={docDate} onChange={(d) => { onClearError(); onDocDateChange(d) }} />
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">วันที่ขาย *</label>
+            <div className="flex-1 min-w-0">
+              <AS400DatePicker value={docDate} onChange={(d) => { onClearError(); onDocDateChange(d) }} inputClassName="h-7 text-xs" />
+            </div>
           </div>
 
-          <div className="md:col-span-2">
-            <label className="font-semibold text-slate-600 block mb-1">ผู้ซื้อ / ลูกค้า *</label>
-            <div className="flex items-center gap-1.5">
+          <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">ผู้ซื้อ / ลูกค้า *</label>
+            <div className="flex flex-1 min-w-0 items-center gap-1">
               <Input
                 value={customerCode}
                 onChange={(e) => { onClearError(); onCustomerCodeChange(e.target.value) }}
                 maxLength={7}
-                className="h-8 w-32 text-xs font-mono"
+                className="h-7 w-24 text-xs font-mono shrink-0"
               />
-              <Button type="button" variant="outline" size="sm" onClick={onOpenCustomerPicker} title="ค้นหาผู้ซื้อ (F2)" className="h-8 px-2.5 shrink-0">
-                <Search className="h-3.5 w-3.5" />
+              <Button type="button" variant="outline" size="sm" onClick={onOpenCustomerPicker} title="ค้นหาผู้ซื้อ (F2)" className="h-7 px-2 shrink-0">
+                <Search className="h-3 w-3" />
               </Button>
-              <Input value={customerName} readOnly className="h-8 text-xs bg-slate-100 dark:bg-slate-800 flex-1" />
+              <Input value={customerName} readOnly className="h-7 flex-1 min-w-0 text-xs bg-muted/50" />
             </div>
           </div>
 
-          <div>
-            <label className="font-semibold text-slate-600 block mb-1">คำอธิบายรายการ (บรรทัดที่ 1)</label>
-            <Input value={description} onChange={(e) => { onClearError(); onDescriptionChange(e.target.value) }} maxLength={30} className="h-8 text-xs" />
+          <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">คำอธิบายรายการ (1)</label>
+            <Input value={description} onChange={(e) => { onClearError(); onDescriptionChange(e.target.value) }} maxLength={30} className="h-7 flex-1 min-w-0 text-xs" />
           </div>
 
-          <div>
-            <label className="font-semibold text-slate-600 block mb-1">รายละเอียดเพิ่มเติม (บรรทัดที่ 2)</label>
-            <Input value={description1} onChange={(e) => { onClearError(); onDescription1Change(e.target.value) }} maxLength={30} className="h-8 text-xs" />
+          <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">รายละเอียดเพิ่มเติม (2)</label>
+            <Input value={description1} onChange={(e) => { onClearError(); onDescription1Change(e.target.value) }} maxLength={30} className="h-7 flex-1 min-w-0 text-xs" />
           </div>
 
-          <div className="md:col-span-4">
-            <label className="font-semibold text-slate-600 block mb-1">หมายเหตุเพิ่มเติม (บรรทัดที่ 3)</label>
-            <Input value={description2} onChange={(e) => { onClearError(); onDescription2Change(e.target.value) }} maxLength={30} className="h-8 text-xs" />
+          <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">หมายเหตุเพิ่มเติม (3)</label>
+            <Input value={description2} onChange={(e) => { onClearError(); onDescription2Change(e.target.value) }} maxLength={30} className="h-7 flex-1 min-w-0 text-xs" />
           </div>
         </div>
 

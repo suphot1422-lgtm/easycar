@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
-import { CheckCircle2, ArrowLeft, LogOut } from "lucide-react"
+import { CheckCircle2, ArrowLeft, ArrowRight, LogOut } from "lucide-react"
 import { cn } from "@/lib/utils"
 import {
   LookupItem,
@@ -618,6 +618,18 @@ export default function GLM190CPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          {step === 2 && (
+            <Button
+              type="submit"
+              form="glm190-entry-form"
+              size="sm"
+              disabled={submittingPreview}
+              className="h-8 px-4 text-xs bg-rose-700 hover:bg-rose-800 text-white font-semibold"
+            >
+              {submittingPreview ? "กำลังคำนวณ..." : "ตรวจสอบและคำนวณตารางค่าเสื่อม (Enter)"}
+              <ArrowRight className="h-3.5 w-3.5 ml-1" />
+            </Button>
+          )}
           {step > 1 && (
             <Button
               type="button"

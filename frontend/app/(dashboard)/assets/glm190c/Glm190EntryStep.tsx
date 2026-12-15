@@ -2,15 +2,7 @@
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import {
-  Search,
-  Calculator,
-  Calendar,
-  ArrowRight,
-  Building2,
-  ArrowLeft,
-  AlertCircle,
-} from "lucide-react"
+import { Search, Calculator, Calendar, Building2, AlertCircle } from "lucide-react"
 import { formatCurrency, cn } from "@/lib/utils"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 import { DepTypeItem, Glm190FormData } from "./types"
@@ -33,12 +25,15 @@ interface Glm190EntryStepProps {
   onOpenVendorModal: () => void
   onGroupChange: (newGroup: string) => void
   onStartDateOrYearsChange: (newStart: string, newYears: number) => void
-  onBack: () => void
+  onBack?: () => void
   onSubmit: (e: React.FormEvent) => void
 }
 
 const ERR_CLS =
   "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
+const LBL = "text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap"
+const SEL =
+  "h-7 flex-1 min-w-0 px-2 text-xs rounded border border-input bg-background font-medium"
 
 export function Glm190EntryStep({
   companyCode,
@@ -47,7 +42,6 @@ export function Glm190EntryStep({
   setFormData,
   depTypes,
   assetGroups,
-  submittingPreview,
   formError,
   errorField,
   onClearError,
@@ -58,7 +52,6 @@ export function Glm190EntryStep({
   onOpenVendorModal,
   onGroupChange,
   onStartDateOrYearsChange,
-  onBack,
   onSubmit,
 }: Glm190EntryStepProps) {
   const isNoDep = formData.dep_type === "100"
@@ -66,7 +59,7 @@ export function Glm190EntryStep({
   const fullAssetCode = `${formData.group_code}-${formData.type_code}-${String(formData.serial_no).padStart(4, "0")}`
 
   return (
-    <form onSubmit={onSubmit} className="space-y-2.5">
+    <form id="glm190-entry-form" onSubmit={onSubmit} className="space-y-2.5">
       {/* 1. ข้อมูลหัวเอกสาร หน่วยงาน และผู้ขาย */}
       <div className="bg-card border border-border rounded-lg px-3.5 py-2.5 shadow-xs space-y-2">
         <div className="border-b border-border pb-1.5 flex flex-wrap items-center justify-between gap-2">
@@ -102,101 +95,79 @@ export function Glm190EntryStep({
           </div>
         </div>
 
-        <div className="grid grid-cols-12 gap-x-3 gap-y-2 text-xs">
-          <div className="col-span-12 md:col-span-4">
-            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">บริษัท</label>
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center text-xs">
+          <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+            <label className={LBL}>บริษัท</label>
             <Input
               value={`${companyCode} — ${companyName}`}
               disabled
-              className="h-7 text-xs font-bold text-red-700 dark:text-red-400 bg-muted/50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+              className="h-7 flex-1 min-w-0 text-xs font-bold text-red-700 dark:text-red-400 bg-muted/50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
             />
           </div>
 
-          <div className="col-span-12 md:col-span-4">
-            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">สาขาจัดเก็บ *</label>
-            <div className="flex gap-1">
+          <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+            <label className={LBL}>สาขาจัดเก็บ *</label>
+            <div className="flex flex-1 min-w-0 gap-1">
               <Input
                 value={`${formData.branch} — ${formData.branch_name}`}
                 readOnly
-                className={cn("h-7 text-xs bg-muted/50 font-medium", errorField === "branch" && ERR_CLS)}
+                className={cn("h-7 flex-1 min-w-0 text-xs bg-muted/50 font-medium", errorField === "branch" && ERR_CLS)}
               />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={onOpenBranchModal}
-                className="h-7 px-2 text-xs shrink-0"
-                title="กด F4 หรือคลิกเพื่อค้นหาสาขา"
-              >
+              <Button type="button" variant="outline" size="sm" onClick={onOpenBranchModal} className="h-7 px-2 text-xs shrink-0" title="กด F4 หรือคลิกเพื่อค้นหาสาขา">
                 <Search className="h-3 w-3 mr-1 text-muted-foreground" />
                 F4
               </Button>
             </div>
           </div>
 
-          <div className="col-span-12 md:col-span-4">
-            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">แผนกรับผิดชอบ *</label>
-            <div className="flex gap-1">
+          <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+            <label className={LBL}>แผนก *</label>
+            <div className="flex flex-1 min-w-0 gap-1">
               <Input
                 value={`${formData.dept_code} — ${formData.dept_name}`}
                 readOnly
-                className={cn("h-7 text-xs bg-muted/50 font-medium", errorField === "dept_code" && ERR_CLS)}
+                className={cn("h-7 flex-1 min-w-0 text-xs bg-muted/50 font-medium", errorField === "dept_code" && ERR_CLS)}
               />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={onOpenDeptModal}
-                className="h-7 px-2 text-xs shrink-0"
-                title="กด F4 หรือคลิกเพื่อค้นหาแผนก"
-              >
+              <Button type="button" variant="outline" size="sm" onClick={onOpenDeptModal} className="h-7 px-2 text-xs shrink-0" title="กด F4 หรือคลิกเพื่อค้นหาแผนก">
                 <Search className="h-3 w-3 mr-1 text-muted-foreground" />
                 F4
               </Button>
             </div>
           </div>
 
-          <div className="col-span-6 md:col-span-2">
-            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">เลขที่เอกสาร</label>
+          <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+            <label className={LBL}>เลขที่</label>
             <Input
               value={formData.doc_no}
               readOnly
-              className="h-7 text-xs font-mono font-bold text-red-700 dark:text-red-400 bg-muted/50"
+              className="h-7 flex-1 min-w-0 text-xs font-mono font-bold text-red-700 dark:text-red-400 bg-muted/50"
             />
           </div>
 
-          <div className="col-span-6 md:col-span-2">
-            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">วันที่บันทึกเอกสาร</label>
-            <Input
-              value={formData.doc_date}
-              readOnly
-              className="h-7 text-xs font-mono bg-muted/50"
-            />
+          <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+            <label className={LBL}>วันที่บันทึก</label>
+            <Input value={formData.doc_date} readOnly className="h-7 flex-1 min-w-0 text-xs font-mono bg-muted/50" />
           </div>
 
-          <div className="col-span-12 md:col-span-3">
-            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">สถานะระเบียน</label>
-            <div className="flex items-center gap-1.5">
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className={LBL}>สถานะ</label>
+            <div className="flex flex-1 min-w-0 items-center gap-1">
               <button
                 type="button"
                 onClick={() => setFormData({ ...formData, status: "A" })}
                 className={cn(
-                  "h-7 flex-1 px-2.5 rounded text-xs font-semibold border transition-colors",
-                  formData.status === "A"
-                    ? "bg-emerald-600 text-white border-emerald-600"
-                    : "bg-muted/40 text-muted-foreground border-border hover:bg-muted"
+                  "h-7 flex-1 px-2 rounded text-xs font-semibold border transition-colors whitespace-nowrap",
+                  formData.status === "A" ? "bg-emerald-600 text-white border-emerald-600" : "bg-muted/40 text-muted-foreground border-border hover:bg-muted"
                 )}
               >
-                ใช้งานปกติ
+                ปกติ
               </button>
               <button
                 type="button"
                 onClick={() => setFormData({ ...formData, status: "I" })}
                 className={cn(
-                  "h-7 flex-1 px-2.5 rounded text-xs font-semibold border transition-colors",
-                  formData.status === "I"
-                    ? "bg-rose-600 text-white border-rose-600"
-                    : "bg-muted/40 text-muted-foreground border-border hover:bg-muted"
+                  "h-7 flex-1 px-2 rounded text-xs font-semibold border transition-colors whitespace-nowrap",
+                  formData.status === "I" ? "bg-rose-600 text-white border-rose-600" : "bg-muted/40 text-muted-foreground border-border hover:bg-muted"
                 )}
               >
                 ยกเลิก
@@ -204,22 +175,15 @@ export function Glm190EntryStep({
             </div>
           </div>
 
-          <div className="col-span-12 md:col-span-5">
-            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">รหัสผู้ขาย / เจ้าหนี้</label>
-            <div className="flex gap-1">
+          <div className="md:col-span-5 flex items-center gap-2 min-w-0">
+            <label className={LBL}>ผู้ขาย / เจ้าหนี้</label>
+            <div className="flex flex-1 min-w-0 gap-1">
               <Input
                 value={formData.vendor_no ? `${formData.vendor_no} — ${formData.vendor_name}` : ""}
                 readOnly
-                className={cn("h-7 text-xs bg-muted/50 font-medium", errorField === "vendor_no" && ERR_CLS)}
+                className={cn("h-7 flex-1 min-w-0 text-xs bg-muted/50 font-medium", errorField === "vendor_no" && ERR_CLS)}
               />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={onOpenVendorModal}
-                className="h-7 px-2 text-xs shrink-0"
-                title="กด F4 หรือคลิกเพื่อค้นหาผู้ขาย"
-              >
+              <Button type="button" variant="outline" size="sm" onClick={onOpenVendorModal} className="h-7 px-2 text-xs shrink-0" title="กด F4 หรือคลิกเพื่อค้นหาผู้ขาย">
                 <Search className="h-3 w-3 mr-1 text-muted-foreground" />
                 F4
               </Button>
@@ -234,44 +198,27 @@ export function Glm190EntryStep({
             <Calculator className="h-3.5 w-3.5 text-rose-600 shrink-0" />
             2. ผูกผังบัญชี รหัสทรัพย์สิน และรายละเอียด
           </span>
-          <span className="text-[11px] font-mono text-muted-foreground">
-            รหัสบาร์โค้ด:{" "}
-            <span className="text-red-700 dark:text-red-400 font-bold">{formData.barcode}</span>
-          </span>
         </div>
 
-        <div className="grid grid-cols-12 gap-x-3 gap-y-2 text-xs">
-          <div className="col-span-12 md:col-span-5">
-            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">
-              ผังบัญชีแยกประเภททรัพย์สิน *
-            </label>
-            <div className="flex gap-1">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center text-xs">
+          <div className="md:col-span-5 flex items-center gap-2 min-w-0">
+            <label className={LBL}>ผังบัญชี *</label>
+            <div className="flex flex-1 min-w-0 gap-1">
               <Input
                 value={`${formData.account_code} — ${formData.account_name}`}
                 readOnly
-                className={cn("h-7 text-xs bg-muted/50 font-medium", errorField === "account_code" && ERR_CLS)}
+                className={cn("h-7 flex-1 min-w-0 text-xs bg-muted/50 font-medium", errorField === "account_code" && ERR_CLS)}
               />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={onOpenAccModal}
-                className="h-7 px-2 text-xs shrink-0"
-                title="กด F4 หรือคลิกเพื่อค้นหาผังบัญชี"
-              >
+              <Button type="button" variant="outline" size="sm" onClick={onOpenAccModal} className="h-7 px-2 text-xs shrink-0" title="กด F4 หรือคลิกเพื่อค้นหาผังบัญชี">
                 <Search className="h-3 w-3 mr-1 text-muted-foreground" />
                 F4
               </Button>
             </div>
           </div>
 
-          <div className="col-span-12 md:col-span-3">
-            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">หมวดทรัพย์สิน</label>
-            <select
-              value={formData.group_code}
-              onChange={(e) => onGroupChange(e.target.value)}
-              className="h-7 w-full px-2 text-xs rounded border border-input bg-background font-semibold"
-            >
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className={LBL}>หมวด</label>
+            <select value={formData.group_code} onChange={(e) => onGroupChange(e.target.value)} className={SEL}>
               {assetGroups.map((g) => (
                 <option key={g.code} value={g.code}>
                   {g.code} — {g.name}
@@ -280,43 +227,32 @@ export function Glm190EntryStep({
             </select>
           </div>
 
-          <div className="col-span-12 md:col-span-4">
-            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">รหัสประเภทย่อย *</label>
-            <div className="flex gap-1">
+          <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+            <label className={LBL}>ประเภทย่อย *</label>
+            <div className="flex flex-1 min-w-0 gap-1">
               <Input
                 value={`${formData.type_code} — ${formData.type_name}`}
                 readOnly
-                className={cn("h-7 text-xs bg-muted/50 font-medium", errorField === "type_code" && ERR_CLS)}
+                className={cn("h-7 flex-1 min-w-0 text-xs bg-muted/50 font-medium", errorField === "type_code" && ERR_CLS)}
               />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={onOpenTypeModal}
-                className="h-7 px-2 text-xs shrink-0"
-                title="กด F4 หรือคลิกเพื่อค้นหารหัสประเภทย่อย"
-              >
+              <Button type="button" variant="outline" size="sm" onClick={onOpenTypeModal} className="h-7 px-2 text-xs shrink-0" title="กด F4 หรือคลิกเพื่อค้นหารหัสประเภทย่อย">
                 <Search className="h-3 w-3 mr-1 text-muted-foreground" />
                 F4
               </Button>
             </div>
           </div>
 
-          <div className="col-span-6 md:col-span-2">
-            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">
-              ลำดับทรัพย์สิน (อัตโนมัติ)
-            </label>
+          <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+            <label className={LBL}>ลำดับ</label>
             <Input
               value={String(formData.serial_no).padStart(4, "0")}
               disabled
-              className="h-7 text-xs font-mono font-bold text-red-700 dark:text-red-400 bg-muted/50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+              className="h-7 flex-1 min-w-0 text-xs font-mono font-bold text-red-700 dark:text-red-400 bg-muted/50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
             />
           </div>
 
-          <div className="col-span-6 md:col-span-3">
-            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">
-              ประเภทการคิดค่าเสื่อมราคา *
-            </label>
+          <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+            <label className={LBL}>วิธีคิดค่าเสื่อม *</label>
             <select
               value={formData.dep_type}
               onChange={(e) => {
@@ -332,10 +268,7 @@ export function Glm190EntryStep({
                 }))
                 onClearError("dep_type")
               }}
-              className={cn(
-                "h-7 w-full px-2 text-xs rounded border border-input bg-background font-semibold",
-                errorField === "dep_type" && ERR_CLS
-              )}
+              className={cn(SEL, errorField === "dep_type" && ERR_CLS)}
             >
               {(depTypes.length > 0
                 ? depTypes
@@ -351,10 +284,8 @@ export function Glm190EntryStep({
             </select>
           </div>
 
-          <div className="col-span-12 md:col-span-4">
-            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">
-              ชื่อ/รายละเอียดทรัพย์สิน บรรทัดที่ 1 *
-            </label>
+          <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+            <label className={LBL}>ชื่อทรัพย์สิน *</label>
             <Input
               value={formData.desc1}
               onChange={(e) => {
@@ -362,19 +293,26 @@ export function Glm190EntryStep({
                 onClearError("desc1")
               }}
               maxLength={50}
-              className={cn("h-7 text-xs font-medium", errorField === "desc1" && ERR_CLS)}
+              className={cn("h-7 flex-1 min-w-0 text-xs font-medium", errorField === "desc1" && ERR_CLS)}
             />
           </div>
 
-          <div className="col-span-12 md:col-span-3">
-            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">
-              รายละเอียดเพิ่มเติม บรรทัดที่ 2
-            </label>
+          <div className="md:col-span-8 flex items-center gap-2 min-w-0">
+            <label className={LBL}>รายละเอียดเพิ่มเติม</label>
             <Input
               value={formData.desc2}
               onChange={(e) => setFormData({ ...formData, desc2: e.target.value })}
               maxLength={50}
-              className="h-7 text-xs"
+              className="h-7 flex-1 min-w-0 text-xs"
+            />
+          </div>
+
+          <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+            <label className={LBL}>รหัสบาร์โค้ด</label>
+            <Input
+              value={formData.barcode}
+              disabled
+              className="h-7 flex-1 min-w-0 text-xs font-mono font-bold text-red-700 dark:text-red-400 bg-muted/50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
             />
           </div>
         </div>
@@ -386,22 +324,23 @@ export function Glm190EntryStep({
           <span className="text-xs font-bold text-foreground">3. ตารางและมูลค่าค่าเสื่อมราคา</span>
         </div>
 
-        <div className="grid grid-cols-12 gap-x-3 gap-y-2 text-xs">
-          <div className="col-span-6 md:col-span-4">
-            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">
-              วันที่รับทรัพย์สิน *
-            </label>
-            <AS400DatePicker
-              value={formData.start_date}
-              onChange={(d) => {
-                onStartDateOrYearsChange(d, formData.years)
-                onClearError("start_date")
-              }}
-            />
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center text-xs">
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className={LBL}>วันที่รับ *</label>
+            <div className="flex-1 min-w-0">
+              <AS400DatePicker
+                value={formData.start_date}
+                onChange={(d) => {
+                  onStartDateOrYearsChange(d, formData.years)
+                  onClearError("start_date")
+                }}
+                inputClassName={cn("h-7 text-xs", errorField === "start_date" && ERR_CLS)}
+              />
+            </div>
           </div>
 
-          <div className="col-span-3 md:col-span-2">
-            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">จำนวนปี *</label>
+          <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+            <label className={LBL}>จำนวนปี *</label>
             <Input
               type="number"
               value={isNoDep ? 0 : formData.years}
@@ -412,38 +351,37 @@ export function Glm190EntryStep({
                 onClearError("years")
               }}
               onFocus={(e) => e.target.select()}
-              className={cn("h-7 text-xs font-mono font-bold", errorField === "years" && ERR_CLS)}
+              className={cn("h-7 flex-1 min-w-0 text-xs font-mono font-bold", errorField === "years" && ERR_CLS)}
               min={0}
               max={50}
             />
           </div>
 
-          <div className="col-span-3 md:col-span-2">
-            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">วันสิ้นสุด</label>
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className={LBL}>วันสิ้นสุด</label>
             <Input
               value={formData.end_date}
               disabled
-              className="h-7 text-xs font-mono text-red-700 dark:text-red-400 bg-muted/50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+              className="h-7 flex-1 min-w-0 text-xs font-mono text-red-700 dark:text-red-400 bg-muted/50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
             />
           </div>
 
-          <div className="col-span-12 md:col-span-4">
-            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">
-              วันที่คำนวณค่าเสื่อมสะสมยกมา
-            </label>
-            <AS400DatePicker
-              value={formData.acc_dep_date}
-              onChange={(d) => {
-                setFormData({ ...formData, acc_dep_date: d })
-                onClearError("acc_dep_date")
-              }}
-            />
+          <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+            <label className={LBL}>วันที่คำนวณยกมา</label>
+            <div className="flex-1 min-w-0">
+              <AS400DatePicker
+                value={formData.acc_dep_date}
+                onChange={(d) => {
+                  setFormData({ ...formData, acc_dep_date: d })
+                  onClearError("acc_dep_date")
+                }}
+                inputClassName={cn("h-7 text-xs", errorField === "acc_dep_date" && ERR_CLS)}
+              />
+            </div>
           </div>
 
-          <div className="col-span-6 md:col-span-3">
-            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">
-              ราคาทุนทรัพย์สิน (บาท) *
-            </label>
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className={LBL}>ราคาทุน *</label>
             <Input
               type="number"
               step="0.01"
@@ -458,14 +396,12 @@ export function Glm190EntryStep({
                 onClearError("cost")
               }}
               onFocus={(e) => e.target.select()}
-              className={cn("h-7 text-xs font-mono font-bold text-right", errorField === "cost" && ERR_CLS)}
+              className={cn("h-7 flex-1 min-w-0 text-xs font-mono font-bold text-right", errorField === "cost" && ERR_CLS)}
             />
           </div>
 
-          <div className="col-span-6 md:col-span-3">
-            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">
-              ราคาซาก (บาท)
-            </label>
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className={LBL}>ราคาซาก</label>
             <Input
               type="number"
               step="0.01"
@@ -473,14 +409,12 @@ export function Glm190EntryStep({
               disabled={isNoDep}
               onChange={(e) => setFormData({ ...formData, salvage_value: parseFloat(e.target.value) || 0 })}
               onFocus={(e) => e.target.select()}
-              className="h-7 text-xs font-mono text-right"
+              className="h-7 flex-1 min-w-0 text-xs font-mono text-right"
             />
           </div>
 
-          <div className="col-span-6 md:col-span-3">
-            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">
-              ค่าเสื่อมสะสมคงค้างยกมา
-            </label>
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className={LBL}>ค่าเสื่อมยกมา</label>
             <Input
               type="number"
               step="0.01"
@@ -492,20 +426,18 @@ export function Glm190EntryStep({
               }}
               onFocus={(e) => e.target.select()}
               className={cn(
-                "h-7 text-xs font-mono font-bold text-right text-rose-600 dark:text-rose-400",
+                "h-7 flex-1 min-w-0 text-xs font-mono font-bold text-right text-rose-600 dark:text-rose-400",
                 errorField === "acc_dep" && ERR_CLS
               )}
             />
           </div>
 
-          <div className="col-span-6 md:col-span-3">
-            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">
-              มูลค่าสุทธิตามบัญชียกมา
-            </label>
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className={LBL}>มูลค่าสุทธิยกมา</label>
             <Input
               value={`฿${formatCurrency(netBookValue)}`}
               disabled
-              className="h-7 text-xs font-mono font-bold text-right text-emerald-700 dark:text-emerald-400 bg-muted/50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+              className="h-7 flex-1 min-w-0 text-xs font-mono font-bold text-right text-emerald-700 dark:text-emerald-400 bg-muted/50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
             />
           </div>
         </div>
@@ -516,23 +448,6 @@ export function Glm190EntryStep({
             <span>{formError}</span>
           </div>
         )}
-      </div>
-
-      <div className="flex items-center justify-between pt-1">
-        <Button type="button" variant="outline" size="sm" onClick={onBack} className="h-8 px-4 text-xs">
-          <ArrowLeft className="h-3.5 w-3.5 mr-1" />
-          กลับ (F12)
-        </Button>
-
-        <Button
-          type="submit"
-          size="sm"
-          disabled={submittingPreview}
-          className="h-8 px-4 text-xs bg-rose-700 hover:bg-rose-800 text-white font-semibold"
-        >
-          {submittingPreview ? "กำลังคำนวณตารางค่าเสื่อม..." : "ตรวจสอบและคำนวณตารางค่าเสื่อม (Enter)"}
-          <ArrowRight className="h-3.5 w-3.5 ml-1" />
-        </Button>
       </div>
     </form>
   )
