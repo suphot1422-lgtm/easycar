@@ -2,7 +2,7 @@ import React from "react"
 import {
   Settings2, ShoppingCart, CreditCard, Users, TrendingUp, Package,
   Car, ShoppingBag, Receipt, FileCheck2, Tag, UserCheck, BarChart2,
-  BookOpen, Landmark, Building2, Calculator, ShieldCheck, Layers, Wrench, Coins,
+  BookOpen, Landmark, Building2, Calculator, ShieldCheck, Layers, Wrench, Coins, Sparkles,
 } from "lucide-react"
 
 export interface SystemVisualMeta {
@@ -132,6 +132,12 @@ export const SYSTEM_VISUAL_META: Record<string, SystemVisualMeta> = {
     color: "text-amber-600 dark:text-amber-400",
     bgColor: "bg-amber-500/10",
     description: "โอนข้อมูล ประมวลผลตั้งลูกหนี้และบัญชี ใบแจ้งหนี้ ใบเสร็จรับเงิน และรายงานเงินจ่ายคืน",
+  },
+  ai_insights: {
+    icon: <Sparkles className="h-5 w-5" />,
+    color: "text-indigo-600 dark:text-indigo-400",
+    bgColor: "bg-indigo-500/10",
+    description: "ต้นแบบ AI วิเคราะห์ Dead Stock พยากรณ์กระแสเงินสด และแผนพัฒนา 2 ส่วน",
   },
 }
 

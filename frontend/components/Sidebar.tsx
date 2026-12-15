@@ -28,6 +28,7 @@ import {
   ShieldCheck,
   Wrench,
   Coins,
+  Sparkles,
   Folder,
   FileText,
   X,
@@ -58,6 +59,7 @@ const SYSTEM_ICONS: Record<string, React.ReactNode> = {
   ShieldCheck: <ShieldCheck className="h-4 w-4 text-indigo-700 shrink-0" />,
   Wrench: <Wrench className="h-4 w-4 text-orange-600 shrink-0" />,
   Coins: <Coins className="h-4 w-4 text-amber-600 shrink-0" />,
+  Sparkles: <Sparkles className="h-4 w-4 text-indigo-600 shrink-0" />,
 }
 
 export function Sidebar() {
