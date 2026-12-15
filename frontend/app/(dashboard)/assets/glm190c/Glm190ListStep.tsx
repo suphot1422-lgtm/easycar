@@ -166,11 +166,12 @@ export function Glm190ListStep({
               <TableHead className="w-12 text-center">#</TableHead>
               <TableHead className="w-24">เลขที่เอกสาร</TableHead>
               <TableHead className="w-24">วันที่ได้มา</TableHead>
-              <TableHead className="w-32">รหัสทรัพย์สิน</TableHead>
+              <TableHead className="w-40 whitespace-nowrap">รหัสทรัพย์สิน</TableHead>
               <TableHead className="min-w-[180px]">ชื่อทรัพย์สิน / รายการ</TableHead>
-              <TableHead className="w-32">หมวดทรัพย์สิน</TableHead>
               <TableHead className="w-24">แผนก</TableHead>
               <TableHead className="w-28 text-right">ราคาทุน (บาท)</TableHead>
+              <TableHead className="w-24 text-center whitespace-nowrap">วันที่เริ่ม</TableHead>
+              <TableHead className="w-24 text-center whitespace-nowrap">วันสิ้นสุด</TableHead>
               <TableHead className="w-28 text-right">ค่าเสื่อมสะสม</TableHead>
               <TableHead className="w-28 text-right">มูลค่าคงเหลือ</TableHead>
               <TableHead className="w-20 text-center">สถานะ</TableHead>
@@ -179,13 +180,13 @@ export function Glm190ListStep({
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={11} className="h-32 text-center text-xs text-slate-500">
+                <TableCell colSpan={12} className="h-32 text-center text-xs text-slate-500">
                   กำลังดึงข้อมูลทะเบียนยอดยกมา...
                 </TableCell>
               </TableRow>
             ) : records.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={11} className="h-32 text-center text-xs text-slate-500">
+                <TableCell colSpan={12} className="h-32 text-center text-xs text-slate-500">
                   ไม่พบข้อมูลรายการทรัพย์สินที่ตรงตามเงื่อนไข
                 </TableCell>
               </TableRow>
@@ -211,18 +212,21 @@ export function Glm190ListStep({
                     <TableCell className="font-mono text-slate-600 dark:text-slate-400 py-1">
                       {item.doc_date || "-"}
                     </TableCell>
-                    <TableCell className="font-mono font-bold text-slate-900 dark:text-slate-100 py-1">
-                      {item.asset_code}
+                    <TableCell className="font-mono font-bold text-slate-900 dark:text-slate-100 py-1 whitespace-nowrap">
+                      {item.barcode || item.asset_code}
                     </TableCell>
                     <TableCell className="font-medium py-1 truncate max-w-[240px]">{item.asset_name}</TableCell>
-                    <TableCell className="text-slate-600 dark:text-slate-400 py-1 truncate max-w-[140px]">
-                      {item.group_name}
-                    </TableCell>
                     <TableCell className="text-slate-600 dark:text-slate-400 py-1 truncate max-w-[100px]">
                       {item.dept_code} {item.dept_name}
                     </TableCell>
-                    <TableCell className="text-right font-mono font-semibold py-1">
+                    <TableCell className="text-right font-mono font-semibold py-1 whitespace-nowrap">
                       {formatCurrency(item.cost)}
+                    </TableCell>
+                    <TableCell className="text-center font-mono text-slate-600 dark:text-slate-400 py-1 whitespace-nowrap">
+                      {item.start_date || "-"}
+                    </TableCell>
+                    <TableCell className="text-center font-mono text-slate-600 dark:text-slate-400 py-1 whitespace-nowrap">
+                      {item.end_date || "-"}
                     </TableCell>
                     <TableCell className="text-right font-mono text-rose-600 dark:text-rose-400 py-1">
                       {formatCurrency(item.acc_dep)}

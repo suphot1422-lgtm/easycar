@@ -530,7 +530,7 @@ def list_glm190_records(
                (COALESCE(a1."ADPAS1", 0) + COALESCE(a1."TATAS1", 0)) AS acc_dep,
                (COALESCE(a1."CSTAS1", 0) - (COALESCE(a1."ADPAS1", 0) + COALESCE(a1."TATAS1", 0))) AS net_book_value,
                COALESCE(a1."SALAS1", 0) AS salvage_value, a1."ADTAS1" AS acc_dep_date,
-               a1."STDAS1" AS start_date, a1."ENDAS1" AS end_date, a1."YARAS1" AS years,
+               a1."SDTAS1" AS start_date, a1."EDTAS1" AS end_date, a1."YARAS1" AS years,
                a1."TYPAS1" AS dep_type, TRIM(a1."VNOAS1") AS vendor_no, TRIM(v."TNMVM1") AS vendor_name,
                TRIM(a1."BARAS1") AS barcode, TRIM(a1."PD1AS1") AS desc1, TRIM(a1."PD2AS1") AS desc2,
                COALESCE(NULLIF(TRIM(a1."STSAS1"), ''), 'A') AS status
@@ -538,9 +538,13 @@ def list_glm190_records(
         LEFT JOIN iszdta."GSKORG" d
             ON d."CMPORG" = a1."CMPAS1" AND d."DIVORG" = a1."BRNAS1" AND d."DEPORG" = a1."DEPAS1" AND (d."SECORG" IS NULL OR TRIM(d."SECORG") = '')
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(a1."VNOAS1")
-        ORDER BY (CASE WHEN TRIM(a1."ASBAS1") ~ '^[0-9]' THEN 2 ELSE 1 END), TRIM(a1."ASBAS1") ASC,
-                 (CASE WHEN TRIM(a1."ASTAS1") ~ '^[0-9]' THEN 2 ELSE 1 END), TRIM(a1."ASTAS1") ASC,
-                 a1."SERAS1" ASC
+        ORDER BY (CASE WHEN COALESCE(a1."RDVAS1", 0) = 0 THEN 0
+                       WHEN a1."RDVAS1" >= 500000 THEN 19000000 + a1."RDVAS1"
+                       ELSE 20000000 + a1."RDVAS1" END) DESC,
+                 (CASE WHEN COALESCE(a1."SDTAS1", 0) = 0 THEN 0
+                       WHEN a1."SDTAS1" >= 500000 THEN 19000000 + a1."SDTAS1"
+                       ELSE 20000000 + a1."SDTAS1" END) DESC,
+                 a1."SERAS1" DESC
         LIMIT :limit OFFSET :offset
     """), params).mappings().fetchall()
 
