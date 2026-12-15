@@ -266,9 +266,11 @@ export default function Glm140Page() {
           </div>
         </div>
 
-        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-2 text-xs">
-          <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-slate-600 dark:text-slate-300">บริษัท:</span>
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center text-xs">
+          <div className="md:col-span-5 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+              บริษัท
+            </label>
             <select
               value={companyCode}
               onChange={(e) => {
@@ -277,7 +279,7 @@ export default function Glm140Page() {
                 setSelectedKey(null)
                 setPage(1)
               }}
-              className="h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
+              className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
             >
               {companies.map((c) => (
                 <option key={c.code} value={c.code}>
@@ -287,8 +289,10 @@ export default function Glm140Page() {
             </select>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-slate-600 dark:text-slate-300">ปีบัญชี:</span>
+          <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+              ปีบัญชี
+            </label>
             <select
               value={year}
               onChange={(e) => {
@@ -296,7 +300,7 @@ export default function Glm140Page() {
                 setSelectedKey(null)
                 setPage(1)
               }}
-              className="h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono text-slate-800 dark:text-slate-100"
+              className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono text-slate-800 dark:text-slate-100"
             >
               {years.map((y) => (
                 <option key={y} value={y}>
@@ -306,24 +310,24 @@ export default function Glm140Page() {
             </select>
           </div>
 
-          <div className="flex items-center gap-1">
-            <span className="font-semibold text-slate-600 dark:text-slate-300">รหัสแผนก/หน่วยงาน:</span>
+          <div className="md:col-span-5 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+              แผนก/หน่วยงาน
+            </label>
             <Input
               value={prefixFilter}
               maxLength={8}
-              placeholder="ทั้งหมด"
               onChange={(e) => {
                 setPrefixFilter(e.target.value.toUpperCase())
                 setPage(1)
               }}
-              className="h-7 w-24 text-xs font-mono bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700"
+              className="h-7 flex-1 min-w-0 text-xs font-mono bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700"
             />
             <Button
               type="button"
               size="sm"
-              variant="outline"
               disabled={!companyCode}
-              className="h-7 px-2 text-xs gap-1"
+              className="h-7 px-2.5 text-xs gap-1 shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white"
               onClick={() => setPrefixLookupOpen(true)}
             >
               <Search className="w-3 h-3" />
@@ -331,15 +335,17 @@ export default function Glm140Page() {
             </Button>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-slate-600 dark:text-slate-300">สถานะ:</span>
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+              สถานะ
+            </label>
             <select
               value={statusFilter}
               onChange={(e) => {
                 setStatusFilter(e.target.value)
                 setPage(1)
               }}
-              className="h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
+              className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
             >
               <option value="">ทั้งหมด</option>
               <option value="A">ปกติ</option>
@@ -347,17 +353,22 @@ export default function Glm140Page() {
             </select>
           </div>
 
-          <div className="relative flex-1 min-w-[200px]">
-            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <Input
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value)
-                setPage(1)
-              }}
-              placeholder="ค้นหารหัสบัญชี ชื่อบัญชี หรือชื่อแผนก/หน่วยงาน..."
-              className="h-7 pl-8 text-xs bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700"
-            />
+          <div className="md:col-span-9 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+              ค้นหา
+            </label>
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Input
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value)
+                  setPage(1)
+                }}
+                placeholder="ค้นหารหัสบัญชี ชื่อบัญชี หรือชื่อแผนก/หน่วยงาน..."
+                className="h-7 w-full pl-8 text-xs bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700"
+              />
+            </div>
           </div>
         </div>
 

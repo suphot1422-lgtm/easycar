@@ -12,7 +12,6 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
 import { CompanyOption, extractApiError } from "../_shared/glUtils"
 import {
@@ -45,6 +44,10 @@ type InvalidField =
   | "status"
   | null
 
+const LBL =
+  "text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap"
+const LOCKED_CLS =
+  "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800/60 opacity-100 disabled:opacity-100 disabled:text-red-700 dark:disabled:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
 const ERR_CLS =
   "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
 
@@ -102,12 +105,15 @@ export function Glm130FormModal({
     }
   }, [open, editItem, defaultCompany, companies])
 
-  const clearErr = useCallback((field?: InvalidField) => {
-    setFormError(null)
-    if (!field || invalidField === field) {
-      setInvalidField(null)
-    }
-  }, [invalidField])
+  const clearErr = useCallback(
+    (field?: InvalidField) => {
+      setFormError(null)
+      if (!field || invalidField === field) {
+        setInvalidField(null)
+      }
+    },
+    [invalidField]
+  )
 
   const derivedLevel = useMemo(() => {
     if (accRunning.trim()) return 4
@@ -139,7 +145,7 @@ export function Glm130FormModal({
     }
     if (!grp) {
       setInvalidField("acc_grp")
-      setFormError("กรุณากรอกรหัสหมวดบัญชี (1 หลัก)")
+      setFormError("กรุณากรอกรหัสหมวดบัญชี")
       return
     }
     if (typ && !sub) {
@@ -253,9 +259,9 @@ export function Glm130FormModal({
     <Dialog open={open} onOpenChange={(next) => !saving && onOpenChange(next)}>
       <DialogContent
         showClose={false}
-        className="max-w-2xl max-h-[90vh] flex flex-col overflow-hidden p-0 gap-0"
+        className="max-w-3xl max-h-[90vh] flex flex-col overflow-hidden p-0 gap-0"
       >
-        <DialogHeader className="shrink-0 px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900">
+        <DialogHeader className="shrink-0 px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900">
           <DialogTitle className="text-base font-bold text-slate-900 dark:text-slate-100">
             {isEdit ? "แก้ไขข้อมูลรหัสบัญชี" : "เพิ่มรหัสบัญชีใหม่"}
           </DialogTitle>
@@ -273,19 +279,19 @@ export function Glm130FormModal({
           }}
           className="flex-1 min-h-0 flex flex-col overflow-hidden"
         >
-          <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
+          <div className="flex-1 min-h-0 overflow-y-auto px-5 py-3.5 space-y-3">
             {formError && (
-              <div className="rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-2 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+              <div className="rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
                 <span>{formError}</span>
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+              <div className="md:col-span-7 flex items-center gap-2 min-w-0">
+                <label className={LBL}>
                   บริษัท <span className="text-rose-600">*</span>
-                </Label>
+                </label>
                 <select
                   value={companyCode}
                   disabled={isEdit || saving}
@@ -294,7 +300,8 @@ export function Glm130FormModal({
                     clearErr("company")
                   }}
                   className={cn(
-                    "w-full h-8 px-2.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800 disabled:text-slate-500",
+                    "h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100",
+                    isEdit && LOCKED_CLS,
                     invalidField === "company" && ERR_CLS
                   )}
                 >
@@ -306,205 +313,203 @@ export function Glm130FormModal({
                 </select>
               </div>
 
-              <div className="space-y-1">
-                <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  รหัสที่แสดงผล / ระดับบัญชี
-                </Label>
-                <div className="h-8 px-2.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between text-xs">
-                  <span className="font-mono font-bold text-blue-700 dark:text-blue-400">
+              <div className="md:col-span-5 flex items-center gap-2 min-w-0">
+                <label className={LBL}>รหัส / ระดับ</label>
+                <div className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between text-xs">
+                  <span className="font-mono font-bold text-blue-700 dark:text-blue-400 truncate">
                     {previewCode}
                   </span>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 shrink-0 ml-2">
                     {derivedLevel > 0 ? getAccountLevelLabel(derivedLevel) : "รอระบุรหัสหมวด"}
                   </span>
                 </div>
               </div>
             </div>
 
-            <div className="rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 p-3 space-y-2">
+            <div className="rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 px-3.5 py-2.5 space-y-2">
               <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
                 โครงสร้างรหัสบัญชี 4 ระดับ {isEdit ? "(ล็อกรหัสหลักเมื่อแก้ไข)" : "(เว้นว่างระดับย่อยหากสร้างระดับหัวข้อ)"}
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div className="space-y-1">
-                  <Label className="text-[11px] text-slate-600 dark:text-slate-400">
-                    หมวด (1 หลัก) <span className="text-rose-600">*</span>
-                  </Label>
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+                <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+                  <label className={LBL}>
+                    หมวด <span className="text-rose-600">*</span>
+                  </label>
                   <Input
                     value={accGrp}
                     maxLength={1}
                     disabled={isEdit || saving}
-                    placeholder="เช่น 1"
                     onChange={(e) => {
                       setAccGrp(e.target.value.toUpperCase().slice(0, 1))
                       clearErr("acc_grp")
                     }}
-                    className={cn("h-8 text-xs font-mono text-center", invalidField === "acc_grp" && ERR_CLS)}
+                    className={cn(
+                      "h-7 flex-1 min-w-0 text-xs font-mono text-center",
+                      isEdit && LOCKED_CLS,
+                      invalidField === "acc_grp" && ERR_CLS
+                    )}
                   />
                 </div>
-                <div className="space-y-1">
-                  <Label className="text-[11px] text-slate-600 dark:text-slate-400">
-                    หมวดย่อย (1 หลัก)
-                  </Label>
+                <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+                  <label className={LBL}>หมวดย่อย</label>
                   <Input
                     value={accSubgrp}
                     maxLength={1}
                     disabled={isEdit || saving}
-                    placeholder="เช่น 1"
                     onChange={(e) => {
                       setAccSubgrp(e.target.value.toUpperCase().slice(0, 1))
                       clearErr("acc_subgrp")
                     }}
-                    className={cn("h-8 text-xs font-mono text-center", invalidField === "acc_subgrp" && ERR_CLS)}
+                    className={cn(
+                      "h-7 flex-1 min-w-0 text-xs font-mono text-center",
+                      isEdit && LOCKED_CLS,
+                      invalidField === "acc_subgrp" && ERR_CLS
+                    )}
                   />
                 </div>
-                <div className="space-y-1">
-                  <Label className="text-[11px] text-slate-600 dark:text-slate-400">
-                    ประเภท (2 หลัก)
-                  </Label>
+                <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+                  <label className={LBL}>ประเภท</label>
                   <Input
                     value={accTypeCode}
                     maxLength={2}
                     disabled={isEdit || saving}
-                    placeholder="เช่น 11"
                     onChange={(e) => {
                       setAccTypeCode(e.target.value.toUpperCase().slice(0, 2))
                       clearErr("acc_type_code")
                     }}
-                    className={cn("h-8 text-xs font-mono text-center", invalidField === "acc_type_code" && ERR_CLS)}
+                    className={cn(
+                      "h-7 flex-1 min-w-0 text-xs font-mono text-center",
+                      isEdit && LOCKED_CLS,
+                      invalidField === "acc_type_code" && ERR_CLS
+                    )}
                   />
                 </div>
-                <div className="space-y-1">
-                  <Label className="text-[11px] text-slate-600 dark:text-slate-400">
-                    ลำดับย่อย (3 หลัก)
-                  </Label>
+                <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+                  <label className={LBL}>ลำดับย่อย</label>
                   <Input
                     value={accRunning}
                     maxLength={3}
                     disabled={isEdit || saving}
-                    placeholder="เช่น 010"
                     onChange={(e) => {
                       setAccRunning(e.target.value.toUpperCase().slice(0, 3))
                       clearErr("acc_running")
                     }}
-                    className={cn("h-8 text-xs font-mono text-center", invalidField === "acc_running" && ERR_CLS)}
+                    className={cn(
+                      "h-7 flex-1 min-w-0 text-xs font-mono text-center",
+                      isEdit && LOCKED_CLS,
+                      invalidField === "acc_running" && ERR_CLS
+                    )}
                   />
                 </div>
               </div>
             </div>
 
-            <div className="space-y-3">
-              <div className="space-y-1">
-                <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+              <div className="md:col-span-12 flex items-center gap-2 min-w-0">
+                <label className={cn(LBL, "w-32")}>
                   ชื่อบัญชี (ภาษาไทย) <span className="text-rose-600">*</span>
-                  <span className="ml-1.5 font-normal text-[11px] text-slate-400">
-                    ({thaiName.length}/40 ตัวอักษร)
-                  </span>
-                </Label>
+                </label>
                 <Input
                   value={thaiName}
                   maxLength={40}
                   disabled={saving}
-                  placeholder="ระบุชื่อบัญชีภาษาไทย"
                   onChange={(e) => {
                     setThaiName(e.target.value.slice(0, 40))
                     clearErr("thai_name")
                   }}
-                  className={cn("h-8 text-xs", invalidField === "thai_name" && ERR_CLS)}
+                  className={cn(
+                    "h-7 flex-1 min-w-0 text-xs",
+                    invalidField === "thai_name" && ERR_CLS
+                  )}
                 />
               </div>
 
-              <div className="space-y-1">
-                <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  ชื่อบัญชี (ภาษาอังกฤษ)
-                  <span className="ml-1.5 font-normal text-[11px] text-slate-400">
-                    ({engName.length}/40 ตัวอักษร)
-                  </span>
-                </Label>
+              <div className="md:col-span-12 flex items-center gap-2 min-w-0">
+                <label className={cn(LBL, "w-32")}>ชื่อบัญชี (ภาษาอังกฤษ)</label>
                 <Input
                   value={engName}
                   maxLength={40}
                   disabled={saving}
-                  placeholder="ระบุชื่อบัญชีภาษาอังกฤษ (ถ้ามี)"
                   onChange={(e) => {
                     setEngName(e.target.value.slice(0, 40))
                     clearErr("eng_name")
                   }}
-                  className={cn("h-8 text-xs", invalidField === "eng_name" && ERR_CLS)}
+                  className={cn(
+                    "h-7 flex-1 min-w-0 text-xs",
+                    invalidField === "eng_name" && ERR_CLS
+                  )}
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="space-y-1">
-                  <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    ลักษณะบัญชี <span className="text-rose-600">*</span>
-                  </Label>
-                  <select
-                    value={actCode}
-                    disabled={saving}
-                    onChange={(e) => {
-                      setActCode(e.target.value)
-                      clearErr("act_code")
-                    }}
-                    className={cn(
-                      "w-full h-8 px-2.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100",
-                      invalidField === "act_code" && ERR_CLS
-                    )}
-                  >
-                    {ACCOUNT_NATURE_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+                <label className={LBL}>
+                  ลักษณะบัญชี <span className="text-rose-600">*</span>
+                </label>
+                <select
+                  value={actCode}
+                  disabled={saving}
+                  onChange={(e) => {
+                    setActCode(e.target.value)
+                    clearErr("act_code")
+                  }}
+                  className={cn(
+                    "h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100",
+                    invalidField === "act_code" && ERR_CLS
+                  )}
+                >
+                  {ACCOUNT_NATURE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-                <div className="space-y-1">
-                  <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    ประเภทงบ <span className="text-rose-600">*</span>
-                  </Label>
-                  <select
-                    value={sttCode}
-                    disabled={saving}
-                    onChange={(e) => {
-                      setSttCode(e.target.value)
-                      clearErr("stt_code")
-                    }}
-                    className={cn(
-                      "w-full h-8 px-2.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100",
-                      invalidField === "stt_code" && ERR_CLS
-                    )}
-                  >
-                    <option value="B">งบดุล</option>
-                    <option value="P">งบกำไรขาดทุน</option>
-                  </select>
-                </div>
+              <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+                <label className={LBL}>
+                  ประเภทงบ <span className="text-rose-600">*</span>
+                </label>
+                <select
+                  value={sttCode}
+                  disabled={saving}
+                  onChange={(e) => {
+                    setSttCode(e.target.value)
+                    clearErr("stt_code")
+                  }}
+                  className={cn(
+                    "h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100",
+                    invalidField === "stt_code" && ERR_CLS
+                  )}
+                >
+                  <option value="B">งบดุล</option>
+                  <option value="P">งบกำไรขาดทุน</option>
+                </select>
+              </div>
 
-                <div className="space-y-1">
-                  <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    สถานะ <span className="text-rose-600">*</span>
-                  </Label>
-                  <select
-                    value={status}
-                    disabled={saving}
-                    onChange={(e) => {
-                      setStatus(e.target.value)
-                      clearErr("status")
-                    }}
-                    className={cn(
-                      "w-full h-8 px-2.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100",
-                      invalidField === "status" && ERR_CLS
-                    )}
-                  >
-                    <option value="A">ปกติ</option>
-                    <option value="I">ยกเลิก</option>
-                  </select>
-                </div>
+              <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+                <label className={LBL}>
+                  สถานะ <span className="text-rose-600">*</span>
+                </label>
+                <select
+                  value={status}
+                  disabled={saving}
+                  onChange={(e) => {
+                    setStatus(e.target.value)
+                    clearErr("status")
+                  }}
+                  className={cn(
+                    "h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100",
+                    invalidField === "status" && ERR_CLS
+                  )}
+                >
+                  <option value="A">ปกติ</option>
+                  <option value="I">ยกเลิก</option>
+                </select>
               </div>
             </div>
           </div>
 
-          <DialogFooter className="shrink-0 px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900 flex flex-row items-center justify-between gap-2">
+          <DialogFooter className="shrink-0 px-5 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900 flex flex-row items-center justify-between gap-2">
             <span className="text-[11px] text-slate-500">
               กด Enter เพื่อบันทึก · กด F12 หรือ Esc เพื่อยกเลิก
             </span>
@@ -513,7 +518,7 @@ export function Glm130FormModal({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-8 text-xs gap-1"
+                className="h-7 text-xs gap-1"
                 disabled={saving}
                 onClick={() => onOpenChange(false)}
               >
@@ -523,7 +528,7 @@ export function Glm130FormModal({
               <Button
                 type="submit"
                 size="sm"
-                className="h-8 text-xs bg-blue-600 hover:bg-blue-700 text-white gap-1.5"
+                className="h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white gap-1.5"
                 disabled={saving}
               >
                 {saving ? (

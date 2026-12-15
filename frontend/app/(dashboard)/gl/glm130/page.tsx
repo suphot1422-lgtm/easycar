@@ -232,100 +232,111 @@ export default function Glm130Page() {
           </div>
         </div>
 
-        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5">
-              <span className="font-semibold text-slate-600 dark:text-slate-300">บริษัท:</span>
-              <select
-                value={companyCode}
-                onChange={(e) => {
-                  setCompanyCode(e.target.value)
-                  setSelectedKey(null)
-                  setPage(1)
-                }}
-                className="h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
-              >
-                {companies.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.code} — {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <span className="font-semibold text-slate-600 dark:text-slate-300">หมวดบัญชี:</span>
-              <select
-                value={accGrpFilter}
-                onChange={(e) => {
-                  setAccGrpFilter(e.target.value)
-                  setPage(1)
-                }}
-                className="h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
-              >
-                {ACCOUNT_GROUP_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <span className="font-semibold text-slate-600 dark:text-slate-300">ประเภทงบ:</span>
-              <select
-                value={sttFilter}
-                onChange={(e) => {
-                  setSttFilter(e.target.value)
-                  setPage(1)
-                }}
-                className="h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
-              >
-                {STATEMENT_TYPE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <span className="font-semibold text-slate-600 dark:text-slate-300">ระดับบัญชี:</span>
-              <select
-                value={levelFilter}
-                onChange={(e) => {
-                  setLevelFilter(e.target.value)
-                  setPage(1)
-                }}
-                className="h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
-              >
-                {ACCOUNT_LEVEL_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center text-xs">
+          <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+              บริษัท
+            </label>
+            <select
+              value={companyCode}
+              onChange={(e) => {
+                setCompanyCode(e.target.value)
+                setSelectedKey(null)
+                setPage(1)
+              }}
+              className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
+            >
+              {companies.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.code} — {c.name}
+                </option>
+              ))}
+            </select>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5">
-              <span className="font-semibold text-slate-600 dark:text-slate-300">สถานะ:</span>
-              <select
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value)
-                  setPage(1)
-                }}
-                className="h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
-              >
-                <option value="">ทั้งหมด</option>
-                <option value="A">ปกติ</option>
-                <option value="I">ยกเลิก</option>
-              </select>
-            </div>
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+              หมวดบัญชี
+            </label>
+            <select
+              value={accGrpFilter}
+              onChange={(e) => {
+                setAccGrpFilter(e.target.value)
+                setPage(1)
+              }}
+              className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
+            >
+              {ACCOUNT_GROUP_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
 
-            <div className="relative flex-1 min-w-[240px]">
+          <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+              ประเภทงบ
+            </label>
+            <select
+              value={sttFilter}
+              onChange={(e) => {
+                setSttFilter(e.target.value)
+                setPage(1)
+              }}
+              className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
+            >
+              {STATEMENT_TYPE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+              ระดับบัญชี
+            </label>
+            <select
+              value={levelFilter}
+              onChange={(e) => {
+                setLevelFilter(e.target.value)
+                setPage(1)
+              }}
+              className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
+            >
+              {ACCOUNT_LEVEL_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+              สถานะ
+            </label>
+            <select
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value)
+                setPage(1)
+              }}
+              className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
+            >
+              <option value="">ทั้งหมด</option>
+              <option value="A">ปกติ</option>
+              <option value="I">ยกเลิก</option>
+            </select>
+          </div>
+
+          <div className="md:col-span-9 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+              ค้นหา
+            </label>
+            <div className="relative flex-1 min-w-0">
               <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
               <Input
                 value={search}
@@ -334,7 +345,7 @@ export default function Glm130Page() {
                   setPage(1)
                 }}
                 placeholder="ค้นหารหัสบัญชี ชื่อบัญชีภาษาไทย หรือชื่อภาษาอังกฤษ..."
-                className="h-7 pl-8 text-xs bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700"
+                className="h-7 w-full pl-8 text-xs bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700"
               />
             </div>
           </div>

@@ -12,7 +12,6 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import {
   Table,
   TableBody,
@@ -38,6 +37,10 @@ interface Glm150PeriodDatesModalProps {
   onSaved: (message: string) => void
 }
 
+const LBL =
+  "text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap"
+const LOCKED_CLS =
+  "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800/60 opacity-100 disabled:opacity-100 disabled:text-red-700 dark:disabled:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
 const ERR_CLS =
   "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
 
@@ -146,14 +149,14 @@ export function Glm150PeriodDatesModal({
       if (s && !isValidDmyDate(s)) {
         setInvalidCell(`${row.period}-start_date`)
         setFormError(
-          `วันที่เริ่มต้นของงวดที่ ${row.period} ไม่ถูกต้อง กรุณากรอกรูปแบบ วว/ดด/ปป (เช่น 01/01/${year.padStart(2, "0")})`
+          `วันที่เริ่มต้นของงวดที่ ${row.period} ไม่ถูกต้อง กรุณากรอกรูปแบบ วว/ดด/ปป`
         )
         return
       }
       if (e && !isValidDmyDate(e)) {
         setInvalidCell(`${row.period}-end_date`)
         setFormError(
-          `วันที่สิ้นสุดของงวดที่ ${row.period} ไม่ถูกต้อง กรุณากรอกรูปแบบ วว/ดด/ปป (เช่น 31/01/${year.padStart(2, "0")})`
+          `วันที่สิ้นสุดของงวดที่ ${row.period} ไม่ถูกต้อง กรุณากรอกรูปแบบ วว/ดด/ปป`
         )
         return
       }
@@ -209,7 +212,7 @@ export function Glm150PeriodDatesModal({
         showClose={false}
         className="max-w-2xl max-h-[90vh] flex flex-col overflow-hidden p-0 gap-0"
       >
-        <DialogHeader className="shrink-0 px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900">
+        <DialogHeader className="shrink-0 px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900">
           <div className="flex items-center gap-2.5">
             <div className="p-1.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-400">
               <CalendarRange className="w-4 h-4" />
@@ -219,7 +222,7 @@ export function Glm150PeriodDatesModal({
                 กำหนดวันที่งวดบัญชี (12 งวด)
               </DialogTitle>
               <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
-                ระบุวันที่เริ่มต้นและวันที่สิ้นสุดของแต่ละงวดบัญชี รูปแบบ วว/ดด/ปป (ค.ศ. 2 หลัก)
+                ระบุวันที่เริ่มต้นและวันที่สิ้นสุดของแต่ละงวดบัญชี รูปแบบ วว/ดด/ปป
               </DialogDescription>
             </div>
           </div>
@@ -232,31 +235,33 @@ export function Glm150PeriodDatesModal({
           }}
           className="flex-1 min-h-0 flex flex-col overflow-hidden"
         >
-          <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-3">
+          <div className="flex-1 min-h-0 overflow-y-auto px-5 py-3.5 space-y-3">
             {formError && (
-              <div className="rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-2 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+              <div className="rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
                 <span>{formError}</span>
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/50 p-3 text-xs">
-              <div className="sm:col-span-6 space-y-0.5">
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">บริษัท</span>
-                <div className="font-semibold text-slate-900 dark:text-slate-100 truncate">
-                  {companyCode} {companyName ? `— ${companyName}` : ""}
-                </div>
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/50 px-3.5 py-2.5 text-xs">
+              <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+                <label className={LBL}>บริษัท</label>
+                <Input
+                  value={companyName ? `${companyCode} — ${companyName}` : companyCode}
+                  disabled
+                  className={cn("h-7 flex-1 min-w-0 text-xs", LOCKED_CLS)}
+                />
               </div>
-              <div className="sm:col-span-3 space-y-0.5">
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">ปีบัญชี</span>
-                <div className="font-mono font-bold text-indigo-700 dark:text-indigo-400">
-                  ปี 20{year.padStart(2, "0")} {!exists && !loading ? "(สร้างใหม่)" : ""}
-                </div>
+              <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+                <label className={LBL}>ปีบัญชี</label>
+                <Input
+                  value={`ปี 20${year.padStart(2, "0")}${!exists && !loading ? " (ใหม่)" : ""}`}
+                  disabled
+                  className={cn("h-7 flex-1 min-w-0 text-xs font-mono text-center", LOCKED_CLS)}
+                />
               </div>
-              <div className="sm:col-span-3 space-y-1">
-                <Label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                  สถานะ
-                </Label>
+              <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+                <label className={LBL}>สถานะ</label>
                 <select
                   value={status}
                   disabled={saving || loading}
@@ -264,7 +269,7 @@ export function Glm150PeriodDatesModal({
                     setStatus(e.target.value)
                     setFormError(null)
                   }}
-                  className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
+                  className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
                 >
                   <option value="A">ปกติ</option>
                   <option value="I">ยกเลิก</option>
@@ -279,17 +284,17 @@ export function Glm150PeriodDatesModal({
               </div>
             ) : (
               <div className="rounded-md border border-slate-200 dark:border-slate-800 overflow-hidden">
-                <Table>
+                <Table className="w-full text-xs border-collapse">
                   <TableHeader className="bg-slate-100 dark:bg-slate-800">
                     <TableRow className="h-8 border-b border-slate-200 dark:border-slate-700">
                       <TableHead className="w-28 text-center text-xs font-semibold text-slate-700 dark:text-slate-200">
                         งวดบัญชี
                       </TableHead>
                       <TableHead className="text-center text-xs font-semibold text-slate-700 dark:text-slate-200">
-                        วันที่เริ่มต้น (วว/ดด/ปป)
+                        วันที่เริ่มต้น
                       </TableHead>
                       <TableHead className="text-center text-xs font-semibold text-slate-700 dark:text-slate-200">
-                        วันที่สิ้นสุด (วว/ดด/ปป)
+                        วันที่สิ้นสุด
                       </TableHead>
                     </TableRow>
                   </TableHeader>
@@ -297,22 +302,20 @@ export function Glm150PeriodDatesModal({
                     {periods.map((row, idx) => {
                       const startErr = invalidCell === `${row.period}-start_date`
                       const endErr = invalidCell === `${row.period}-end_date`
-                      const yr2 = year.padStart(2, "0")
-                      const mm2 = String(row.period).padStart(2, "0")
                       return (
                         <TableRow
                           key={row.period}
                           className="border-b border-slate-100 dark:border-slate-800/70"
                         >
-                          <TableCell className="py-1.5 text-center text-xs font-semibold text-slate-700 dark:text-slate-200">
-                            งวดที่ {row.period}
+                          <TableCell className="py-1 text-center text-xs font-semibold text-slate-700 dark:text-slate-200">
+                            งวด {row.period}
                           </TableCell>
-                          <TableCell className="py-1.5 px-3">
+                          <TableCell className="p-1">
                             <Input
                               value={row.start_date}
                               maxLength={8}
                               disabled={saving}
-                              placeholder={`01/${mm2}/${yr2}`}
+                              onFocus={(e) => e.target.select()}
                               onChange={(e) => updateDate(idx, "start_date", e.target.value)}
                               className={cn(
                                 "h-7 text-xs font-mono text-center",
@@ -320,12 +323,12 @@ export function Glm150PeriodDatesModal({
                               )}
                             />
                           </TableCell>
-                          <TableCell className="py-1.5 px-3">
+                          <TableCell className="p-1">
                             <Input
                               value={row.end_date}
                               maxLength={8}
                               disabled={saving}
-                              placeholder={`31/${mm2}/${yr2}`}
+                              onFocus={(e) => e.target.select()}
                               onChange={(e) => updateDate(idx, "end_date", e.target.value)}
                               className={cn(
                                 "h-7 text-xs font-mono text-center",
@@ -342,7 +345,7 @@ export function Glm150PeriodDatesModal({
             )}
           </div>
 
-          <DialogFooter className="shrink-0 px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900 flex flex-row items-center justify-between gap-2">
+          <DialogFooter className="shrink-0 px-5 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900 flex flex-row items-center justify-between gap-2">
             <span className="text-[11px] text-slate-500">
               กด Enter เพื่อบันทึก · กด F12 หรือ Esc เพื่อยกเลิก
             </span>
@@ -351,7 +354,7 @@ export function Glm150PeriodDatesModal({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-8 text-xs gap-1"
+                className="h-7 text-xs gap-1"
                 disabled={saving}
                 onClick={() => onOpenChange(false)}
               >
@@ -361,7 +364,7 @@ export function Glm150PeriodDatesModal({
               <Button
                 type="submit"
                 size="sm"
-                className="h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5"
+                className="h-7 text-xs bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5"
                 disabled={saving || loading}
               >
                 {saving ? (

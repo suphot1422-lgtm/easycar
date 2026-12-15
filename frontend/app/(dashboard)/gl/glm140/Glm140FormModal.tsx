@@ -12,7 +12,6 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { cn, formatCurrency } from "@/lib/utils"
 import {
@@ -42,6 +41,10 @@ interface Glm140FormModalProps {
 
 type InvalidField = "company" | "year" | "prefix" | "account" | "status" | null
 
+const LBL =
+  "text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap"
+const LOCKED_CLS =
+  "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800/60 opacity-100 disabled:opacity-100 disabled:text-red-700 dark:disabled:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
 const ERR_CLS =
   "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
 
@@ -155,7 +158,7 @@ export function Glm140FormModal({
     }
     if (!pfx || pfx.length > 6) {
       setInvalidField("prefix")
-      setFormError("กรุณาระบุรหัสแผนก/หน่วยงานให้ถูกต้อง (ไม่เกิน 6 หลัก)")
+      setFormError("กรุณาระบุรหัสแผนก/หน่วยงานให้ถูกต้อง")
       return
     }
     if (!acc || acc.length !== 7) {
@@ -242,7 +245,7 @@ export function Glm140FormModal({
           showClose={false}
           className="max-w-3xl max-h-[90vh] flex flex-col overflow-hidden p-0 gap-0"
         >
-          <DialogHeader className="shrink-0 px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900">
+          <DialogHeader className="shrink-0 px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900">
             <DialogTitle className="text-base font-bold text-slate-900 dark:text-slate-100">
               {isEdit ? "แก้ไขข้อมูลค่างบประมาณรายงวด" : "เพิ่มข้อมูลค่างบประมาณรายงวด"}
             </DialogTitle>
@@ -258,19 +261,19 @@ export function Glm140FormModal({
             }}
             className="flex-1 min-h-0 flex flex-col overflow-hidden"
           >
-            <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
+            <div className="flex-1 min-h-0 overflow-y-auto px-5 py-3.5 space-y-3">
               {formError && (
-                <div className="rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-2 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+                <div className="rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
                   <span>{formError}</span>
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                <div className="sm:col-span-6 space-y-1">
-                  <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+                <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+                  <label className={LBL}>
                     บริษัท <span className="text-rose-600">*</span>
-                  </Label>
+                  </label>
                   <select
                     value={companyCode}
                     disabled={isEdit || saving}
@@ -283,7 +286,8 @@ export function Glm140FormModal({
                       clearErr("company")
                     }}
                     className={cn(
-                      "w-full h-8 px-2.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800",
+                      "h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100",
+                      isEdit && LOCKED_CLS,
                       invalidField === "company" && ERR_CLS
                     )}
                   >
@@ -295,27 +299,30 @@ export function Glm140FormModal({
                   </select>
                 </div>
 
-                <div className="sm:col-span-3 space-y-1">
-                  <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    ปีบัญชี (ค.ศ. 2 หลัก) <span className="text-rose-600">*</span>
-                  </Label>
+                <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+                  <label className={LBL}>
+                    ปีบัญชี <span className="text-rose-600">*</span>
+                  </label>
                   <Input
                     value={yearStr}
                     maxLength={2}
                     disabled={isEdit || saving}
-                    placeholder="เช่น 26"
                     onChange={(e) => {
                       setYearStr(e.target.value.replace(/[^0-9]/g, "").slice(0, 2))
                       clearErr("year")
                     }}
-                    className={cn("h-8 text-xs font-mono text-center", invalidField === "year" && ERR_CLS)}
+                    className={cn(
+                      "h-7 flex-1 min-w-0 text-xs font-mono text-center",
+                      isEdit && LOCKED_CLS,
+                      invalidField === "year" && ERR_CLS
+                    )}
                   />
                 </div>
 
-                <div className="sm:col-span-3 space-y-1">
-                  <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+                  <label className={LBL}>
                     สถานะ <span className="text-rose-600">*</span>
-                  </Label>
+                  </label>
                   <select
                     value={status}
                     disabled={saving}
@@ -324,7 +331,7 @@ export function Glm140FormModal({
                       clearErr("status")
                     }}
                     className={cn(
-                      "w-full h-8 px-2.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100",
+                      "h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100",
                       invalidField === "status" && ERR_CLS
                     )}
                   >
@@ -332,94 +339,102 @@ export function Glm140FormModal({
                     <option value="I">ยกเลิก</option>
                   </select>
                 </div>
-              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    รหัสแผนก/หน่วยงาน (6 หลัก) <span className="text-rose-600">*</span>
-                  </Label>
-                  <div className="flex gap-1.5">
-                    <Input
-                      value={prefixCode}
-                      maxLength={8}
-                      disabled={isEdit || saving}
-                      placeholder="เช่น 000100"
-                      onChange={(e) => {
-                        setPrefixCode(e.target.value.toUpperCase().slice(0, 8))
-                        setPrefixName("")
-                        clearErr("prefix")
-                      }}
-                      className={cn("h-8 text-xs font-mono flex-1", invalidField === "prefix" && ERR_CLS)}
-                    />
-                    {!isEdit && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={saving || !companyCode}
-                        className="h-8 px-2.5 text-xs shrink-0 gap-1"
-                        onClick={() => setPrefixLookupOpen(true)}
-                      >
-                        <Search className="w-3.5 h-3.5" />
-                        ค้นหา (F4)
-                      </Button>
+                <div className="md:col-span-12 flex items-center gap-2 min-w-0">
+                  <label className={cn(LBL, "w-28")}>
+                    แผนก/หน่วยงาน <span className="text-rose-600">*</span>
+                  </label>
+                  <Input
+                    value={prefixCode}
+                    maxLength={8}
+                    disabled={isEdit || saving}
+                    onChange={(e) => {
+                      setPrefixCode(e.target.value.toUpperCase().slice(0, 8))
+                      setPrefixName("")
+                      clearErr("prefix")
+                    }}
+                    className={cn(
+                      "h-7 w-28 shrink-0 text-xs font-mono",
+                      isEdit && LOCKED_CLS,
+                      invalidField === "prefix" && ERR_CLS
                     )}
-                  </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 min-h-[16px] truncate">
-                    {prefixName
-                      ? `${formatGlPrefix(prefixCode)} — ${prefixName}`
-                      : prefixCode
-                        ? `รูปแบบรหัส: ${formatGlPrefix(prefixCode)}`
-                        : "กดปุ่มค้นหา (F4) เพื่อเลือกแผนก/หน่วยงาน"}
-                  </div>
+                  />
+                  {!isEdit && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={saving || !companyCode}
+                      className="h-7 px-2.5 text-xs shrink-0 gap-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+                      onClick={() => setPrefixLookupOpen(true)}
+                    >
+                      <Search className="w-3.5 h-3.5" />
+                      ค้นหา (F4)
+                    </Button>
+                  )}
+                  <Input
+                    value={
+                      prefixName
+                        ? `${formatGlPrefix(prefixCode)} — ${prefixName}`
+                        : prefixCode
+                          ? formatGlPrefix(prefixCode)
+                          : ""
+                    }
+                    readOnly
+                    tabIndex={-1}
+                    className="h-7 flex-1 min-w-0 text-xs bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700"
+                  />
                 </div>
 
-                <div className="space-y-1">
-                  <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    รหัสบัญชี (7 หลัก) <span className="text-rose-600">*</span>
-                  </Label>
-                  <div className="flex gap-1.5">
-                    <Input
-                      value={accountCode}
-                      maxLength={10}
-                      disabled={isEdit || saving}
-                      placeholder="เช่น 1111010"
-                      onChange={(e) => {
-                        setAccountCode(e.target.value.toUpperCase().slice(0, 10))
-                        setAccountName("")
-                        clearErr("account")
-                      }}
-                      className={cn("h-8 text-xs font-mono flex-1", invalidField === "account" && ERR_CLS)}
-                    />
-                    {!isEdit && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={saving || !companyCode}
-                        className="h-8 px-2.5 text-xs shrink-0 gap-1"
-                        onClick={() => setAccountLookupOpen(true)}
-                      >
-                        <Search className="w-3.5 h-3.5" />
-                        ค้นหา (F2)
-                      </Button>
+                <div className="md:col-span-12 flex items-center gap-2 min-w-0">
+                  <label className={cn(LBL, "w-28")}>
+                    รหัสบัญชี <span className="text-rose-600">*</span>
+                  </label>
+                  <Input
+                    value={accountCode}
+                    maxLength={10}
+                    disabled={isEdit || saving}
+                    onChange={(e) => {
+                      setAccountCode(e.target.value.toUpperCase().slice(0, 10))
+                      setAccountName("")
+                      clearErr("account")
+                    }}
+                    className={cn(
+                      "h-7 w-28 shrink-0 text-xs font-mono",
+                      isEdit && LOCKED_CLS,
+                      invalidField === "account" && ERR_CLS
                     )}
-                  </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 min-h-[16px] truncate">
-                    {accountName
-                      ? `${formatGlAccountCode(accountCode)} — ${accountName}`
-                      : accountCode
-                        ? `รูปแบบรหัส: ${formatGlAccountCode(accountCode)}`
-                        : "กดปุ่มค้นหา (F2) เพื่อเลือกรหัสบัญชีย่อย"}
-                  </div>
+                  />
+                  {!isEdit && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={saving || !companyCode}
+                      className="h-7 px-2.5 text-xs shrink-0 gap-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+                      onClick={() => setAccountLookupOpen(true)}
+                    >
+                      <Search className="w-3.5 h-3.5" />
+                      ค้นหา (F2)
+                    </Button>
+                  )}
+                  <Input
+                    value={
+                      accountName
+                        ? `${formatGlAccountCode(accountCode)} — ${accountName}`
+                        : accountCode
+                          ? formatGlAccountCode(accountCode)
+                          : ""
+                    }
+                    readOnly
+                    tabIndex={-1}
+                    className="h-7 flex-1 min-w-0 text-xs bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700"
+                  />
                 </div>
               </div>
 
-              <div className="rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 p-3 space-y-2.5">
+              <div className="rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 px-3.5 py-2.5 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                    ค่างบประมาณรายงวด (งวดที่ 1 – งวดที่ 12)
+                    ค่างบประมาณรายงวด (งวด 1 – งวด 12)
                   </span>
                   <div className="text-xs text-slate-600 dark:text-slate-300">
                     รวมงบประมาณทั้งปี:{" "}
@@ -430,18 +445,17 @@ export function Glm140FormModal({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-2 items-center">
                   {periods.map((val, idx) => (
-                    <div key={idx} className="space-y-1">
-                      <Label className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                        งวดที่ {idx + 1}
-                      </Label>
+                    <div key={idx} className="flex items-center gap-2 min-w-0">
+                      <label className={cn(LBL, "w-11")}>งวด {idx + 1}</label>
                       <AS400AmountInput
                         value={val}
                         decimals={0}
                         disabled={saving}
+                        onFocus={(e) => e.target.select()}
                         onChange={(nextVal) => handlePeriodChange(idx, nextVal)}
-                        className="h-8 text-xs dark:bg-slate-900 dark:border-slate-700 dark:text-slate-100"
+                        className="h-7 flex-1 min-w-0 text-xs dark:bg-slate-900 dark:border-slate-700 dark:text-slate-100"
                       />
                     </div>
                   ))}
@@ -449,7 +463,7 @@ export function Glm140FormModal({
               </div>
             </div>
 
-            <DialogFooter className="shrink-0 px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900 flex flex-row items-center justify-between gap-2">
+            <DialogFooter className="shrink-0 px-5 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900 flex flex-row items-center justify-between gap-2">
               <span className="text-[11px] text-slate-500">
                 กด Enter เพื่อบันทึก · กด F12 หรือ Esc เพื่อยกเลิก
               </span>
@@ -458,7 +472,7 @@ export function Glm140FormModal({
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-8 text-xs gap-1"
+                  className="h-7 text-xs gap-1"
                   disabled={saving}
                   onClick={() => onOpenChange(false)}
                 >
@@ -468,7 +482,7 @@ export function Glm140FormModal({
                 <Button
                   type="submit"
                   size="sm"
-                  className="h-8 text-xs bg-blue-600 hover:bg-blue-700 text-white gap-1.5"
+                  className="h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white gap-1.5"
                   disabled={saving}
                 >
                   {saving ? (

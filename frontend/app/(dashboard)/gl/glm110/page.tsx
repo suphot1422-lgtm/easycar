@@ -27,6 +27,8 @@ import {
 } from "./types"
 
 const PAGE_SIZE = 10
+const LBL =
+  "text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap"
 
 export default function Glm110Page() {
   const router = useRouter()
@@ -219,18 +221,16 @@ export default function Glm110Page() {
         </div>
 
         {/* Compact Inline Filter Bar */}
-        <div className="pt-2 border-t border-slate-100 dark:border-border/50 flex flex-wrap items-center gap-2 text-xs">
-          <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-slate-600 dark:text-slate-300">
-              หมวดรหัสหลัก:
-            </span>
+        <div className="pt-2 border-t border-slate-100 dark:border-border/50 grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center text-xs">
+          <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+            <label className={LBL}>หมวดรหัสหลัก</label>
             <select
               value={codeIdFilter}
               onChange={(e) => {
                 setCodeIdFilter(e.target.value)
                 setPage(1)
               }}
-              className="h-7 px-2 rounded border border-slate-300 dark:border-border bg-white dark:bg-background text-xs text-slate-800 dark:text-foreground max-w-[260px]"
+              className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-border bg-white dark:bg-background text-xs text-slate-800 dark:text-foreground"
             >
               <option value="">ทั้งหมด ({categories.length} หมวด)</option>
               {categories.map((c) => (
@@ -241,15 +241,15 @@ export default function Glm110Page() {
             </select>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-slate-600 dark:text-slate-300">สถานะ:</span>
+          <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+            <label className={LBL}>สถานะ</label>
             <select
               value={statusFilter}
               onChange={(e) => {
                 setStatusFilter(e.target.value)
                 setPage(1)
               }}
-              className="h-7 px-2 rounded border border-slate-300 dark:border-border bg-white dark:bg-background text-xs text-slate-800 dark:text-foreground"
+              className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-border bg-white dark:bg-background text-xs text-slate-800 dark:text-foreground"
             >
               <option value="ALL">ทั้งหมด</option>
               <option value="A">ปกติ</option>
@@ -257,17 +257,20 @@ export default function Glm110Page() {
             </select>
           </div>
 
-          <div className="relative flex-1 min-w-[220px]">
-            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <Input
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value)
-                setPage(1)
-              }}
-              placeholder="ค้นหาหมวดรหัส รหัสย่อย ชื่อภาษาไทย ชื่อภาษาอังกฤษ หรือชื่อย่อ..."
-              className="h-7 pl-8 text-xs bg-white dark:bg-background border-slate-300 dark:border-border"
-            />
+          <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+            <label className={LBL}>ค้นหา</label>
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Input
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value)
+                  setPage(1)
+                }}
+                placeholder="ค้นหา..."
+                className="h-7 w-full pl-8 text-xs bg-white dark:bg-background border-slate-300 dark:border-border"
+              />
+            </div>
           </div>
         </div>
 

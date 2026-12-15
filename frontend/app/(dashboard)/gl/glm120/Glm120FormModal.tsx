@@ -22,6 +22,11 @@ import {
 import { getGlm120RowKey } from "./Glm120Table"
 import { Glm120OrgForm, Glm120OrgItem, ORG_LEVEL_LABEL_MAP } from "./types"
 
+const LBL =
+  "text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap"
+const LOCKED_INPUT_CLASS =
+  "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800/60 opacity-100 disabled:opacity-100 disabled:text-red-700 dark:disabled:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+
 interface Glm120FormModalProps {
   open: boolean
   onOpenChange: (o: boolean) => void
@@ -239,7 +244,7 @@ export function Glm120FormModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showClose={false}
-        className="max-w-xl w-[95vw] max-h-[90vh] flex flex-col overflow-hidden p-0 gap-0"
+        className="max-w-2xl w-[95vw] max-h-[90vh] flex flex-col overflow-hidden p-0 gap-0"
       >
         <DialogHeader className="shrink-0 px-4 py-3 border-b bg-slate-50 dark:bg-slate-900">
           <div className="flex items-center justify-between gap-2">
@@ -261,7 +266,7 @@ export function Glm120FormModal({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
-          <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3 text-xs">
+          <div className="flex-1 overflow-y-auto px-4 py-3 space-y-2.5 text-xs">
             {formError && (
               <div className="rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
@@ -269,9 +274,9 @@ export function Glm120FormModal({
               </div>
             )}
 
-            <div className="grid grid-cols-4 gap-2.5">
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+              <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+                <label className={LBL}>
                   รหัสบริษัท <span className="text-rose-600">*</span>
                 </label>
                 <Input
@@ -282,19 +287,16 @@ export function Glm120FormModal({
                     clearFieldError("company_code")
                     setForm((p) => ({ ...p, company_code: e.target.value.toUpperCase() }))
                   }}
-                  placeholder="2 หลัก"
                   className={cn(
-                    "h-8 text-xs font-mono font-bold text-center",
-                    isEdit && "bg-slate-100 dark:bg-slate-900 text-emerald-700",
+                    "h-7 flex-1 min-w-0 text-xs font-mono font-bold text-center",
+                    isEdit && LOCKED_INPUT_CLASS,
                     errorFields.company_code && ERROR_INPUT_CLASS
                   )}
                 />
               </div>
 
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  รหัสสาขา
-                </label>
+              <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+                <label className={LBL}>รหัสสาขา</label>
                 <Input
                   value={form.div_code}
                   maxLength={2}
@@ -303,19 +305,16 @@ export function Glm120FormModal({
                     clearFieldError("div_code")
                     setForm((p) => ({ ...p, div_code: e.target.value.toUpperCase() }))
                   }}
-                  placeholder="เว้นว่างได้"
                   className={cn(
-                    "h-8 text-xs font-mono font-bold text-center",
-                    isEdit && "bg-slate-100 dark:bg-slate-900 text-slate-600",
+                    "h-7 flex-1 min-w-0 text-xs font-mono font-bold text-center",
+                    isEdit && LOCKED_INPUT_CLASS,
                     errorFields.div_code && ERROR_INPUT_CLASS
                   )}
                 />
               </div>
 
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  รหัสฝ่าย/แผนก
-                </label>
+              <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+                <label className={LBL}>รหัสฝ่าย/แผนก</label>
                 <Input
                   value={form.dep_code}
                   maxLength={2}
@@ -324,19 +323,16 @@ export function Glm120FormModal({
                     clearFieldError("dep_code")
                     setForm((p) => ({ ...p, dep_code: e.target.value.toUpperCase() }))
                   }}
-                  placeholder="เว้นว่างได้"
                   className={cn(
-                    "h-8 text-xs font-mono font-bold text-center",
-                    isEdit && "bg-slate-100 dark:bg-slate-900 text-slate-600",
+                    "h-7 flex-1 min-w-0 text-xs font-mono font-bold text-center",
+                    isEdit && LOCKED_INPUT_CLASS,
                     errorFields.dep_code && ERROR_INPUT_CLASS
                   )}
                 />
               </div>
 
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  รหัสหน่วยงานย่อย
-                </label>
+              <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+                <label className={LBL}>รหัสหน่วยงานย่อย</label>
                 <Input
                   value={form.sec_code}
                   maxLength={2}
@@ -345,10 +341,9 @@ export function Glm120FormModal({
                     clearFieldError("sec_code")
                     setForm((p) => ({ ...p, sec_code: e.target.value.toUpperCase() }))
                   }}
-                  placeholder="เว้นว่างได้"
                   className={cn(
-                    "h-8 text-xs font-mono font-bold text-center",
-                    isEdit && "bg-slate-100 dark:bg-slate-900 text-slate-600",
+                    "h-7 flex-1 min-w-0 text-xs font-mono font-bold text-center",
+                    isEdit && LOCKED_INPUT_CLASS,
                     errorFields.sec_code && ERROR_INPUT_CLASS
                   )}
                 />
@@ -387,67 +382,68 @@ export function Glm120FormModal({
               </div>
             )}
 
-            <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                ชื่อหน่วยงาน (ภาษาไทย — ไม่เกิน 40 ตัวอักษร) <span className="text-rose-600">*</span>
-              </label>
-              <Input
-                value={form.thai_name}
-                maxLength={40}
-                onChange={(e) => {
-                  clearFieldError("thai_name")
-                  setForm((p) => ({ ...p, thai_name: e.target.value }))
-                }}
-                placeholder="ระบุชื่อหน่วยงานภาษาไทย"
-                className={cn("h-8 text-xs", errorFields.thai_name && ERROR_INPUT_CLASS)}
-              />
-            </div>
-
-            <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                ชื่อหน่วยงาน (ภาษาอังกฤษ — ไม่เกิน 35 ตัวอักษร)
-              </label>
-              <Input
-                value={form.eng_name}
-                maxLength={35}
-                onChange={(e) => {
-                  clearFieldError("eng_name")
-                  setForm((p) => ({ ...p, eng_name: e.target.value }))
-                }}
-                placeholder="ระบุชื่อหน่วยงานภาษาอังกฤษ (ถ้ามี)"
-                className="h-8 text-xs"
-              />
-            </div>
-
-            <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                สถานะรายการ <span className="text-rose-600">*</span>
-              </label>
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={form.status === "A" ? "default" : "outline"}
-                  onClick={() => setForm((p) => ({ ...p, status: "A" }))}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+              <div className="md:col-span-12 flex items-center gap-2 min-w-0">
+                <label className={LBL}>
+                  ชื่อภาษาไทย <span className="text-rose-600">*</span>
+                </label>
+                <Input
+                  value={form.thai_name}
+                  maxLength={40}
+                  onChange={(e) => {
+                    clearFieldError("thai_name")
+                    setForm((p) => ({ ...p, thai_name: e.target.value }))
+                  }}
                   className={cn(
-                    "h-8 text-xs flex-1",
-                    form.status === "A" && "bg-emerald-600 hover:bg-emerald-700 text-white"
+                    "h-7 flex-1 min-w-0 text-xs",
+                    errorFields.thai_name && ERROR_INPUT_CLASS
                   )}
-                >
-                  ปกติ
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={form.status === "I" ? "default" : "outline"}
-                  onClick={() => setForm((p) => ({ ...p, status: "I" }))}
-                  className={cn(
-                    "h-8 text-xs flex-1",
-                    form.status === "I" && "bg-rose-600 hover:bg-rose-700 text-white"
-                  )}
-                >
-                  ยกเลิก
-                </Button>
+                />
+              </div>
+
+              <div className="md:col-span-12 flex items-center gap-2 min-w-0">
+                <label className={LBL}>ชื่อภาษาอังกฤษ</label>
+                <Input
+                  value={form.eng_name}
+                  maxLength={35}
+                  onChange={(e) => {
+                    clearFieldError("eng_name")
+                    setForm((p) => ({ ...p, eng_name: e.target.value }))
+                  }}
+                  className="h-7 flex-1 min-w-0 text-xs"
+                />
+              </div>
+
+              <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+                <label className={LBL}>
+                  สถานะ <span className="text-rose-600">*</span>
+                </label>
+                <div className="flex flex-1 min-w-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setForm((p) => ({ ...p, status: "A" }))}
+                    className={cn(
+                      "h-7 flex-1 px-2 rounded text-xs font-semibold border transition-colors whitespace-nowrap",
+                      form.status === "A"
+                        ? "bg-emerald-600 text-white border-emerald-600"
+                        : "bg-muted/40 text-muted-foreground border-border hover:bg-muted"
+                    )}
+                  >
+                    ปกติ
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setForm((p) => ({ ...p, status: "I" }))}
+                    className={cn(
+                      "h-7 flex-1 px-2 rounded text-xs font-semibold border transition-colors whitespace-nowrap",
+                      form.status === "I"
+                        ? "bg-rose-600 text-white border-rose-600"
+                        : "bg-muted/40 text-muted-foreground border-border hover:bg-muted"
+                    )}
+                  >
+                    ยกเลิก
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -457,7 +453,7 @@ export function Glm120FormModal({
               type="button"
               variant="outline"
               size="sm"
-              className="h-8 px-3 text-xs"
+              className="h-7 px-3 text-xs"
               onClick={() => onOpenChange(false)}
             >
               ยกเลิก (F12)
@@ -466,7 +462,7 @@ export function Glm120FormModal({
               type="submit"
               size="sm"
               disabled={submitting}
-              className="h-8 px-4 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+              className="h-7 px-4 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
             >
               {submitting
                 ? "กำลังบันทึก..."
