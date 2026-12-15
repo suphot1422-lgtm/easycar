@@ -32,6 +32,18 @@ function buildBarcodePreview(grp: string, typ: string, dept: string, ser: number
   return `${btyp}${bdep}${bmat}-${bser}-${mm}${yy}`
 }
 
+function calcPrevDayPreview(dateStr: string): string {
+  const parts = (dateStr || "").split("/")
+  if (parts.length !== 3) return dateStr
+  const dd = parseInt(parts[0], 10)
+  const mm = parseInt(parts[1], 10)
+  const yyRaw = parseInt(parts[2], 10)
+  if (isNaN(dd) || isNaN(mm) || isNaN(yyRaw)) return dateStr
+  const fullYear = yyRaw < 100 ? (yyRaw >= 50 ? 1900 + yyRaw : 2000 + yyRaw) : yyRaw
+  const prevDt = new Date(fullYear, mm - 1, dd - 1)
+  return `${String(prevDt.getDate()).padStart(2, "0")}/${String(prevDt.getMonth() + 1).padStart(2, "0")}/${String(prevDt.getFullYear()).slice(-2)}`
+}
+
 function calcEndDatePreview(startStr: string, years: number): string {
   if (years <= 0) return startStr
   const parts = (startStr || "").split("/")
@@ -104,7 +116,7 @@ export default function GLM190CPage() {
     cost: 0,
     salvage_value: 1.0,
     acc_dep: 0,
-    acc_dep_date: today,
+    acc_dep_date: calcPrevDayPreview(today),
     desc1: "",
     desc2: "",
     barcode: "",
@@ -207,7 +219,7 @@ export default function GLM190CPage() {
       cost: 0,
       salvage_value: 1.0,
       acc_dep: 0,
-      acc_dep_date: dToday,
+      acc_dep_date: calcPrevDayPreview(dToday),
       desc1: "",
       desc2: "",
       barcode: buildBarcodePreview(grp, defType.type_code, defDept.code, ser, dToday),
@@ -468,14 +480,24 @@ export default function GLM190CPage() {
               assetTypes.find((t) => t.group_code === newGrp && (!expectedPrefix || t.type_code.startsWith(expectedPrefix))) ||
               assetTypes.find((t) => t.group_code === newGrp) || { type_code: "", name: "", next_serial: 0 }
             const ser = Number(first.next_serial || 0) + 1
+            const matchedAcc =
+              accounts.find((a) => a.code === `${newGrp}0000`) ||
+              accounts.find((a) => a.code.startsWith(newGrp) && a.code.endsWith("00")) ||
+              accounts.find((a) => a.code.startsWith(newGrp))
             setFormData((prev) => ({
               ...prev,
               group_code: newGrp,
+              account_code: matchedAcc ? matchedAcc.code : "",
+              account_name: matchedAcc ? matchedAcc.name : "",
               type_code: first.type_code,
               type_name: first.name,
               serial_no: ser,
               barcode: buildBarcodePreview(newGrp, first.type_code, prev.dept_code, ser, prev.start_date),
             }))
+            if (errorField === "account_code") {
+              setErrorField(null)
+              setFormError(null)
+            }
           }}
           onStartDateOrYearsChange={(newStart, newYears) => {
             setFormData((prev) => ({
@@ -483,6 +505,7 @@ export default function GLM190CPage() {
               start_date: newStart,
               years: newYears,
               end_date: calcEndDatePreview(newStart, newYears),
+              acc_dep_date: newStart !== prev.start_date ? calcPrevDayPreview(newStart) : prev.acc_dep_date,
               barcode: buildBarcodePreview(prev.group_code, prev.type_code, prev.dept_code, prev.serial_no, newStart),
             }))
           }}
@@ -547,7 +570,25 @@ export default function GLM190CPage() {
         setAccSearch={setAccSearch}
         onSelectAcc={(a) => {
           const newGrp = a.code.slice(0, 2)
-          setFormData((prev) => ({ ...prev, account_code: a.code, account_name: a.name, group_code: newGrp }))
+          setFormData((prev) => {
+            if (newGrp !== prev.group_code) {
+              const first =
+                assetTypes.find((t) => t.group_code === newGrp && (!expectedPrefix || t.type_code.startsWith(expectedPrefix))) ||
+                assetTypes.find((t) => t.group_code === newGrp) || { type_code: "", name: "", next_serial: 0 }
+              const ser = Number(first.next_serial || 0) + 1
+              return {
+                ...prev,
+                account_code: a.code,
+                account_name: a.name,
+                group_code: newGrp,
+                type_code: first.type_code,
+                type_name: first.name,
+                serial_no: ser,
+                barcode: buildBarcodePreview(newGrp, first.type_code, prev.dept_code, ser, prev.start_date),
+              }
+            }
+            return { ...prev, account_code: a.code, account_name: a.name, group_code: newGrp }
+          })
           setErrorField(null)
           setFormError(null)
         }}

@@ -205,7 +205,7 @@ export function Glm190EntryStep({
             <label className={LBL}>ผังบัญชี *</label>
             <div className="flex flex-1 min-w-0 gap-1">
               <Input
-                value={`${formData.account_code} — ${formData.account_name}`}
+                value={formData.account_code ? `${formData.account_code} — ${formData.account_name}` : ""}
                 readOnly
                 className={cn("h-7 flex-1 min-w-0 text-xs bg-muted/50 font-medium", errorField === "account_code" && ERR_CLS)}
               />
@@ -367,20 +367,6 @@ export function Glm190EntryStep({
           </div>
 
           <div className="md:col-span-4 flex items-center gap-2 min-w-0">
-            <label className={LBL}>วันที่คำนวณยกมา</label>
-            <div className="flex-1 min-w-0">
-              <AS400DatePicker
-                value={formData.acc_dep_date}
-                onChange={(d) => {
-                  setFormData({ ...formData, acc_dep_date: d })
-                  onClearError("acc_dep_date")
-                }}
-                inputClassName={cn("h-7 text-xs", errorField === "acc_dep_date" && ERR_CLS)}
-              />
-            </div>
-          </div>
-
-          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
             <label className={LBL}>ราคาทุน *</label>
             <Input
               type="number"
@@ -400,7 +386,7 @@ export function Glm190EntryStep({
             />
           </div>
 
-          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+          <div className="md:col-span-2 flex items-center gap-2 min-w-0">
             <label className={LBL}>ราคาซาก</label>
             <Input
               type="number"
@@ -430,6 +416,20 @@ export function Glm190EntryStep({
                 errorField === "acc_dep" && ERR_CLS
               )}
             />
+          </div>
+
+          <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+            <label className={LBL}>วันที่คำนวณยกมา</label>
+            <div className="flex-1 min-w-0">
+              <AS400DatePicker
+                value={formData.acc_dep_date}
+                onChange={(d) => {
+                  setFormData({ ...formData, acc_dep_date: d })
+                  onClearError("acc_dep_date")
+                }}
+                inputClassName={cn("h-7 text-xs", errorField === "acc_dep_date" && ERR_CLS)}
+              />
+            </div>
           </div>
 
           <div className="md:col-span-3 flex items-center gap-2 min-w-0">

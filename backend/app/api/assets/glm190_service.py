@@ -331,7 +331,7 @@ def validate_and_normalize_glm190(db: Session, req: Any, require_existing: bool 
         years = 0
         acc_dep = 0.0
         end_num = start_num
-        acc_dep_date_num = start_num
+        acc_dep_date_num = acc_dep_date_num or sub_one_day_yymmdd(start_num)
         salvage = cost
     else:
         if years <= 0:
@@ -433,7 +433,7 @@ def get_glm190_lookups(db: Session, company_code: str = "99", branch_code: Optio
                TRIM("TNMAC1") AS name
         FROM iszdta."GSKAC1"
         WHERE "CMPAC1" = :cmp
-          AND "AGPAC1" = '2'
+          AND ("AGPAC1" = '2' OR ("AGPAC1" = '3' AND "ASGAC1" = '2'))
           AND "ASGAC1" IS NOT NULL AND TRIM("ASGAC1") != ''
           AND "ATPAC1" IS NOT NULL AND TRIM("ATPAC1") != ''
           AND "ARNAC1" IS NOT NULL AND TRIM("ARNAC1") != ''
