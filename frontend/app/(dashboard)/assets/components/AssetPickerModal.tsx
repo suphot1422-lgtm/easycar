@@ -34,18 +34,46 @@ interface AssetPickerModalProps {
   onSelect: (asset: ActiveAssetCandidate) => void
 }
 
+const GROUP_LABELS: Record<string, string> = {
+  "21": "21 อาคาร",
+  "22": "22 สิ่งก่อสร้าง",
+  "23": "23 เครื่องมือฯ",
+  "24": "24 รถยนต์",
+  "25": "25 เครื่องตกแต่งฯ",
+  "26": "26 ที่ดิน",
+  "27": "27 ส่วนเพิ่มที่ดิน",
+  "28": "28 ปรับปรุงที่ดิน",
+  "32": "32 ค่าลิขสิทธิ์",
+}
+
 export function AssetPickerModal({ open, onOpenChange, assets, onSelect }: AssetPickerModalProps) {
   const [search, setSearch] = useState("")
+  const [selectedGroup, setSelectedGroup] = useState<string>("ALL")
+
+  const groups = Array.from(new Set(assets.map((a) => a.group_code).filter(Boolean))).sort()
   const q = search.trim().toLowerCase()
-  const filtered = assets.filter(
-    (a) =>
+  const filtered = assets.filter((a) => {
+    const matchGroup = selectedGroup === "ALL" || a.group_code === selectedGroup
+    if (!matchGroup) return false
+    if (!q) return true
+    return (
       a.barcode.toLowerCase().includes(q) ||
       a.asset_code.toLowerCase().includes(q) ||
-      a.asset_name.toLowerCase().includes(q)
-  )
+      a.asset_name.toLowerCase().includes(q) ||
+      a.group_code.toLowerCase().includes(q)
+    )
+  })
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      setSearch("")
+      setSelectedGroup("ALL")
+    }
+    onOpenChange(nextOpen)
+  }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
         showClose={false}
         className="max-w-4xl bg-white dark:bg-slate-900 p-0 overflow-hidden shadow-2xl flex flex-col max-h-[85vh]"
@@ -60,10 +88,41 @@ export function AssetPickerModal({ open, onOpenChange, assets, onSelect }: Asset
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            placeholder="พิมพ์รหัสบาร์โค้ด รหัสทรัพย์สิน หรือชื่อทรัพย์สิน..."
             aria-label="ค้นหารหัสบาร์โค้ดหรือชื่อทรัพย์สิน"
             className="h-8 text-xs shrink-0"
             autoFocus
           />
+
+          {groups.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setSelectedGroup("ALL")}
+                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border transition-colors ${
+                  selectedGroup === "ALL"
+                    ? "bg-rose-600 text-white border-rose-600"
+                    : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                ทั้งหมด ({assets.length})
+              </button>
+              {groups.map((g) => (
+                <button
+                  key={g}
+                  type="button"
+                  onClick={() => setSelectedGroup(g)}
+                  className={`px-2 py-0.5 rounded-full text-[11px] font-medium border transition-colors ${
+                    selectedGroup === g
+                      ? "bg-rose-600 text-white border-rose-600"
+                      : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100"
+                  }`}
+                >
+                  {GROUP_LABELS[g] || g}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="flex-1 overflow-y-auto border border-slate-200 dark:border-slate-800 rounded">
             <table className="w-full text-xs">
@@ -85,12 +144,12 @@ export function AssetPickerModal({ open, onOpenChange, assets, onSelect }: Asset
                     </td>
                   </tr>
                 ) : (
-                  filtered.slice(0, 100).map((a) => (
+                  filtered.map((a) => (
                     <tr
                       key={a.barcode}
                       onClick={() => {
                         onSelect(a)
-                        onOpenChange(false)
+                        handleOpenChange(false)
                       }}
                       className="hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
                     >
@@ -114,7 +173,10 @@ export function AssetPickerModal({ open, onOpenChange, assets, onSelect }: Asset
           </div>
         </div>
 
-        <DialogFooter className="p-2.5 bg-slate-50 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 shrink-0">
+        <DialogFooter className="p-2.5 px-4 bg-slate-50 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 shrink-0 flex items-center justify-between sm:justify-between">
+          <span className="text-[11px] text-slate-500">
+            แสดง {filtered.length.toLocaleString("en-US")} จากทั้งหมด {assets.length.toLocaleString("en-US")} รายการ
+          </span>
           <Button
             type="button"
             variant="outline"

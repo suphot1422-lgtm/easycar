@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -10,9 +11,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { ArrowLeft, ArrowRight, Plus, Search, Trash2, AlertCircle } from "lucide-react"
+import { Plus, Search, Trash2, AlertCircle } from "lucide-react"
 import { formatCurrency } from "@/lib/utils"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { AssetVoucherGlPanel, GlAccountOption } from "../components/AssetVoucherGlPanel"
+import type { GlJournalLine } from "../components/AssetVoucherGlStep"
 import { Glm310DraftLine } from "./types"
 
 interface Glm310EntryStepProps {
@@ -30,12 +33,14 @@ interface Glm310EntryStepProps {
   onDescriptionChange: (s: string) => void
   lines: Glm310DraftLine[]
   setLines: React.Dispatch<React.SetStateAction<Glm310DraftLine[]>>
+  glLines: GlJournalLine[]
+  setGlLines: (lines: GlJournalLine[]) => void
+  accounts: GlAccountOption[]
   onOpenAssetPicker: (rowIdx: number) => void
+  onAutoPreviewGl: () => Promise<GlJournalLine[] | null>
   loadingPreview: boolean
   formError: string | null
   onClearError: () => void
-  onBack: () => void
-  onProceedToGl: () => void
 }
 
 export function Glm310EntryStep({
@@ -53,13 +58,17 @@ export function Glm310EntryStep({
   onDescriptionChange,
   lines,
   setLines,
+  glLines,
+  setGlLines,
+  accounts,
   onOpenAssetPicker,
+  onAutoPreviewGl,
   loadingPreview,
   formError,
   onClearError,
-  onBack,
-  onProceedToGl,
 }: Glm310EntryStepProps) {
+  const [activeTab, setActiveTab] = useState<"items" | "gl">("items")
+
   const addLine = () => {
     if (lines.length >= 20) return
     onClearError()
@@ -73,11 +82,13 @@ export function Glm310EntryStep({
 
   const updateLine = (idx: number, patch: Partial<Glm310DraftLine>) => {
     onClearError()
+    setGlLines([])
     setLines((prev) => prev.map((r, i) => (i === idx ? { ...r, ...patch } : r)))
   }
 
   const removeLine = (idx: number) => {
     onClearError()
+    setGlLines([])
     if (lines.length <= 1) {
       setLines([{ from_barcode: "", asset_name: "", cost: 0, acc_dep: 0, nbv: 0, to_branch: "01", to_dept: "00" }])
       return
@@ -85,12 +96,19 @@ export function Glm310EntryStep({
     setLines((prev) => prev.filter((_, i) => i !== idx))
   }
 
+  const handleTabChange = async (tab: "items" | "gl") => {
+    setActiveTab(tab)
+    if (tab === "gl" && glLines.length === 0 && lines.some((l) => l.from_barcode.trim())) {
+      await onAutoPreviewGl()
+    }
+  }
+
   const totalCost = lines.reduce((s, l) => s + (Number(l.cost) || 0), 0)
   const totalDep = lines.reduce((s, l) => s + (Number(l.acc_dep) || 0), 0)
 
   return (
-    <div className="space-y-4">
-      <div className="bg-card border border-border rounded-lg px-3.5 py-2.5 space-y-2 shadow-xs">
+    <div className="flex flex-col flex-1 min-h-0 gap-2.5">
+      <div className="shrink-0 bg-card border border-border rounded-lg px-3.5 py-2.5 space-y-2 shadow-xs">
         <div className="border-b border-border pb-1.5 text-xs font-bold text-foreground">
           1. ข้อมูลหัวใบสำคัญโอนย้ายทรัพย์สิน
         </div>
@@ -154,19 +172,59 @@ export function Glm310EntryStep({
             />
           </div>
         </div>
+
+        {formError && (
+          <div className="mt-1.5 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{formError}</span>
+          </div>
+        )}
       </div>
 
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden shadow-xs">
-        <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <span className="text-xs font-bold">2. รายการทรัพย์สินที่โอนย้าย ({lines.length} / 20 รายการ)</span>
-          <Button type="button" size="sm" variant="outline" onClick={addLine} disabled={lines.length >= 20} className="h-7 text-xs">
-            <Plus className="h-3.5 w-3.5 mr-1" />
-            เพิ่มรายการ
-          </Button>
+      <div className="flex-1 min-h-0 flex flex-col bg-card border border-border rounded-lg overflow-hidden shadow-xs">
+        <div className="shrink-0 flex items-center justify-between px-4 border-b border-border bg-muted/20">
+          <div className="flex items-center gap-6 -mb-px">
+            <button
+              type="button"
+              onClick={() => handleTabChange("items")}
+              className={`py-2 text-xs font-semibold border-b-2 transition-colors ${
+                activeTab === "items"
+                  ? "border-rose-700 text-rose-700 dark:text-rose-400 dark:border-rose-400"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              2. รายการทรัพย์สินที่โอนย้าย ({lines.length}/20)
+            </button>
+            <button
+              type="button"
+              onClick={() => handleTabChange("gl")}
+              className={`py-2 text-xs font-semibold border-b-2 transition-colors flex items-center gap-1.5 ${
+                activeTab === "gl"
+                  ? "border-rose-700 text-rose-700 dark:text-rose-400 dark:border-rose-400"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <span>3. รายการลงบัญชี (GL)</span>
+              {glLines.length > 0 && (
+                <span className="rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 px-1.5 py-0.5 text-[10px] font-mono">
+                  {glLines.length}
+                </span>
+              )}
+            </button>
+          </div>
+          {activeTab === "items" && (
+            <Button type="button" size="sm" variant="outline" onClick={addLine} disabled={lines.length >= 20} className="h-7 text-xs my-1">
+              <Plus className="h-3.5 w-3.5 mr-1" />
+              เพิ่มรายการ
+            </Button>
+          )}
         </div>
 
-        <Table>
-          <TableHeader className="bg-slate-100/70 dark:bg-slate-800/70">
+        {activeTab === "items" ? (
+          <>
+            <div className="flex-1 min-h-0 overflow-auto">
+              <Table>
+                <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800">
             <TableRow className="h-8 text-[11px] font-bold">
               <TableHead className="w-10 text-center">#</TableHead>
               <TableHead className="w-56">รหัสบาร์โค้ดทรัพย์สิน *</TableHead>
@@ -232,30 +290,25 @@ export function Glm310EntryStep({
               </TableRow>
             ))}
           </TableBody>
-        </Table>
+          </Table>
+            </div>
 
-        <div className="bg-slate-50 dark:bg-slate-800/60 border-t px-4 py-2.5 flex justify-end gap-6 text-xs">
-          <span>ราคาทุนรวม: <strong className="font-mono">฿{formatCurrency(totalCost)}</strong></span>
-          <span>ค่าเสื่อมสะสมรวม: <strong className="font-mono text-rose-600">฿{formatCurrency(totalDep)}</strong></span>
-        </div>
-      </div>
-
-      {formError && (
-        <div className="rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-          <span>{formError}</span>
-        </div>
-      )}
-
-      <div className="flex items-center justify-between pt-2">
-        <Button type="button" variant="outline" size="sm" onClick={onBack} className="h-8 px-4 text-xs">
-          <ArrowLeft className="h-3.5 w-3.5 mr-1" />
-          กลับ (F12)
-        </Button>
-        <Button type="button" size="sm" onClick={onProceedToGl} disabled={loadingPreview} className="h-8 px-4 text-xs bg-rose-700 hover:bg-rose-800 text-white font-semibold">
-          {loadingPreview ? "กำลังคำนวณคู่บัญชี..." : "ตรวจสอบคู่บัญชีแยกประเภท (Enter)"}
-          <ArrowRight className="h-3.5 w-3.5 ml-1" />
-        </Button>
+            <div className="shrink-0 bg-slate-50 dark:bg-slate-800/60 border-t px-4 py-2 flex justify-end gap-6 text-xs">
+              <span>ราคาทุนรวม: <strong className="font-mono">฿{formatCurrency(totalCost)}</strong></span>
+              <span>ค่าเสื่อมสะสมรวม: <strong className="font-mono text-rose-600">฿{formatCurrency(totalDep)}</strong></span>
+            </div>
+          </>
+        ) : (
+          <AssetVoucherGlPanel
+            glLines={glLines}
+            onChangeGlLines={setGlLines}
+            accounts={accounts}
+            defaultPrefix={`${branchCode}00`}
+            defaultNarration={description || "โอนย้ายทรัพย์สินระหว่างสาขา"}
+            onAutoPreview={async () => { await onAutoPreviewGl() }}
+            loadingPreview={loadingPreview}
+          />
+        )}
       </div>
     </div>
   )

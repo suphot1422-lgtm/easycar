@@ -10,10 +10,9 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog"
-import { CheckCircle2, ArrowLeft, LogOut, Plus } from "lucide-react"
-import { cn } from "@/lib/utils"
+import { CheckCircle2, ArrowLeft, LogOut, Plus, Save } from "lucide-react"
 import { AssetPickerModal, ActiveAssetCandidate } from "../components/AssetPickerModal"
-import { AssetVoucherGlStep, GlJournalLine } from "../components/AssetVoucherGlStep"
+import { GlJournalLine } from "../components/AssetVoucherGlStep"
 import { AssetVoucherPrintModal } from "../components/AssetVoucherPrintModal"
 import { Glm310ListStep } from "./Glm310ListStep"
 import { Glm310EntryStep } from "./Glm310EntryStep"
@@ -24,7 +23,7 @@ const PAGE_SIZE = 10
 export default function GLM310CPage() {
   const router = useRouter()
   const initRange = getMonthDateRangeAS400()
-  const [step, setStep] = useState<1 | 2 | 3>(1)
+  const [step, setStep] = useState<1 | 2>(1)
   const [companyCode, setCompanyCode] = useState("99")
   const [branchCode, setBranchCode] = useState("00")
   const [filterBranch, setFilterBranch] = useState("")
@@ -50,7 +49,6 @@ export default function GLM310CPage() {
     { from_barcode: "", asset_name: "", cost: 0, acc_dep: 0, nbv: 0, to_branch: "01", to_dept: "00" },
   ])
   const [glLines, setGlLines] = useState<GlJournalLine[]>([])
-  const [nextDocNo, setNextDocNo] = useState<number>(0)
 
   const [pickerRowIdx, setPickerRowIdx] = useState<number | null>(null)
   const [loadingPreview, setLoadingPreview] = useState(false)
@@ -92,7 +90,7 @@ export default function GLM310CPage() {
 
   const loadActiveAssets = useCallback(async () => {
     try {
-      const q = new URLSearchParams({ company_code: companyCode, branch_code: branchCode, doc_date: docDate })
+      const q = new URLSearchParams({ company_code: companyCode, branch_code: branchCode, doc_date: docDate, limit: "5000" })
       const res = await fetch(`/api/v1/assets/glm310/assets?${q.toString()}`)
       if (!res.ok) return
       const json = await res.json()
@@ -125,12 +123,12 @@ export default function GLM310CPage() {
     setStep(2)
   }, [branchCode])
 
-  const handleProceedToGl = async () => {
+  const handlePreviewGl = async (): Promise<GlJournalLine[] | null> => {
     setFormError(null)
     const validLines = lines.filter((l) => l.from_barcode.trim())
     if (validLines.length === 0) {
       setFormError("กรุณาเลือกทรัพย์สินที่ต้องการโอนย้ายอย่างน้อย 1 รายการ")
-      return
+      return null
     }
     setLoadingPreview(true)
     try {
@@ -150,13 +148,14 @@ export default function GLM310CPage() {
       if (!res.ok) {
         const det = json.detail
         setFormError(typeof det === "object" ? det.message : det || "ข้อมูลไม่ถูกต้อง")
-        return
+        return null
       }
-      setNextDocNo(json.next_doc_no || 0)
-      setGlLines(json.gl_lines || [])
-      setStep(3)
+      const nextGl = (json.gl_lines || []) as GlJournalLine[]
+      setGlLines(nextGl)
+      return nextGl
     } catch (err: any) {
       setFormError(`เกิดข้อผิดพลาด: ${err.message}`)
+      return null
     } finally {
       setLoadingPreview(false)
     }
@@ -164,9 +163,16 @@ export default function GLM310CPage() {
 
   const handleSave = async () => {
     setFormError(null)
+    const validLines = lines.filter((l) => l.from_barcode.trim())
+    if (validLines.length === 0) {
+      setFormError("กรุณาเลือกทรัพย์สินที่ต้องการโอนย้ายอย่างน้อย 1 รายการ")
+      return
+    }
+    const finalGl = glLines.length > 0 ? glLines : await handlePreviewGl()
+    if (!finalGl || finalGl.length === 0) return
+
     setSaving(true)
     try {
-      const validLines = lines.filter((l) => l.from_barcode.trim())
       const res = await fetch("/api/v1/assets/glm310/vouchers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -177,7 +183,7 @@ export default function GLM310CPage() {
           doc_date: docDate,
           description,
           lines: validLines.map((l) => ({ from_barcode: l.from_barcode, to_branch: l.to_branch, to_dept: l.to_dept })),
-          gl_lines: glLines,
+          gl_lines: finalGl,
         }),
       })
       const json = await res.json()
@@ -245,7 +251,6 @@ export default function GLM310CPage() {
         e.preventDefault()
         if (pickerRowIdx !== null) setPickerRowIdx(null)
         else if (printOpen) setPrintOpen(false)
-        else if (step === 3) setStep(2)
         else if (step === 2) setStep(1)
       }
     }
@@ -261,7 +266,7 @@ export default function GLM310CPage() {
         <h1 className="text-sm font-bold text-foreground">บันทึก/แก้ไข การโอนทรัพย์สินระหว่างสาขา</h1>
         <p className="text-[11px] text-muted-foreground mt-0.5">จัดการใบสำคัญโอนทรัพย์สิน คำนวณค่าเสื่อมราคาตัดงวด และผ่านรายการบัญชีแยกประเภท</p>
       </div>
-      <div className={cn("flex-1 min-h-0 p-3", step === 1 ? "flex flex-col overflow-hidden gap-2.5" : "overflow-y-auto space-y-2.5")}>
+      <div className="flex-1 min-h-0 p-3 flex flex-col overflow-hidden gap-2.5">
 
       {toastMsg && (
         <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 p-2.5 rounded-lg flex items-center gap-2 text-xs text-emerald-800 font-semibold">
@@ -302,39 +307,25 @@ export default function GLM310CPage() {
           companyCode={companyCode}
           companyName={companyName}
           branchCode={branchCode}
-          onBranchChange={setBranchCode}
+          onBranchChange={(b) => { setBranchCode(b); setGlLines([]) }}
           branches={branches}
           departments={departments}
           period={period}
           onPeriodChange={setPeriod}
           docDate={docDate}
-          onDocDateChange={setDocDate}
+          onDocDateChange={(d) => { setDocDate(d); setGlLines([]) }}
           description={description}
           onDescriptionChange={setDescription}
           lines={lines}
           setLines={setLines}
-          onOpenAssetPicker={setPickerRowIdx}
-          loadingPreview={loadingPreview}
-          formError={formError}
-          onClearError={() => setFormError(null)}
-          onBack={() => setStep(1)}
-          onProceedToGl={handleProceedToGl}
-        />
-      )}
-
-      {step === 3 && (
-        <AssetVoucherGlStep
-          title="ใบโอนย้ายทรัพย์สินระหว่างสาขา"
-          docNoLabel={`607-${nextDocNo || "ใหม่"}`}
-          docDate={docDate}
-          description={description}
           glLines={glLines}
           setGlLines={setGlLines}
           accounts={accounts}
-          saving={saving}
+          onOpenAssetPicker={setPickerRowIdx}
+          onAutoPreviewGl={handlePreviewGl}
+          loadingPreview={loadingPreview}
           formError={formError}
-          onBack={() => setStep(2)}
-          onConfirmSave={handleSave}
+          onClearError={() => setFormError(null)}
         />
       )}
       </div>
@@ -352,6 +343,7 @@ export default function GLM310CPage() {
                   : r
               )
             )
+            setGlLines([])
             setFormError(null)
           }
         }}
@@ -394,11 +386,17 @@ export default function GLM310CPage() {
               เพิ่มเอกสาร (F1)
             </Button>
           )}
-          {step > 1 && (
-            <Button type="button" variant="outline" size="sm" onClick={() => (step === 3 ? setStep(2) : setStep(1))} className="h-8 px-3 text-xs">
-              <ArrowLeft className="h-3.5 w-3.5 mr-1" />
-              กลับ (F12)
-            </Button>
+          {step === 2 && (
+            <>
+              <Button type="button" size="sm" onClick={handleSave} disabled={saving || loadingPreview} className="h-8 px-4 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">
+                <Save className="h-3.5 w-3.5 mr-1.5" />
+                {saving || loadingPreview ? "กำลังบันทึก..." : "บันทึกข้อมูล (Enter)"}
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => setStep(1)} className="h-8 px-3 text-xs">
+                <ArrowLeft className="h-3.5 w-3.5 mr-1" />
+                กลับ (F12)
+              </Button>
+            </>
           )}
           <Button type="button" variant="outline" size="sm" onClick={() => (step > 1 ? setStep(1) : router.push("/assets"))} className="h-8 px-3 text-xs">
             <LogOut className="h-3.5 w-3.5 mr-1.5" />

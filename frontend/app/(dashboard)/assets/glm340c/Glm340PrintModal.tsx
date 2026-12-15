@@ -90,6 +90,34 @@ export function Glm340PrintModal({ open, onOpenChange, voucher, onRequestCancel 
               </table>
             </div>
 
+            {(voucher?.gl_lines || []).length > 0 && (
+              <div>
+                <h3 className="font-bold mb-1.5">รายการลงบัญชีแยกประเภท ({voucher.gl_lines.length} บรรทัด)</h3>
+                <table className="w-full border-collapse border border-slate-300 text-xs">
+                  <thead>
+                    <tr className="bg-slate-100 dark:bg-slate-800">
+                      <th className="border border-slate-300 p-1.5 w-16">หน่วยงาน</th>
+                      <th className="border border-slate-300 p-1.5 w-24 text-left">รหัสบัญชี</th>
+                      <th className="border border-slate-300 p-1.5 text-left">ชื่อบัญชี</th>
+                      <th className="border border-slate-300 p-1.5 text-right w-24">เดบิต</th>
+                      <th className="border border-slate-300 p-1.5 text-right w-24">เครดิต</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {voucher.gl_lines.map((g: any, i: number) => (
+                      <tr key={i}>
+                        <td className="border border-slate-300 p-1.5 text-center font-mono">{g.prefix}</td>
+                        <td className="border border-slate-300 p-1.5 font-mono">{g.account_code}</td>
+                        <td className="border border-slate-300 p-1.5">{g.account_name}</td>
+                        <td className="border border-slate-300 p-1.5 text-right font-mono">{g.debit > 0 ? formatCurrency(g.debit) : "-"}</td>
+                        <td className="border border-slate-300 p-1.5 text-right font-mono">{g.credit > 0 ? formatCurrency(g.credit) : "-"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
             <div className="grid grid-cols-3 gap-6 pt-8 text-center text-xs text-slate-600">
               <div className="border-t border-slate-400 pt-1.5">ผู้จัดทำเอกสาร</div>
               <div className="border-t border-slate-400 pt-1.5">ผู้ตรวจสอบ / บัญชี</div>

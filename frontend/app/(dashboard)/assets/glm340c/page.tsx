@@ -10,9 +10,9 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog"
-import { CheckCircle2, ArrowLeft, LogOut, Plus } from "lucide-react"
-import { formatCurrency } from "@/lib/utils"
+import { CheckCircle2, ArrowLeft, LogOut, Plus, Save } from "lucide-react"
 import { AssetPickerModal, ActiveAssetCandidate } from "../components/AssetPickerModal"
+import type { GlJournalLine } from "../components/AssetVoucherGlStep"
 import { Glm340ListStep } from "./Glm340ListStep"
 import { Glm340EntryStep } from "./Glm340EntryStep"
 import { Glm340PrintModal } from "./Glm340PrintModal"
@@ -38,6 +38,7 @@ export default function GLM340CPage() {
 
   const [companies, setCompanies] = useState<{ code: string; name: string }[]>([])
   const [branches, setBranches] = useState<{ code: string; name: string }[]>([])
+  const [accounts, setAccounts] = useState<{ code: string; name: string }[]>([])
   const [activeAssets, setActiveAssets] = useState<ActiveAssetCandidate[]>([])
 
   const [period, setPeriod] = useState(initRange.period)
@@ -46,11 +47,10 @@ export default function GLM340CPage() {
   const [lines, setLines] = useState<Glm340DraftLine[]>([
     { barcode: "", asset_name: "", cost: 0, acc_dep: 0, nbv: 0 },
   ])
+  const [glLines, setGlLines] = useState<GlJournalLine[]>([])
 
   const [pickerRowIdx, setPickerRowIdx] = useState<number | null>(null)
   const [loadingPreview, setLoadingPreview] = useState(false)
-  const [previewSummary, setPreviewSummary] = useState<any | null>(null)
-  const [confirmSaveOpen, setConfirmSaveOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [toastMsg, setToastMsg] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
@@ -89,12 +89,13 @@ export default function GLM340CPage() {
 
   const loadActiveAssets = useCallback(async () => {
     try {
-      const q = new URLSearchParams({ company_code: companyCode, branch_code: branchCode, doc_date: docDate })
+      const q = new URLSearchParams({ company_code: companyCode, branch_code: branchCode, doc_date: docDate, limit: "5000" })
       const res = await fetch(`/api/v1/assets/glm340/assets?${q.toString()}`)
       if (!res.ok) return
       const json = await res.json()
       setCompanies(json.companies || [])
       setBranches(json.branches || [])
+      setAccounts(json.accounts || [])
       setActiveAssets(json.items || [])
     } catch (err) {
       console.error("Load glm340 assets error:", err)
@@ -116,15 +117,16 @@ export default function GLM340CPage() {
     setDocDate(r.dateTo)
     setDescription("")
     setLines([{ barcode: "", asset_name: "", cost: 0, acc_dep: 0, nbv: 0 }])
+    setGlLines([])
     setStep(2)
   }, [])
 
-  const handleProceedToConfirm = async () => {
+  const handlePreviewGl = async (): Promise<GlJournalLine[] | null> => {
     setFormError(null)
     const validLines = lines.filter((l) => l.barcode.trim())
     if (validLines.length === 0) {
       setFormError("กรุณาเลือกทรัพย์สินที่ต้องการบริจาคอย่างน้อย 1 รายการ")
-      return
+      return null
     }
     setLoadingPreview(true)
     try {
@@ -144,12 +146,14 @@ export default function GLM340CPage() {
       if (!res.ok) {
         const det = json.detail
         setFormError(typeof det === "object" ? det.message : det || "ข้อมูลไม่ถูกต้อง")
-        return
+        return null
       }
-      setPreviewSummary(json)
-      setConfirmSaveOpen(true)
+      const nextGl = (json.gl_lines || []) as GlJournalLine[]
+      setGlLines(nextGl)
+      return nextGl
     } catch (err: any) {
       setFormError(`เกิดข้อผิดพลาด: ${err.message}`)
+      return null
     } finally {
       setLoadingPreview(false)
     }
@@ -157,9 +161,16 @@ export default function GLM340CPage() {
 
   const handleSave = async () => {
     setFormError(null)
+    const validLines = lines.filter((l) => l.barcode.trim())
+    if (validLines.length === 0) {
+      setFormError("กรุณาเลือกทรัพย์สินที่ต้องการบริจาคอย่างน้อย 1 รายการ")
+      return
+    }
+    const finalGl = glLines.length > 0 ? glLines : await handlePreviewGl()
+    if (!finalGl || finalGl.length === 0) return
+
     setSaving(true)
     try {
-      const validLines = lines.filter((l) => l.barcode.trim())
       const res = await fetch("/api/v1/assets/glm340/vouchers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -170,16 +181,15 @@ export default function GLM340CPage() {
           doc_date: docDate,
           description,
           lines: validLines.map((l) => ({ barcode: l.barcode })),
+          gl_lines: finalGl,
         }),
       })
       const json = await res.json()
       if (!res.ok) {
         const det = json.detail
         setFormError(typeof det === "object" ? det.message : det || "บันทึกไม่สำเร็จ")
-        setConfirmSaveOpen(false)
         return
       }
-      setConfirmSaveOpen(false)
       setToastMsg(json.message)
       setTimeout(() => setToastMsg(null), 5000)
       setStep(1)
@@ -187,7 +197,6 @@ export default function GLM340CPage() {
       loadActiveAssets()
     } catch (err: any) {
       setFormError(`เกิดข้อผิดพลาดในการบันทึก: ${err.message}`)
-      setConfirmSaveOpen(false)
     } finally {
       setSaving(false)
     }
@@ -240,14 +249,13 @@ export default function GLM340CPage() {
       } else if (e.key === "F12") {
         e.preventDefault()
         if (pickerRowIdx !== null) setPickerRowIdx(null)
-        else if (confirmSaveOpen) setConfirmSaveOpen(false)
         else if (printOpen) setPrintOpen(false)
         else if (step === 2) setStep(1)
       }
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [step, router, handleStartNew, pickerRowIdx, confirmSaveOpen, printOpen])
+  }, [step, router, handleStartNew, pickerRowIdx, printOpen])
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
@@ -257,7 +265,7 @@ export default function GLM340CPage() {
         <h1 className="text-sm font-bold text-foreground">บันทึก/แก้ไข การบริจาคทรัพย์สิน</h1>
         <p className="text-[11px] text-muted-foreground mt-0.5">จัดทำใบสำคัญบริจาคทรัพย์สิน คำนวณค่าเสื่อมราคาสะสม และตัดงวดทรัพย์สินถาวร</p>
       </div>
-      <div className={`flex-1 min-h-0 p-3 ${step === 1 ? "flex flex-col overflow-hidden gap-2.5" : "overflow-y-auto space-y-2.5"}`}>
+      <div className="flex-1 min-h-0 p-3 flex flex-col overflow-hidden gap-2.5">
 
       {toastMsg && (
         <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 p-2.5 rounded-lg flex items-center gap-2 text-xs text-emerald-800 font-semibold">
@@ -298,22 +306,24 @@ export default function GLM340CPage() {
           companyCode={companyCode}
           companyName={companyName}
           branchCode={branchCode}
-          onBranchChange={setBranchCode}
+          onBranchChange={(b) => { setBranchCode(b); setGlLines([]) }}
           branches={branches}
           period={period}
           onPeriodChange={setPeriod}
           docDate={docDate}
-          onDocDateChange={setDocDate}
+          onDocDateChange={(d) => { setDocDate(d); setGlLines([]) }}
           description={description}
           onDescriptionChange={setDescription}
           lines={lines}
           setLines={setLines}
+          glLines={glLines}
+          setGlLines={setGlLines}
+          accounts={accounts}
           onOpenAssetPicker={setPickerRowIdx}
+          onAutoPreviewGl={handlePreviewGl}
           loadingPreview={loadingPreview}
           formError={formError}
           onClearError={() => setFormError(null)}
-          onBack={() => setStep(1)}
-          onProceedToConfirm={handleProceedToConfirm}
         />
       )}
       </div>
@@ -331,36 +341,11 @@ export default function GLM340CPage() {
                   : r
               )
             )
+            setGlLines([])
             setFormError(null)
           }
         }}
       />
-
-      <Dialog open={confirmSaveOpen} onOpenChange={setConfirmSaveOpen}>
-        <DialogContent showClose={false} className="max-w-md bg-white dark:bg-slate-900">
-          <DialogHeader>
-            <DialogTitle className="text-sm font-bold text-slate-900 dark:text-white">ยืนยันการบันทึกใบสำคัญบริจาคทรัพย์สิน</DialogTitle>
-          </DialogHeader>
-          {previewSummary && (
-            <div className="space-y-2 text-xs text-slate-700 dark:text-slate-300">
-              <div>เลขที่ใบสำคัญใหม่: <strong className="font-mono text-rose-700">{previewSummary.next_doc_no}</strong></div>
-              <div>วันที่บริจาค: <strong className="font-mono">{previewSummary.doc_date}</strong></div>
-              <div>จำนวนทรัพย์สิน: <strong className="font-mono">{previewSummary.lines?.length || 0}</strong> รายการ</div>
-              <div>ราคาทุนรวม: <strong className="font-mono">{formatCurrency(previewSummary.total_cost || 0)}</strong> บาท</div>
-              <div>ค่าเสื่อมสะสมรวม: <strong className="font-mono">{formatCurrency(previewSummary.total_acc_dep || 0)}</strong> บาท</div>
-              <div>มูลค่าคงเหลือตามบัญชีรวม: <strong className="font-mono text-rose-700">{formatCurrency(previewSummary.total_nbv || 0)}</strong> บาท</div>
-            </div>
-          )}
-          <DialogFooter className="gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => setConfirmSaveOpen(false)} className="h-8 text-xs">
-              กลับไปแก้ไข
-            </Button>
-            <Button type="button" size="sm" disabled={saving} onClick={handleSave} className="h-8 text-xs bg-rose-700 text-white">
-              {saving ? "กำลังบันทึก..." : "ยืนยันบันทึก"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       <Glm340PrintModal
         open={printOpen}
@@ -402,11 +387,17 @@ export default function GLM340CPage() {
               เพิ่มเอกสาร (F1)
             </Button>
           )}
-          {step > 1 && (
-            <Button type="button" variant="outline" size="sm" onClick={() => setStep(1)} className="h-8 px-3 text-xs">
-              <ArrowLeft className="h-3.5 w-3.5 mr-1" />
-              กลับ (F12)
-            </Button>
+          {step === 2 && (
+            <>
+              <Button type="button" size="sm" onClick={handleSave} disabled={saving || loadingPreview} className="h-8 px-4 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">
+                <Save className="h-3.5 w-3.5 mr-1.5" />
+                {saving || loadingPreview ? "กำลังบันทึก..." : "บันทึกข้อมูล (Enter)"}
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => setStep(1)} className="h-8 px-3 text-xs">
+                <ArrowLeft className="h-3.5 w-3.5 mr-1" />
+                กลับ (F12)
+              </Button>
+            </>
           )}
           <Button type="button" variant="outline" size="sm" onClick={() => (step > 1 ? setStep(1) : router.push("/assets"))} className="h-8 px-3 text-xs">
             <LogOut className="h-3.5 w-3.5 mr-1.5" />

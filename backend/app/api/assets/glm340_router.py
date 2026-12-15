@@ -1,7 +1,7 @@
 """
 GLM340C FastAPI Router (Fixed Asset Donation Voucher 609)
 """
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -30,6 +30,7 @@ class Glm340VoucherRequest(BaseModel):
     doc_date: str
     description: str = ""
     lines: List[Glm340LineInput]
+    gl_lines: Optional[List[Dict[str, Any]]] = None
 
 
 @router.get("/glm340/vouchers")
@@ -52,7 +53,7 @@ def api_glm340_active_assets(
     branch_code: str = "00",
     doc_date: Optional[str] = None,
     search: Optional[str] = None,
-    limit: int = Query(100, ge=1, le=300),
+    limit: int = Query(5000, ge=1, le=10000),
     db: Session = Depends(get_db),
 ):
     dt = parse_date_to_as400(doc_date) if doc_date else parse_date_to_as400("31/12/26")

@@ -60,7 +60,7 @@ def api_glm330_active_assets(
     branch_code: str = "00",
     doc_date: Optional[str] = None,
     search: Optional[str] = None,
-    limit: int = Query(100, ge=1, le=300),
+    limit: int = Query(5000, ge=1, le=10000),
     db: Session = Depends(get_db),
 ):
     dt = parse_date_to_as400(doc_date) if doc_date else parse_date_to_as400("31/12/26")
@@ -70,7 +70,7 @@ def api_glm330_active_assets(
 @router.get("/glm330/customers")
 def api_glm330_customers(
     search: Optional[str] = None,
-    limit: int = Query(100, ge=1, le=300),
+    limit: int = Query(5000, ge=1, le=10000),
     db: Session = Depends(get_db),
 ):
     return {"items": search_customers_for_voucher(db, search, limit)}

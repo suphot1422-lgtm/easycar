@@ -1,7 +1,7 @@
 """
 GLM340C Business Logic Service (609 Fixed Asset Donation Voucher)
-Replicates AS/400 GLM340 (RTN001-006, UPDIT2, UP1AS2, RETIT2, RETFAS, CALAS2).
-No GSKGT1/GSKGMM GL writes per AS/400 source.
+Replicates AS/400 GLM340 (RTN001-006, UPDIT2, UP1AS2, RETIT2, RETFAS, CALAS2)
+with GSKGT1/GSKGMM GL voucher entries (DR 2X0800, DR 924520, CR 2X0000).
 """
 from typing import Any, Dict, List, Optional
 from fastapi import HTTPException
@@ -26,6 +26,10 @@ from app.api.assets.asset_voucher_common import (
     simulate_accumulated_depreciation,
     truncate_old_asset_bikas1,
     rebuild_asset_bikas1_schedule,
+    lookup_account_name,
+    write_gl_voucher_lines,
+    delete_gl_voucher_lines,
+    load_gl_voucher_lines,
 )
 from app.api.assets.glm310_service import _fetch_source_asset_snapshot
 
@@ -130,6 +134,7 @@ def get_glm340_voucher_detail(db: Session, company_code: str, branch_code: str, 
             "nbv": round(max(0.0, cst - dep), 2),
         })
 
+    gl_lines = load_gl_voucher_lines(db, yar, company_code, branch_code, prd, doc_no, ref_dcd=RCD_DONATION)
     return {
         "header": {
             "doc_no": doc_no,
@@ -143,6 +148,7 @@ def get_glm340_voucher_detail(db: Session, company_code: str, branch_code: str, 
             "status": "A" if any(l["status"] == "A" for l in lines) else "I",
         },
         "lines": lines,
+        "gl_lines": gl_lines,
     }
 
 
@@ -165,6 +171,8 @@ def _validate_and_preview_lines(db: Session, req: Any) -> Dict[str, Any]:
 
     seen = set()
     computed_lines: List[Dict[str, Any]] = []
+    gl_lines: List[Dict[str, Any]] = []
+    narr_base = ((req.description or "").strip() or "บริจาคทรัพย์สิน")[:60]
     for idx, ln in enumerate(req.lines, start=1):
         parsed = parse_asset_barcode(ln.barcode)
         grp, typ, ser = parsed["group_code"], parsed["type_code"], parsed["serial_no"]
@@ -187,13 +195,30 @@ def _validate_and_preview_lines(db: Session, req: Any) -> Dict[str, Any]:
         wdepr = float(simulate_accumulated_depreciation(db, cmp_c, brn_c, grp, typ, ser, eidt_num))
         cost = float(snap["cost"])
         nbv = round(max(0.0, cost - wdepr), 2)
+        g_d, s_d = grp[0], grp[1]
+        from_dep = parsed["dept_code"].zfill(2)[:2]
+
+        acc_dep_code = f"{g_d}{s_d}0800"
+        acc_donate_code = "924520"
+        acc_cost_code = f"{g_d}{s_d}0000"
+        acc_dep_name = lookup_account_name(db, cmp_c, acc_dep_code)
+        acc_donate_name = lookup_account_name(db, cmp_c, acc_donate_code)
+        acc_cost_name = lookup_account_name(db, cmp_c, acc_cost_code)
+
+        if wdepr > 0:
+            gl_lines.append({"seq": len(gl_lines) + 1, "status": "A", "prefix": f"{brn_c}00", "account_code": acc_dep_code, "account_name": acc_dep_name, "debit": wdepr, "credit": 0.0, "narration": narr_base, "ref_vendor": snap["vendor_no"], "cheque_no": ""})
+        if nbv > 0:
+            gl_lines.append({"seq": len(gl_lines) + 1, "status": "A", "prefix": f"{brn_c}00", "account_code": acc_donate_code, "account_name": acc_donate_name, "debit": nbv, "credit": 0.0, "narration": narr_base, "ref_vendor": snap["vendor_no"], "cheque_no": ""})
+        if cost > 0:
+            gl_lines.append({"seq": len(gl_lines) + 1, "status": "A", "prefix": f"{brn_c}{from_dep}", "account_code": acc_cost_code, "account_name": acc_cost_name, "debit": 0.0, "credit": cost, "narration": narr_base, "ref_vendor": snap["vendor_no"], "cheque_no": ""})
+
         computed_lines.append({
             "rrn": idx,
             "barcode": parsed["barcode"],
             "group_code": grp,
             "type_code": typ,
             "serial_no": ser,
-            "dept_code": parsed["dept_code"].zfill(2)[:2],
+            "dept_code": from_dep,
             "asset_name": snap["desc1"] or typ,
             "cost": cost,
             "acc_dep": wdepr,
@@ -208,6 +233,7 @@ def _validate_and_preview_lines(db: Session, req: Any) -> Dict[str, Any]:
         "eidt_num": eidt_num,
         "next_doc_no": peek_monthly_doc_no(db, yar, cmp_c, brn_c, RCD_DONATION, prd),
         "lines": computed_lines,
+        "gl_lines": gl_lines,
     }
 
 
@@ -218,6 +244,7 @@ def preview_glm340_voucher(db: Session, req: Any) -> Dict[str, Any]:
         "next_doc_no": res["next_doc_no"],
         "doc_date": format_as400_date(res["doc_date_num"]),
         "lines": clean_lines,
+        "gl_lines": res["gl_lines"],
         "total_cost": round(sum(l["cost"] for l in clean_lines), 2),
         "total_acc_dep": round(sum(l["acc_dep"] for l in clean_lines), 2),
         "total_nbv": round(sum(l["nbv"] for l in clean_lines), 2),
@@ -233,6 +260,9 @@ def create_glm340_voucher(db: Session, req: Any) -> Dict[str, Any]:
     dno = allocate_monthly_doc_no(db, yar, cmp_c, brn_c, RCD_DONATION, prd, auto_create=True)
     rno_as2 = f"{yar:02d}/{dno}"
     desc = (req.description or "").strip()[:30]
+
+    gl_to_write = req.gl_lines if getattr(req, "gl_lines", None) else res["gl_lines"]
+    saved_gl = write_gl_voucher_lines(db, yar, cmp_c, brn_c, prd, dno, doc_date_num, RCD_DONATION, gl_to_write)
 
     for ln in res["lines"]:
         rrn = ln["rrn"]
@@ -290,7 +320,8 @@ def create_glm340_voucher(db: Session, req: Any) -> Dict[str, Any]:
     return {
         "status": "success",
         "doc_no": dno,
-        "message": f"บันทึกใบสำคัญบริจาคทรัพย์สินเลขที่ {dno} ({len(res['lines'])} รายการ) เรียบร้อยแล้ว",
+        "message": f"บันทึกใบสำคัญบริจาคทรัพย์สินเลขที่ {dno} ({len(res['lines'])} รายการ) และลงบัญชีแยกประเภทเรียบร้อยแล้ว",
+        "gl_lines": saved_gl,
     }
 
 
@@ -305,13 +336,15 @@ def cancel_glm340_voucher(db: Session, company_code: str, branch_code: str, doc_
         raise HTTPException(status_code=404, detail="ไม่พบใบสำคัญบริจาคทรัพย์สินที่ต้องการยกเลิก")
 
     raw_date = int(rows[0]["IDTIT2"] or 0)
-    yar = raw_date // 10000
+    yar, prd = raw_date // 10000, (raw_date % 10000) // 100
     rno_as2 = f"{yar:02d}/{doc_no}"
 
     db.execute(text("""
         UPDATE iszdta."BIKIT2" SET "STSIT2" = 'I'
         WHERE "CMPIT2"=:cmp AND "BRNIT2"=:brn AND TRIM("DCDIT2")=:dcd AND "DNOIT2"=:dno
     """), {"cmp": company_code, "brn": branch_code, "dcd": RCD_DONATION, "dno": doc_no})
+
+    delete_gl_voucher_lines(db, yar, company_code, branch_code, prd, doc_no, ref_dcd=RCD_DONATION)
 
     for r in rows:
         if str(r["STSIT2"] or "A").strip() != "A":

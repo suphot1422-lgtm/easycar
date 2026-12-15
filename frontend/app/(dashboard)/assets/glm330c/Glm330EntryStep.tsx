@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -10,9 +11,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { ArrowLeft, ArrowRight, Plus, Search, Trash2, AlertCircle } from "lucide-react"
+import { Plus, Search, Trash2, AlertCircle } from "lucide-react"
 import { formatCurrency } from "@/lib/utils"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
+import { AssetVoucherGlPanel, GlAccountOption } from "../components/AssetVoucherGlPanel"
+import type { GlJournalLine } from "../components/AssetVoucherGlStep"
 import { Glm330DraftLine } from "./types"
 
 interface Glm330EntryStepProps {
@@ -37,12 +41,14 @@ interface Glm330EntryStepProps {
   onDescription2Change: (s: string) => void
   lines: Glm330DraftLine[]
   setLines: React.Dispatch<React.SetStateAction<Glm330DraftLine[]>>
+  glLines: GlJournalLine[]
+  setGlLines: (lines: GlJournalLine[]) => void
+  accounts: GlAccountOption[]
   onOpenAssetPicker: (rowIdx: number) => void
+  onAutoPreviewGl: () => Promise<GlJournalLine[] | null>
   loadingPreview: boolean
   formError: string | null
   onClearError: () => void
-  onBack: () => void
-  onProceedToGl: () => void
 }
 
 export function Glm330EntryStep({
@@ -67,13 +73,17 @@ export function Glm330EntryStep({
   onDescription2Change,
   lines,
   setLines,
+  glLines,
+  setGlLines,
+  accounts,
   onOpenAssetPicker,
+  onAutoPreviewGl,
   loadingPreview,
   formError,
   onClearError,
-  onBack,
-  onProceedToGl,
 }: Glm330EntryStepProps) {
+  const [activeTab, setActiveTab] = useState<"items" | "gl">("items")
+
   const addLine = () => {
     if (lines.length >= 20) return
     onClearError()
@@ -82,16 +92,25 @@ export function Glm330EntryStep({
 
   const updateLine = (idx: number, patch: Partial<Glm330DraftLine>) => {
     onClearError()
+    setGlLines([])
     setLines((prev) => prev.map((r, i) => (i === idx ? { ...r, ...patch } : r)))
   }
 
   const removeLine = (idx: number) => {
     onClearError()
+    setGlLines([])
     if (lines.length <= 1) {
       setLines([{ barcode: "", asset_name: "", cost: 0, acc_dep: 0, nbv: 0, sale_price: 0 }])
       return
     }
     setLines((prev) => prev.filter((_, i) => i !== idx))
+  }
+
+  const handleTabChange = async (tab: "items" | "gl") => {
+    setActiveTab(tab)
+    if (tab === "gl" && glLines.length === 0 && lines.some((l) => l.barcode.trim())) {
+      await onAutoPreviewGl()
+    }
   }
 
   const totalPrice = lines.reduce((s, l) => s + (Number(l.sale_price) || 0), 0)
@@ -100,8 +119,8 @@ export function Glm330EntryStep({
   const totalCost = lines.reduce((s, l) => s + (Number(l.cost) || 0), 0)
 
   return (
-    <div className="space-y-4">
-      <div className="bg-card border border-border rounded-lg px-3.5 py-2.5 space-y-2 shadow-xs">
+    <div className="flex flex-col flex-1 min-h-0 gap-2.5">
+      <div className="shrink-0 bg-card border border-border rounded-lg px-3.5 py-2.5 space-y-2 shadow-xs">
         <div className="text-xs font-bold text-foreground border-b border-border pb-1.5">
           1. ข้อมูลหัวเอกสารขายทรัพย์สินและผู้ซื้อ
         </div>
@@ -184,96 +203,125 @@ export function Glm330EntryStep({
         )}
       </div>
 
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3 shadow-xs">
-        <div className="flex items-center justify-between">
-          <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
-            2. รายการทรัพย์สินที่ขาย ({lines.length}/20 รายการ)
+      <div className="flex-1 min-h-0 flex flex-col bg-card border border-border rounded-lg overflow-hidden shadow-xs">
+        <div className="shrink-0 flex items-center justify-between px-4 border-b border-border bg-muted/20">
+          <div className="flex items-center gap-6 -mb-px">
+            <button
+              type="button"
+              onClick={() => handleTabChange("items")}
+              className={`py-2 text-xs font-semibold border-b-2 transition-colors ${
+                activeTab === "items"
+                  ? "border-rose-700 text-rose-700 dark:text-rose-400 dark:border-rose-400"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              2. รายการทรัพย์สินที่ขาย ({lines.length}/20)
+            </button>
+            <button
+              type="button"
+              onClick={() => handleTabChange("gl")}
+              className={`py-2 text-xs font-semibold border-b-2 transition-colors flex items-center gap-1.5 ${
+                activeTab === "gl"
+                  ? "border-rose-700 text-rose-700 dark:text-rose-400 dark:border-rose-400"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <span>3. รายการลงบัญชี (GL)</span>
+              {glLines.length > 0 && (
+                <span className="rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 px-1.5 py-0.5 text-[10px] font-mono">
+                  {glLines.length}
+                </span>
+              )}
+            </button>
           </div>
-          <Button type="button" size="sm" variant="outline" onClick={addLine} disabled={lines.length >= 20} className="h-7 text-xs">
-            <Plus className="h-3.5 w-3.5 mr-1" />
-            เพิ่มแถว
-          </Button>
-        </div>
-
-        <div className="border border-slate-200 dark:border-slate-800 rounded overflow-hidden">
-          <Table>
-            <TableHeader className="bg-slate-100 dark:bg-slate-800">
-              <TableRow className="h-8 text-[11px] font-bold">
-                <TableHead className="w-8 text-center">#</TableHead>
-                <TableHead className="w-52">รหัสทรัพย์สิน *</TableHead>
-                <TableHead>ชื่อทรัพย์สิน</TableHead>
-                <TableHead className="w-24 text-right">ราคาทุน</TableHead>
-                <TableHead className="w-24 text-right">ค่าเสื่อมสะสม</TableHead>
-                <TableHead className="w-24 text-right">มูลค่าบัญชี</TableHead>
-                <TableHead className="w-32 text-right">ราคาขายก่อนภาษี *</TableHead>
-                <TableHead className="w-24 text-right">กำไร/(ขาดทุน)</TableHead>
-                <TableHead className="w-10 text-center">ลบ</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {lines.map((row, idx) => {
-                const gl = (Number(row.sale_price) || 0) - (Number(row.nbv) || 0)
-                return (
-                  <TableRow key={idx} className="h-9 text-xs">
-                    <TableCell className="text-center font-mono text-slate-400">{idx + 1}</TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1">
-                        <Input value={row.barcode} onChange={(e) => updateLine(idx, { barcode: e.target.value })} className="h-7 text-xs font-mono" />
-                        <Button type="button" variant="outline" size="sm" onClick={() => onOpenAssetPicker(idx)} title="ค้นหาทรัพย์สิน (F2)" className="h-7 px-2 shrink-0">
-                          <Search className="h-3 w-3" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                    <TableCell className="truncate max-w-44">{row.asset_name || "-"}</TableCell>
-                    <TableCell className="text-right font-mono">{formatCurrency(row.cost)}</TableCell>
-                    <TableCell className="text-right font-mono">{formatCurrency(row.acc_dep)}</TableCell>
-                    <TableCell className="text-right font-mono">{formatCurrency(row.nbv)}</TableCell>
-                    <TableCell>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        value={row.sale_price || ""}
-                        onChange={(e) => updateLine(idx, { sale_price: parseFloat(e.target.value) || 0 })}
-                        className="h-7 text-xs text-right font-mono"
-                      />
-                    </TableCell>
-                    <TableCell className={`text-right font-mono font-semibold ${gl >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
-                      {formatCurrency(gl)}
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Button type="button" variant="ghost" size="sm" onClick={() => removeLine(idx)} className="h-7 px-1.5 text-rose-600">
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                )
-              })}
-              <TableRow className="bg-slate-50 dark:bg-slate-800/50 font-bold text-xs">
-                <TableCell colSpan={3} className="text-right">รวมทั้งหมด</TableCell>
-                <TableCell className="text-right font-mono">{formatCurrency(totalCost)}</TableCell>
-                <TableCell colSpan={2} />
-                <TableCell className="text-right font-mono">{formatCurrency(totalPrice)}</TableCell>
-                <TableCell colSpan={2} />
-              </TableRow>
-            </TableBody>
-          </Table>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
-          <Button type="button" variant="outline" size="sm" onClick={onBack} className="h-8 text-xs">
-            <ArrowLeft className="h-3.5 w-3.5 mr-1" />
-            กลับหน้ารายการ (F12)
-          </Button>
-          <div className="flex items-center gap-4 text-xs">
-            <span className="text-slate-600">ภาษีขาย 7%: <strong className="font-mono">{formatCurrency(totalVat)}</strong></span>
-            <span className="text-rose-700 font-bold">ยอดรวมสุทธิ: <span className="font-mono">{formatCurrency(grandTotal)}</span></span>
-            <Button type="button" onClick={onProceedToGl} disabled={loadingPreview} className="h-8 px-4 text-xs bg-rose-700 hover:bg-rose-800 text-white font-semibold">
-              {loadingPreview ? "กำลังคำนวณภาษี & คู่บัญชี..." : "ถัดไป: ตรวจสอบคู่บัญชีขายทรัพย์สิน"}
-              <ArrowRight className="h-3.5 w-3.5 ml-1" />
+          {activeTab === "items" && (
+            <Button type="button" size="sm" variant="outline" onClick={addLine} disabled={lines.length >= 20} className="h-7 text-xs my-1">
+              <Plus className="h-3.5 w-3.5 mr-1" />
+              เพิ่มแถว
             </Button>
-          </div>
+          )}
         </div>
+
+        {activeTab === "items" ? (
+          <>
+            <div className="flex-1 min-h-0 overflow-auto">
+              <Table>
+                <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800">
+                  <TableRow className="h-8 text-[11px] font-bold">
+                    <TableHead className="w-8 text-center">#</TableHead>
+                    <TableHead className="w-52">รหัสทรัพย์สิน *</TableHead>
+                    <TableHead>ชื่อทรัพย์สิน</TableHead>
+                    <TableHead className="w-24 text-right">ราคาทุน</TableHead>
+                    <TableHead className="w-24 text-right">ค่าเสื่อมสะสม</TableHead>
+                    <TableHead className="w-24 text-right">มูลค่าบัญชี</TableHead>
+                    <TableHead className="w-32 text-right">ราคาขายก่อนภาษี *</TableHead>
+                    <TableHead className="w-24 text-right">กำไร/(ขาดทุน)</TableHead>
+                    <TableHead className="w-10 text-center">ลบ</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {lines.map((row, idx) => {
+                    const gl = (Number(row.sale_price) || 0) - (Number(row.nbv) || 0)
+                    return (
+                      <TableRow key={idx} className="h-9 text-xs">
+                        <TableCell className="text-center font-mono text-slate-400">{idx + 1}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1">
+                            <Input value={row.barcode} onChange={(e) => updateLine(idx, { barcode: e.target.value })} className="h-7 text-xs font-mono" />
+                            <Button type="button" variant="outline" size="sm" onClick={() => onOpenAssetPicker(idx)} title="ค้นหาทรัพย์สิน (F2)" className="h-7 px-2 shrink-0">
+                              <Search className="h-3 w-3" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                        <TableCell className="truncate max-w-44">{row.asset_name || "-"}</TableCell>
+                        <TableCell className="text-right font-mono">{formatCurrency(row.cost)}</TableCell>
+                        <TableCell className="text-right font-mono">{formatCurrency(row.acc_dep)}</TableCell>
+                        <TableCell className="text-right font-mono">{formatCurrency(row.nbv)}</TableCell>
+                        <TableCell>
+                          <AS400AmountInput
+                            value={row.sale_price}
+                            decimals={2}
+                            onChange={(v) => updateLine(idx, { sale_price: v })}
+                            className="h-7 text-xs text-right font-mono"
+                          />
+                        </TableCell>
+                        <TableCell className={`text-right font-mono font-semibold ${gl >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
+                          {formatCurrency(gl)}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <Button type="button" variant="ghost" size="sm" onClick={() => removeLine(idx)} className="h-7 px-1.5 text-rose-600">
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+                  <TableRow className="bg-slate-50 dark:bg-slate-800/50 font-bold text-xs">
+                    <TableCell colSpan={3} className="text-right">รวมทั้งหมด</TableCell>
+                    <TableCell className="text-right font-mono">{formatCurrency(totalCost)}</TableCell>
+                    <TableCell colSpan={2} />
+                    <TableCell className="text-right font-mono">{formatCurrency(totalPrice)}</TableCell>
+                    <TableCell colSpan={2} />
+                  </TableRow>
+                </TableBody>
+              </Table>
+            </div>
+            <div className="shrink-0 flex items-center justify-end gap-5 px-4 py-2 border-t border-border bg-slate-50/70 dark:bg-slate-900/50 text-xs">
+              <span className="text-slate-600 dark:text-slate-400">ภาษีขาย 7%: <strong className="font-mono">{formatCurrency(totalVat)}</strong></span>
+              <span className="text-rose-700 dark:text-rose-400 font-bold">ยอดรวมสุทธิ: <span className="font-mono">{formatCurrency(grandTotal)}</span></span>
+            </div>
+          </>
+        ) : (
+          <AssetVoucherGlPanel
+            glLines={glLines}
+            onChangeGlLines={setGlLines}
+            accounts={accounts}
+            defaultPrefix={`${branchCode}00`}
+            defaultNarration={description || "ขายทรัพย์สินถาวร"}
+            onAutoPreview={async () => { await onAutoPreviewGl() }}
+            loadingPreview={loadingPreview}
+          />
+        )}
       </div>
     </div>
   )

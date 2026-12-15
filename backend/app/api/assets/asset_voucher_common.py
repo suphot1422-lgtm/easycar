@@ -171,24 +171,8 @@ def allocate_monthly_doc_no(
     )
 
 
-def simulate_accumulated_depreciation(
-    db: Session,
-    cmp: str,
-    brn: str,
-    grp: str,
-    typ: str,
-    ser: int,
-    eidt_num: int,
-) -> Decimal:
-    """Replicates AS/400 SIMCAL/SIMCA# (accumulated depreciation up to eidt_num = IDT - 1 day)."""
-    rows = db.execute(text("""
-        SELECT "YPSAS1", "STDAS1", "ENDAS1", "CSTAS1", "ADPAS1", "TATAS1",
-               "A01AS1", "A02AS1", "A03AS1", "A04AS1", "A05AS1", "A06AS1",
-               "A07AS1", "A08AS1", "A09AS1", "A10AS1", "A11AS1", "A12AS1"
-        FROM iszdta."BIKAS1"
-        WHERE "CMPAS1" = :cmp AND "BRNAS1" = :brn AND "ASBAS1" = :grp AND "ASTAS1" = :typ AND "SERAS1" = :ser
-        ORDER BY "YPSAS1" ASC
-    """), {"cmp": cmp, "brn": brn, "grp": grp, "typ": typ, "ser": ser}).mappings().fetchall()
+def _compute_acc_dep_from_bikas1_rows(rows: List[Any], eidt_num: int) -> Decimal:
+    """Compute simulated accumulated depreciation from ordered BIKAS1 rows (YPSAS1 ASC)."""
     if not rows:
         return Decimal("0.00")
 
@@ -218,6 +202,27 @@ def simulate_accumulated_depreciation(
             break
 
     return min(cost, _d2(wdepr))
+
+
+def simulate_accumulated_depreciation(
+    db: Session,
+    cmp: str,
+    brn: str,
+    grp: str,
+    typ: str,
+    ser: int,
+    eidt_num: int,
+) -> Decimal:
+    """Replicates AS/400 SIMCAL/SIMCA# (accumulated depreciation up to eidt_num = IDT - 1 day)."""
+    rows = db.execute(text("""
+        SELECT "YPSAS1", "STDAS1", "ENDAS1", "CSTAS1", "ADPAS1", "TATAS1",
+               "A01AS1", "A02AS1", "A03AS1", "A04AS1", "A05AS1", "A06AS1",
+               "A07AS1", "A08AS1", "A09AS1", "A10AS1", "A11AS1", "A12AS1"
+        FROM iszdta."BIKAS1"
+        WHERE "CMPAS1" = :cmp AND "BRNAS1" = :brn AND "ASBAS1" = :grp AND "ASTAS1" = :typ AND "SERAS1" = :ser
+        ORDER BY "YPSAS1" ASC
+    """), {"cmp": cmp, "brn": brn, "grp": grp, "typ": typ, "ser": ser}).mappings().fetchall()
+    return _compute_acc_dep_from_bikas1_rows(rows, eidt_num)
 
 
 def truncate_old_asset_bikas1(
@@ -369,9 +374,9 @@ def search_active_assets_for_voucher(
     brn: str,
     doc_date_num: int,
     search: Optional[str] = None,
-    limit: int = 100,
+    limit: int = 5000,
 ) -> Dict[str, Any]:
-    """SCHDPR active fixed asset search with simulated accumulated depreciation."""
+    """SCHDPR active fixed asset search with batched simulated accumulated depreciation."""
     eidt_num = sub_one_day_yymmdd(doc_date_num)
     prefix = expected_asset_prefix(cmp, brn)
     where = ['a1."CMPAS1" = :cmp', 'a1."BRNAS1" = :brn', 'COALESCE(NULLIF(TRIM(a1."STSAS1"), \'\'), \'A\') = \'A\'']
@@ -384,53 +389,73 @@ def search_active_assets_for_voucher(
         where.append('(LOWER(a1."BARAS1") LIKE :s OR LOWER(a1."PD1AS1") LIKE :s OR LOWER(a1."ASTAS1") LIKE :s)')
 
     where_sql = " AND ".join(where)
-    rows = db.execute(text(f"""
+    sched_rows = db.execute(text(f"""
         WITH dedup AS (
-            SELECT DISTINCT ON (a1."CMPAS1", a1."BRNAS1", a1."ASBAS1", a1."ASTAS1", a1."SERAS1") a1.*
+            SELECT DISTINCT ON (a1."CMPAS1", a1."BRNAS1", a1."ASBAS1", a1."ASTAS1", a1."SERAS1")
+                   a1."CMPAS1", a1."BRNAS1", a1."ASBAS1", a1."ASTAS1", a1."SERAS1",
+                   a1."BARAS1", a1."PD1AS1", a1."DEPAS1", a1."RDVAS1", a1."SDTAS1",
+                   a1."SALAS1", a1."VNOAS1", a1."CSTAS1"
             FROM iszdta."BIKAS1" a1
             WHERE {where_sql}
             ORDER BY a1."CMPAS1", a1."BRNAS1", a1."ASBAS1", a1."ASTAS1", a1."SERAS1", a1."YPSAS1" DESC
+        ),
+        active_keys AS (
+            SELECT d.* FROM dedup d
+            WHERE NOT EXISTS (
+                SELECT 1 FROM iszdta."BIKAS2" a2
+                WHERE a2."CMPAS2" = d."CMPAS1" AND a2."ASBAS2" = d."ASBAS1"
+                  AND a2."ASTAS2" = d."ASTAS1" AND a2."SERAS2" = d."SERAS1"
+                  AND COALESCE(TRIM(a2."VUPAS2"), 'N') IN ('T', 'S')
+            )
+            ORDER BY d."ASBAS1", d."ASTAS1", d."SERAS1"
+            LIMIT :limit
         )
-        SELECT d.* FROM dedup d
-        WHERE NOT EXISTS (
-            SELECT 1 FROM iszdta."BIKAS2" a2
-            WHERE a2."CMPAS2" = d."CMPAS1" AND a2."ASBAS2" = d."ASBAS1"
-              AND a2."ASTAS2" = d."ASTAS1" AND a2."SERAS2" = d."SERAS1"
-              AND COALESCE(TRIM(a2."VUPAS2"), 'N') IN ('T', 'S')
-        )
-        ORDER BY d."ASBAS1", d."ASTAS1", d."SERAS1"
-        LIMIT :limit
+        SELECT k."BARAS1" AS header_bar, k."PD1AS1" AS header_pd1, k."DEPAS1" AS header_dep,
+               k."RDVAS1" AS header_rdv, k."SDTAS1" AS header_sdt, k."SALAS1" AS header_sal,
+               k."VNOAS1" AS header_vno, k."CSTAS1" AS header_cst,
+               s."BRNAS1", s."ASBAS1", s."ASTAS1", s."SERAS1", s."YPSAS1",
+               s."STDAS1", s."ENDAS1", s."CSTAS1", s."ADPAS1", s."TATAS1",
+               s."A01AS1", s."A02AS1", s."A03AS1", s."A04AS1", s."A05AS1", s."A06AS1",
+               s."A07AS1", s."A08AS1", s."A09AS1", s."A10AS1", s."A11AS1", s."A12AS1"
+        FROM active_keys k
+        JOIN iszdta."BIKAS1" s
+          ON s."CMPAS1" = k."CMPAS1" AND s."BRNAS1" = k."BRNAS1"
+         AND s."ASBAS1" = k."ASBAS1" AND s."ASTAS1" = k."ASTAS1" AND s."SERAS1" = k."SERAS1"
+        ORDER BY k."ASBAS1", k."ASTAS1", k."SERAS1", s."YPSAS1" ASC
     """), params).mappings().fetchall()
 
+    grouped: Dict[Any, List[Any]] = {}
+    for sr in sched_rows:
+        key = (str(sr["ASBAS1"] or "").strip(), str(sr["ASTAS1"] or "").strip(), int(sr["SERAS1"] or 0))
+        grouped.setdefault(key, []).append(sr)
+
     items = []
-    for r in rows:
-        grp = str(r["ASBAS1"] or "").strip()
-        typ = str(r["ASTAS1"] or "").strip()
-        ser = int(r["SERAS1"] or 0)
-        cst = _d2(r["CSTAS1"])
-        acc_dep = simulate_accumulated_depreciation(db, cmp, brn, grp, typ, ser, eidt_num)
+    for (grp, typ, ser), asset_rows in grouped.items():
+        head = asset_rows[0]
+        cst = _d2(head["header_cst"])
+        acc_dep = _compute_acc_dep_from_bikas1_rows(asset_rows, eidt_num)
         nbv = _d2(cst - acc_dep)
-        bar = str(r["BARAS1"] or "").strip()
+        bar = str(head["header_bar"] or "").strip()
         if not bar:
-            rdv = int(r["RDVAS1"] or r["SDTAS1"] or doc_date_num)
+            rdv = int(head["header_rdv"] or head["header_sdt"] or doc_date_num)
             _, mm, _ = _split_yymmdd(rdv)
             yy = (rdv // 10000) % 100
-            bar = f"{grp}{typ[:2]}{str(r['DEPAS1'] or '00').zfill(2)}{typ[2:4]}-{ser:04d}-{mm:02d}{yy:02d}"
+            bar = f"{grp}{typ[:2]}{str(head['header_dep'] or '00').zfill(2)}{typ[2:4]}-{ser:04d}-{mm:02d}{yy:02d}"
         items.append({
             "asset_code": f"{grp}-{typ}-{ser:04d}",
             "barcode": bar,
-            "asset_name": str(r["PD1AS1"] or typ).strip(),
+            "asset_name": str(head["header_pd1"] or typ).strip(),
             "group_code": grp,
             "type_code": typ,
             "serial_no": ser,
-            "branch_code": str(r["BRNAS1"] or brn).strip(),
-            "dept_code": str(r["DEPAS1"] or "00").strip(),
-            "start_date": format_as400_date(r["SDTAS1"] or r["RDVAS1"]),
+            "branch_code": str(head["BRNAS1"] or brn).strip(),
+            "dept_code": str(head["header_dep"] or "00").strip(),
+            "start_date": format_as400_date(head["header_sdt"] or head["header_rdv"]),
             "cost": float(cst),
             "acc_dep": float(acc_dep),
             "nbv": float(nbv),
-            "salvage_value": float(_d2(r["SALAS1"] or 1)),
-            "vendor_no": str(r["VNOAS1"] or "").strip(),
+            "salvage_value": float(_d2(head["header_sal"] or 1)),
+            "vendor_no": str(head["header_vno"] or "").strip(),
         })
 
     branches = [{"code": k, "name": v} for k, v in load_branch_names(db, cmp).items() if k != "99"]

@@ -55,7 +55,7 @@ def get_glm310_assets(
     branch_code: str = "00",
     doc_date: str = "",
     search: Optional[str] = None,
-    limit: int = Query(100, ge=1, le=500),
+    limit: int = Query(5000, ge=1, le=10000),
     db: Session = Depends(get_db),
 ):
     return search_active_assets_for_voucher(db, company_code, branch_code, parse_date_to_as400(doc_date), search, limit)
