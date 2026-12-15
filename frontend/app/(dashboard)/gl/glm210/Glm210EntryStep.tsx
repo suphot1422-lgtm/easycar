@@ -403,7 +403,7 @@ export function Glm210EntryStep({
         setCancelConfirmOpen(true)
       } else if (e.key === "F9" && !e.shiftKey && !isReadOnly) {
         e.preventDefault()
-        handleResequence()
+        handleLoadTemplate()
       } else if (e.key === "F8" && header.is_edit && header.doc_no > 0) {
         e.preventDefault()
         setPrintModalOpen(true)
@@ -421,7 +421,7 @@ export function Glm210EntryStep({
     header.is_cancellable,
     header.doc_no,
     handleSave,
-    handleResequence,
+    handleLoadTemplate,
     onBack,
   ])
 
@@ -464,7 +464,7 @@ export function Glm210EntryStep({
         <span className="text-[11px] text-slate-500">
           {isReadOnly
             ? "โหมดดูข้อมูลอย่างเดียว | F8: พิมพ์ใบสำคัญ | F12: กลับหน้ารายการ"
-            : "F4: ค้นหาข้อมูลหลัก | F9: จัดเรียงลำดับ | F10: บันทึก | F12: กลับหน้ารายการ"}
+            : "F4: ค้นหาข้อมูลหลัก | F9: โหลดแบบฟอร์ม | F10: บันทึก | F12: กลับหน้ารายการ"}
         </span>
 
         <div className="flex flex-wrap items-center gap-2">

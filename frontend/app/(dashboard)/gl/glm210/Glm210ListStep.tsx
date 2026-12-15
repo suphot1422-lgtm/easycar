@@ -137,7 +137,7 @@ export function Glm210ListStep({
       <div className="shrink-0 bg-card border-b border-border px-4 py-2 space-y-2 text-xs">
         {/* Row 1: บริษัท, สาขา, รหัสเอกสาร, ปี, งวด */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
-          <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
             <label className={LBL}>บริษัท</label>
             <select
               value={companyCode}
@@ -199,12 +199,12 @@ export function Glm210ListStep({
             </div>
           </div>
 
-          <div className="md:col-span-1 flex items-center gap-1.5 min-w-0">
+          <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
             <label className={LBL}>ปี</label>
             <select
               value={year}
               onChange={(e) => onYearChange(e.target.value)}
-              className={SEL}
+              className={cn(SEL, "min-w-[88px]")}
             >
               <option value="">ทั้งหมด</option>
               {years.map((y) => (

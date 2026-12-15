@@ -452,7 +452,10 @@ def lookup_departments(
         "COALESCE(TRIM(\"SECORG\"), '') = ''",
     ]
     params: Dict[str, Any] = {"cmp": cmp_c}
-    if branch_code and branch_code.strip() and branch_code.strip().upper() != "ALL":
+    has_branch_filter = bool(
+        branch_code and branch_code.strip() and branch_code.strip().upper() != "ALL"
+    )
+    if has_branch_filter:
         conds.append("TRIM(COALESCE(\"DIVORG\", '')) = :brn")
         params["brn"] = branch_code.strip().upper()
     if search and search.strip():
@@ -463,7 +466,12 @@ def lookup_departments(
             'OR TRIM(COALESCE("TNMORG", \'\')) ILIKE :s '
             'OR TRIM(COALESCE("ENMORG", \'\')) ILIKE :s)'
         )
-    order_sql = ", ".join([ebcdic_order_expr('"DIVORG"'), ebcdic_order_expr('"DEPORG"')])
+    order_cols = (
+        [ebcdic_order_expr('"DIVORG"'), ebcdic_order_expr('"DEPORG"')]
+        if has_branch_filter
+        else [ebcdic_order_expr('"DEPORG"'), ebcdic_order_expr('"DIVORG"')]
+    )
+    order_sql = ", ".join(order_cols)
     rows = db.execute(
         text(
             f"""
@@ -480,18 +488,75 @@ def lookup_departments(
         ),
         params,
     ).mappings().fetchall()
-    items = []
+    if has_branch_filter:
+        items = []
+        for r in rows:
+            st = normalize_status(r["status"])
+            tnm, enm = r["thai_name"] or "", r["eng_name"] or ""
+            items.append(
+                {
+                    "code": r["code"],
+                    "div_code": r["div_code"],
+                    "prefix_code": f"{r['div_code']}{r['code']}",
+                    "thai_name": tnm,
+                    "eng_name": enm,
+                    "name": tnm or enm or r["code"],
+                    "status": st,
+                    "status_text": status_text(st),
+                }
+            )
+        return {"items": items}
+
+    # When branch_code is omitted/ALL, deduplicate by department code (DEPORG)
+    # so dropdowns never display repeated ambiguous department entries.
+    grouped: Dict[str, Dict[str, Any]] = {}
+    order_keys = []
     for r in rows:
+        dep_code = r["code"]
         st = normalize_status(r["status"])
         tnm, enm = r["thai_name"] or "", r["eng_name"] or ""
+        lbl = tnm or enm or dep_code
+        if dep_code not in grouped:
+            order_keys.append(dep_code)
+            grouped[dep_code] = {
+                "code": dep_code,
+                "div_code": "",
+                "branch_codes": [r["div_code"]] if r["div_code"] else [],
+                "prefix_code": dep_code,
+                "thai_names": [tnm] if tnm else [],
+                "eng_names": [enm] if enm else [],
+                "names": [lbl],
+                "status": st,
+            }
+        else:
+            entry = grouped[dep_code]
+            if r["div_code"] and r["div_code"] not in entry["branch_codes"]:
+                entry["branch_codes"].append(r["div_code"])
+            if tnm and tnm not in entry["thai_names"]:
+                entry["thai_names"].append(tnm)
+            if enm and enm not in entry["eng_names"]:
+                entry["eng_names"].append(enm)
+            if lbl and lbl not in entry["names"]:
+                entry["names"].append(lbl)
+            if st == "A":
+                entry["status"] = "A"
+
+    items = []
+    for dep_code in order_keys:
+        entry = grouped[dep_code]
+        st = entry["status"]
+        thai_joined = " / ".join(entry["thai_names"])
+        eng_joined = " / ".join(entry["eng_names"])
+        name_joined = " / ".join(entry["names"])
         items.append(
             {
-                "code": r["code"],
-                "div_code": r["div_code"],
-                "prefix_code": f"{r['div_code']}{r['code']}",
-                "thai_name": tnm,
-                "eng_name": enm,
-                "name": tnm or enm or r["code"],
+                "code": dep_code,
+                "div_code": entry["div_code"],
+                "branch_codes": entry["branch_codes"],
+                "prefix_code": entry["prefix_code"],
+                "thai_name": thai_joined,
+                "eng_name": eng_joined,
+                "name": name_joined or dep_code,
                 "status": st,
                 "status_text": status_text(st),
             }
