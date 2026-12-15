@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input"
 import { Search, Calculator, Calendar, Building2, AlertCircle } from "lucide-react"
 import { formatCurrency, cn } from "@/lib/utils"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { DepTypeItem, Glm190FormData } from "./types"
 
 interface Glm190EntryStepProps {
@@ -368,12 +369,10 @@ export function Glm190EntryStep({
 
           <div className="md:col-span-4 flex items-center gap-2 min-w-0">
             <label className={LBL}>ราคาทุน *</label>
-            <Input
-              type="number"
-              step="0.01"
+            <AS400AmountInput
               value={formData.cost}
-              onChange={(e) => {
-                const val = parseFloat(e.target.value) || 0
+              decimals={2}
+              onChange={(val) => {
                 setFormData((prev) => ({
                   ...prev,
                   cost: val,
@@ -381,36 +380,31 @@ export function Glm190EntryStep({
                 }))
                 onClearError("cost")
               }}
-              onFocus={(e) => e.target.select()}
               className={cn("h-7 flex-1 min-w-0 text-xs font-mono font-bold text-right", errorField === "cost" && ERR_CLS)}
             />
           </div>
 
           <div className="md:col-span-2 flex items-center gap-2 min-w-0">
             <label className={LBL}>ราคาซาก</label>
-            <Input
-              type="number"
-              step="0.01"
+            <AS400AmountInput
               value={isNoDep ? formData.cost : formData.salvage_value}
+              decimals={2}
               disabled={isNoDep}
-              onChange={(e) => setFormData({ ...formData, salvage_value: parseFloat(e.target.value) || 0 })}
-              onFocus={(e) => e.target.select()}
+              onChange={(val) => setFormData({ ...formData, salvage_value: val })}
               className="h-7 flex-1 min-w-0 text-xs font-mono text-right"
             />
           </div>
 
           <div className="md:col-span-3 flex items-center gap-2 min-w-0">
             <label className={LBL}>ค่าเสื่อมยกมา</label>
-            <Input
-              type="number"
-              step="0.01"
+            <AS400AmountInput
               value={isNoDep ? 0 : formData.acc_dep}
+              decimals={2}
               disabled={isNoDep}
-              onChange={(e) => {
-                setFormData({ ...formData, acc_dep: parseFloat(e.target.value) || 0 })
+              onChange={(val) => {
+                setFormData({ ...formData, acc_dep: val })
                 onClearError("acc_dep")
               }}
-              onFocus={(e) => e.target.select()}
               className={cn(
                 "h-7 flex-1 min-w-0 text-xs font-mono font-bold text-right text-rose-600 dark:text-rose-400",
                 errorField === "acc_dep" && ERR_CLS
