@@ -161,9 +161,9 @@ export function Glm140FormModal({
       setFormError("กรุณาระบุรหัสแผนก/หน่วยงานให้ถูกต้อง")
       return
     }
-    if (!acc || acc.length !== 7) {
+    if (!acc || acc.length < 6) {
       setInvalidField("account")
-      setFormError("กรุณาระบุรหัสบัญชีย่อยให้ครบ 7 หลัก หรือกดปุ่มค้นหา (F2)")
+      setFormError("กรุณาระบุรหัสบัญชีไม่ต่ำกว่า 6 หลัก หรือกดปุ่มค้นหา (F2)")
       return
     }
 

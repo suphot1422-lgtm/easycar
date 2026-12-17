@@ -67,6 +67,12 @@ def _resolve_detail_account_and_prefix(
 
     if not agp:
         raise HTTPException(status_code=400, detail="กรุณาระบุรหัสบัญชี")
+    compact_acc = make_compact_account_code(agp, asg, atp, arn)
+    if len(compact_acc) < 6:
+        raise HTTPException(
+            status_code=400,
+            detail="กรุณาระบุรหัสบัญชีไม่ต่ำกว่า 6 หลัก",
+        )
     if not arn:
         raise HTTPException(
             status_code=400,
