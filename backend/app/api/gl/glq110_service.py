@@ -1213,9 +1213,9 @@ def get_glq110_f3_by_account(
             }
         )
 
-    # Final Row: ยอดคงเหลือ (full period balance!)
-    bl_dr = full_balance_left if full_balance_left >= 0 else 0.0
-    bl_cr = abs(full_balance_left) if full_balance_left < 0 else 0.0
+    # Final Row: ยอดคงเหลือ (cumulative debit/credit including BF, balance = debit - credit)
+    bl_dr = round(bf_dr + full_dr, 2)
+    bl_cr = round(bf_cr + full_cr, 2)
     items.append(
         {
             "row_type": "BALANCE_LEFT",

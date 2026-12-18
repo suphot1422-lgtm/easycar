@@ -505,10 +505,10 @@ export function Glq110DataTable({
                         {blLabel}
                       </TableCell>
                       <TableCell className="text-right font-mono font-semibold text-emerald-700 dark:text-emerald-400 py-1 whitespace-nowrap">
-                        {(f3BlRow.debit || 0) > 0 ? formatSignedAmount(f3BlRow.debit) : ""}
+                        {formatSignedAmount(f3BlRow.debit ?? 0)}
                       </TableCell>
                       <TableCell className="text-right font-mono font-semibold text-rose-700 dark:text-rose-400 py-1 whitespace-nowrap">
-                        {(f3BlRow.credit || 0) > 0 ? formatSignedAmount(f3BlRow.credit) : ""}
+                        {formatSignedAmount(f3BlRow.credit ?? 0)}
                       </TableCell>
                       <TableCell className="text-right font-mono font-semibold text-slate-900 dark:text-slate-100 py-1 whitespace-nowrap">
                         {f3BlRow.running_balance !== undefined
