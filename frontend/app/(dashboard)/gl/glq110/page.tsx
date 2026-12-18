@@ -163,6 +163,7 @@ export default function Glq110Page() {
           offset: String(targetOffset),
         })
         if (prefixCode.trim()) qs.set("prefix_code", prefixCode.trim())
+        if (accountCode.trim()) qs.set("account_code", accountCode.trim())
         if (docNo.trim()) qs.set("doc_no", docNo.trim())
         if (searchInput.trim()) qs.set("search", searchInput.trim())
         return `${GL_API_BASE}/glq110/f2-by-doc?${qs.toString()}`

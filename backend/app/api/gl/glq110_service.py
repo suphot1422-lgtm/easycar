@@ -349,6 +349,39 @@ def get_glq110_metadata(db: Session, company_code: str = "99") -> Dict[str, Any]
     }
 
 
+def _append_account_filter(
+    conditions: List[str],
+    params: Dict[str, Any],
+    alias: str,
+    suffix: str,
+    raw_account: Optional[str],
+) -> None:
+    """Filter strictly by entered account hierarchy parts (AGP, ASG, ATP, ARN)."""
+    if not raw_account or not raw_account.strip():
+        return
+    grp, subgrp, typ, run = parse_account_parts(raw_account.strip())
+    if grp:
+        conditions.append(f'TRIM(COALESCE({alias}"AGP{suffix}", \'\')) = :acc_grp')
+        params["acc_grp"] = grp
+    if subgrp:
+        conditions.append(f'TRIM(COALESCE({alias}"ASG{suffix}", \'\')) = :acc_subgrp')
+        params["acc_subgrp"] = subgrp
+    if typ:
+        if len(typ) >= 2:
+            conditions.append(f'TRIM(COALESCE({alias}"ATP{suffix}", \'\')) = :acc_typ')
+            params["acc_typ"] = typ
+        else:
+            conditions.append(f'TRIM(COALESCE({alias}"ATP{suffix}", \'\')) LIKE :acc_typ')
+            params["acc_typ"] = f"{typ}%"
+    if run:
+        if len(run) >= 2:
+            conditions.append(f'TRIM(COALESCE({alias}"ARN{suffix}", \'\')) = :acc_run')
+            params["acc_run"] = run
+        else:
+            conditions.append(f'TRIM(COALESCE({alias}"ARN{suffix}", \'\')) LIKE :acc_run')
+            params["acc_run"] = f"{run}%"
+
+
 def get_trial_balance(
     db: Session,
     period: int = 1,
@@ -391,18 +424,7 @@ def get_trial_balance(
         conditions.append("REPLACE(TRIM(COALESCE(t.\"PFXTYY\", '')), '-', '') = :pfx")
         params["pfx"] = norm_pfx
 
-    if start_account and start_account.strip():
-        grp, subgrp, typ, run = parse_account_parts(start_account.strip())
-        start_key = f"{grp.ljust(1)}{subgrp.ljust(1)}{typ.ljust(2)}{run.ljust(3)}"
-        conditions.append(
-            """(
-                RPAD(COALESCE(TRIM(t."AGPTYY"), ''), 1, ' ') ||
-                RPAD(COALESCE(TRIM(t."ASGTYY"), ''), 1, ' ') ||
-                RPAD(COALESCE(TRIM(t."ATPTYY"), ''), 2, ' ') ||
-                RPAD(COALESCE(TRIM(t."ARNTYY"), ''), 3, ' ')
-            ) >= :start_key"""
-        )
-        params["start_key"] = start_key
+    _append_account_filter(conditions, params, "t.", "TYY", start_account)
 
     if search and search.strip():
         raw_s = search.strip()
@@ -572,6 +594,7 @@ def get_glq110_f2_by_doc(
     doc_no: Optional[str] = None,
     doc_date: Optional[str] = None,
     prefix_code: Optional[str] = None,
+    account_code: Optional[str] = None,
     search: Optional[str] = None,
     limit: int = 500,
     offset: int = 0,
@@ -656,6 +679,8 @@ def get_glq110_f2_by_doc(
     if clean_pfx and clean_pfx.upper() not in ("0000", "ALL"):
         conditions.append("REPLACE(TRIM(COALESCE(g.\"PFXGMM\", '')), '-', '') = :pfx")
         params["pfx"] = clean_pfx
+
+    _append_account_filter(conditions, params, "g.", "GMM", account_code)
 
     where_clause = " AND ".join(conditions)
     join_sql = """

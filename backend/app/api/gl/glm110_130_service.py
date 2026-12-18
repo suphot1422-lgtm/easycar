@@ -745,15 +745,26 @@ def list_accounts(
 
     if start_account and start_account.strip():
         grp, subgrp, typ, run = parse_account_parts(start_account.strip())
-        params["start_key"] = f"{grp.ljust(1)}{subgrp.ljust(1)}{typ.ljust(2)}{run.ljust(3)}"
-        conds.append(
-            """(
-                RPAD(COALESCE(TRIM("AGPAC1"), ''), 1, ' ') ||
-                RPAD(COALESCE(TRIM("ASGAC1"), ''), 1, ' ') ||
-                RPAD(COALESCE(TRIM("ATPAC1"), ''), 2, ' ') ||
-                RPAD(COALESCE(TRIM("ARNAC1"), ''), 3, ' ')
-            ) >= :start_key"""
-        )
+        if grp:
+            conds.append('TRIM(COALESCE("AGPAC1", \'\')) = :acc_grp')
+            params["acc_grp"] = grp
+        if subgrp:
+            conds.append('TRIM(COALESCE("ASGAC1", \'\')) = :acc_subgrp')
+            params["acc_subgrp"] = subgrp
+        if typ:
+            if len(typ) >= 2:
+                conds.append('TRIM(COALESCE("ATPAC1", \'\')) = :acc_typ')
+                params["acc_typ"] = typ
+            else:
+                conds.append('TRIM(COALESCE("ATPAC1", \'\')) LIKE :acc_typ')
+                params["acc_typ"] = f"{typ}%"
+        if run:
+            if len(run) >= 2:
+                conds.append('TRIM(COALESCE("ARNAC1", \'\')) = :acc_run')
+                params["acc_run"] = run
+            else:
+                conds.append('TRIM(COALESCE("ARNAC1", \'\')) LIKE :acc_run')
+                params["acc_run"] = f"{run}%"
 
     if search and search.strip():
         raw = search.strip()
