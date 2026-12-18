@@ -222,6 +222,13 @@ export function Glm210EntryStep({
     if (line.link_type === "N" || !line.sub_ledger) return null
     const sl = line.sub_ledger
     const fallbackNarration = header.narration.trim() || line.narration || ""
+    if ((line.link_type === "1" || line.link_type === "2") && Array.isArray(sl.items) && sl.items.length > 0) {
+      return {
+        link_type: line.link_type,
+        doc_type: sl.doc_type || sl.items[0].doc_type || "1",
+        items: sl.items,
+      }
+    }
     return {
       link_type: line.link_type,
       invoice_no: sl.tax_invoice_no || "",
@@ -639,6 +646,8 @@ export function Glm210EntryStep({
         }}
         line={subLedgerLineIdx !== null ? lines[subLedgerLineIdx] || null : null}
         initialLinkType={pendingSubLedgerType}
+        companyCode={header.company_code}
+        branchCode={header.branch_code}
         defaultDate={header.doc_date}
         defaultPartnerCode={header.ref_code}
         defaultPartnerName={header.ref_name}

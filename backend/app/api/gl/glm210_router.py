@@ -22,6 +22,10 @@ from app.api.gl.glm210_service import (
     list_journal_vouchers_legacy,
     update_glm210_voucher,
 )
+from app.api.gl.glm210_subledger_service import (
+    get_subledger_meta,
+    get_subledger_partner_info,
+)
 
 router = APIRouter()
 
@@ -95,6 +99,24 @@ def api_glm210_meta(
     db: Session = Depends(get_db),
 ):
     return get_glm210_meta(db, company_code)
+
+
+@router.get("/glm210/subledger/meta")
+def api_glm210_subledger_meta(
+    company_code: str = Query("99"),
+    db: Session = Depends(get_db),
+):
+    return get_subledger_meta(db, company_code)
+
+
+@router.get("/glm210/subledger/partner-info")
+def api_glm210_subledger_partner_info(
+    kind: str = Query(..., pattern="^(vendor|customer)$"),
+    code: str = Query(...),
+    company_code: str = Query("99"),
+    db: Session = Depends(get_db),
+):
+    return get_subledger_partner_info(db, kind, code, company_code)
 
 
 @router.get("/glm210/vouchers")

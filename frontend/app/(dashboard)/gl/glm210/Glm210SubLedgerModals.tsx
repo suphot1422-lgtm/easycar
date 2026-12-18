@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useEffect, useState } from "react"
+import React, { useCallback, useEffect, useState } from "react"
 import {
   Dialog,
   DialogContent,
@@ -12,14 +12,19 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { AlertCircle, Check, Search } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 import { AS400AmountInput } from "@/components/ui/as400-amount-input"
+import { GL_API_BASE } from "../_shared/glUtils"
+import { GlAccountLookupModal } from "../_shared/GlLookupModals"
 import {
   GlCustomerLookupModal,
   GlVendorLookupModal,
 } from "../_shared/GlLinkingLookups"
+import { Glm210PurchaseSalesSection } from "./Glm210PurchaseSalesSection"
 import {
   Glm210LineForm,
+  Glm210PartnerInfo,
+  Glm210PurchaseSalesItem,
+  Glm210SubLedgerMeta,
   Glm210SubLedgerPayload,
   SubLedgerLinkType,
 } from "./types"
@@ -29,6 +34,8 @@ interface Glm210SubLedgerModalsProps {
   onOpenChange: (open: boolean) => void
   line: Glm210LineForm | null
   initialLinkType?: SubLedgerLinkType | null
+  companyCode: string
+  branchCode: string
   defaultDate: string
   defaultPartnerCode: string
   defaultPartnerName: string
@@ -57,6 +64,8 @@ export function Glm210SubLedgerModals({
   onOpenChange,
   line,
   initialLinkType,
+  companyCode,
+  branchCode,
   defaultDate,
   defaultPartnerCode,
   defaultPartnerName,
@@ -68,15 +77,157 @@ export function Glm210SubLedgerModals({
   const [modalError, setModalError] = useState<string | null>(null)
   const [vendorLookupOpen, setVendorLookupOpen] = useState(false)
   const [customerLookupOpen, setCustomerLookupOpen] = useState(false)
+  const [psAccLookupOpen, setPsAccLookupOpen] = useState(false)
+  const [psMeta, setPsMeta] = useState<Glm210SubLedgerMeta | null>(null)
+  const [psItems, setPsItems] = useState<Glm210PurchaseSalesItem[]>([])
+  const [psDraft, setPsDraft] = useState<Glm210PurchaseSalesItem>({
+    doc_type: "1",
+    branch_code: branchCode || "00",
+    dept_code: "00",
+    tax_invoice_no: "",
+    tax_invoice_date: defaultDate || "",
+    vendor_type: "",
+    partner_code: "",
+    partner_name: "",
+    establishment_type: "00",
+    branch_no: "",
+    tax_id: "",
+    account_code: "",
+    account_name: "",
+    currency_code: "BHT",
+    exchange_rate: 1,
+    cur_amount: 0,
+    base_amount: 0,
+    has_vat: "Y",
+    vat_doc_type: "1",
+    vat_rate: 7,
+    vat_amount: 0,
+    status: "A",
+  })
+  const [editingPsIdx, setEditingPsIdx] = useState<number | null>(null)
+  const [psIsWalkin, setPsIsWalkin] = useState(false)
+
+  useEffect(() => {
+    if (!open) return
+    fetch(`${GL_API_BASE}/glm210/subledger/meta?company_code=${encodeURIComponent(companyCode || "99")}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data) setPsMeta(data)
+      })
+      .catch(() => {})
+  }, [open, companyCode])
+
+  const isWalkinLocal = useCallback((kind: "1" | "2", code: string) => {
+    const c = (code || "").trim().toUpperCase()
+    if (!c) return false
+    if (kind === "1") {
+      return (c.length === 5 && c >= "99900" && c <= "99999") || c === "11111" || c === "66666" || c === "AMEND"
+    }
+    return c === "2999999"
+  }, [])
+
+  const fetchPartnerInfo = useCallback(
+    async (code: string, targetLink?: "1" | "2") => {
+      const c = (code || "").trim().toUpperCase()
+      const eff = targetLink || (linkType === "2" ? "2" : "1")
+      if (!c) {
+        setPsIsWalkin(false)
+        return
+      }
+      setPsIsWalkin(isWalkinLocal(eff, c))
+      try {
+        const res = await fetch(
+          `${GL_API_BASE}/glm210/subledger/partner-info?kind=${eff === "1" ? "vendor" : "customer"}&code=${encodeURIComponent(c)}&company_code=${encodeURIComponent(companyCode || "99")}`
+        )
+        if (!res.ok) return
+        const info: Glm210PartnerInfo = await res.json()
+        setPsIsWalkin(Boolean(info.is_walkin))
+        setPsDraft((prev) => ({
+          ...prev,
+          partner_code: c,
+          partner_name: info.is_walkin ? prev.partner_name || info.partner_name || "" : info.partner_name || prev.partner_name || "",
+          establishment_type: info.establishment_type || prev.establishment_type || "00",
+          branch_no: info.branch_no ?? prev.branch_no ?? "",
+          tax_id: info.tax_id ?? prev.tax_id ?? "",
+          vendor_type: eff === "1" && info.vendor_type ? info.vendor_type : prev.vendor_type,
+          account_code:
+            prev.doc_type === "4" && !prev.account_code.trim() && info.linked_account_code
+              ? info.linked_account_code
+              : prev.account_code,
+          account_name:
+            prev.doc_type === "4" && !prev.account_code.trim() && info.linked_account_name
+              ? info.linked_account_name
+              : prev.account_name,
+        }))
+      } catch {
+        // Ignore silent lookup failures
+      }
+    },
+    [companyCode, isWalkinLocal, linkType]
+  )
 
   useEffect(() => {
     if (!open || !line) return
     const lt = (initialLinkType || line.link_type || "N") as SubLedgerLinkType
     const lineAmt = Math.max(Number(line.debit || 0), Number(line.credit || 0))
-    const vatDefault = line.sub_ledger?.vat_amount ?? (lt === "1" || lt === "2" ? lineAmt : 0)
     const whtDefault = line.sub_ledger?.wht_amount ?? (lt === "5" || lt === "6" ? lineAmt : 0)
+    const defDep = line.prefix_code && line.prefix_code.length >= 4 ? line.prefix_code.slice(2, 4) : "00"
+    const isSpecialVatAcc = line.account_code === "093000" || line.account_code === "541000"
+    const savedItems = Array.isArray(line.sub_ledger?.items) ? line.sub_ledger!.items! : []
+
     setLinkType(lt)
     setModalError(null)
+    setEditingPsIdx(null)
+    if ((lt === "1" || lt === "2") && savedItems.length > 0) {
+      if (savedItems[0].doc_type === "1") {
+        setPsItems(savedItems.map((it, i) => ({ ...it, sub_seq: i + 1 })))
+        setPsDraft({ ...savedItems[0] })
+        setEditingPsIdx(0)
+        setPsIsWalkin(isWalkinLocal(lt, savedItems[0].partner_code))
+      } else {
+        setPsItems([])
+        setPsDraft({ ...savedItems[0] })
+        setPsIsWalkin(isWalkinLocal(lt, savedItems[0].partner_code))
+      }
+    } else {
+      setPsItems([])
+      const initCode = line.sub_ledger?.partner_code ?? line.ref_code ?? defaultPartnerCode ?? ""
+      const initHasVat: "Y" | "N" = line.sub_ledger?.has_vat ?? (isSpecialVatAcc ? "Y" : "Y")
+      const initRate = line.sub_ledger?.vat_rate ?? (psMeta?.default_vat_rate ?? 7)
+      const initVatAmt =
+        line.sub_ledger?.vat_amount ??
+        (isSpecialVatAcc ? lineAmt : Math.round(lineAmt * initRate) / 100)
+      setPsDraft({
+        doc_type: line.sub_ledger?.doc_type ?? (isSpecialVatAcc ? "1" : "1"),
+        branch_code: line.sub_ledger?.branch_code || branchCode || "00",
+        dept_code: line.sub_ledger?.dept_code || defDep,
+        tax_invoice_no: line.sub_ledger?.tax_invoice_no ?? line.ref_doc_no ?? "",
+        tax_invoice_date: line.sub_ledger?.tax_invoice_date ?? line.ref_date_formatted ?? defaultDate ?? "",
+        vendor_type: line.sub_ledger?.vendor_type ?? "",
+        partner_code: initCode,
+        partner_name: line.sub_ledger?.partner_name ?? defaultPartnerName ?? "",
+        establishment_type: line.sub_ledger?.establishment_type ?? "00",
+        branch_no: line.sub_ledger?.branch_no ?? "",
+        tax_id: line.sub_ledger?.tax_id ?? "",
+        account_code: line.sub_ledger?.account_code || line.account_code || "",
+        account_name: line.sub_ledger?.account_name || line.account_name || "",
+        currency_code: line.sub_ledger?.currency_code || "BHT",
+        exchange_rate: line.sub_ledger?.exchange_rate ?? 1,
+        cur_amount: line.sub_ledger?.cur_amount ?? lineAmt,
+        base_amount: line.sub_ledger?.base_amount ?? lineAmt,
+        has_vat: initHasVat,
+        vat_doc_type: line.sub_ledger?.vat_doc_type ?? "1",
+        vat_rate: initRate,
+        vat_amount: initVatAmt,
+        status: line.sub_ledger?.status ?? "A",
+      })
+      if ((lt === "1" || lt === "2") && initCode.trim()) {
+        fetchPartnerInfo(initCode, lt)
+      } else {
+        setPsIsWalkin(false)
+      }
+    }
+
     setForm({
       link_type: lt,
       partner_code: line.sub_ledger?.partner_code ?? line.ref_code ?? defaultPartnerCode ?? "",
@@ -86,7 +237,7 @@ export function Glm210SubLedgerModals({
       tax_invoice_date: line.sub_ledger?.tax_invoice_date ?? line.ref_date_formatted ?? defaultDate ?? "",
       base_amount: line.sub_ledger?.base_amount ?? lineAmt,
       vat_rate: line.sub_ledger?.vat_rate ?? 7,
-      vat_amount: vatDefault,
+      vat_amount: line.sub_ledger?.vat_amount ?? 0,
       wht_doc_code: line.sub_ledger?.wht_doc_code ?? "W53",
       wht_income_type: line.sub_ledger?.wht_income_type ?? "ค่าบริการ",
       wht_rate: line.sub_ledger?.wht_rate ?? 3,
@@ -97,7 +248,7 @@ export function Glm210SubLedgerModals({
       asset_name: line.sub_ledger?.asset_name ?? line.narration ?? "",
       remark: line.sub_ledger?.remark ?? line.narration ?? "",
     })
-  }, [open, line, initialLinkType, defaultDate, defaultPartnerCode, defaultPartnerName])
+  }, [open, line, initialLinkType, branchCode, defaultDate, defaultPartnerCode, defaultPartnerName, fetchPartnerInfo, isWalkinLocal, psMeta?.default_vat_rate])
 
   const patchForm = (patch: Partial<Glm210SubLedgerPayload>) => {
     setForm((prev) => ({ ...prev, ...patch }))
@@ -108,6 +259,8 @@ export function Glm210SubLedgerModals({
   const isAsset = linkType === "3" || linkType === "4"
   const isWht = linkType === "5" || linkType === "6"
   const isPrepaid = linkType === "7"
+  const lineAmount = line ? Math.max(Number(line.debit || 0), Number(line.credit || 0)) : 0
+  const isDebitLine = line ? Number(line.debit || 0) > 0 : true
 
   const handleConfirm = () => {
     if (isPrepaid) {
@@ -121,8 +274,101 @@ export function Glm210SubLedgerModals({
       onOpenChange(false)
       return
     }
-    if (isVat && !form.tax_invoice_no?.trim()) {
-      setModalError("กรุณาระบุเลขที่ใบกำกับภาษี")
+    if (isVat) {
+      const pLabel = linkType === "1" ? "เจ้าหนี้" : "ลูกหนี้"
+      let finalItems: Glm210PurchaseSalesItem[] = []
+      if (psDraft.doc_type === "1" && psItems.length > 0) {
+        if (editingPsIdx !== null && editingPsIdx >= 0 && editingPsIdx < psItems.length) {
+          finalItems = psItems.map((it, i) => (i === editingPsIdx ? { ...psDraft, sub_seq: i + 1 } : it))
+        } else if (psDraft.tax_invoice_no.trim()) {
+          finalItems = [...psItems, { ...psDraft, sub_seq: psItems.length + 1 }]
+        } else {
+          finalItems = psItems.map((it, i) => ({ ...it, sub_seq: i + 1 }))
+        }
+      } else {
+        finalItems = [{ ...psDraft, sub_seq: 1 }]
+      }
+
+      if (finalItems.length === 0) {
+        setModalError("กรุณากรอกข้อมูลใบกำกับภาษี / เอกสารอย่างน้อย 1 รายการ")
+        return
+      }
+      for (let i = 0; i < finalItems.length; i++) {
+        const it = finalItems[i]
+        const prefix = finalItems.length > 1 ? `ใบย่อย #${i + 1}: ` : ""
+        if (!it.tax_invoice_no?.trim()) {
+          setModalError(`${prefix}กรุณาระบุเลขที่ใบกำกับภาษี / เอกสาร`)
+          return
+        }
+        if (!it.partner_code?.trim()) {
+          setModalError(`${prefix}กรุณาระบุรหัส${pLabel}`)
+          return
+        }
+        if (!it.partner_name?.trim()) {
+          setModalError(`${prefix}กรุณาระบุชื่อ${pLabel}`)
+          return
+        }
+        if (Number(it.cur_amount || 0) <= 0) {
+          setModalError(`${prefix}กรุณาระบุมูลค่ามากกว่า 0`)
+          return
+        }
+        if (linkType === "1" && it.doc_type === "4" && !it.vendor_type?.trim()) {
+          setModalError(`${prefix}กรุณาเลือกประเภทเจ้าหนี้สำหรับการเชื่อมระบบเจ้าหนี้`)
+          return
+        }
+      }
+
+      const dType = finalItems[0].doc_type
+      if (linkType === "1") {
+        if (dType === "2" && !isDebitLine) {
+          setModalError("ใบเพิ่มหนี้ระบบซื้อ (ประเภท 2) ใช้ได้เฉพาะบรรทัดด้านเดบิตเท่านั้น")
+          return
+        }
+        if (dType === "3" && isDebitLine) {
+          setModalError("ใบลดหนี้ระบบซื้อ (ประเภท 3) ใช้ได้เฉพาะบรรทัดด้านเครดิตเท่านั้น")
+          return
+        }
+      } else {
+        if (dType === "2" && isDebitLine) {
+          setModalError("ใบเพิ่มหนี้ระบบขาย (ประเภท 2) ใช้ได้เฉพาะบรรทัดด้านเครดิตเท่านั้น")
+          return
+        }
+        if (dType === "3" && !isDebitLine) {
+          setModalError("ใบลดหนี้ระบบขาย (ประเภท 3) ใช้ได้เฉพาะบรรทัดด้านเดบิตเท่านั้น")
+          return
+        }
+      }
+
+      if (dType === "4") {
+        const totalWithVat =
+          Number(finalItems[0].base_amount || 0) +
+          (finalItems[0].has_vat === "Y" ? Number(finalItems[0].vat_amount || 0) : 0)
+        if (Math.abs(totalWithVat - lineAmount) > 0.01) {
+          setModalError(
+            `ยอดมูลค่า + ภาษี (${totalWithVat.toLocaleString("en-US", { minimumFractionDigits: 2 })}) ต้องเท่ากับยอดบรรทัดบัญชี (${lineAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })})`
+          )
+          return
+        }
+      }
+      if (dType === "1") {
+        const sumVat = finalItems
+          .filter((it) => it.status !== "I" && it.has_vat === "Y")
+          .reduce((acc, it) => acc + Number(it.vat_amount || 0), 0)
+        if (sumVat > lineAmount + 0.01) {
+          setModalError(
+            `ยอดภาษีรวม (${sumVat.toLocaleString("en-US", { minimumFractionDigits: 2 })}) เกินยอดบรรทัดบัญชี (${lineAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })})`
+          )
+          return
+        }
+      }
+
+      const first = finalItems[0]
+      onSave(linkType, {
+        link_type: linkType,
+        ...first,
+        items: finalItems,
+      })
+      onOpenChange(false)
       return
     }
     if (isAsset && !form.asset_name?.trim()) {
@@ -138,7 +384,7 @@ export function Glm210SubLedgerModals({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
           showClose={false}
-          className="max-w-3xl w-[95vw] max-h-[88vh] flex flex-col overflow-hidden p-0 gap-0"
+          className="max-w-4xl w-[95vw] max-h-[90vh] flex flex-col overflow-hidden p-0 gap-0"
         >
           <DialogHeader className="shrink-0 px-4 py-2.5 border-b bg-slate-50 dark:bg-slate-900">
             <DialogTitle className="text-sm font-bold text-slate-900 dark:text-slate-100">
@@ -189,131 +435,31 @@ export function Glm210SubLedgerModals({
               </div>
             )}
 
-            {/* VAT Purchase (1) / VAT Sales (2) */}
+            {/* VAT Purchase (1) / VAT Sales (2) -> Full AS/400 SCRN11 / SCRN19 */}
             {isVat && (
-              <div className="border border-border rounded-lg p-3 bg-card grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
-                <div className="md:col-span-6 flex items-center gap-2 min-w-0">
-                  <label className={LBL}>เลขที่ใบกำกับภาษี *</label>
-                  <Input
-                    value={form.tax_invoice_no || ""}
-                    maxLength={15}
-                    disabled={isReadOnly}
-                    onChange={(e) => patchForm({ tax_invoice_no: e.target.value })}
-                    className="h-7 flex-1 min-w-0 text-xs font-mono"
-                  />
-                </div>
-                <div className="md:col-span-6 flex items-center gap-2 min-w-0">
-                  <label className={LBL}>วันที่ใบกำกับภาษี</label>
-                  <div className="flex-1 min-w-0">
-                    <AS400DatePicker
-                      value={form.tax_invoice_date || ""}
-                      disabled={isReadOnly}
-                      onChange={(d) => patchForm({ tax_invoice_date: d })}
-                      inputClassName="h-7 text-xs"
-                    />
-                  </div>
-                </div>
-                <div className="md:col-span-6 flex items-center gap-2 min-w-0">
-                  <label className={LBL}>
-                    {linkType === "1" ? "เจ้าหนี้" : "ลูกหนี้"}
-                  </label>
-                  <div className="flex flex-1 min-w-0 items-center gap-1">
-                    <div className="relative w-28 shrink-0 flex items-center">
-                      <Input
-                        value={form.partner_code || ""}
-                        maxLength={7}
-                        disabled={isReadOnly}
-                        onKeyDown={(e) => {
-                          if (!isReadOnly && e.key === "F4") {
-                            e.preventDefault()
-                            if (linkType === "1") setVendorLookupOpen(true)
-                            else setCustomerLookupOpen(true)
-                          }
-                        }}
-                        onChange={(e) =>
-                          patchForm({ partner_code: e.target.value.toUpperCase() })
-                        }
-                        className={cn(
-                          "h-7 w-full text-xs font-mono uppercase",
-                          !isReadOnly && "pr-7"
-                        )}
-                      />
-                      {!isReadOnly && (
-                        <button
-                          type="button"
-                          onMouseDown={(e) => e.preventDefault()}
-                          onClick={() =>
-                            linkType === "1"
-                              ? setVendorLookupOpen(true)
-                              : setCustomerLookupOpen(true)
-                          }
-                          className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
-                          title={linkType === "1" ? "ค้นหารหัสเจ้าหนี้ (F4)" : "ค้นหารหัสลูกหนี้ (F4)"}
-                        >
-                          <Search className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                    <Input
-                      disabled
-                      value={form.partner_name || ""}
-                      className="h-7 flex-1 min-w-0 text-xs bg-slate-50 dark:bg-slate-800/40"
-                    />
-                  </div>
-                </div>
-                <div className="md:col-span-6 flex items-center gap-2 min-w-0">
-                  <label className={LBL}>เลขประจำตัวผู้เสียภาษี</label>
-                  <Input
-                    value={form.tax_id || ""}
-                    maxLength={13}
-                    disabled={isReadOnly}
-                    onChange={(e) => patchForm({ tax_id: e.target.value })}
-                    className="h-7 flex-1 min-w-0 text-xs font-mono"
-                  />
-                </div>
-                <div className="md:col-span-5 flex items-center gap-2 min-w-0">
-                  <label className={LBL}>มูลค่าฐานภาษี</label>
-                  <AS400AmountInput
-                    value={Number(form.base_amount || 0)}
-                    decimals={2}
-                    disabled={isReadOnly}
-                    onChange={(val) => {
-                      const rate = Number(form.vat_rate || 7)
-                      patchForm({
-                        base_amount: val,
-                        vat_amount: Math.round(val * rate) / 100,
-                      })
-                    }}
-                    className="h-7 flex-1 min-w-0 text-xs font-mono text-right"
-                  />
-                </div>
-                <div className="md:col-span-3 flex items-center gap-2 min-w-0">
-                  <label className={LBL}>อัตราภาษี %</label>
-                  <AS400AmountInput
-                    value={Number(form.vat_rate ?? 7)}
-                    decimals={2}
-                    disabled={isReadOnly}
-                    onChange={(val) => {
-                      const base = Number(form.base_amount || 0)
-                      patchForm({
-                        vat_rate: val,
-                        vat_amount: Math.round(base * val) / 100,
-                      })
-                    }}
-                    className="h-7 flex-1 min-w-0 text-xs font-mono text-right"
-                  />
-                </div>
-                <div className="md:col-span-4 flex items-center gap-2 min-w-0">
-                  <label className={LBL}>ยอดภาษี</label>
-                  <AS400AmountInput
-                    value={Number(form.vat_amount || 0)}
-                    decimals={2}
-                    disabled={isReadOnly}
-                    onChange={(val) => patchForm({ vat_amount: val })}
-                    className="h-7 flex-1 min-w-0 text-xs font-mono text-right"
-                  />
-                </div>
-              </div>
+              <Glm210PurchaseSalesSection
+                linkType={linkType as "1" | "2"}
+                lineAccountCode={line?.account_code || ""}
+                lineAmount={lineAmount}
+                isDebitLine={isDebitLine}
+                isReadOnly={isReadOnly}
+                meta={psMeta}
+                items={psItems}
+                draft={psDraft}
+                editingIndex={editingPsIdx}
+                isWalkinPartner={psIsWalkin}
+                onChangeItems={setPsItems}
+                onChangeDraft={setPsDraft}
+                onChangeEditingIndex={setEditingPsIdx}
+                onOpenPartnerLookup={() => {
+                  if (linkType === "1") setVendorLookupOpen(true)
+                  else setCustomerLookupOpen(true)
+                }}
+                onOpenAccountLookup={() => setPsAccLookupOpen(true)}
+                onFetchPartnerInfo={(c) => fetchPartnerInfo(c)}
+                onClearError={() => setModalError(null)}
+                onLocalError={(msg) => setModalError(msg)}
+              />
             )}
 
             {/* Fixed Assets (3: Add / 4: Dispose) */}
@@ -544,10 +690,19 @@ export function Glm210SubLedgerModals({
         open={vendorLookupOpen}
         onOpenChange={setVendorLookupOpen}
         onSelect={(v) => {
-          patchForm({
-            partner_code: v.code,
-            partner_name: v.display_name || v.thai_name,
-          })
+          if (linkType === "1") {
+            setPsDraft((prev) => ({
+              ...prev,
+              partner_code: v.code,
+              partner_name: v.display_name || v.thai_name,
+            }))
+            fetchPartnerInfo(v.code, "1")
+          } else {
+            patchForm({
+              partner_code: v.code,
+              partner_name: v.display_name || v.thai_name,
+            })
+          }
           setVendorLookupOpen(false)
         }}
       />
@@ -556,11 +711,35 @@ export function Glm210SubLedgerModals({
         open={customerLookupOpen}
         onOpenChange={setCustomerLookupOpen}
         onSelect={(c) => {
-          patchForm({
-            partner_code: c.code,
-            partner_name: c.display_name || c.thai_name,
-          })
+          if (linkType === "2") {
+            setPsDraft((prev) => ({
+              ...prev,
+              partner_code: c.code,
+              partner_name: c.display_name || c.thai_name,
+            }))
+            fetchPartnerInfo(c.code, "2")
+          } else {
+            patchForm({
+              partner_code: c.code,
+              partner_name: c.display_name || c.thai_name,
+            })
+          }
           setCustomerLookupOpen(false)
+        }}
+      />
+
+      <GlAccountLookupModal
+        open={psAccLookupOpen}
+        onOpenChange={setPsAccLookupOpen}
+        companyCode={companyCode}
+        detailOnly={true}
+        onSelect={(acc) => {
+          setPsDraft((prev) => ({
+            ...prev,
+            account_code: acc.account_code,
+            account_name: acc.display_name || acc.thai_name,
+          }))
+          setPsAccLookupOpen(false)
         }}
       />
     </>

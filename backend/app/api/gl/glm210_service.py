@@ -33,6 +33,13 @@ from app.api.gl.gl_common import (
     status_text,
     yymmdd_to_ddmmyy,
 )
+from app.api.gl.glm210_subledger_service import (
+    cancel_purchase_sales_links,
+    check_and_delete_purchase_sales_links,
+    load_purchase_sales_subledgers,
+    sync_voucher_ref_fields,
+    write_purchase_sales_subledger,
+)
 
 BRANCH_SUFFIX_PREFIXES = ("A", "C", "P", "R", "T")
 
@@ -739,76 +746,8 @@ def _load_sub_ledger_map(
     doc_no: int,
 ) -> Dict[int, Dict[str, Any]]:
     """Load saved sub-ledger details from BIKPV1, BIKSV1, BIKAS2, and BIKPV2 keyed by GL line seq_no."""
-    out: Dict[int, Dict[str, Any]] = {}
+    out: Dict[int, Dict[str, Any]] = load_purchase_sales_subledgers(db, year, cmp, brn, dcd, doc_no)
     params = {"yr": year, "cmp": cmp, "brn": brn, "dcd": dcd, "dno": doc_no}
-
-    pv1_rows = db.execute(
-        text(
-            """
-            SELECT "RSEPV1", TRIM(COALESCE("VNOPV1", '')) AS partner_code,
-                   TRIM(COALESCE("TNMPV1", '')) AS partner_name,
-                   TRIM(COALESCE("RNOPV1", '')) AS tax_invoice_no,
-                   "RDVPV1" AS ref_date,
-                   COALESCE("AC1PV1", 0) AS base_amount,
-                   COALESCE("VPCPV1", 7) AS vat_rate,
-                   COALESCE("VAMPV1", 0) AS vat_amount
-            FROM iszdta."BIKPV1"
-            WHERE "YARPV1" = :yr
-              AND TRIM(COALESCE("CMPPV1", '')) = :cmp
-              AND TRIM(COALESCE("BRNPV1", '')) = :brn
-              AND TRIM(COALESCE("RDCPV1", '')) = :dcd
-              AND "RDNPV1" = :dno
-            """
-        ),
-        params,
-    ).mappings().all()
-    for r in pv1_rows:
-        seq = int(r["RSEPV1"] or 0)
-        if seq > 0:
-            out[seq] = {
-                "link_type": "1",
-                "partner_code": r["partner_code"] or "",
-                "partner_name": r["partner_name"] or "",
-                "tax_invoice_no": r["tax_invoice_no"] or "",
-                "tax_invoice_date": yymmdd_to_ddmmyy(r["ref_date"]),
-                "base_amount": round(float(r["base_amount"] or 0), 2),
-                "vat_rate": float(r["vat_rate"] or 7),
-                "vat_amount": round(float(r["vat_amount"] or 0), 2),
-            }
-
-    sv1_rows = db.execute(
-        text(
-            """
-            SELECT "RSESV1", TRIM(COALESCE("CNOSV1", '')) AS partner_code,
-                   TRIM(COALESCE("TNMSV1", '')) AS partner_name,
-                   TRIM(COALESCE("RNOSV1", '')) AS tax_invoice_no,
-                   "RDVSV1" AS ref_date,
-                   COALESCE("AC1SV1", 0) AS base_amount,
-                   COALESCE("VPCSV1", 7) AS vat_rate,
-                   COALESCE("VAMSV1", 0) AS vat_amount
-            FROM iszdta."BIKSV1"
-            WHERE "YARSV1" = :yr
-              AND TRIM(COALESCE("CMPSV1", '')) = :cmp
-              AND TRIM(COALESCE("BRNSV1", '')) = :brn
-              AND TRIM(COALESCE("RDCSV1", '')) = :dcd
-              AND "RDNSV1" = :dno
-            """
-        ),
-        params,
-    ).mappings().all()
-    for r in sv1_rows:
-        seq = int(r["RSESV1"] or 0)
-        if seq > 0:
-            out[seq] = {
-                "link_type": "2",
-                "partner_code": r["partner_code"] or "",
-                "partner_name": r["partner_name"] or "",
-                "tax_invoice_no": r["tax_invoice_no"] or "",
-                "tax_invoice_date": yymmdd_to_ddmmyy(r["ref_date"]),
-                "base_amount": round(float(r["base_amount"] or 0), 2),
-                "vat_rate": float(r["vat_rate"] or 7),
-                "vat_amount": round(float(r["vat_amount"] or 0), 2),
-            }
 
     as2_rows = db.execute(
         text(
@@ -1376,28 +1315,7 @@ def _delete_existing_sub_ledger_links(
         if seq > 0 and wdcd and wno > 0:
             preserved_wht[(seq, wdcd)] = wno
 
-    db.execute(
-        text(
-            """
-            DELETE FROM iszdta."BIKPV1"
-            WHERE "YARPV1" = :yr AND TRIM(COALESCE("CMPPV1", '')) = :cmp
-              AND TRIM(COALESCE("BRNPV1", '')) = :brn AND TRIM(COALESCE("RDCPV1", '')) = :dcd
-              AND "RDNPV1" = :dno
-            """
-        ),
-        params,
-    )
-    db.execute(
-        text(
-            """
-            DELETE FROM iszdta."BIKSV1"
-            WHERE "YARSV1" = :yr AND TRIM(COALESCE("CMPSV1", '')) = :cmp
-              AND TRIM(COALESCE("BRNSV1", '')) = :brn AND TRIM(COALESCE("RDCSV1", '')) = :dcd
-              AND "RDNSV1" = :dno
-            """
-        ),
-        params,
-    )
+    check_and_delete_purchase_sales_links(db, year, cmp, brn, dcd, doc_no)
     db.execute(
         text(
             """
@@ -1449,6 +1367,7 @@ def _write_sub_ledger_links(
                 match_ln = next((x for x in v["lines"] if x["seq_no"] == seq), v["lines"][0])
                 entries.append((match_ln, item))
 
+    last_chgvat_ref: Optional[Dict[str, Any]] = None
     for ln, sl in entries:
         ltype = str(sl.get("link_type") or ln.get("link_type") or "N").strip().upper()
         if ltype == "N" or not ltype:
@@ -1462,85 +1381,11 @@ def _write_sub_ledger_links(
         dep = str(sl.get("dept_code") or (ln["prefix_code"][2:4] if len(ln["prefix_code"]) >= 4 else "00")).strip()[:2]
         inv_date = parse_flexible_yymmdd(sl.get("invoice_date") or sl.get("ref_date"), "วันที่ใบกำกับ") if (sl.get("invoice_date") or sl.get("ref_date")) else v["doc_date"]
 
-        if ltype == "1":
-            # Purchase VAT -> BIKPV1
-            base_amt = round(float(sl.get("base_amount") or ln["amount"] or 0), 2)
-            vat_pct = int(sl.get("vat_rate") or 7)
-            vat_amt = round(float(sl.get("vat_amount") or 0), 2)
-            db.execute(
-                text(
-                    """
-                    INSERT INTO iszdta."BIKPV1" (
-                        "STSPV1", "YARPV1", "CMPPV1", "BRNPV1", "DEPPV1",
-                        "RCDPV1", "RNOPV1", "RSQPV1", "RDVPV1", "VNOPV1",
-                        "AGPPV1", "ASGPV1", "ATPPV1", "ARNPV1", "TNMPV1",
-                        "RDCPV1", "RDNPV1", "RSEPV1", "RDTPV1", "DDTPV1",
-                        "AC1PV1", "AC2PV1", "AT1PV1", "AT2PV1",
-                        "VATPV1", "VTEPV1", "VPCPV1", "VAMPV1", "VDNPV1", "VUPPV1", "VTMPV1", "VPRPV1"
-                    ) VALUES (
-                        'A', :yar, :cmp, :brn, :dep,
-                        :rcd, :rno, :rsq, :rdv, :vno,
-                        :agp, :asg, :atp, :arn, :tnm,
-                        :dcd, :dno, :seq, :ddt, :ddt,
-                        :base, 0, :base, 0,
-                        'Y', 'E', :vpct, :vamt, 0, 'N', 0, :vpr
-                    )
-                    """
-                ),
-                {
-                    "yar": v["year"], "cmp": v["company_code"], "brn": v["branch_code"], "dep": dep,
-                    "rcd": str(sl.get("ref_doc_code") or v["doc_code"])[:3],
-                    "rno": str(sl.get("invoice_no") or ln["ref_doc_no"] or format_doc_no(doc_no))[:15],
-                    "rsq": ln["seq_no"], "rdv": inv_date,
-                    "vno": str(sl.get("vendor_code") or ln["ref_code"] or "")[:5],
-                    "agp": ln["agp"], "asg": ln["asg"], "atp": ln["atp"], "arn": ln["arn"],
-                    "tnm": str(sl.get("partner_name") or ln["narration"])[:40],
-                    "dcd": v["doc_code"], "dno": doc_no, "seq": ln["seq_no"], "ddt": v["doc_date"],
-                    "base": base_amt, "vpct": vat_pct, "vamt": vat_amt,
-                    "vpr": v["year"] * 100 + v["period"],
-                },
-            )
-            created_refs.append({"link_type": "1", "doc_no": format_doc_no(doc_no)})
-
-        elif ltype == "2":
-            # Sales VAT -> BIKSV1
-            base_amt = round(float(sl.get("base_amount") or ln["amount"] or 0), 2)
-            vat_pct = int(sl.get("vat_rate") or 7)
-            vat_amt = round(float(sl.get("vat_amount") or 0), 2)
-            db.execute(
-                text(
-                    """
-                    INSERT INTO iszdta."BIKSV1" (
-                        "STSSV1", "YARSV1", "CMPSV1", "BRNSV1", "DEPSV1",
-                        "RCDSV1", "RNOSV1", "RSQSV1", "RDVSV1", "CNOSV1",
-                        "AGPSV1", "ASGSV1", "ATPSV1", "ARNSV1", "TNMSV1",
-                        "RDCSV1", "RDNSV1", "RSESV1", "RDTSV1", "DDTSV1",
-                        "AC1SV1", "AC2SV1", "AT1SV1", "AT2SV1",
-                        "VATSV1", "VTESV1", "VPCSV1", "VAMSV1", "VDNSV1", "VUPSV1", "VTMSV1", "VPRSV1"
-                    ) VALUES (
-                        'A', :yar, :cmp, :brn, :dep,
-                        :rcd, :rno, :rsq, :rdv, :cno,
-                        :agp, :asg, :atp, :arn, :tnm,
-                        :dcd, :dno, :seq, :ddt, :ddt,
-                        :base, 0, :base, 0,
-                        'Y', 'E', :vpct, :vamt, 0, 'N', 0, :vpr
-                    )
-                    """
-                ),
-                {
-                    "yar": v["year"], "cmp": v["company_code"], "brn": v["branch_code"], "dep": dep,
-                    "rcd": str(sl.get("ref_doc_code") or v["doc_code"])[:3],
-                    "rno": str(sl.get("invoice_no") or ln["ref_doc_no"] or format_doc_no(doc_no))[:15],
-                    "rsq": ln["seq_no"], "rdv": inv_date,
-                    "cno": str(sl.get("customer_code") or ln["ref_code"] or "")[:7],
-                    "agp": ln["agp"], "asg": ln["asg"], "atp": ln["atp"], "arn": ln["arn"],
-                    "tnm": str(sl.get("partner_name") or ln["narration"])[:40],
-                    "dcd": v["doc_code"], "dno": doc_no, "seq": ln["seq_no"], "ddt": v["doc_date"],
-                    "base": base_amt, "vpct": vat_pct, "vamt": vat_amt,
-                    "vpr": v["year"] * 100 + v["period"],
-                },
-            )
-            created_refs.append({"link_type": "2", "doc_no": format_doc_no(doc_no)})
+        if ltype in ("1", "2"):
+            ps_refs, ref_info = write_purchase_sales_subledger(db, v, doc_no, ln, sl, ltype)
+            created_refs.extend(ps_refs)
+            if ref_info:
+                last_chgvat_ref = ref_info
 
         elif ltype in ("3", "4"):
             # Fixed Asset -> BIKAS2 (+ BIKAS1 for new acquisition LINK# 3)
@@ -1690,6 +1535,10 @@ def _write_sub_ledger_links(
             )
             created_refs.append({"link_type": ltype, "wht_doc_code": wht_dcd, "wht_doc_no": format_doc_no(wht_no)})
 
+    if last_chgvat_ref:
+        sync_voucher_ref_fields(
+            db, v["year"], v["company_code"], v["branch_code"], v["period"], v["doc_code"], doc_no, last_chgvat_ref
+        )
     return created_refs
 
 
@@ -1870,6 +1719,9 @@ def cancel_glm210_voucher(
         "tim": tim,
     }
     try:
+        cancel_purchase_sales_links(
+            db, detail["year"], detail["company_code"], detail["branch_code"], detail["doc_code"], detail["doc_no"]
+        )
         db.execute(
             text(
                 """
@@ -1890,30 +1742,6 @@ def cancel_glm210_voucher(
                 WHERE "YARGMM" = :yr AND TRIM(COALESCE("CMPGMM", '')) = :cmp
                   AND TRIM(COALESCE("BRNGMM", '')) = :brn AND TRIM(COALESCE("DCDGMM", '')) = :dcd
                   AND "DNOGMM" = :dno
-                """
-            ),
-            params,
-        )
-        db.execute(
-            text(
-                """
-                UPDATE iszdta."BIKPV1"
-                SET "STSPV1" = 'I'
-                WHERE "YARPV1" = :yr AND TRIM(COALESCE("CMPPV1", '')) = :cmp
-                  AND TRIM(COALESCE("BRNPV1", '')) = :brn AND TRIM(COALESCE("RDCPV1", '')) = :dcd
-                  AND "RDNPV1" = :dno
-                """
-            ),
-            params,
-        )
-        db.execute(
-            text(
-                """
-                UPDATE iszdta."BIKSV1"
-                SET "STSSV1" = 'I'
-                WHERE "YARSV1" = :yr AND TRIM(COALESCE("CMPSV1", '')) = :cmp
-                  AND TRIM(COALESCE("BRNSV1", '')) = :brn AND TRIM(COALESCE("RDCSV1", '')) = :dcd
-                  AND "RDNSV1" = :dno
                 """
             ),
             params,
@@ -1943,6 +1771,9 @@ def cancel_glm210_voucher(
             params,
         )
         db.commit()
+    except HTTPException:
+        db.rollback()
+        raise
     except Exception as exc:
         db.rollback()
         raise HTTPException(status_code=500, detail=f"ไม่สามารถยกเลิกใบสำคัญได้: {exc}")

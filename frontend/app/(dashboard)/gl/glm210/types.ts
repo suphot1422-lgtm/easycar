@@ -50,9 +50,83 @@ export interface Glm210VoucherSummary {
 }
 
 export type SubLedgerLinkType = "N" | "1" | "2" | "3" | "4" | "5" | "6" | "7"
+export type PurchaseSalesDocType = "1" | "2" | "3" | "4"
+export type VatDocType = "1" | "2"
+
+export interface Glm210PurchaseSalesItem {
+  sub_seq?: number
+  status?: "A" | "I"
+  doc_type: PurchaseSalesDocType
+  branch_code: string
+  dept_code: string
+  tax_invoice_no: string
+  tax_invoice_date: string
+  vendor_type: string
+  partner_code: string
+  partner_name: string
+  establishment_type: string
+  branch_no: string
+  tax_id: string
+  account_code: string
+  account_name?: string
+  currency_code: string
+  exchange_rate: number
+  cur_amount: number
+  base_amount: number
+  has_vat: "Y" | "N"
+  vat_doc_type: VatDocType
+  vat_rate: number
+  vat_amount: number
+}
+
+export interface Glm210SubLedgerMetaOption {
+  code: string
+  thai_name: string
+  eng_name?: string
+  short_name?: string
+  name?: string
+  rate?: number
+}
+
+export interface Glm210SubLedgerMeta {
+  branches: Glm210SubLedgerMetaOption[]
+  departments: Glm210SubLedgerMetaOption[]
+  vendor_types: Glm210SubLedgerMetaOption[]
+  establishment_types: Glm210SubLedgerMetaOption[]
+  currencies: Glm210SubLedgerMetaOption[]
+  default_vat_rate: number
+}
+
+export interface Glm210PartnerInfo {
+  found: boolean
+  code: string
+  partner_name?: string
+  establishment_type?: string
+  branch_no?: string
+  tax_id?: string
+  vendor_type?: string
+  is_walkin?: boolean
+  linked_account_code?: string
+  linked_account_name?: string
+}
 
 export interface Glm210SubLedgerPayload {
   link_type: SubLedgerLinkType
+  doc_type?: PurchaseSalesDocType
+  branch_code?: string
+  dept_code?: string
+  vendor_type?: string
+  establishment_type?: string
+  branch_no?: string
+  account_code?: string
+  account_name?: string
+  currency_code?: string
+  exchange_rate?: number
+  cur_amount?: number
+  has_vat?: "Y" | "N"
+  vat_doc_type?: VatDocType
+  status?: "A" | "I"
+  items?: Glm210PurchaseSalesItem[]
   partner_code?: string
   partner_name?: string
   tax_id?: string
