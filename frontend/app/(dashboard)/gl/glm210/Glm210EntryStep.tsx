@@ -92,6 +92,7 @@ export function Glm210EntryStep({
   const [prefixLineIdx, setPrefixLineIdx] = useState<number | null>(null)
   const [accountLineIdx, setAccountLineIdx] = useState<number | null>(null)
   const [subLedgerLineIdx, setSubLedgerLineIdx] = useState<number | null>(null)
+  const [pendingSubLedgerType, setPendingSubLedgerType] = useState<SubLedgerLinkType | null>(null)
   const [printModalOpen, setPrintModalOpen] = useState(false)
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false)
 
@@ -151,6 +152,18 @@ export function Glm210EntryStep({
   const handleResequence = useCallback(() => {
     setLines((prev) => prev.map((l, i) => ({ ...l, seq_no: i + 1 })))
   }, [])
+
+  const handleChangeSubLedgerType = useCallback(
+    (idx: number, nextType: SubLedgerLinkType) => {
+      if (nextType === "N") {
+        handleUpdateLine(idx, { link_type: "N", sub_ledger: null })
+        return
+      }
+      setPendingSubLedgerType(nextType)
+      setSubLedgerLineIdx(idx)
+    },
+    []
+  )
 
   const handleLoadTemplate = useCallback(async () => {
     if (isReadOnly || !header.doc_code.trim()) return
@@ -456,7 +469,11 @@ export function Glm210EntryStep({
         onResequence={handleResequence}
         onOpenPrefixLookup={(idx) => setPrefixLineIdx(idx)}
         onOpenAccountLookup={(idx) => setAccountLineIdx(idx)}
-        onOpenSubLedger={(idx) => setSubLedgerLineIdx(idx)}
+        onOpenSubLedger={(idx) => {
+          setPendingSubLedgerType(null)
+          setSubLedgerLineIdx(idx)
+        }}
+        onChangeSubLedgerType={handleChangeSubLedgerType}
       />
 
       {/* Pinned Footer (shrink-0) */}
@@ -608,9 +625,13 @@ export function Glm210EntryStep({
       <Glm210SubLedgerModals
         open={subLedgerLineIdx !== null}
         onOpenChange={(o) => {
-          if (!o) setSubLedgerLineIdx(null)
+          if (!o) {
+            setSubLedgerLineIdx(null)
+            setPendingSubLedgerType(null)
+          }
         }}
         line={subLedgerLineIdx !== null ? lines[subLedgerLineIdx] || null : null}
+        initialLinkType={pendingSubLedgerType}
         defaultDate={header.doc_date}
         defaultPartnerCode={header.ref_code}
         defaultPartnerName={header.ref_name}
@@ -622,6 +643,7 @@ export function Glm210EntryStep({
               sub_ledger: payload,
             })
           }
+          setPendingSubLedgerType(null)
         }}
       />
 

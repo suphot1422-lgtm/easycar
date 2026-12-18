@@ -27,7 +27,18 @@ import {
   formatGlAccountCode,
   formatGlPrefix,
 } from "../_shared/glUtils"
-import { getSubLedgerThaiLabel, Glm210LineForm } from "./types"
+import { getSubLedgerThaiLabel, Glm210LineForm, SubLedgerLinkType } from "./types"
+
+const SUB_LEDGER_DROPDOWN_OPTIONS: { value: SubLedgerLinkType; label: string }[] = [
+  { value: "N", label: "ไม่เชื่อมต่อ" },
+  { value: "1", label: "ภาษีซื้อ" },
+  { value: "2", label: "ภาษีขาย" },
+  { value: "3", label: "เพิ่มทรัพย์สิน" },
+  { value: "4", label: "จำหน่ายทรัพย์สิน" },
+  { value: "5", label: "หัก ณ ที่จ่าย (จ่าย)" },
+  { value: "6", label: "หัก ณ ที่จ่าย (รับ)" },
+  { value: "7", label: "ค่าใช้จ่ายจ่ายล่วงหน้า" },
+]
 
 interface Glm210LineTableProps {
   lines: Glm210LineForm[]
@@ -42,6 +53,7 @@ interface Glm210LineTableProps {
   onOpenPrefixLookup: (idx: number) => void
   onOpenAccountLookup: (idx: number) => void
   onOpenSubLedger: (idx: number) => void
+  onChangeSubLedgerType: (idx: number, nextType: SubLedgerLinkType) => void
 }
 
 export function Glm210LineTable({
@@ -57,6 +69,7 @@ export function Glm210LineTable({
   onOpenPrefixLookup,
   onOpenAccountLookup,
   onOpenSubLedger,
+  onChangeSubLedgerType,
 }: Glm210LineTableProps) {
   const activeLines = lines.filter((l) => l.status !== "I")
   const totalDebit = activeLines.reduce((acc, l) => acc + (Number(l.debit) || 0), 0)
@@ -130,7 +143,7 @@ export function Glm210LineTable({
               <TableHead className="w-32 text-right text-xs font-semibold">
                 เครดิต
               </TableHead>
-              <TableHead className="w-32 text-center text-xs font-semibold">
+              <TableHead className="w-44 text-center text-xs font-semibold">
                 เชื่อมระบบย่อย
               </TableHead>
               {!isReadOnly && (
@@ -339,29 +352,40 @@ export function Glm210LineTable({
                   </TableCell>
 
                   {/* เชื่อมระบบย่อย */}
-                  <TableCell className="p-0.5 text-center">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant={hasLink ? "default" : "outline"}
-                      disabled={isReadOnly && !hasLink}
-                      onClick={() => onOpenSubLedger(idx)}
-                      className={cn(
-                        "h-7 px-2 text-[11px] w-full gap-1 truncate",
-                        hasLink
-                          ? "bg-amber-600 hover:bg-amber-700 text-white"
-                          : "text-slate-600 dark:text-slate-300"
+                  <TableCell className="p-0.5">
+                    <div className="flex items-center gap-1">
+                      <select
+                        value={(line.link_type || "N") as SubLedgerLinkType}
+                        disabled={isReadOnly}
+                        onChange={(e) =>
+                          onChangeSubLedgerType(idx, e.target.value as SubLedgerLinkType)
+                        }
+                        className={cn(
+                          "h-7 flex-1 min-w-0 px-1.5 rounded border text-xs transition-colors",
+                          hasLink
+                            ? "border-amber-400 bg-amber-50/70 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 font-semibold"
+                            : "border-slate-300 dark:border-border bg-white dark:bg-background text-slate-700 dark:text-slate-300"
+                        )}
+                      >
+                        {SUB_LEDGER_DROPDOWN_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                      {hasLink && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => onOpenSubLedger(idx)}
+                          className="h-7 w-7 p-0 shrink-0 border-amber-300 text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950/40"
+                          title="ดู/แก้ไขรายละเอียดเชื่อมระบบย่อย"
+                        >
+                          <Link2 className="w-3.5 h-3.5" />
+                        </Button>
                       )}
-                    >
-                      <Link2 className="w-3 h-3 shrink-0" />
-                      <span className="truncate">
-                        {hasLink
-                          ? subLabel
-                          : isReadOnly
-                            ? "ไม่มี"
-                            : "เชื่อมระบบย่อย"}
-                      </span>
-                    </Button>
+                    </div>
                   </TableCell>
 
                   {/* ลบ */}

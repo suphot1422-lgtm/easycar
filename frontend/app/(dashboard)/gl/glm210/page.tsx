@@ -23,6 +23,7 @@ import {
   Glm210HeaderForm,
   Glm210LineForm,
   Glm210MetaResponse,
+  Glm210SubLedgerPayload,
   Glm210VoucherSummary,
   SubLedgerLinkType,
 } from "./types"
@@ -274,7 +275,10 @@ export default function Glm210Page() {
           ref_doc_code: String(ln.ref_doc_code || ""),
           ref_doc_no: String(ln.ref_doc_no || ""),
           ref_date_formatted: String(ln.ref_date_formatted || ""),
-          sub_ledger: null,
+          sub_ledger:
+            ln.sub_ledger && typeof ln.sub_ledger === "object"
+              ? (ln.sub_ledger as Glm210SubLedgerPayload)
+              : null,
         }
       })
 

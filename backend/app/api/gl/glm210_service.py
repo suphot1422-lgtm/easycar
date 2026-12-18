@@ -730,6 +730,160 @@ def _fetch_voucher_lines(
     return [dict(r) for r in rows]
 
 
+def _load_sub_ledger_map(
+    db: Session,
+    year: int,
+    cmp: str,
+    brn: str,
+    dcd: str,
+    doc_no: int,
+) -> Dict[int, Dict[str, Any]]:
+    """Load saved sub-ledger details from BIKPV1, BIKSV1, BIKAS2, and BIKPV2 keyed by GL line seq_no."""
+    out: Dict[int, Dict[str, Any]] = {}
+    params = {"yr": year, "cmp": cmp, "brn": brn, "dcd": dcd, "dno": doc_no}
+
+    pv1_rows = db.execute(
+        text(
+            """
+            SELECT "RSEPV1", TRIM(COALESCE("VNOPV1", '')) AS partner_code,
+                   TRIM(COALESCE("TNMPV1", '')) AS partner_name,
+                   TRIM(COALESCE("RNOPV1", '')) AS tax_invoice_no,
+                   "RDVPV1" AS ref_date,
+                   COALESCE("AC1PV1", 0) AS base_amount,
+                   COALESCE("VPCPV1", 7) AS vat_rate,
+                   COALESCE("VAMPV1", 0) AS vat_amount
+            FROM iszdta."BIKPV1"
+            WHERE "YARPV1" = :yr
+              AND TRIM(COALESCE("CMPPV1", '')) = :cmp
+              AND TRIM(COALESCE("BRNPV1", '')) = :brn
+              AND TRIM(COALESCE("RDCPV1", '')) = :dcd
+              AND "RDNPV1" = :dno
+            """
+        ),
+        params,
+    ).mappings().all()
+    for r in pv1_rows:
+        seq = int(r["RSEPV1"] or 0)
+        if seq > 0:
+            out[seq] = {
+                "link_type": "1",
+                "partner_code": r["partner_code"] or "",
+                "partner_name": r["partner_name"] or "",
+                "tax_invoice_no": r["tax_invoice_no"] or "",
+                "tax_invoice_date": yymmdd_to_ddmmyy(r["ref_date"]),
+                "base_amount": round(float(r["base_amount"] or 0), 2),
+                "vat_rate": float(r["vat_rate"] or 7),
+                "vat_amount": round(float(r["vat_amount"] or 0), 2),
+            }
+
+    sv1_rows = db.execute(
+        text(
+            """
+            SELECT "RSESV1", TRIM(COALESCE("CNOSV1", '')) AS partner_code,
+                   TRIM(COALESCE("TNMSV1", '')) AS partner_name,
+                   TRIM(COALESCE("RNOSV1", '')) AS tax_invoice_no,
+                   "RDVSV1" AS ref_date,
+                   COALESCE("AC1SV1", 0) AS base_amount,
+                   COALESCE("VPCSV1", 7) AS vat_rate,
+                   COALESCE("VAMSV1", 0) AS vat_amount
+            FROM iszdta."BIKSV1"
+            WHERE "YARSV1" = :yr
+              AND TRIM(COALESCE("CMPSV1", '')) = :cmp
+              AND TRIM(COALESCE("BRNSV1", '')) = :brn
+              AND TRIM(COALESCE("RDCSV1", '')) = :dcd
+              AND "RDNSV1" = :dno
+            """
+        ),
+        params,
+    ).mappings().all()
+    for r in sv1_rows:
+        seq = int(r["RSESV1"] or 0)
+        if seq > 0:
+            out[seq] = {
+                "link_type": "2",
+                "partner_code": r["partner_code"] or "",
+                "partner_name": r["partner_name"] or "",
+                "tax_invoice_no": r["tax_invoice_no"] or "",
+                "tax_invoice_date": yymmdd_to_ddmmyy(r["ref_date"]),
+                "base_amount": round(float(r["base_amount"] or 0), 2),
+                "vat_rate": float(r["vat_rate"] or 7),
+                "vat_amount": round(float(r["vat_amount"] or 0), 2),
+            }
+
+    as2_rows = db.execute(
+        text(
+            """
+            SELECT "RSEAS2", TRIM(COALESCE("VNOAS2", '')) AS partner_code,
+                   TRIM(COALESCE("ASBAS2", '')) AS asset_group,
+                   TRIM(COALESCE("ASTAS2", '')) AS asset_type,
+                   COALESCE("SERAS2", 0) AS asset_serial,
+                   TRIM(COALESCE("PD1AS2", '')) AS desc1,
+                   TRIM(COALESCE("TNMAS2", '')) AS tnm,
+                   COALESCE("CSTAS2", 0) AS cost_amount
+            FROM iszdta."BIKAS2"
+            WHERE TRIM(COALESCE("CMPAS2", '')) = :cmp
+              AND TRIM(COALESCE("BRNAS2", '')) = :brn
+              AND TRIM(COALESCE("RDCAS2", '')) = :dcd
+              AND "RDNAS2" = :dno
+            """
+        ),
+        {"cmp": cmp, "brn": brn, "dcd": dcd, "dno": doc_no},
+    ).mappings().all()
+    for r in as2_rows:
+        seq = int(r["RSEAS2"] or 0)
+        if seq > 0:
+            out[seq] = {
+                "link_type": "3",
+                "partner_code": r["partner_code"] or "",
+                "asset_group": r["asset_group"] or "",
+                "asset_type": r["asset_type"] or "",
+                "asset_serial": int(r["asset_serial"] or 0),
+                "asset_name": r["desc1"] or r["tnm"] or "",
+                "base_amount": round(float(r["cost_amount"] or 0), 2),
+            }
+
+    pv2_rows = db.execute(
+        text(
+            """
+            SELECT "RSEPV2", TRIM(COALESCE("VNOPV2", '')) AS partner_code,
+                   TRIM(COALESCE("TNMPV2", '')) AS partner_name,
+                   TRIM(COALESCE("TAXPV2", '')) AS tax_id,
+                   TRIM(COALESCE("DCDPV2", '')) AS wht_doc_code,
+                   TRIM(COALESCE("ANMPV2", '')) AS wht_income_type,
+                   COALESCE("VPCPV2", 3) AS wht_rate,
+                   COALESCE("VAMPV2", 0) AS wht_amount,
+                   COALESCE("AMTPV2", 0) AS base_amount
+            FROM iszdta."BIKPV2"
+            WHERE "YARPV2" = :yr
+              AND TRIM(COALESCE("CMPPV2", '')) = :cmp
+              AND TRIM(COALESCE("BRNPV2", '')) = :brn
+              AND TRIM(COALESCE("RDCPV2", '')) = :dcd
+              AND "RDNPV2" = :dno
+            """
+        ),
+        params,
+    ).mappings().all()
+    for r in pv2_rows:
+        seq = int(r["RSEPV2"] or 0)
+        if seq > 0:
+            wdcd = (r["wht_doc_code"] or "W53").strip().upper()
+            if wdcd not in ("W01", "W03", "W53"):
+                wdcd = "W53"
+            out[seq] = {
+                "link_type": "5",
+                "partner_code": r["partner_code"] or "",
+                "partner_name": r["partner_name"] or "",
+                "tax_id": r["tax_id"] or "",
+                "wht_doc_code": wdcd,
+                "wht_income_type": r["wht_income_type"] or "",
+                "wht_rate": float(r["wht_rate"] or 3),
+                "wht_amount": round(float(r["wht_amount"] or 0), 2),
+                "base_amount": round(float(r["base_amount"] or 0), 2),
+            }
+
+    return out
+
+
 def get_glm210_voucher_detail(
     db: Session,
     company_code: str,
@@ -767,6 +921,10 @@ def get_glm210_voucher_detail(
     is_locked = bool(lock_yymmdd > 0 and doc_date <= lock_yymmdd)
     is_editable = (v_status == "A" and in_daily and not is_locked)
 
+    sub_ledger_map = _load_sub_ledger_map(
+        db, int(first["year"] or 0), cmp, brn, dcd, doc_no
+    )
+
     lines = []
     tot_dr = 0.0
     tot_cr = 0.0
@@ -781,9 +939,15 @@ def get_glm210_voucher_detail(
         if v_status == "I" or st == "A":
             tot_dr += dr
             tot_cr += cr
+        seq_no = int(r["seq_no"] or 0)
+        ltype = (r["link_type"] or "N").strip() or "N"
+        sl_item = sub_ledger_map.get(seq_no)
+        sl_payload = dict(sl_item) if sl_item else None
+        if sl_payload and ltype != "N":
+            sl_payload["link_type"] = ltype
         lines.append(
             {
-                "seq_no": int(r["seq_no"] or 0),
+                "seq_no": seq_no,
                 "prefix_code": pfx,
                 "prefix_name": pfx_map.get(pfx, ""),
                 "account_code": compact,
@@ -795,11 +959,12 @@ def get_glm210_voucher_detail(
                 "credit": round(cr, 2),
                 "status": st,
                 "status_text": status_text(st),
-                "link_type": (r["link_type"] or "N").strip() or "N",
+                "link_type": ltype,
                 "ref_code": r["ref_code"] or "",
                 "ref_doc_code": r["ref_doc_code"] or "",
                 "ref_doc_no": r["ref_doc_no"] or "",
                 "ref_date_formatted": yymmdd_to_ddmmyy(r["ref_date"]),
+                "sub_ledger": sl_payload,
             }
         )
 
@@ -1179,10 +1344,90 @@ def _insert_gt1_and_gmm_lines(
             db.execute(sql_gmm, {**base_params, "seq": ln["seq_no"]})
 
 
+def _delete_existing_sub_ledger_links(
+    db: Session,
+    year: int,
+    cmp: str,
+    brn: str,
+    dcd: str,
+    doc_no: int,
+) -> Dict[Tuple[int, str], int]:
+    """Delete prior sub-ledger rows for this voucher on PUT and preserve existing WHT certificate doc numbers."""
+    params = {"yr": year, "cmp": cmp, "brn": brn, "dcd": dcd, "dno": doc_no}
+    preserved_wht: Dict[Tuple[int, str], int] = {}
+    existing_wht = db.execute(
+        text(
+            """
+            SELECT "RSEPV2", TRIM(COALESCE("DCDPV2", '')) AS wdcd, COALESCE("DNOPV2", 0) AS wno
+            FROM iszdta."BIKPV2"
+            WHERE "YARPV2" = :yr
+              AND TRIM(COALESCE("CMPPV2", '')) = :cmp
+              AND TRIM(COALESCE("BRNPV2", '')) = :brn
+              AND TRIM(COALESCE("RDCPV2", '')) = :dcd
+              AND "RDNPV2" = :dno
+            """
+        ),
+        params,
+    ).mappings().all()
+    for r in existing_wht:
+        seq = int(r["RSEPV2"] or 0)
+        wdcd = (r["wdcd"] or "").strip().upper()
+        wno = int(r["wno"] or 0)
+        if seq > 0 and wdcd and wno > 0:
+            preserved_wht[(seq, wdcd)] = wno
+
+    db.execute(
+        text(
+            """
+            DELETE FROM iszdta."BIKPV1"
+            WHERE "YARPV1" = :yr AND TRIM(COALESCE("CMPPV1", '')) = :cmp
+              AND TRIM(COALESCE("BRNPV1", '')) = :brn AND TRIM(COALESCE("RDCPV1", '')) = :dcd
+              AND "RDNPV1" = :dno
+            """
+        ),
+        params,
+    )
+    db.execute(
+        text(
+            """
+            DELETE FROM iszdta."BIKSV1"
+            WHERE "YARSV1" = :yr AND TRIM(COALESCE("CMPSV1", '')) = :cmp
+              AND TRIM(COALESCE("BRNSV1", '')) = :brn AND TRIM(COALESCE("RDCSV1", '')) = :dcd
+              AND "RDNSV1" = :dno
+            """
+        ),
+        params,
+    )
+    db.execute(
+        text(
+            """
+            DELETE FROM iszdta."BIKAS2"
+            WHERE TRIM(COALESCE("CMPAS2", '')) = :cmp
+              AND TRIM(COALESCE("BRNAS2", '')) = :brn AND TRIM(COALESCE("RDCAS2", '')) = :dcd
+              AND "RDNAS2" = :dno
+            """
+        ),
+        {"cmp": cmp, "brn": brn, "dcd": dcd, "dno": doc_no},
+    )
+    db.execute(
+        text(
+            """
+            DELETE FROM iszdta."BIKPV2"
+            WHERE "YARPV2" = :yr AND TRIM(COALESCE("CMPPV2", '')) = :cmp
+              AND TRIM(COALESCE("BRNPV2", '')) = :brn AND TRIM(COALESCE("RDCPV2", '')) = :dcd
+              AND "RDNPV2" = :dno
+            """
+        ),
+        params,
+    )
+    return preserved_wht
+
+
 def _write_sub_ledger_links(
     db: Session,
     v: Dict[str, Any],
     doc_no: int,
+    preserved_wht: Optional[Dict[Tuple[int, str], int]] = None,
 ) -> List[Dict[str, Any]]:
     """Write optional sub-ledger linkage records (LINK# 1..6; reject LINK# 7)."""
     udt, tim = _today_yymmdd_hhmmss()
@@ -1397,7 +1642,16 @@ def _write_sub_ledger_links(
                 wht_dcd = "W53"
                 wht_flag = "B"
 
-            wht_no = allocate_biknb1(db, v["year"], v["company_code"], v["branch_code"], wht_dcd, v["period"])
+            wht_no = (preserved_wht or {}).get((ln["seq_no"], wht_dcd)) or 0
+            if wht_no <= 0:
+                wht_no = allocate_biknb1(db, v["year"], v["company_code"], v["branch_code"], wht_dcd, v["period"])
+            wht_partner = str(
+                (sl.get("customer_code") if ltype == "6" else sl.get("vendor_code"))
+                or sl.get("vendor_code")
+                or sl.get("customer_code")
+                or ln["ref_code"]
+                or ""
+            )[:5]
             base_amt = round(float(sl.get("base_amount") or 0), 2)
             wht_rate = round(float(sl.get("wht_rate") or 3.0), 1)
             wht_amt = round(float(sl.get("wht_amount") or ln["amount"] or 0), 2)
@@ -1422,7 +1676,7 @@ def _write_sub_ledger_links(
                 {
                     "yar": v["year"], "cmp": v["company_code"], "brn": v["branch_code"],
                     "ddt": v["doc_date"], "wdcd": wht_dcd, "wno": wht_no, "seq": ln["seq_no"],
-                    "dep": dep, "vno": str(sl.get("vendor_code") or ln["ref_code"] or "")[:5],
+                    "dep": dep, "vno": wht_partner,
                     "agp": ln["agp"], "asg": ln["asg"], "atp": ln["atp"], "arn": ln["arn"],
                     "anm": str(sl.get("income_desc") or ln["narration"])[:40],
                     "tnm": str(sl.get("partner_name") or "")[:50],
@@ -1475,8 +1729,11 @@ def create_glm210_voucher(db: Session, payload: Dict[str, Any]) -> Dict[str, Any
                     detail=f"เลขที่ใบสำคัญ {v['doc_code']}-{format_doc_no(doc_no)} มีอยู่แล้วในระบบ",
                 )
 
+        preserved_wht = _delete_existing_sub_ledger_links(
+            db, v["year"], v["company_code"], v["branch_code"], v["doc_code"], doc_no
+        )
         _insert_gt1_and_gmm_lines(db, v, doc_no)
-        sub_refs = _write_sub_ledger_links(db, v, doc_no)
+        sub_refs = _write_sub_ledger_links(db, v, doc_no, preserved_wht=preserved_wht)
         db.commit()
     except HTTPException:
         db.rollback()
@@ -1558,8 +1815,11 @@ def update_glm210_voucher(
             ),
             key_params,
         )
+        preserved_wht = _delete_existing_sub_ledger_links(
+            db, v["year"], v["company_code"], v["branch_code"], v["doc_code"], doc_no
+        )
         _insert_gt1_and_gmm_lines(db, v, doc_no)
-        sub_refs = _write_sub_ledger_links(db, v, doc_no)
+        sub_refs = _write_sub_ledger_links(db, v, doc_no, preserved_wht=preserved_wht)
         db.commit()
     except HTTPException:
         db.rollback()
@@ -1630,6 +1890,54 @@ def cancel_glm210_voucher(
                 WHERE "YARGMM" = :yr AND TRIM(COALESCE("CMPGMM", '')) = :cmp
                   AND TRIM(COALESCE("BRNGMM", '')) = :brn AND TRIM(COALESCE("DCDGMM", '')) = :dcd
                   AND "DNOGMM" = :dno
+                """
+            ),
+            params,
+        )
+        db.execute(
+            text(
+                """
+                UPDATE iszdta."BIKPV1"
+                SET "STSPV1" = 'I'
+                WHERE "YARPV1" = :yr AND TRIM(COALESCE("CMPPV1", '')) = :cmp
+                  AND TRIM(COALESCE("BRNPV1", '')) = :brn AND TRIM(COALESCE("RDCPV1", '')) = :dcd
+                  AND "RDNPV1" = :dno
+                """
+            ),
+            params,
+        )
+        db.execute(
+            text(
+                """
+                UPDATE iszdta."BIKSV1"
+                SET "STSSV1" = 'I'
+                WHERE "YARSV1" = :yr AND TRIM(COALESCE("CMPSV1", '')) = :cmp
+                  AND TRIM(COALESCE("BRNSV1", '')) = :brn AND TRIM(COALESCE("RDCSV1", '')) = :dcd
+                  AND "RDNSV1" = :dno
+                """
+            ),
+            params,
+        )
+        db.execute(
+            text(
+                """
+                UPDATE iszdta."BIKAS2"
+                SET "STSAS2" = 'I', "USRAS2" = 'WEBUSER', "UPDAS2" = :udt, "TIMAS2" = :tim
+                WHERE TRIM(COALESCE("CMPAS2", '')) = :cmp
+                  AND TRIM(COALESCE("BRNAS2", '')) = :brn AND TRIM(COALESCE("RDCAS2", '')) = :dcd
+                  AND "RDNAS2" = :dno
+                """
+            ),
+            {k: params[k] for k in ("cmp", "brn", "dcd", "dno", "udt", "tim")},
+        )
+        db.execute(
+            text(
+                """
+                UPDATE iszdta."BIKPV2"
+                SET "STSPV2" = 'I'
+                WHERE "YARPV2" = :yr AND TRIM(COALESCE("CMPPV2", '')) = :cmp
+                  AND TRIM(COALESCE("BRNPV2", '')) = :brn AND TRIM(COALESCE("RDCPV2", '')) = :dcd
+                  AND "RDNPV2" = :dno
                 """
             ),
             params,

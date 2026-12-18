@@ -28,6 +28,7 @@ interface Glm210SubLedgerModalsProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   line: Glm210LineForm | null
+  initialLinkType?: SubLedgerLinkType | null
   defaultDate: string
   defaultPartnerCode: string
   defaultPartnerName: string
@@ -50,13 +51,12 @@ const LBL =
   "text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap"
 const SEL =
   "h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-border bg-white dark:bg-background text-xs text-slate-800 dark:text-foreground"
-const F4_BTN =
-  "bg-emerald-600 hover:bg-emerald-700 text-white h-7 px-2 text-xs shrink-0"
 
 export function Glm210SubLedgerModals({
   open,
   onOpenChange,
   line,
+  initialLinkType,
   defaultDate,
   defaultPartnerCode,
   defaultPartnerName,
@@ -71,8 +71,10 @@ export function Glm210SubLedgerModals({
 
   useEffect(() => {
     if (!open || !line) return
-    const lt = (line.link_type || "N") as SubLedgerLinkType
+    const lt = (initialLinkType || line.link_type || "N") as SubLedgerLinkType
     const lineAmt = Math.max(Number(line.debit || 0), Number(line.credit || 0))
+    const vatDefault = line.sub_ledger?.vat_amount ?? (lt === "1" || lt === "2" ? lineAmt : 0)
+    const whtDefault = line.sub_ledger?.wht_amount ?? (lt === "5" || lt === "6" ? lineAmt : 0)
     setLinkType(lt)
     setModalError(null)
     setForm({
@@ -84,18 +86,18 @@ export function Glm210SubLedgerModals({
       tax_invoice_date: line.sub_ledger?.tax_invoice_date ?? line.ref_date_formatted ?? defaultDate ?? "",
       base_amount: line.sub_ledger?.base_amount ?? lineAmt,
       vat_rate: line.sub_ledger?.vat_rate ?? 7,
-      vat_amount: line.sub_ledger?.vat_amount ?? (lt === "1" || lt === "2" ? lineAmt : 0),
+      vat_amount: vatDefault,
       wht_doc_code: line.sub_ledger?.wht_doc_code ?? "W53",
       wht_income_type: line.sub_ledger?.wht_income_type ?? "ค่าบริการ",
       wht_rate: line.sub_ledger?.wht_rate ?? 3,
-      wht_amount: line.sub_ledger?.wht_amount ?? (lt === "5" || lt === "6" ? lineAmt : 0),
+      wht_amount: whtDefault,
       asset_group: line.sub_ledger?.asset_group ?? "",
       asset_type: line.sub_ledger?.asset_type ?? "",
       asset_serial: line.sub_ledger?.asset_serial ?? 0,
       asset_name: line.sub_ledger?.asset_name ?? line.narration ?? "",
       remark: line.sub_ledger?.remark ?? line.narration ?? "",
     })
-  }, [open, line, defaultDate, defaultPartnerCode, defaultPartnerName])
+  }, [open, line, initialLinkType, defaultDate, defaultPartnerCode, defaultPartnerName])
 
   const patchForm = (patch: Partial<Glm210SubLedgerPayload>) => {
     setForm((prev) => ({ ...prev, ...patch }))
@@ -216,34 +218,47 @@ export function Glm210SubLedgerModals({
                     {linkType === "1" ? "เจ้าหนี้" : "ลูกหนี้"}
                   </label>
                   <div className="flex flex-1 min-w-0 items-center gap-1">
-                    <Input
-                      value={form.partner_code || ""}
-                      maxLength={7}
-                      disabled={isReadOnly}
-                      onChange={(e) =>
-                        patchForm({ partner_code: e.target.value.toUpperCase() })
-                      }
-                      className="h-7 w-24 shrink-0 text-xs font-mono uppercase"
-                    />
+                    <div className="relative w-28 shrink-0 flex items-center">
+                      <Input
+                        value={form.partner_code || ""}
+                        maxLength={7}
+                        disabled={isReadOnly}
+                        onKeyDown={(e) => {
+                          if (!isReadOnly && e.key === "F4") {
+                            e.preventDefault()
+                            if (linkType === "1") setVendorLookupOpen(true)
+                            else setCustomerLookupOpen(true)
+                          }
+                        }}
+                        onChange={(e) =>
+                          patchForm({ partner_code: e.target.value.toUpperCase() })
+                        }
+                        className={cn(
+                          "h-7 w-full text-xs font-mono uppercase",
+                          !isReadOnly && "pr-7"
+                        )}
+                      />
+                      {!isReadOnly && (
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() =>
+                            linkType === "1"
+                              ? setVendorLookupOpen(true)
+                              : setCustomerLookupOpen(true)
+                          }
+                          className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
+                          title={linkType === "1" ? "ค้นหารหัสเจ้าหนี้ (F4)" : "ค้นหารหัสลูกหนี้ (F4)"}
+                        >
+                          <Search className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                     <Input
                       disabled
                       value={form.partner_name || ""}
                       className="h-7 flex-1 min-w-0 text-xs bg-slate-50 dark:bg-slate-800/40"
                     />
-                    {!isReadOnly && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() =>
-                          linkType === "1"
-                            ? setVendorLookupOpen(true)
-                            : setCustomerLookupOpen(true)
-                        }
-                        className={F4_BTN}
-                      >
-                        <Search className="w-3 h-3" />
-                      </Button>
-                    )}
                   </div>
                 </div>
                 <div className="md:col-span-6 flex items-center gap-2 min-w-0">
@@ -379,32 +394,51 @@ export function Glm210SubLedgerModals({
                   </select>
                 </div>
                 <div className="md:col-span-8 flex items-center gap-2 min-w-0">
-                  <label className={LBL}>ผู้ถูกหักภาษี</label>
+                  <label className={LBL}>
+                    {linkType === "6" ? "ผู้หักภาษี (ลูกหนี้)" : "ผู้ถูกหักภาษี (เจ้าหนี้)"}
+                  </label>
                   <div className="flex flex-1 min-w-0 items-center gap-1">
-                    <Input
-                      value={form.partner_code || ""}
-                      maxLength={7}
-                      disabled={isReadOnly}
-                      onChange={(e) =>
-                        patchForm({ partner_code: e.target.value.toUpperCase() })
-                      }
-                      className="h-7 w-24 shrink-0 text-xs font-mono uppercase"
-                    />
+                    <div className="relative w-28 shrink-0 flex items-center">
+                      <Input
+                        value={form.partner_code || ""}
+                        maxLength={7}
+                        disabled={isReadOnly}
+                        onKeyDown={(e) => {
+                          if (!isReadOnly && e.key === "F4") {
+                            e.preventDefault()
+                            if (linkType === "6") setCustomerLookupOpen(true)
+                            else setVendorLookupOpen(true)
+                          }
+                        }}
+                        onChange={(e) =>
+                          patchForm({ partner_code: e.target.value.toUpperCase() })
+                        }
+                        className={cn(
+                          "h-7 w-full text-xs font-mono uppercase",
+                          !isReadOnly && "pr-7"
+                        )}
+                      />
+                      {!isReadOnly && (
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() =>
+                            linkType === "6"
+                              ? setCustomerLookupOpen(true)
+                              : setVendorLookupOpen(true)
+                          }
+                          className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
+                          title={linkType === "6" ? "ค้นหารหัสลูกหนี้ (F4)" : "ค้นหารหัสเจ้าหนี้ (F4)"}
+                        >
+                          <Search className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                     <Input
                       disabled
                       value={form.partner_name || ""}
                       className="h-7 flex-1 min-w-0 text-xs bg-slate-50 dark:bg-slate-800/40"
                     />
-                    {!isReadOnly && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => setVendorLookupOpen(true)}
-                        className={F4_BTN}
-                      >
-                        <Search className="w-3 h-3" />
-                      </Button>
-                    )}
                   </div>
                 </div>
                 <div className="md:col-span-6 flex items-center gap-2 min-w-0">
