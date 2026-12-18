@@ -1987,8 +1987,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "gl-cat-3-item-4",
             "group": "รายงานตรวจสอบ",
-            "label": "แยกตามชุดเอกสาร",
-            "fullLabel": "แยกตามชุดเอกสาร (GLR220C)",
+            "label": "ความสมดุลเอกสาร",
+            "fullLabel": "ความสมดุลเอกสาร (GLR220C)",
             "code": "GLR220C",
             "href": "/gl/glr220c"
           },
