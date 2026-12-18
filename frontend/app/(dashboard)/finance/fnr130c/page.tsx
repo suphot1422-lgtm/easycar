@@ -1,27 +1,28 @@
 "use client"
 
-import { FnReportView, FnReportColumn } from "../components/FnReportView"
+import { SetupReportView, SetupReportCol } from "../components/SetupReportView"
 
-const COLUMNS: FnReportColumn[] = [
-  { header: "ลำดับบรรทัด", key: "line_no", width: "100px", align: "center" },
-  { header: "จากบรรทัด", key: "start_line", width: "130px", align: "center" },
-  { header: "ถึงบรรทัด", key: "end_line", width: "130px", align: "center" },
-  { header: "เครื่องหมาย", key: "operation", width: "120px", align: "center", format: "badge" },
-  { header: "คำอธิบายสูตรยอดรวม", key: "desc" },
+const COLUMNS: SetupReportCol[] = [
+  { key: "line_no", header: "บรรทัด", align: "center", widthClass: "w-16", mono: true },
+  { key: "eng_name", header: "ข้อความ (อังกฤษ)", widthClass: "w-40", mono: true },
+  { key: "thai_name", header: "ข้อความ (ไทย)" },
+  { key: "seq_no", header: "ลำดับ", align: "center", widthClass: "w-14", mono: true },
+  { key: "start_line_fmt", header: "บรรทัดเริ่มต้น", align: "center", widthClass: "w-24", mono: true },
+  { key: "end_line_fmt", header: "บรรทัดสิ้นสุด", align: "center", widthClass: "w-24", mono: true },
+  { key: "from_col", header: "จากคอลัมน์", align: "center", widthClass: "w-20", mono: true },
+  { key: "action_code", header: "วิธีคำนวณ", align: "center", widthClass: "w-20", mono: true },
+  { key: "to_col", header: "ไปคอลัมน์", align: "center", widthClass: "w-20", mono: true },
 ]
 
 export default function FNR130CPage() {
   return (
-    <FnReportView
-      programCode="FNR130C"
-      programTitle="รายงานบรรทัดรายงานยอดรวม (Report Subtotal Formulas)"
-      as400Source="ISZLIB/GLSRC (FNR130 / GSKRM3)"
-      endpoint="/api/v1/finance/setup/formulas"
+    <SetupReportView
+      title="รายงานบรรทัดรายงานยอดรวม"
+      subtitle="แสดงสูตรคำนวณช่วงบรรทัดยอดรวมของรายงานการเงิน"
+      endpoint="/api/v1/finance/setup/reports/fnr130"
+      exportName="รายงานบรรทัดรายงานยอดรวม"
       columns={COLUMNS}
-      showReportSelector={true}
-      showPeriodSelector={false}
-      showCompanySelector={false}
-      sortKey="line_no"
+      showReportFilter={true}
     />
   )
 }

@@ -10,7 +10,7 @@ export default function System15ProgramPage({
 }) {
   const resolvedParams = use(params)
   return (
-    <Suspense fallback={<div className="p-6 text-xs text-muted-foreground">กำลังโหลดโปรแกรม AS/400...</div>}>
+    <Suspense fallback={<div className="p-6 text-xs text-muted-foreground">กำลังโหลดข้อมูล...</div>}>
       <AS400ProgramRenderer
         systemNumber={15}
         systemFolder="finance"

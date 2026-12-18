@@ -3,20 +3,54 @@
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { Copy, CheckCircle2, RefreshCw, LogOut } from "lucide-react"
+import { Copy, CheckCircle2, RefreshCw, LogOut, AlertCircle } from "lucide-react"
+import { FnConfirmModal } from "../components/FnConfirmModal"
+
+interface CompanyItem {
+  code: string
+  name: string
+}
+
+interface CopyResult {
+  year: number
+  period: number
+  company_code: string
+  company_name: string
+  copied_count: number
+  message: string
+}
 
 export default function FNP220CPage() {
   const router = useRouter()
+  const [companies, setCompanies] = useState<CompanyItem[]>([])
+  const [companyCode, setCompanyCode] = useState("")
+  const [year, setYear] = useState("26")
   const [period, setPeriod] = useState(1)
-  const [companyCode, setCompanyCode] = useState("99")
   const [loading, setLoading] = useState(false)
-  const [result, setResult] = useState<string | null>(null)
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [result, setResult] = useState<CopyResult | null>(null)
 
-  // Global F3 Keydown Handler per AGENTS.md Rule 10
+  useEffect(() => {
+    const loadCompanies = async () => {
+      try {
+        const res = await fetch("/api/v1/finance/companies")
+        if (res.ok) {
+          const list = await res.json()
+          if (Array.isArray(list)) setCompanies(list)
+        }
+      } catch {
+        // ignore
+      }
+    }
+    loadCompanies()
+  }, [])
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (confirmOpen) return
       if (e.key === "F3") {
         e.preventDefault()
         router.push("/finance")
@@ -24,117 +58,205 @@ export default function FNP220CPage() {
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [router])
+  }, [router, confirmOpen])
+
+  const handleOpenConfirm = (e: React.FormEvent) => {
+    e.preventDefault()
+    const yrNum = parseInt(year, 10)
+    if (isNaN(yrNum) || yrNum < 0 || yrNum > 99) {
+      setErrorMsg("กรุณาระบุปีบัญชี 2 หลักให้ถูกต้อง (เช่น 26)")
+      return
+    }
+    setErrorMsg(null)
+    setConfirmOpen(true)
+  }
 
   const handleCopy = async () => {
     setLoading(true)
+    setErrorMsg(null)
     setResult(null)
     try {
-      const res = await fetch(`/api/v1/finance/working-paper/copy?company_code=${companyCode}&period=${period}`, {
-        method: "POST",
+      const yrNum = parseInt(year, 10)
+      const params = new URLSearchParams({
+        year: String(yrNum),
+        period: String(period),
       })
-      const json = await res.json()
-      setResult(json.message || "คัดลอกงบทดลองจริงไปยังกระดาษทำการเรียบร้อยแล้ว")
-    } catch {
-      setResult("เกิดข้อผิดพลาดในการคัดลอกข้อมูล")
+      if (companyCode) params.set("company_code", companyCode)
+      const res = await fetch(`/api/v1/finance/working-paper/copy?${params.toString()}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          year: yrNum,
+          period,
+          company_code: companyCode || null,
+        }),
+      })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(json.detail || "ไม่สามารถคัดลอกงบทดลองเข้ากระดาษทำการได้")
+      setResult(json)
+      setConfirmOpen(false)
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการคัดลอกข้อมูล")
+      setConfirmOpen(false)
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50/50">
-      {/* Top Header Bar per AGENTS.md Rule 10 */}
-      <div className="bg-white border-b border-slate-200 px-4 py-2.5 flex items-center justify-between shadow-sm shrink-0">
-        <div className="flex items-center gap-2.5">
-          <span className="font-mono text-xs font-bold px-2.5 py-1 rounded bg-slate-900 text-rose-400 shadow-sm">
-            FNP220C
-          </span>
-          <h1 className="text-sm font-bold text-slate-900 leading-none">
-            คัดลอกงบทดลองจริงไปยังกระดาษทำการ (Copy Actual Trial Balance To Working Paper File)
-          </h1>
-          <Badge variant="outline" className="text-[10px] font-mono text-slate-500 border-slate-300 hidden sm:inline-flex bg-slate-50">
-            ISZLIB/GLSRC (FNP220 / GSKTMM)
-          </Badge>
+    <div className="flex flex-col h-[calc(100vh-4rem)] overflow-hidden bg-slate-50 dark:bg-slate-950">
+      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 shrink-0 shadow-sm">
+        <h1 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-tight">
+          คัดลอกงบทดลองจริงไปยังกระดาษทำการ
+        </h1>
+        <p className="text-[11px] text-slate-500 mt-0.5">
+          คัดลอกยอดคงเหลือประจำปีและยอดยกมาจากบัญชีแยกประเภทเข้าสู่แฟ้มกระดาษทำการ
+        </p>
+      </div>
+
+      <div className="flex-1 min-h-0 overflow-auto p-6">
+        <div className="max-w-2xl mx-auto space-y-4">
+          <Card className="border-slate-200 shadow-sm bg-white dark:bg-slate-900">
+            <CardHeader className="bg-slate-50/70 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 py-3 px-4">
+              <CardTitle className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <Copy className="h-4 w-4 text-rose-600" />
+                <span>กำหนดเงื่อนไขการคัดลอกข้อมูลงบทดลอง</span>
+              </CardTitle>
+              <CardDescription className="text-[11px] text-slate-500">
+                ระบุปีบัญชี งวดบัญชี และบริษัท (เลือกทั้งหมดเพื่อคัดลอกทุกบริษัทพร้อมกัน)
+              </CardDescription>
+            </CardHeader>
+
+            <CardContent className="p-4">
+              <form onSubmit={handleOpenConfirm} className="space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+                  <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+                    <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">
+                      ปีบัญชี (2 หลัก)
+                    </label>
+                    <Input
+                      value={year}
+                      onChange={(e) => setYear(e.target.value.replace(/\D/g, "").slice(0, 2))}
+                      maxLength={2}
+                      placeholder="26"
+                      className="h-7 flex-1 min-w-0 text-xs font-mono font-bold text-center"
+                    />
+                  </div>
+
+                  <div className="md:col-span-8 flex items-center gap-2 min-w-0">
+                    <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">
+                      งวดบัญชี (01-12)
+                    </label>
+                    <select
+                      value={period}
+                      onChange={(e) => setPeriod(Number(e.target.value))}
+                      className="h-7 flex-1 min-w-0 text-xs border border-slate-300 rounded px-2 bg-white font-mono font-semibold"
+                    >
+                      {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                        <option key={m} value={m}>
+                          {String(m).padStart(2, "0")} — งวดที่ {m}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+                  <div className="md:col-span-12 flex items-center gap-2 min-w-0">
+                    <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-24">
+                      บริษัท
+                    </label>
+                    <select
+                      value={companyCode}
+                      onChange={(e) => setCompanyCode(e.target.value)}
+                      className="h-7 flex-1 min-w-0 text-xs border border-slate-300 rounded px-2 bg-white font-medium"
+                    >
+                      <option value="">ทั้งหมด (คัดลอกทุกบริษัท)</option>
+                      {companies.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.code} — {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {errorMsg && (
+                  <div className="rounded border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs text-rose-700 font-semibold flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span>{errorMsg}</span>
+                  </div>
+                )}
+
+                {result && (
+                  <div className="space-y-2 pt-1">
+                    <div className="rounded border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 font-semibold flex items-center gap-2">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                      <span>{result.message}</span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 text-xs">
+                      <div className="border border-slate-200 rounded p-2.5 bg-slate-50/70">
+                        <div className="text-[10px] text-slate-500">ขอบเขตบริษัท</div>
+                        <div className="font-semibold text-slate-900 mt-0.5 truncate">{result.company_name}</div>
+                      </div>
+                      <div className="border border-slate-200 rounded p-2.5 bg-slate-50/70">
+                        <div className="text-[10px] text-slate-500">ปี / งวดบัญชี</div>
+                        <div className="font-mono font-bold text-slate-900 mt-0.5">
+                          {String(result.year).padStart(2, "0")} / {String(result.period).padStart(2, "0")}
+                        </div>
+                      </div>
+                      <div className="border border-slate-200 rounded p-2.5 bg-slate-50/70">
+                        <div className="text-[10px] text-slate-500">จำนวนรายการที่คัดลอก</div>
+                        <div className="font-mono font-bold text-emerald-700 mt-0.5">
+                          {result.copied_count.toLocaleString()} รายการ
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex justify-end pt-2">
+                  <Button
+                    type="submit"
+                    disabled={loading}
+                    className="h-7 px-4 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white"
+                  >
+                    {loading ? <RefreshCw className="h-3.5 w-3.5 mr-1 animate-spin" /> : <Copy className="h-3.5 w-3.5 mr-1" />}
+                    เริ่มการคัดลอกงบทดลองเข้ากระดาษทำการ
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
         </div>
       </div>
 
-      {/* Main Content */}
-      <div className="flex-1 p-6 max-w-xl mx-auto w-full overflow-auto">
-        <Card className="border-slate-200 shadow-sm bg-white">
-          <CardHeader className="bg-slate-50/70 border-b border-slate-200 pb-3">
-            <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Copy className="h-4 w-4 text-rose-600" />
-              คัดลอกข้อมูลงบทดลองสู่แฟ้มกระดาษทำการ
-            </CardTitle>
-            <CardDescription className="text-xs text-slate-500">
-              คัดลอกยอดคงเหลือจากแฟ้มยอดสะสมประจำปี (GSKTYY) เข้าสู่แฟ้มกระดาษทำการ (GSKTMM) เพื่อปรับปรุงตัวเลข
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="pt-6 space-y-5">
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-slate-700">รหัสบริษัท (Company):</label>
-              <select
-                value={companyCode}
-                onChange={(e) => setCompanyCode(e.target.value)}
-                className="w-full h-9 border border-slate-300 rounded px-3 text-xs bg-white font-medium shadow-sm"
-              >
-                <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)</option>
-                <option value="77">77 — บ.ระยองอีซูซุ บอดี้แอนด์เพ้นท์ จก.</option>
-                <option value="88">88 — บัญชีผู้บริหาร</option>
-                <option value="11">11 — บริษัท เอ.ที.พร็อพเพอตี้ แลนด์ จำกัด</option>
-              </select>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-slate-700">ประจำงวดบัญชี (Period):</label>
-              <select
-                value={period}
-                onChange={(e) => setPeriod(Number(e.target.value))}
-                className="w-full h-9 border border-slate-300 rounded px-3 text-xs bg-white font-mono font-semibold shadow-sm"
-              >
-                {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                  <option key={m} value={m}>
-                    งวดที่ {m}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {result && (
-              <div className="p-3 bg-emerald-50 border border-emerald-200 rounded text-xs text-emerald-800 flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                <span>{result}</span>
-              </div>
-            )}
-
-            <Button
-              onClick={handleCopy}
-              disabled={loading}
-              className="w-full h-9 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs shadow-sm flex items-center justify-center gap-2"
-            >
-              {loading ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Copy className="h-4 w-4" />}
-              เริ่มการคัดลอกงบทดลองเข้ากระดาษทำการ
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Sticky Bottom Single-Line Footer per Rule 10 */}
-      <div className="bg-white border-t border-slate-200 px-4 py-2 flex items-center justify-between shrink-0 text-xs shadow-md">
+      <div className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 px-3 py-1.5 overflow-x-auto whitespace-nowrap shrink-0 shadow-md">
+        <span className="text-[11px] text-slate-500">
+          ขั้นตอนที่ 2: คัดลอกงบทดลองจริงสู่กระดาษทำการ
+        </span>
         <Button
+          type="button"
           variant="outline"
           size="sm"
           onClick={() => router.push("/finance")}
-          className="h-8 px-3 text-xs font-semibold bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 shadow-sm"
+          className="h-7 px-3 text-xs font-semibold bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 shrink-0"
         >
           <LogOut className="h-3.5 w-3.5 mr-1" />
           ออก (F3)
         </Button>
-        <span className="text-slate-500 font-medium">
-          ระบบกระดาษทำการงบทดลองตามมาตรฐาน AS/400 FNP220
-        </span>
       </div>
+
+      <FnConfirmModal
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title="ยืนยันการคัดลอกงบทดลองเข้ากระดาษทำการ"
+        description={`ระบบจะล้างข้อมูลกระดาษทำการเดิม${companyCode ? ` ของบริษัท ${companyCode}` : " (ทุกบริษัท)"} และคัดลอกยอดงบทดลองปี ${year.padStart(2, "0")} งวดที่ ${String(period).padStart(2, "0")} ใหม่ทั้งหมด ยืนยันหรือไม่?`}
+        confirmLabel="ยืนยันคัดลอก"
+        variant="primary"
+        loading={loading}
+        onConfirm={handleCopy}
+      />
     </div>
   )
 }

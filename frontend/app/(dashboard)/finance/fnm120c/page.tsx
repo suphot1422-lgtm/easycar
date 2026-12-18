@@ -6,13 +6,6 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog"
-import {
   Table,
   TableBody,
   TableCell,
@@ -26,540 +19,603 @@ import {
   Trash2,
   RefreshCw,
   LogOut,
-  ChevronLeft,
-  ChevronRight,
   Search,
   CheckCircle2,
-  ExternalLink,
+  AlertCircle,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react"
-import { AccountLookupModal, AccountLookupItem } from "../components/AccountLookupModal"
+import { FnConfirmModal } from "../components/FnConfirmModal"
+import { ReportHeaderItem } from "../fnm110c/types"
+import { AccountFormulaModal } from "./AccountFormulaModal"
+import { AccountMappingItem, ReportLineSummary } from "./types"
 
-interface AccountMappingItem {
-  line_no: number
-  start_acc: string
-  end_acc: string
-  desc: string
+interface CompanyItem {
+  code: string
+  name: string
 }
 
 const PAGE_SIZE = 10
 
 export default function FNM120CPage() {
   const router = useRouter()
+  const [companies, setCompanies] = useState<CompanyItem[]>([])
   const [companyCode, setCompanyCode] = useState("99")
+  const [headers, setHeaders] = useState<ReportHeaderItem[]>([])
   const [reportCode, setReportCode] = useState("01")
-  const [items, setItems] = useState<AccountMappingItem[]>([])
-  const [loading, setLoading] = useState(true)
-  const [search, setSearch] = useState("")
-  const [page, setPage] = useState(1)
-  const [selectedIdx, setSelectedIdx] = useState<number | null>(null)
+  const [lines, setLines] = useState<ReportLineSummary[]>([])
+  const [selectedLineNo, setSelectedLineNo] = useState<number | null>(null)
+  const [accounts, setAccounts] = useState<AccountMappingItem[]>([])
+  const [loadingLines, setLoadingLines] = useState(true)
+  const [loadingAccounts, setLoadingAccounts] = useState(false)
+  const [searchLine, setSearchLine] = useState("")
+  const [linePage, setLinePage] = useState(1)
 
-  // Dialog State
-  const [dialogOpen, setDialogOpen] = useState(false)
-  const [dialogMode, setDialogMode] = useState<"ADD" | "EDIT">("ADD")
-  const [lineNo, setLineNo] = useState<number>(20)
-  const [startAcc, setStartAcc] = useState("")
-  const [endAcc, setEndAcc] = useState("")
-  const [desc, setDesc] = useState("")
-  const [saving, setSaving] = useState(false)
-  const [actionMsg, setActionMsg] = useState<string | null>(null)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [successMsg, setSuccessMsg] = useState<string | null>(null)
 
-  // Lookup Modal State
-  const [lookupOpen, setLookupOpen] = useState(false)
-  const [lookupTarget, setLookupTarget] = useState<"START" | "END">("START")
+  const [modalOpen, setModalOpen] = useState(false)
+  const [modalMode, setModalMode] = useState<"ADD" | "EDIT">("ADD")
+  const [editingItem, setEditingItem] = useState<AccountMappingItem | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<AccountMappingItem | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
-  const fetchMappings = useCallback(async () => {
-    setLoading(true)
-    try {
-      const res = await fetch(`/api/v1/finance/setup/accounts?report_code=${reportCode}`)
-      if (res.ok) {
-        const json = await res.json()
-        setItems(json.items || [])
-      } else {
-        setItems([])
+  const currentHeader = useMemo(
+    () => headers.find((h) => h.report_code === reportCode) || null,
+    [headers, reportCode]
+  )
+  const selectedLine = useMemo(
+    () => lines.find((l) => l.line_no === selectedLineNo) || null,
+    [lines, selectedLineNo]
+  )
+
+  useEffect(() => {
+    const loadRefs = async () => {
+      try {
+        const [cmpRes, hdrRes] = await Promise.all([
+          fetch("/api/v1/finance/companies"),
+          fetch("/api/v1/finance/setup/report-headers"),
+        ])
+        if (cmpRes.ok) {
+          const cmpList = await cmpRes.json()
+          if (Array.isArray(cmpList)) setCompanies(cmpList)
+        }
+        if (hdrRes.ok) {
+          const hdrJson = await hdrRes.json()
+          const list: ReportHeaderItem[] = hdrJson.items || []
+          setHeaders(list)
+          if (list.length > 0 && !list.some((h) => h.report_code === reportCode)) {
+            setReportCode(list[0].report_code)
+          }
+        }
+      } catch {
+        // handled downstream
       }
-    } catch {
-      setItems([])
+    }
+    loadRefs()
+  }, [])
+
+  const fetchLines = useCallback(async () => {
+    if (!reportCode) return
+    setLoadingLines(true)
+    setErrorMsg(null)
+    try {
+      const res = await fetch(`/api/v1/finance/setup/lines?report_code=${encodeURIComponent(reportCode)}`)
+      if (!res.ok) throw new Error("ไม่สามารถโหลดรายการบรรทัดรูปแบบรายงานได้")
+      const json = await res.json()
+      const list: ReportLineSummary[] = json.lines || []
+      setLines(list)
+      if (list.length > 0) {
+        setSelectedLineNo((prev) => (prev && list.some((l) => l.line_no === prev) ? prev : list[0].line_no))
+      } else {
+        setSelectedLineNo(null)
+      }
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการโหลดบรรทัด")
+      setLines([])
     } finally {
-      setLoading(false)
+      setLoadingLines(false)
     }
   }, [reportCode])
 
-  useEffect(() => {
-    fetchMappings()
-  }, [fetchMappings])
+  const fetchAccounts = useCallback(async () => {
+    if (!reportCode || selectedLineNo === null) {
+      setAccounts([])
+      return
+    }
+    setLoadingAccounts(true)
+    setErrorMsg(null)
+    try {
+      const params = new URLSearchParams({
+        report_code: reportCode,
+        line_no: String(selectedLineNo),
+      })
+      if (companyCode) params.set("company_code", companyCode)
+      const res = await fetch(`/api/v1/finance/setup/accounts?${params.toString()}`)
+      if (!res.ok) throw new Error("ไม่สามารถโหลดช่วงรหัสบัญชีของบรรทัดนี้ได้")
+      const json = await res.json()
+      setAccounts(json.items || [])
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการโหลดช่วงรหัสบัญชี")
+      setAccounts([])
+    } finally {
+      setLoadingAccounts(false)
+    }
+  }, [reportCode, selectedLineNo, companyCode])
 
-  // Global F1, F3, F5 Keydown Handler per AGENTS.md Rule 10
+  useEffect(() => {
+    fetchLines()
+  }, [fetchLines])
+
+  useEffect(() => {
+    fetchAccounts()
+  }, [fetchAccounts])
+
+  const filteredLines = useMemo(() => {
+    let result = [...lines]
+    if (searchLine.trim()) {
+      const q = searchLine.toLowerCase().trim()
+      result = result.filter(
+        (l) =>
+          String(l.line_no).includes(q) ||
+          (l.thai_name || "").toLowerCase().includes(q) ||
+          (l.eng_name || "").toLowerCase().includes(q)
+      )
+    }
+    return result.sort((a, b) => a.line_no - b.line_no)
+  }, [lines, searchLine])
+
+  const totalLinePages = Math.max(1, Math.ceil(filteredLines.length / PAGE_SIZE))
+  const safeLinePage = Math.min(linePage, totalLinePages)
+  const paginatedLines = useMemo(
+    () => filteredLines.slice((safeLinePage - 1) * PAGE_SIZE, safeLinePage * PAGE_SIZE),
+    [filteredLines, safeLinePage]
+  )
+
+  const suggestedSeqNo = useMemo(() => {
+    if (accounts.length === 0) return 1
+    return Math.max(...accounts.map((a) => a.seq_no)) + 1
+  }, [accounts])
+
+  const showSuccess = (text: string) => {
+    setSuccessMsg(text)
+    setTimeout(() => setSuccessMsg(null), 3500)
+  }
+
+  const handleOpenAdd = useCallback(() => {
+    if (selectedLineNo === null) {
+      setErrorMsg("กรุณาเลือกบรรทัดรายงานทางด้านซ้ายก่อนเพิ่มช่วงรหัสบัญชี")
+      return
+    }
+    setEditingItem(null)
+    setModalMode("ADD")
+    setModalOpen(true)
+  }, [selectedLineNo])
+
+  const handleOpenEdit = useCallback((item: AccountMappingItem) => {
+    setEditingItem(item)
+    setModalMode("EDIT")
+    setModalOpen(true)
+  }, [])
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (modalOpen || deleteTarget) return
       if (e.key === "F3") {
         e.preventDefault()
         router.push("/finance")
-      } else if (e.key === "F5") {
-        e.preventDefault()
-        fetchMappings()
       } else if (e.key === "F1") {
         e.preventDefault()
         handleOpenAdd()
+      } else if (e.key === "F5") {
+        e.preventDefault()
+        fetchAccounts()
       }
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [router, fetchMappings, items])
+  }, [router, modalOpen, deleteTarget, handleOpenAdd, fetchAccounts])
 
-  const filteredItems = useMemo(() => {
-    let result = [...items]
-    if (search.trim()) {
-      const q = search.toLowerCase().trim()
-      result = result.filter(
-        (it) =>
-          String(it.line_no).includes(q) ||
-          it.start_acc.toLowerCase().includes(q) ||
-          it.end_acc.toLowerCase().includes(q) ||
-          it.desc.toLowerCase().includes(q)
-      )
-    }
-    result.sort((a, b) => a.line_no - b.line_no)
-    return result
-  }, [items, search])
-
-  const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE))
-  const paginatedItems = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE
-    return filteredItems.slice(start, start + PAGE_SIZE)
-  }, [filteredItems, page])
-
-  const handleOpenAdd = () => {
-    const maxLine = items.length > 0 ? Math.max(...items.map((it) => it.line_no)) : 10
-    setLineNo(maxLine + 10)
-    setStartAcc("")
-    setEndAcc("")
-    setDesc("")
-    setDialogMode("ADD")
-    setDialogOpen(true)
-  }
-
-  const handleOpenEdit = (item: AccountMappingItem) => {
-    setLineNo(item.line_no)
-    setStartAcc(item.start_acc)
-    setEndAcc(item.end_acc)
-    setDesc(item.desc)
-    setDialogMode("EDIT")
-    setDialogOpen(true)
-  }
-
-  const handleOpenLookup = (target: "START" | "END") => {
-    setLookupTarget(target)
-    setLookupOpen(true)
-  }
-
-  const handleSelectAccount = (acc: AccountLookupItem) => {
-    if (lookupTarget === "START") {
-      setStartAcc(acc.account_code)
-      if (!desc.trim()) setDesc(acc.account_name)
-    } else {
-      setEndAcc(acc.account_code)
-    }
-  }
-
-  const handleSave = async () => {
-    if (!startAcc.trim() || !endAcc.trim()) {
-      alert("กรุณาระบุรหัสบัญชีเริ่มต้นและสิ้นสุด")
-      return
-    }
-    setSaving(true)
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return
+    setDeleting(true)
+    setErrorMsg(null)
     try {
-      const payload = {
-        line_no: lineNo,
-        start_acc: startAcc.trim(),
-        end_acc: endAcc.trim(),
-        desc: desc.trim(),
+      const params = new URLSearchParams({
         report_code: reportCode,
-      }
-      const res = await fetch("/api/v1/finance/setup/accounts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        layout_code: deleteTarget.layout_code || currentHeader?.layout_code || "01",
+        seq_no: String(deleteTarget.seq_no),
       })
-      if (res.ok) {
-        setActionMsg(dialogMode === "ADD" ? `บันทึกการผูกบัญชีบรรทัด ${lineNo} เรียบร้อยแล้ว` : `แก้ไขการผูกบัญชีบรรทัด ${lineNo} เรียบร้อยแล้ว`)
-        setDialogOpen(false)
-        fetchMappings()
-        setTimeout(() => setActionMsg(null), 3000)
-      } else {
-        alert("เกิดข้อผิดพลาดในการบันทึกข้อมูล")
+      const res = await fetch(
+        `/api/v1/finance/setup/accounts/${deleteTarget.line_no}?${params.toString()}`,
+        { method: "DELETE" }
+      )
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}))
+        throw new Error(errJson.detail || "ไม่สามารถลบรายการผูกบัญชีได้")
       }
-    } catch {
-      alert("เกิดข้อผิดพลาดในการบันทึกข้อมูล")
+      showSuccess(`ลบลำดับที่ ${deleteTarget.seq_no} ของบรรทัด ${deleteTarget.line_no} เรียบร้อยแล้ว`)
+      setDeleteTarget(null)
+      fetchAccounts()
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการลบรายการ")
+      setDeleteTarget(null)
     } finally {
-      setSaving(false)
-    }
-  }
-
-  const handleDelete = async (targetLineNo: number) => {
-    if (!confirm(`คุณต้องการลบการผูกรหัสบัญชีบรรทัดที่ ${targetLineNo} หรือไม่?`)) return
-    try {
-      const res = await fetch(`/api/v1/finance/setup/accounts/${targetLineNo}?report_code=${reportCode}`, {
-        method: "DELETE",
-      })
-      if (res.ok) {
-        setActionMsg(`ลบการผูกรหัสบัญชีบรรทัดที่ ${targetLineNo} เรียบร้อยแล้ว`)
-        fetchMappings()
-        setTimeout(() => setActionMsg(null), 3000)
-      } else {
-        alert("เกิดข้อผิดพลาดในการลบรายการ")
-      }
-    } catch {
-      alert("เกิดข้อผิดพลาดในการลบรายการ")
+      setDeleting(false)
     }
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50/50">
-      {/* Top Header Bar per AGENTS.md Rule 10 */}
-      <div className="bg-white border-b border-slate-200 px-4 py-2.5 flex items-center justify-between shrink-0 shadow-sm">
-        <div className="flex items-center gap-2.5">
-          <span className="font-mono text-xs font-bold px-2.5 py-1 rounded bg-slate-900 text-rose-400 shadow-sm">
-            FNM120C
-          </span>
-          <h1 className="text-sm font-bold text-slate-900 leading-none">
-            บันทึกรหัสบัญชีภายใต้บรรทัดรูปแบบรายงาน (Maintain Account Ranges Under Report Lines)
-          </h1>
-          <Badge variant="outline" className="text-[10px] font-mono text-slate-500 border-slate-300 hidden sm:inline-flex bg-slate-50">
-            ISZLIB/GLSRC (FNM120 / GSKRM2)
-          </Badge>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs text-slate-500 font-medium">บริษัท:</span>
-            <select
-              value={companyCode}
-              onChange={(e) => setCompanyCode(e.target.value)}
-              className="h-8 text-xs border border-slate-300 rounded px-2 bg-white font-medium shadow-sm"
-            >
-              <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)</option>
-              <option value="77">77 — บ.ระยองอีซูซุ บอดี้แอนด์เพ้นท์ จก.</option>
-              <option value="88">88 — บัญชีผู้บริหาร</option>
-              <option value="11">11 — บริษัท เอ.ที.พร็อพเพอตี้ แลนด์ จำกัด</option>
-            </select>
+    <div className="flex flex-col h-[calc(100vh-4rem)] overflow-hidden bg-slate-50 dark:bg-slate-950">
+      {/* Clean Thai Header (Zero Action Buttons) */}
+      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 shrink-0 shadow-sm">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h1 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-tight">
+              บันทึกรหัสบัญชีภายใต้บรรทัดรูปแบบรายงาน
+            </h1>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              เลือกบรรทัดรายงานด้านซ้าย เพื่อกำหนดช่วงรหัสบัญชีและลำดับการคำนวณด้านขวา
+            </p>
           </div>
-
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs text-slate-500 font-medium">รูปแบบงบ:</span>
-            <select
-              value={reportCode}
-              onChange={(e) => setReportCode(e.target.value)}
-              className="h-8 text-xs border border-slate-300 rounded px-2.5 bg-white font-medium shadow-sm"
-            >
-              <option value="01">01 — งบแสดงฐานะการเงิน (Balance Sheet)</option>
-              <option value="02">02 — งบกำไรขาดทุน (Income Statement)</option>
-              <option value="03">03 — งบต้นทุนการผลิตและขาย (COGS)</option>
-              <option value="04">04 — งบกระแสเงินสด (Cash Flow)</option>
-            </select>
-          </div>
-
-          <Button
-            variant="default"
-            size="sm"
-            onClick={handleOpenAdd}
-            className="h-8 px-3 text-xs bg-slate-900 hover:bg-slate-800 text-white shadow-sm font-semibold"
-          >
-            <Plus className="h-3.5 w-3.5 mr-1" />
-            ผูกบัญชีใหม่ (F1)
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={fetchMappings}
-            disabled={loading}
-            className="h-8 px-2.5 text-xs text-slate-700 border-slate-300 shadow-sm"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 mr-1 text-slate-600 ${loading ? "animate-spin" : ""}`} />
-            รีเฟรช (F5)
-          </Button>
-        </div>
-      </div>
-
-      {/* Sub Header & Search */}
-      <div className="bg-white border-b border-slate-200 px-4 py-2 flex items-center justify-between gap-2 shrink-0">
-        <div className="text-xs text-slate-600 font-medium flex items-center gap-2">
-          <span>กำหนดช่วงรหัสบัญชี (From - To) ภายใต้บรรทัดงบ {reportCode}</span>
-          {actionMsg && (
-            <Badge className="bg-emerald-50 text-emerald-700 border border-emerald-300 text-xs font-normal animate-in fade-in">
+          {successMsg && (
+            <Badge className="bg-emerald-50 text-emerald-700 border border-emerald-300 text-xs font-medium">
               <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
-              {actionMsg}
+              {successMsg}
             </Badge>
           )}
         </div>
-
-        <div className="relative w-64 shrink-0">
-          <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
-          <Input
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPage(1)
-            }}
-            placeholder="ค้นหาลำดับบรรทัด รหัสบัญชี หรือคำอธิบาย..."
-            className="h-8 pl-8 pr-3 text-xs bg-slate-50/50 border-slate-300 focus:bg-white"
-          />
-        </div>
       </div>
 
-      {/* Main Table */}
-      <div className="flex-1 overflow-auto bg-white p-3">
-        <div className="rounded border border-slate-200 overflow-hidden shadow-sm bg-white">
-          <Table>
-            <TableHeader className="bg-slate-100 sticky top-0 z-10 border-b border-slate-200">
-              <TableRow className="h-8 border-b border-slate-200">
-                <TableHead className="w-12 text-center text-[11px] font-bold text-slate-700 py-1 px-2">#</TableHead>
-                <TableHead className="w-24 text-center text-[11px] font-bold text-slate-700 py-1 px-2">ลำดับบรรทัด</TableHead>
-                <TableHead className="w-48 text-[11px] font-bold text-slate-700 py-1 px-2.5">รหัสบัญชีเริ่มต้น (From)</TableHead>
-                <TableHead className="w-48 text-[11px] font-bold text-slate-700 py-1 px-2.5">รหัสบัญชีสิ้นสุด (To)</TableHead>
-                <TableHead className="text-[11px] font-bold text-slate-700 py-1 px-2.5">คำอธิบายกลุ่มบัญชี</TableHead>
-                <TableHead className="w-24 text-center text-[11px] font-bold text-slate-700 py-1 px-2">จัดการ</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loading ? (
-                <TableRow>
-                  <TableCell colSpan={6} className="h-44 text-center text-xs text-slate-400">
-                    <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2 text-rose-500" />
-                    กำลังโหลดข้อมูลการผูกรหัสบัญชี...
-                  </TableCell>
-                </TableRow>
-              ) : paginatedItems.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={6} className="h-32 text-center text-xs text-slate-400">
-                    ไม่พบรายการผูกรหัสบัญชี
-                  </TableCell>
-                </TableRow>
+      {/* Inline Horizontal Filter Bar (h-7) */}
+      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2 shrink-0 space-y-1.5">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+          <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+              บริษัท
+            </label>
+            <select
+              value={companyCode}
+              onChange={(e) => setCompanyCode(e.target.value)}
+              className="h-7 flex-1 min-w-0 text-xs border border-slate-300 dark:border-slate-700 rounded px-2 bg-white dark:bg-slate-950 font-medium"
+            >
+              <option value="">ทุกบริษัท (แสดงชื่อบัญชีตามบริษัทหลัก)</option>
+              {companies.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.code} — {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+              รูปแบบรายงาน
+            </label>
+            <select
+              value={reportCode}
+              onChange={(e) => {
+                setReportCode(e.target.value)
+                setLinePage(1)
+              }}
+              className="h-7 flex-1 min-w-0 text-xs border border-slate-300 dark:border-slate-700 rounded px-2 bg-white dark:bg-slate-950 font-medium"
+            >
+              {headers.length === 0 ? (
+                <option value="01">01 — งบแสดงฐานะการเงิน</option>
               ) : (
-                paginatedItems.map((item, idx) => {
-                  const isSelected = selectedIdx === idx
-                  return (
+                headers.map((h) => (
+                  <option key={h.report_code} value={h.report_code}>
+                    {h.report_code} — {h.thai_name}
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
+
+          <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+              ค้นหาบรรทัด
+            </label>
+            <div className="relative flex-1 min-w-0">
+              <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
+              <Input
+                value={searchLine}
+                onChange={(e) => {
+                  setSearchLine(e.target.value)
+                  setLinePage(1)
+                }}
+                placeholder="เลขบรรทัด หรือชื่อรายการ..."
+                className="h-7 pl-8 text-xs bg-white dark:bg-slate-950"
+              />
+            </div>
+          </div>
+        </div>
+
+        {errorMsg && (
+          <div className="rounded border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs text-rose-700 font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Master-Detail Split */}
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 overflow-hidden">
+        {/* Left: Report Lines */}
+        <div className="lg:col-span-5 flex flex-col min-h-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md overflow-hidden shadow-sm">
+          <div className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+            <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+              1. บรรทัดรายงาน ({filteredLines.length})
+            </span>
+            <span className="text-[11px] text-slate-500 font-mono">
+              เลย์เอาต์ {currentHeader?.layout_code || "01"}
+            </span>
+          </div>
+
+          <div className="flex-1 min-h-0 overflow-auto">
+            <Table className="w-full text-xs border-collapse">
+              <TableHeader className="bg-slate-100 dark:bg-slate-800 sticky top-0 z-10">
+                <TableRow className="h-8 border-b border-slate-200 dark:border-slate-700">
+                  <TableHead className="w-14 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">บรรทัด</TableHead>
+                  <TableHead className="text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">ข้อความบรรทัด</TableHead>
+                  <TableHead className="w-16 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">ประเภท</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loadingLines ? (
+                  <TableRow>
+                    <TableCell colSpan={3} className="h-32 text-center text-xs text-slate-400">
+                      <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-1 text-rose-500" />
+                      กำลังโหลด...
+                    </TableCell>
+                  </TableRow>
+                ) : paginatedLines.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={3} className="h-28 text-center text-xs text-slate-400">
+                      ไม่พบบรรทัดรายงาน
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  paginatedLines.map((l) => {
+                    const isSelected = selectedLineNo === l.line_no
+                    return (
+                      <TableRow
+                        key={l.line_no}
+                        onClick={() => setSelectedLineNo(l.line_no)}
+                        className={`h-8 cursor-pointer text-xs border-b border-slate-100 dark:border-slate-800 transition-colors ${
+                          isSelected
+                            ? "bg-blue-50/90 dark:bg-blue-950/50 font-semibold shadow-[inset_3px_0_0_0_#2563eb]"
+                            : "hover:bg-slate-50 dark:hover:bg-slate-900"
+                        }`}
+                      >
+                        <TableCell className="text-center font-mono font-bold text-slate-700 dark:text-slate-300 py-1">
+                          {l.line_no}
+                        </TableCell>
+                        <TableCell className="py-1 text-slate-800 dark:text-slate-200 truncate max-w-[200px]">
+                          {l.thai_name}
+                        </TableCell>
+                        <TableCell className="text-center py-1">
+                          <Badge variant="outline" className="text-[10px]">
+                            {l.val_type === "0" || l.val_type === "H" ? "หัวข้อ" : l.val_type === "S" ? "ยอดรวม" : "รายการ"}
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </div>
+
+          <div className="px-2.5 py-1.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 flex items-center justify-between text-[11px] shrink-0">
+            <span className="text-slate-500">
+              หน้า {safeLinePage} / {totalLinePages}
+            </span>
+            <div className="flex items-center gap-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={safeLinePage <= 1}
+                onClick={() => setLinePage((p) => Math.max(1, p - 1))}
+                className="h-6 w-6 p-0"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={safeLinePage >= totalLinePages}
+                onClick={() => setLinePage((p) => Math.min(totalLinePages, p + 1))}
+                className="h-6 w-6 p-0"
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Account Formulas for Selected Line */}
+        <div className="lg:col-span-7 flex flex-col min-h-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md overflow-hidden shadow-sm">
+          <div className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+            <span className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
+              2. ช่วงรหัสบัญชี — {selectedLine ? `บรรทัด ${selectedLine.line_no}: ${selectedLine.thai_name}` : "ยังไม่ได้เลือกบรรทัด"}
+            </span>
+            <span className="text-[11px] text-slate-500 font-mono shrink-0">
+              {accounts.length} ลำดับ (ดับเบิลคลิกเพื่อแก้ไข)
+            </span>
+          </div>
+
+          <div className="flex-1 min-h-0 overflow-auto">
+            <Table className="w-full text-xs border-collapse">
+              <TableHeader className="bg-slate-100 dark:bg-slate-800 sticky top-0 z-10">
+                <TableRow className="h-8 border-b border-slate-200 dark:border-slate-700">
+                  <TableHead className="w-12 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">ลำดับ</TableHead>
+                  <TableHead className="w-28 text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">บัญชีเริ่มต้น</TableHead>
+                  <TableHead className="w-28 text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">บัญชีสิ้นสุด</TableHead>
+                  <TableHead className="w-14 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">วิธี</TableHead>
+                  <TableHead className="w-14 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">คอลัมน์</TableHead>
+                  <TableHead className="w-14 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">มูลค่า</TableHead>
+                  <TableHead className="text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">หน่วยงาน</TableHead>
+                  <TableHead className="w-16 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">สถานะ</TableHead>
+                  <TableHead className="w-16 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">จัดการ</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loadingAccounts ? (
+                  <TableRow>
+                    <TableCell colSpan={9} className="h-32 text-center text-xs text-slate-400">
+                      <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-1 text-rose-500" />
+                      กำลังโหลดช่วงรหัสบัญชี...
+                    </TableCell>
+                  </TableRow>
+                ) : accounts.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={9} className="h-32 text-center text-xs text-slate-400">
+                      ยังไม่มีช่วงรหัสบัญชีในบรรทัดนี้ กดปุ่ม &quot;เพิ่มช่วงบัญชีในบรรทัดนี้ (F1)&quot; ด้านล่าง
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  accounts.map((acc) => (
                     <TableRow
-                      key={item.line_no}
-                      onClick={() => setSelectedIdx(idx)}
-                      onDoubleClick={() => handleOpenEdit(item)}
-                      className={`h-8 cursor-pointer text-xs border-b border-slate-100 transition-colors ${
-                        isSelected ? "bg-rose-50/70" : "hover:bg-slate-50/80"
-                      }`}
+                      key={`${acc.line_no}-${acc.seq_no}`}
+                      onDoubleClick={() => handleOpenEdit(acc)}
+                      className="h-8 cursor-pointer text-xs border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900"
                     >
-                      <TableCell className="text-center font-mono text-[11px] text-slate-400">
-                        {(page - 1) * PAGE_SIZE + idx + 1}
+                      <TableCell className="text-center font-mono font-bold text-slate-700 py-1">{acc.seq_no}</TableCell>
+                      <TableCell className="font-mono font-bold text-red-700 py-1">
+                        <div>{acc.start_acc}</div>
+                        {acc.start_acc_name && (
+                          <div className="text-[10px] font-sans font-normal text-slate-500 truncate max-w-[110px]">
+                            {acc.start_acc_name}
+                          </div>
+                        )}
                       </TableCell>
-                      <TableCell className="text-center font-mono font-bold text-red-700">
-                        {item.line_no}
+                      <TableCell className="font-mono font-bold text-red-700 py-1">
+                        <div>{acc.end_acc}</div>
+                        {acc.end_acc_name && (
+                          <div className="text-[10px] font-sans font-normal text-slate-500 truncate max-w-[110px]">
+                            {acc.end_acc_name}
+                          </div>
+                        )}
                       </TableCell>
-                      <TableCell className="font-mono font-semibold text-slate-900">
-                        {item.start_acc}
+                      <TableCell className="text-center font-mono font-bold py-1">{acc.action_code}</TableCell>
+                      <TableCell className="text-center font-mono py-1">{acc.to_col}</TableCell>
+                      <TableCell className="text-center font-mono py-1">{acc.val_type}</TableCell>
+                      <TableCell className="py-1 text-slate-600 truncate max-w-[130px]">
+                        <span className="font-mono text-[11px] mr-1">{acc.org_formatted || acc.org_code}</span>
+                        <span className="text-[10px] text-slate-500">{acc.org_name}</span>
                       </TableCell>
-                      <TableCell className="font-mono font-semibold text-slate-900">
-                        {item.end_acc}
+                      <TableCell className="text-center py-1">
+                        <Badge className={`text-[10px] ${acc.status === "A" ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>
+                          {acc.status === "A" ? "ใช้งาน" : "ยกเลิก"}
+                        </Badge>
                       </TableCell>
-                      <TableCell className="text-slate-800">
-                        {item.desc}
-                      </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell className="text-center py-1">
                         <div className="flex items-center justify-center gap-1">
                           <Button
+                            type="button"
                             variant="ghost"
                             size="sm"
                             onClick={(e) => {
                               e.stopPropagation()
-                              handleOpenEdit(item)
+                              handleOpenEdit(acc)
                             }}
-                            className="h-6 w-6 p-0 text-slate-600 hover:text-slate-900"
-                            title="แก้ไข (F5)"
+                            className="h-6 w-6 p-0 text-slate-600 hover:text-blue-600"
                           >
                             <Edit2 className="h-3.5 w-3.5" />
                           </Button>
                           <Button
+                            type="button"
                             variant="ghost"
                             size="sm"
                             onClick={(e) => {
                               e.stopPropagation()
-                              handleDelete(item.line_no)
+                              setDeleteTarget(acc)
                             }}
-                            className="h-6 w-6 p-0 text-rose-600 hover:text-rose-700 hover:bg-rose-50"
-                            title="ลบ"
+                            className="h-6 w-6 p-0 text-rose-600 hover:bg-rose-50"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
                         </div>
                       </TableCell>
                     </TableRow>
-                  )
-                })
-              )}
-            </TableBody>
-          </Table>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
         </div>
       </div>
 
-      {/* Sticky Bottom Single-Line Footer per Rule 10 */}
-      <div className="bg-white border-t border-slate-200 px-4 py-2 flex flex-col sm:flex-row items-center justify-between gap-2 shrink-0 text-xs shadow-md">
-        <div className="flex items-center gap-4 text-slate-600">
+      {/* Single-Row Sticky Footer */}
+      <div className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 px-3 py-1.5 overflow-x-auto whitespace-nowrap shrink-0 shadow-md">
+        <div className="flex items-center gap-1.5 shrink-0">
           <Button
+            type="button"
+            size="sm"
+            onClick={handleOpenAdd}
+            disabled={selectedLineNo === null}
+            className="h-7 px-3 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
+          >
+            <Plus className="h-3.5 w-3.5 mr-1" />
+            เพิ่มช่วงบัญชีในบรรทัดนี้ (F1)
+          </Button>
+          <Button
+            type="button"
             variant="outline"
             size="sm"
-            onClick={() => router.push("/finance")}
-            className="h-8 px-3 text-xs font-semibold bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 shadow-sm"
+            onClick={() => {
+              fetchLines()
+              fetchAccounts()
+            }}
+            className="h-7 px-2.5 text-xs"
           >
-            <LogOut className="h-3.5 w-3.5 mr-1" />
-            ออก (F3)
+            <RefreshCw className={`h-3.5 w-3.5 mr-1 ${(loadingLines || loadingAccounts) ? "animate-spin" : ""}`} />
+            รีเฟรช (F5)
           </Button>
-
-          <div>
-            รวมทั้งสิ้น:{" "}
-            <span className="font-mono font-bold text-slate-900">{filteredItems.length}</span>{" "}
-            รายการผูกบัญชี
-          </div>
         </div>
 
-        {/* Pagination Controls */}
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-slate-500 font-medium">
-            หน้า {page} จาก {totalPages} (แถวละ {PAGE_SIZE} รายการ)
-          </span>
-          <div className="flex items-center gap-1">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="h-7 w-7 p-0"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="h-7 w-7 p-0"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => router.push("/finance")}
+          className="h-7 px-3 text-xs font-semibold bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 shrink-0"
+        >
+          <LogOut className="h-3.5 w-3.5 mr-1" />
+          ออก (F3)
+        </Button>
       </div>
 
-      {/* Modal Dialog Add/Edit Account Mapping */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-lg bg-white p-5">
-          <DialogHeader>
-            <DialogTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-900 text-rose-400">
-                {dialogMode === "ADD" ? "F1" : "F5"}
-              </span>
-              {dialogMode === "ADD" ? "ผูกรหัสบัญชีภายใต้บรรทัดรายงานใหม่" : `แก้ไขการผูกบัญชีบรรทัดที่ ${lineNo}`}
-            </DialogTitle>
-          </DialogHeader>
+      {selectedLineNo !== null && (
+        <AccountFormulaModal
+          open={modalOpen}
+          onOpenChange={setModalOpen}
+          mode={modalMode}
+          companyCode={companyCode || "99"}
+          reportCode={reportCode}
+          layoutCode={currentHeader?.layout_code || "01"}
+          lineNo={selectedLineNo}
+          lineDesc={selectedLine?.thai_name || ""}
+          initialItem={editingItem}
+          suggestedSeqNo={suggestedSeqNo}
+          onSaved={() => {
+            fetchAccounts()
+            showSuccess(`บันทึกช่วงรหัสบัญชีบรรทัด ${selectedLineNo} เรียบร้อยแล้ว`)
+          }}
+        />
+      )}
 
-          <div className="space-y-4 py-2">
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-700">ลำดับบรรทัดรายงาน (Line No.):</label>
-              <Input
-                type="number"
-                value={lineNo}
-                onChange={(e) => setLineNo(Number(e.target.value))}
-                disabled={dialogMode === "EDIT"}
-                className={`h-8 text-xs font-mono font-bold ${
-                  dialogMode === "EDIT"
-                    ? "text-red-700 bg-slate-100 border-slate-300 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                    : "bg-white border-slate-300"
-                }`}
-              />
-            </div>
-
-            <div className="space-y-1">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold text-slate-700">รหัสบัญชีเริ่มต้น (Start Account):</label>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleOpenLookup("START")}
-                  className="h-6 px-1.5 text-xs text-rose-600 hover:text-rose-700 font-semibold"
-                >
-                  <ExternalLink className="h-3 w-3 mr-1" />
-                  F4 ค้นหาผังบัญชี
-                </Button>
-              </div>
-              <Input
-                value={startAcc}
-                onChange={(e) => setStartAcc(e.target.value)}
-                maxLength={20}
-                className="h-8 text-xs font-mono bg-white border-slate-300"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold text-slate-700">รหัสบัญชีสิ้นสุด (End Account):</label>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleOpenLookup("END")}
-                  className="h-6 px-1.5 text-xs text-rose-600 hover:text-rose-700 font-semibold"
-                >
-                  <ExternalLink className="h-3 w-3 mr-1" />
-                  F4 ค้นหาผังบัญชี
-                </Button>
-              </div>
-              <Input
-                value={endAcc}
-                onChange={(e) => setEndAcc(e.target.value)}
-                maxLength={20}
-                className="h-8 text-xs font-mono bg-white border-slate-300"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-700">คำอธิบายกลุ่มบัญชี:</label>
-              <Input
-                value={desc}
-                onChange={(e) => setDesc(e.target.value)}
-                maxLength={50}
-                className="h-8 text-xs bg-white border-slate-300"
-              />
-            </div>
-          </div>
-
-          <DialogFooter className="border-t border-slate-100 pt-3">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setDialogOpen(false)}
-              className="h-8 px-3 text-xs"
-            >
-              ยกเลิก
-            </Button>
-            <Button
-              variant="default"
-              size="sm"
-              onClick={handleSave}
-              disabled={saving}
-              className="h-8 px-3 text-xs bg-slate-900 hover:bg-slate-800 text-white font-semibold"
-            >
-              {saving ? <RefreshCw className="h-3.5 w-3.5 animate-spin mr-1" /> : null}
-              บันทึกข้อมูล
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* F4 Chart of Accounts Lookup Modal */}
-      <AccountLookupModal
-        open={lookupOpen}
-        onOpenChange={setLookupOpen}
-        onSelect={handleSelectAccount}
-        companyCode={companyCode}
-        title={lookupTarget === "START" ? "เลือกผังบัญชีเริ่มต้น (Start Account - F4)" : "เลือกผังบัญชีสิ้นสุด (End Account - F4)"}
+      <FnConfirmModal
+        open={!!deleteTarget}
+        onOpenChange={(next) => !next && setDeleteTarget(null)}
+        title="ยืนยันการลบช่วงรหัสบัญชี"
+        description={`ต้องการลบช่วงบัญชีลำดับที่ ${deleteTarget?.seq_no ?? ""} (${deleteTarget?.start_acc ?? ""} ถึง ${deleteTarget?.end_acc ?? ""}) ออกจากบรรทัด ${deleteTarget?.line_no ?? ""} ใช่หรือไม่?`}
+        confirmLabel="ยืนยันการลบ"
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
       />
     </div>
   )

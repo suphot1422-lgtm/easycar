@@ -1,67 +1,126 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useMemo } from "react"
 import { useRouter } from "next/navigation"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
 import {
-  PieChart,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import {
   Plus,
   Edit2,
   Trash2,
   RefreshCw,
   LogOut,
-  Building2,
-  Percent,
-  CheckCircle2,
-  AlertTriangle,
   Search,
-  Check,
-  X,
+  CheckCircle2,
+  AlertCircle,
+  AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
+  PieChart,
+  Save,
 } from "lucide-react"
+import { FnConfirmModal } from "../components/FnConfirmModal"
+import { AccountLookupModal, AccountLookupItem } from "../components/AccountLookupModal"
+import { OrgLookupModal, OrgLookupItem } from "../components/OrgLookupModal"
 
 interface AllocationItem {
+  account_code: string
+  account_name: string
+  from_org: string
+  from_org_name: string
+  to_org: string
+  to_org_name: string
   dept_code: string
   dept_name: string
   percent: number
   status: string
 }
 
-const COMPANIES = [
-  { code: "99", name: "99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)" },
-  { code: "77", name: "77 — บ.ระยองอีซูซุ บอดี้แอนด์เพ้นท์ จก." },
-  { code: "88", name: "88 — บัญชีผู้บริหาร / กลาง" },
-]
+interface CompanyItem {
+  code: string
+  name: string
+}
+
+const PAGE_SIZE = 10
 
 export default function FNM150CPage() {
   const router = useRouter()
+  const [companies, setCompanies] = useState<CompanyItem[]>([])
   const [companyCode, setCompanyCode] = useState("99")
   const [allocations, setAllocations] = useState<AllocationItem[]>([])
-  const [totalPercent, setTotalPercent] = useState<number>(100.0)
+  const [totalPercent, setTotalPercent] = useState<number>(0)
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
+  const [page, setPage] = useState(1)
 
-  // Modal State
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [warnMsg, setWarnMsg] = useState<string | null>(null)
+  const [successMsg, setSuccessMsg] = useState<string | null>(null)
+
   const [modalOpen, setModalOpen] = useState(false)
   const [editingItem, setEditingItem] = useState<AllocationItem | null>(null)
-  const [formData, setFormData] = useState({
-    dept_code: "",
-    dept_name: "",
-    percent: 0,
-    status: "A",
-  })
+  const [accountCode, setAccountCode] = useState("")
+  const [accountName, setAccountName] = useState("")
+  const [fromOrg, setFromOrg] = useState("")
+  const [fromOrgName, setFromOrgName] = useState("")
+  const [toOrg, setToOrg] = useState("")
+  const [toOrgName, setToOrgName] = useState("")
+  const [percent, setPercent] = useState<number>(0)
+  const [status, setStatus] = useState("A")
   const [saving, setSaving] = useState(false)
-  const [msg, setMsg] = useState<{ text: string; type: "success" | "error" } | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
+
+  const [accLookupOpen, setAccLookupOpen] = useState(false)
+  const [orgLookupOpen, setOrgLookupOpen] = useState(false)
+  const [orgLookupTarget, setOrgLookupTarget] = useState<"FROM" | "TO">("TO")
+
+  const [deleteTarget, setDeleteTarget] = useState<AllocationItem | null>(null)
+  const [deleting, setDeleting] = useState(false)
+
+  useEffect(() => {
+    const loadCompanies = async () => {
+      try {
+        const res = await fetch("/api/v1/finance/companies")
+        if (res.ok) {
+          const list = await res.json()
+          if (Array.isArray(list) && list.length > 0) setCompanies(list)
+        }
+      } catch {
+        // handled downstream
+      }
+    }
+    loadCompanies()
+  }, [])
 
   const fetchData = useCallback(async () => {
     setLoading(true)
+    setErrorMsg(null)
     try {
-      const res = await fetch(`/api/v1/finance/setup/allocations?company_code=${companyCode}`)
-      if (res.ok) {
-        const data = await res.json()
-        setAllocations(data.allocations || [])
-        setTotalPercent(data.total_percent ?? 100.0)
-      }
-    } catch {
-      // error handled
+      const res = await fetch(`/api/v1/finance/setup/allocations?company_code=${encodeURIComponent(companyCode)}`)
+      if (!res.ok) throw new Error("ไม่สามารถโหลดข้อมูลสัดส่วนปันส่วนได้")
+      const json = await res.json()
+      setAllocations(json.allocations || [])
+      setTotalPercent(json.total_percent ?? 0)
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการโหลดข้อมูล")
+      setAllocations([])
     } finally {
       setLoading(false)
     }
@@ -71,9 +130,57 @@ export default function FNM150CPage() {
     fetchData()
   }, [fetchData])
 
-  // Global F-Keys Listener
+  const filteredAllocations = useMemo(() => {
+    if (!search.trim()) return allocations
+    const q = search.toLowerCase().trim()
+    return allocations.filter(
+      (it) =>
+        (it.account_code || "").toLowerCase().includes(q) ||
+        (it.account_name || "").toLowerCase().includes(q) ||
+        (it.from_org || "").toLowerCase().includes(q) ||
+        (it.to_org || "").toLowerCase().includes(q) ||
+        (it.to_org_name || "").toLowerCase().includes(q)
+    )
+  }, [allocations, search])
+
+  const totalPages = Math.max(1, Math.ceil(filteredAllocations.length / PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
+  const paginatedItems = useMemo(
+    () => filteredAllocations.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filteredAllocations, safePage]
+  )
+
+  const handleOpenAdd = useCallback(() => {
+    setEditingItem(null)
+    setAccountCode("")
+    setAccountName("")
+    setFromOrg(`${companyCode}0000`)
+    setFromOrgName("สำนักงานใหญ่ / ส่วนกลาง")
+    setToOrg("")
+    setToOrgName("")
+    setPercent(0)
+    setStatus("A")
+    setFormError(null)
+    setModalOpen(true)
+  }, [companyCode])
+
+  const handleOpenEdit = useCallback((item: AllocationItem) => {
+    setEditingItem(item)
+    setAccountCode(item.account_code || "")
+    setAccountName(item.account_name || "")
+    setFromOrg(item.from_org || "")
+    setFromOrgName(item.from_org_name || "")
+    setToOrg(item.to_org || item.dept_code || "")
+    setToOrgName(item.to_org_name || item.dept_name || "")
+    setPercent(item.percent ?? 0)
+    setStatus(item.status || "A")
+    setFormError(null)
+    setModalOpen(true)
+  }, [])
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (modalOpen || accLookupOpen || orgLookupOpen || deleteTarget) return
       if (e.key === "F3") {
         e.preventDefault()
         router.push("/finance")
@@ -83,446 +190,579 @@ export default function FNM150CPage() {
       } else if (e.key === "F5") {
         e.preventDefault()
         fetchData()
-      } else if (e.key === "Escape" && modalOpen) {
-        e.preventDefault()
-        setModalOpen(false)
       }
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [router, modalOpen, fetchData])
+  }, [router, modalOpen, accLookupOpen, orgLookupOpen, deleteTarget, handleOpenAdd, fetchData])
 
-  const handleOpenAdd = () => {
-    setEditingItem(null)
-    setFormData({
-      dept_code: "",
-      dept_name: "",
-      percent: 0,
-      status: "A",
-    })
-    setModalOpen(true)
+  const handleSelectAccount = (acc: AccountLookupItem) => {
+    setAccountCode(acc.account_code)
+    setAccountName(acc.account_name)
   }
 
-  const handleOpenEdit = (item: AllocationItem) => {
-    setEditingItem(item)
-    setFormData({
-      dept_code: item.dept_code,
-      dept_name: item.dept_name,
-      percent: item.percent,
-      status: item.status,
-    })
-    setModalOpen(true)
+  const handleSelectOrg = (org: OrgLookupItem) => {
+    const cleanPfx = (org.prefix_code || "").padEnd(6, "0").slice(0, 6)
+    const cmp = (org.company_code || companyCode || "99").padStart(2, "0").slice(0, 2)
+    const org8 = `${cmp}${cleanPfx}`
+    const orgLabel = org.name_th || org.name_en || ""
+    if (orgLookupTarget === "FROM") {
+      setFromOrg(org8)
+      setFromOrgName(orgLabel)
+    } else {
+      setToOrg(org8)
+      setToOrgName(orgLabel)
+    }
   }
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!formData.dept_code || !formData.dept_name) {
-      alert("กรุณากรอกรหัสและชื่อแผนก/หน่วยงาน")
+    if (!accountCode.trim()) {
+      setFormError("กรุณาระบุรหัสบัญชีที่ต้องการปันส่วน")
       return
     }
-
+    if (!toOrg.trim()) {
+      setFormError("กรุณาระบุรหัสหน่วยงานปลายทาง")
+      return
+    }
+    if (percent < 0 || percent > 100) {
+      setFormError("สัดส่วนปันส่วน (%) ต้องอยู่ระหว่าง 0.00 ถึง 100.00")
+      return
+    }
     setSaving(true)
+    setFormError(null)
+    setWarnMsg(null)
     try {
-      const res = await fetch("/api/v1/finance/setup/allocations", {
+      const res = await fetch(`/api/v1/finance/setup/allocations?company_code=${encodeURIComponent(companyCode)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          company_code: companyCode,
+          account_code: accountCode.trim(),
+          from_org: fromOrg.trim() || `${companyCode}0000`,
+          to_org: toOrg.trim(),
+          dept_code: toOrg.trim(),
+          percent: Number(percent),
+          status,
+        }),
       })
-      if (res.ok) {
-        setMsg({ text: `บันทึกข้อมูลแผนก ${formData.dept_code} สำเร็จ`, type: "success" })
-        setTimeout(() => setMsg(null), 3000)
-        setModalOpen(false)
-        fetchData()
-      } else {
-        setMsg({ text: "เกิดข้อผิดพลาดในการบันทึก", type: "error" })
-      }
-    } catch {
-      setMsg({ text: "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้", type: "error" })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(json.detail || json.message || "ไม่สามารถบันทึกข้อมูลการปันส่วนได้")
+      setSuccessMsg(json.message || "บันทึกสัดส่วนปันส่วนเรียบร้อยแล้ว")
+      setTimeout(() => setSuccessMsg(null), 3500)
+      if (json.warning) setWarnMsg(json.warning)
+      setModalOpen(false)
+      fetchData()
+    } catch (err: unknown) {
+      setFormError(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการบันทึก")
     } finally {
       setSaving(false)
     }
   }
 
-  const handleDelete = async (dept_code: string) => {
-    if (!confirm(`ยืนยันการลบแผนก ${dept_code}?`)) return
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return
+    setDeleting(true)
+    setErrorMsg(null)
     try {
-      const res = await fetch(`/api/v1/finance/setup/allocations/${dept_code}`, {
+      const params = new URLSearchParams({
+        to_org: deleteTarget.to_org || deleteTarget.dept_code,
+        account_code: deleteTarget.account_code,
+        from_org: deleteTarget.from_org,
+      })
+      const res = await fetch(`/api/v1/finance/setup/allocations?${params.toString()}`, {
         method: "DELETE",
       })
-      if (res.ok) {
-        setMsg({ text: `ลบแผนก ${dept_code} สำเร็จ`, type: "success" })
-        setTimeout(() => setMsg(null), 3000)
-        fetchData()
-      }
-    } catch {
-      alert("เกิดข้อผิดพลาดในการลบ")
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(json.detail || "ไม่สามารถลบรายการปันส่วนได้")
+      setSuccessMsg(json.message || "ลบรายการปันส่วนเรียบร้อยแล้ว")
+      setTimeout(() => setSuccessMsg(null), 3500)
+      setDeleteTarget(null)
+      fetchData()
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการลบรายการ")
+      setDeleteTarget(null)
+    } finally {
+      setDeleting(false)
     }
   }
-
-  const filteredAllocations = allocations.filter(
-    (item) =>
-      item.dept_code.toLowerCase().includes(search.toLowerCase()) ||
-      item.dept_name.toLowerCase().includes(search.toLowerCase())
-  )
 
   const isBalanced = Math.abs(totalPercent - 100.0) < 0.01
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 dark:bg-slate-950 font-sans pb-16">
-      {/* 1. Header Bar */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-4 shadow-sm">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 max-w-7xl mx-auto">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-xl">
-              <PieChart className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300">
-                  FNM150C
-                </span>
-                <span className="text-xs text-slate-500 font-mono">ISZLIB/GLSRC (FNM150 / FNM150S)</span>
-              </div>
-              <h1 className="text-xl font-bold text-slate-900 dark:text-white mt-0.5">
-                บันทึก %การปันส่วนของรายได้และค่าใช้จ่าย (Maintain Revenue & Expense Allocation %)
-              </h1>
-            </div>
+    <div className="flex flex-col h-[calc(100vh-4rem)] overflow-hidden bg-slate-50 dark:bg-slate-950">
+      {/* Clean Thai Header */}
+      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 shrink-0 shadow-sm">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h1 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-tight">
+              บันทึก % การปันส่วนของรายได้และค่าใช้จ่าย
+            </h1>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              กำหนดสัดส่วนการปันส่วนบัญชีระหว่างหน่วยงานต้นทางและหน่วยงานปลายทาง
+            </p>
           </div>
-
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700">
-              <Building2 className="w-4 h-4 text-slate-500" />
-              <select
-                value={companyCode}
-                onChange={(e) => setCompanyCode(e.target.value)}
-                className="bg-transparent text-sm font-semibold text-slate-800 dark:text-slate-200 focus:outline-none"
-              >
-                {COMPANIES.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <button
-              onClick={handleOpenAdd}
-              className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg shadow-sm transition"
-            >
-              <Plus className="w-4 h-4" />
-              เพิ่มแผนก (F1)
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* 2. Notification */}
-      {msg && (
-        <div className="max-w-7xl mx-auto px-6 mt-4 w-full">
-          <div
-            className={`p-3 rounded-lg text-sm font-medium flex items-center gap-2 ${
-              msg.type === "success"
-                ? "bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300"
-                : "bg-rose-50 text-rose-800 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300"
-            }`}
-          >
-            {msg.type === "success" ? <CheckCircle2 className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
-            {msg.text}
-          </div>
-        </div>
-      )}
-
-      {/* 3. Summary & Filter Cards */}
-      <div className="max-w-7xl mx-auto px-6 mt-6 w-full space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-slate-500">จำนวนแผนก/หน่วยงาน</p>
-              <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1 font-mono">
-                {allocations.length} <span className="text-xs font-normal text-slate-500">หน่วยงาน</span>
-              </p>
-            </div>
-            <div className="p-3 bg-blue-50 dark:bg-blue-950 text-blue-600 rounded-lg">
-              <Building2 className="w-5 h-5" />
-            </div>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-slate-500">สัดส่วนปันส่วนรวม (Active)</p>
-              <p className="text-2xl font-bold font-mono text-slate-900 dark:text-white mt-1">
-                {totalPercent.toFixed(2)}%
-              </p>
-            </div>
-            <div className="p-3 bg-indigo-50 dark:bg-indigo-950 text-indigo-600 rounded-lg">
-              <Percent className="w-5 h-5" />
-            </div>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-slate-500">สถานะความสมบูรณ์</p>
-              <div className="mt-1">
-                {isBalanced ? (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-semibold text-xs rounded-full">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> ครบถ้วน 100.00%
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 font-semibold text-xs rounded-full">
-                    <AlertTriangle className="w-3.5 h-3.5" /> ต่างอยู่ {(100.0 - totalPercent).toFixed(2)}%
-                  </span>
-                )}
-              </div>
-            </div>
-            <div
-              className={`p-3 rounded-lg ${
-                isBalanced ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-950" : "bg-amber-50 text-amber-600 dark:bg-amber-950"
+          <div className="flex items-center gap-2">
+            {successMsg && (
+              <Badge className="bg-emerald-50 text-emerald-700 border border-emerald-300 text-xs font-medium">
+                <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                {successMsg}
+              </Badge>
+            )}
+            <Badge
+              className={`text-xs font-mono font-bold ${
+                isBalanced
+                  ? "bg-emerald-100 text-emerald-800 border-emerald-300"
+                  : "bg-amber-100 text-amber-800 border-amber-300"
               }`}
             >
-              {isBalanced ? <Check className="w-5 h-5" /> : <AlertTriangle className="w-5 h-5" />}
-            </div>
-          </div>
-        </div>
-
-        {/* 4. Table Controls */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
-          <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-col md:flex-row items-center justify-between gap-3">
-            <div className="relative w-full md:w-80">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="ค้นหารหัส หรือชื่อหน่วยงาน..."
-                className="w-full pl-9 pr-4 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-            <div className="text-xs text-slate-500">
-              แสดง {filteredAllocations.length} จากทั้งหมด {allocations.length} รายการ (PAGE_SIZE = 10)
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="bg-slate-100 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300 font-semibold border-b border-slate-200 dark:border-slate-800 text-xs">
-                <tr>
-                  <th className="px-6 py-3 text-center w-28">รหัสแผนก/สาขา</th>
-                  <th className="px-6 py-3">ชื่อแผนก/หน่วยงาน</th>
-                  <th className="px-6 py-3 text-right w-36">% สัดส่วนปันส่วน</th>
-                  <th className="px-6 py-3 text-center w-28">สถานะ</th>
-                  <th className="px-6 py-3 text-center w-36">จัดการ</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {loading ? (
-                  <tr>
-                    <td colSpan={5} className="py-12 text-center text-slate-400">
-                      <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-blue-500" />
-                      กำลังโหลดข้อมูล...
-                    </td>
-                  </tr>
-                ) : filteredAllocations.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="py-12 text-center text-slate-400">
-                      ไม่พบข้อมูลแผนกปันส่วน
-                    </td>
-                  </tr>
-                ) : (
-                  filteredAllocations.map((item) => (
-                    <tr
-                      key={item.dept_code}
-                      onDoubleClick={() => handleOpenEdit(item)}
-                      title="ดับเบิลคลิกเพื่อแก้ไขรายการ (Edit)"
-                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 cursor-pointer transition"
-                    >
-                      <td className="px-6 py-3.5 text-center font-mono font-bold text-blue-600 dark:text-blue-400">
-                        {item.dept_code}
-                      </td>
-                      <td className="px-6 py-3.5 font-medium text-slate-900 dark:text-white">
-                        {item.dept_name}
-                      </td>
-                      <td className="px-6 py-3.5 text-right font-mono font-bold text-slate-800 dark:text-slate-200 text-base">
-                        {item.percent.toFixed(2)}%
-                      </td>
-                      <td className="px-6 py-3.5 text-center">
-                        <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${
-                            item.status === "A"
-                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                              : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
-                          }`}
-                        >
-                          {item.status === "A" ? "Active" : "Inactive"}
-                        </span>
-                      </td>
-                      <td className="px-6 py-3.5 text-center">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button
-                            onClick={() => handleOpenEdit(item)}
-                            className="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-md transition"
-                            title="แก้ไข (F5)"
-                          >
-                            <Edit2 className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => handleDelete(item.dept_code)}
-                            className="p-1.5 hover:bg-rose-100 dark:hover:bg-rose-950/50 text-rose-600 rounded-md transition"
-                            title="ลบ"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-              <tfoot className="bg-slate-50 dark:bg-slate-800/50 font-bold border-t border-slate-200 dark:border-slate-800 text-sm">
-                <tr>
-                  <td colSpan={2} className="px-6 py-3 text-right text-slate-700 dark:text-slate-300">
-                    รวมสัดส่วน % ปันส่วนทั้งหมด:
-                  </td>
-                  <td
-                    className={`px-6 py-3 text-right font-mono text-base ${
-                      isBalanced ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"
-                    }`}
-                  >
-                    {totalPercent.toFixed(2)}%
-                  </td>
-                  <td colSpan={2} className="px-6 py-3"></td>
-                </tr>
-              </tfoot>
-            </table>
+              สัดส่วนรวม: {totalPercent.toFixed(2)}%
+            </Badge>
           </div>
         </div>
       </div>
 
-      {/* 5. Add/Edit Modal */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <PieChart className="w-5 h-5 text-blue-600" />
-                {editingItem ? "แก้ไขสัดส่วนปันส่วน" : "เพิ่มแผนกปันส่วนใหม่"}
-              </h2>
-              <button
-                onClick={() => setModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
+      {/* Inline Horizontal Filter Bar */}
+      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2 shrink-0 space-y-1.5">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+          <div className="md:col-span-5 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+              บริษัท
+            </label>
+            <select
+              value={companyCode}
+              onChange={(e) => {
+                setCompanyCode(e.target.value)
+                setPage(1)
+              }}
+              className="h-7 flex-1 min-w-0 text-xs border border-slate-300 dark:border-slate-700 rounded px-2 bg-white dark:bg-slate-950 font-medium"
+            >
+              {companies.length === 0 ? (
+                <option value="99">99 — บริษัท ระยองอีซูซุเซลส์ จำกัด</option>
+              ) : (
+                companies.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.code} — {c.name}
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
+
+          <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+              ค้นหารายการ
+            </label>
+            <div className="relative flex-1 min-w-0">
+              <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
+              <Input
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value)
+                  setPage(1)
+                }}
+                placeholder="รหัสบัญชี หรือรหัส/ชื่อหน่วยงาน..."
+                className="h-7 pl-8 text-xs bg-white dark:bg-slate-950"
+              />
             </div>
+          </div>
 
-            <form onSubmit={handleSave} className="p-6 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                  รหัสแผนก/สาขา
-                </label>
-                <input
-                  type="text"
-                  maxLength={10}
-                  value={formData.dept_code}
-                  disabled={!!editingItem}
-                  onChange={(e) => setFormData({ ...formData, dept_code: e.target.value })}
-                  className={`w-full px-3 py-2 border rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                    editingItem
-                      ? "bg-slate-100 dark:bg-slate-800 text-red-700 dark:text-red-400 font-bold border-slate-300 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                      : "bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700"
-                  }`}
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                  ชื่อแผนก/หน่วยงาน
-                </label>
-                <input
-                  type="text"
-                  maxLength={50}
-                  value={formData.dept_name}
-                  onChange={(e) => setFormData({ ...formData, dept_name: e.target.value })}
-                  className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                  สัดส่วน % ปันส่วน
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  max="100"
-                  value={formData.percent}
-                  onFocus={(e) => e.target.select()}
-                  onChange={(e) => setFormData({ ...formData, percent: parseFloat(e.target.value) || 0 })}
-                  className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                  สถานะ
-                </label>
-                <select
-                  value={formData.status}
-                  onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                  className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="A">Active (นำไปคำนวณ)</option>
-                  <option value="I">Inactive (ระงับชั่วคราว)</option>
-                </select>
-              </div>
-
-              <div className="pt-3 flex items-center justify-end gap-2 border-t border-slate-200 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition"
-                >
-                  ยกเลิก (Esc)
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg shadow-sm transition disabled:opacity-50"
-                >
-                  {saving ? "กำลังบันทึก..." : "บันทึกข้อมูล"}
-                </button>
-              </div>
-            </form>
+          <div className="md:col-span-3 flex items-center justify-end text-xs">
+            {isBalanced ? (
+              <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+                <CheckCircle2 className="h-3.5 w-3.5" /> ครบถ้วน 100.00%
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-amber-700 font-semibold">
+                <AlertTriangle className="h-3.5 w-3.5" /> ต่างจาก 100% อยู่ {(100.0 - totalPercent).toFixed(2)}%
+              </span>
+            )}
           </div>
         </div>
-      )}
 
-      {/* 6. Strict Rule 10: Sticky Bottom Footer */}
-      <footer className="fixed bottom-0 left-0 right-0 z-40 bg-slate-900 border-t border-slate-800 px-6 py-2.5 shadow-2xl flex items-center justify-between text-xs text-slate-400">
-        <div className="flex items-center gap-4">
-          <span className="font-mono text-emerald-400 font-bold">FNM150C</span>
-          <span className="hidden sm:inline text-slate-500">|</span>
-          <span className="hidden sm:inline">กด [F1] เพิ่มแผนก | [F5] รีเฟรช</span>
+        {errorMsg && (
+          <div className="rounded border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs text-rose-700 font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
+        {warnMsg && (
+          <div className="rounded border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs text-amber-800 font-semibold flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>{warnMsg}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Table & Pagination Area */}
+      <div className="flex-1 min-h-0 flex flex-col p-3 gap-2">
+        <div className="flex items-center justify-between text-[11px] text-slate-500 px-1 shrink-0">
+          <span>รายการกำหนดสัดส่วนปันส่วน (ดับเบิลคลิกที่แถวเพื่อแก้ไขข้อมูล)</span>
+          <span className="font-mono">ทั้งหมด {filteredAllocations.length} รายการ</span>
         </div>
 
-        <div className="flex items-center gap-3">
-          <button
+        <div className="flex-1 min-h-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md overflow-auto shadow-sm">
+          <Table className="w-full text-xs border-collapse">
+            <TableHeader className="bg-slate-100 dark:bg-slate-800 sticky top-0 z-10">
+              <TableRow className="h-8 border-b border-slate-200 dark:border-slate-700">
+                <TableHead className="w-32 text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">รหัสบัญชี</TableHead>
+                <TableHead className="text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">ชื่อบัญชี</TableHead>
+                <TableHead className="w-36 text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">หน่วยงานต้นทาง</TableHead>
+                <TableHead className="w-40 text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">หน่วยงานปลายทาง</TableHead>
+                <TableHead className="w-24 text-right text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">สัดส่วน %</TableHead>
+                <TableHead className="w-20 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">สถานะ</TableHead>
+                <TableHead className="w-20 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">จัดการ</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={7} className="h-40 text-center text-xs text-slate-400">
+                    <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2 text-blue-500" />
+                    กำลังโหลดข้อมูลปันส่วน...
+                  </TableCell>
+                </TableRow>
+              ) : paginatedItems.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={7} className="h-32 text-center text-xs text-slate-400">
+                    ไม่พบข้อมูลรายการปันส่วน กดปุ่ม &quot;เพิ่มรายการปันส่วน (F1)&quot; ด้านล่าง
+                  </TableCell>
+                </TableRow>
+              ) : (
+                paginatedItems.map((item, idx) => (
+                  <TableRow
+                    key={`${item.account_code}-${item.from_org}-${item.to_org}-${idx}`}
+                    onDoubleClick={() => handleOpenEdit(item)}
+                    className="h-8 cursor-pointer text-xs border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900"
+                  >
+                    <TableCell className="font-mono font-bold text-red-700 py-1">{item.account_code}</TableCell>
+                    <TableCell className="py-1 text-slate-700 dark:text-slate-300 truncate max-w-[180px]">
+                      {item.account_name || "-"}
+                    </TableCell>
+                    <TableCell className="py-1">
+                      <div className="font-mono text-[11px] font-semibold text-slate-700">{item.from_org}</div>
+                      <div className="text-[10px] text-slate-500 truncate max-w-[130px]">{item.from_org_name || ""}</div>
+                    </TableCell>
+                    <TableCell className="py-1">
+                      <div className="font-mono text-[11px] font-bold text-blue-700">{item.to_org || item.dept_code}</div>
+                      <div className="text-[10px] text-slate-500 truncate max-w-[150px]">{item.to_org_name || item.dept_name || ""}</div>
+                    </TableCell>
+                    <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100 py-1">
+                      {(item.percent ?? 0).toFixed(2)}%
+                    </TableCell>
+                    <TableCell className="text-center py-1">
+                      <Badge className={`text-[10px] ${item.status === "A" ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>
+                        {item.status === "A" ? "ใช้งาน" : "ยกเลิก"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-center py-1">
+                      <div className="flex items-center justify-center gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleOpenEdit(item)
+                          }}
+                          className="h-6 w-6 p-0 text-slate-600 hover:text-blue-600"
+                        >
+                          <Edit2 className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setDeleteTarget(item)
+                          }}
+                          className="h-6 w-6 p-0 text-rose-600 hover:bg-rose-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
+
+        {/* Pagination Bar */}
+        <div className="flex items-center justify-between px-2 py-1 text-xs text-slate-600 dark:text-slate-400 shrink-0">
+          <span>
+            แสดง {filteredAllocations.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1} ถึง{" "}
+            {Math.min(safePage * PAGE_SIZE, filteredAllocations.length)} จากทั้งหมด {filteredAllocations.length} รายการ
+          </span>
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="h-7 px-2 text-xs"
+            >
+              <ChevronLeft className="h-3.5 w-3.5 mr-0.5" /> ก่อนหน้า
+            </Button>
+            <span className="font-mono text-[11px] px-1">
+              หน้า {safePage} / {totalPages}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="h-7 px-2 text-xs"
+            >
+              ถัดไป <ChevronRight className="h-3.5 w-3.5 ml-0.5" />
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* Single-Row Sticky Footer */}
+      <div className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 px-3 py-1.5 overflow-x-auto whitespace-nowrap shrink-0 shadow-md">
+        <div className="flex items-center gap-1.5 shrink-0">
+          <Button
+            type="button"
+            size="sm"
+            onClick={handleOpenAdd}
+            className="h-7 px-3 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
+          >
+            <Plus className="h-3.5 w-3.5 mr-1" />
+            เพิ่มรายการปันส่วน (F1)
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
             onClick={fetchData}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded font-semibold transition"
+            disabled={loading}
+            className="h-7 px-2.5 text-xs"
           >
-            <RefreshCw className="w-3.5 h-3.5" /> รีเฟรช (F5)
-          </button>
-          <button
-            onClick={() => router.push("/finance")}
-            className="flex items-center gap-1.5 px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded font-bold transition shadow-sm"
-          >
-            <LogOut className="w-3.5 h-3.5" /> ออก (F3)
-          </button>
+            <RefreshCw className={`h-3.5 w-3.5 mr-1 ${loading ? "animate-spin" : ""}`} />
+            รีเฟรช (F5)
+          </Button>
         </div>
-      </footer>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => router.push("/finance")}
+          className="h-7 px-3 text-xs font-semibold bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 shrink-0"
+        >
+          <LogOut className="h-3.5 w-3.5 mr-1" />
+          ออก (F3)
+        </Button>
+      </div>
+
+      {/* Add/Edit Dialog */}
+      <Dialog open={modalOpen} onOpenChange={(next) => !saving && setModalOpen(next)}>
+        <DialogContent
+          showClose={false}
+          className="max-w-2xl max-h-[90vh] flex flex-col p-0 gap-0 overflow-hidden bg-white dark:bg-slate-950"
+        >
+          <DialogHeader className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-900 text-white shrink-0">
+            <DialogTitle className="text-sm font-bold text-white flex items-center gap-2">
+              <PieChart className="h-4 w-4 text-blue-400" />
+              <span>{editingItem ? "แก้ไขสัดส่วนปันส่วน" : "เพิ่มรายการปันส่วนใหม่"}</span>
+            </DialogTitle>
+            <DialogDescription className="text-[11px] text-slate-300 mt-0.5">
+              กำหนดรหัสบัญชี หน่วยงานต้นทาง หน่วยงานปลายทาง และสัดส่วน (%)
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSave} className="flex flex-col flex-1 min-h-0">
+            <div className="flex-1 min-h-0 overflow-auto p-4 space-y-2.5">
+              {formError && (
+                <div className="rounded border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs text-rose-700 font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>{formError}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+                <div className="md:col-span-7 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-28">
+                    รหัสบัญชี
+                  </label>
+                  <Input
+                    value={accountCode}
+                    disabled={!!editingItem}
+                    onChange={(e) => setAccountCode(e.target.value)}
+                    placeholder="เช่น 9-1-01-001"
+                    className="h-7 flex-1 min-w-0 text-xs font-mono font-bold text-red-700"
+                  />
+                  {!editingItem && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => setAccLookupOpen(true)}
+                      className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
+                    >
+                      <Search className="h-3.5 w-3.5 mr-1" />
+                      ค้นหา
+                    </Button>
+                  )}
+                </div>
+                <div className="md:col-span-5 text-xs text-slate-600 truncate px-2 py-1 bg-slate-50 rounded border border-slate-200 h-7 flex items-center">
+                  {accountName || "—"}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+                <div className="md:col-span-7 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-28">
+                    หน่วยงานต้นทาง
+                  </label>
+                  <Input
+                    value={fromOrg}
+                    disabled={!!editingItem}
+                    onChange={(e) => setFromOrg(e.target.value)}
+                    maxLength={8}
+                    placeholder={`${companyCode}0000`}
+                    className="h-7 flex-1 min-w-0 text-xs font-mono"
+                  />
+                  {!editingItem && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => {
+                        setOrgLookupTarget("FROM")
+                        setOrgLookupOpen(true)
+                      }}
+                      className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
+                    >
+                      <Search className="h-3.5 w-3.5 mr-1" />
+                      ค้นหา
+                    </Button>
+                  )}
+                </div>
+                <div className="md:col-span-5 text-xs text-slate-600 truncate px-2 py-1 bg-slate-50 rounded border border-slate-200 h-7 flex items-center">
+                  {fromOrgName || "—"}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+                <div className="md:col-span-7 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-28">
+                    หน่วยงานปลายทาง
+                  </label>
+                  <Input
+                    value={toOrg}
+                    disabled={!!editingItem}
+                    onChange={(e) => setToOrg(e.target.value)}
+                    maxLength={8}
+                    placeholder="รหัสหน่วยงานปลายทาง"
+                    className="h-7 flex-1 min-w-0 text-xs font-mono font-bold text-blue-700"
+                  />
+                  {!editingItem && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => {
+                        setOrgLookupTarget("TO")
+                        setOrgLookupOpen(true)
+                      }}
+                      className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
+                    >
+                      <Search className="h-3.5 w-3.5 mr-1" />
+                      ค้นหา
+                    </Button>
+                  )}
+                </div>
+                <div className="md:col-span-5 text-xs text-slate-600 truncate px-2 py-1 bg-slate-50 rounded border border-slate-200 h-7 flex items-center">
+                  {toOrgName || "—"}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+                <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-28">
+                    สัดส่วนปันส่วน (%)
+                  </label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min={0}
+                    max={100}
+                    value={percent}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) => setPercent(parseFloat(e.target.value) || 0)}
+                    className="h-7 flex-1 min-w-0 text-xs font-mono font-bold text-right"
+                  />
+                </div>
+
+                <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">
+                    สถานะ
+                  </label>
+                  <select
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value)}
+                    className="h-7 flex-1 min-w-0 text-xs border border-slate-300 rounded px-2 bg-white"
+                  >
+                    <option value="A">A — ใช้งาน (นำไปคำนวณ)</option>
+                    <option value="I">I — ยกเลิก (ระงับชั่วคราว)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <DialogFooter className="px-4 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 flex flex-row items-center justify-end gap-2 shrink-0">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={saving}
+                onClick={() => setModalOpen(false)}
+                className="h-7 px-3 text-xs font-semibold"
+              >
+                ยกเลิก (Esc)
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={saving}
+                className="h-7 px-4 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white"
+              >
+                {saving ? <RefreshCw className="h-3.5 w-3.5 mr-1 animate-spin" /> : <Save className="h-3.5 w-3.5 mr-1" />}
+                บันทึกข้อมูล
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AccountLookupModal
+        open={accLookupOpen}
+        onOpenChange={setAccLookupOpen}
+        onSelect={handleSelectAccount}
+        companyCode={companyCode}
+      />
+
+      <OrgLookupModal
+        open={orgLookupOpen}
+        onOpenChange={setOrgLookupOpen}
+        onSelect={handleSelectOrg}
+        companyCode={companyCode}
+      />
+
+      <FnConfirmModal
+        open={!!deleteTarget}
+        onOpenChange={(next) => !next && setDeleteTarget(null)}
+        title="ยืนยันการลบรายการปันส่วน"
+        description={`ต้องการลบรายการปันส่วนบัญชี ${deleteTarget?.account_code ?? ""} ไปยังหน่วยงาน ${deleteTarget?.to_org || deleteTarget?.dept_code || ""} (${deleteTarget?.percent ?? 0}%) ใช่หรือไม่?`}
+        confirmLabel="ยืนยันการลบ"
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   )
 }

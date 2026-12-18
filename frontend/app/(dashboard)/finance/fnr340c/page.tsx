@@ -1,34 +1,36 @@
 "use client"
 
-import { FnReportView, FnReportColumn } from "../components/FnReportView"
+import { FnReportView, FnReportColumn, FnHeaderGroup } from "../components/FnReportView"
+
+const HEADER_GROUPS: FnHeaderGroup[] = [
+  { label: "", colSpan: 3 },
+  { label: "เดือนปัจจุบันเทียบเดือนก่อน", colSpan: 4, align: "center" },
+  { label: "สะสมปีนี้เทียบปีก่อน", colSpan: 4, align: "center" },
+]
 
 const COLUMNS: FnReportColumn[] = [
-  { header: "บรรทัด", key: "line_no", width: "70px", align: "center" },
-  { header: "รหัสบัญชี", key: "account_code", width: "130px" },
-  { header: "ชื่อบัญชี / รายการ", key: "account_name" },
-  { header: "เดือนปัจจุบัน 1", key: "cur_month_amount", width: "130px", align: "right", format: "currency" },
-  { header: "เดือนปัจจุบัน 2", key: "last_month_amount", width: "130px", align: "right", format: "currency" },
-  { header: "ผลต่างเดือน", key: "variance", width: "120px", align: "right", format: "currency" },
-  { header: "% เดือน", key: "percent_change", width: "90px", align: "right", format: "percent" },
-  { header: "สะสม 1", key: "ytd_amount", width: "130px", align: "right", format: "currency" },
-  { header: "สะสม 2", key: "ytd_budget", width: "130px", align: "right", format: "currency" },
-  { header: "ผลต่างสะสม", key: "ytd_budget_var", width: "120px", align: "right", format: "currency" },
-  { header: "% สะสม", key: "ytd_budget_pct", width: "90px", align: "right", format: "percent" },
+  { header: "บรรทัด", key: "line_no", width: "60px", align: "center" },
+  { header: "รายการ", key: "account_name" },
+  { header: "อ้างอิง", key: "ref_line", width: "60px", align: "center", format: "ref" },
+  { header: "เดือนนี้", key: "catfm4", width: "120px", align: "right", format: "currency" },
+  { header: "เดือนก่อน", key: "latfm4", width: "120px", align: "right", format: "currency" },
+  { header: "ผลต่าง", key: "cvafm4", width: "115px", align: "right", format: "currency" },
+  { header: "%", key: "cpcfm4", width: "80px", align: "right", format: "percent" },
+  { header: "สะสมปีนี้", key: "yatfm4", width: "120px", align: "right", format: "currency" },
+  { header: "สะสมปีก่อน", key: "lyafm4", width: "120px", align: "right", format: "currency" },
+  { header: "ผลต่าง", key: "yvafm4", width: "115px", align: "right", format: "currency" },
+  { header: "%", key: "ypcfm4", width: "80px", align: "right", format: "percent" },
 ]
 
 export default function FNR340CPage() {
   return (
     <FnReportView
-      programCode="FNR340C"
-      programTitle="งบการเงิน: เดือนปัจจุบัน1,2,ผลต่าง,%...สะสมทั้งปี1,2,ผลต่าง,% (Layout 04)"
-      as400Source="ISZLIB/GLSRC (FNR340)"
+      programTitle="รายงานงบการเงิน: เปรียบเทียบเดือนนี้กับเดือนก่อน และสะสมปีนี้กับปีก่อน"
       endpoint="/api/v1/finance/reports/statement?layout=04"
+      headerGroups={HEADER_GROUPS}
       columns={COLUMNS}
-      showReportSelector={true}
-      showPeriodSelector={true}
-      showCompanySelector={true}
-      amountKey="cur_month_amount"
       sortKey="line_no"
+      widePrint={true}
     />
   )
 }

@@ -2317,15 +2317,15 @@ export const MENU_SYSTEMS: SystemSection[] = [
         "items": [
           {
             "id": "finance-cat-4-item-1",
-            "label": "คัดลอกรูปแบบรายงานเข้าสู่แฟ้มประจำเดือนแต่ละชุด",
-            "fullLabel": "คัดลอกรูปแบบรายงานเข้าสู่แฟ้มประจำเดือนแต่ละชุด (FNP310C)",
+            "label": "คัดลอกกระดาษทำการเข้าแฟ้มประวัติประจำเดือน",
+            "fullLabel": "คัดลอกกระดาษทำการเข้าแฟ้มประวัติประจำเดือน (FNP310C)",
             "code": "FNP310C",
             "href": "/finance/fnp310c"
           },
           {
             "id": "finance-cat-4-item-2",
-            "label": "คัดลอกสูตรการคำนวณของรายงานเข้าสู่ Diskette",
-            "fullLabel": "คัดลอกสูตรการคำนวณของรายงานเข้าสู่ Diskette (FNP320C)",
+            "label": "คัดลอกกระดาษทำการเข้าแฟ้มประวัติประจำปี",
+            "fullLabel": "คัดลอกกระดาษทำการเข้าแฟ้มประวัติประจำปี (FNP320C)",
             "code": "FNP320C",
             "href": "/finance/fnp320c"
           }
@@ -2337,8 +2337,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
         "items": [
           {
             "id": "finance-cat-5-item-1",
-            "label": "คัดลอกรูปแบบรายงานเข้าสู่แฟ้มประจำปี",
-            "fullLabel": "คัดลอกรูปแบบรายงานเข้าสู่แฟ้มประจำปี (FNP330C)",
+            "label": "สำรองข้อมูลโครงสร้างและสูตรระบบการเงิน",
+            "fullLabel": "สำรองข้อมูลโครงสร้างและสูตรระบบการเงิน (FNP330C)",
             "code": "FNP330C",
             "href": "/finance/fnp330c"
           }

@@ -1,506 +1,728 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useMemo } from "react"
 import { useRouter } from "next/navigation"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
 import {
-  FileText,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import {
+  Plus,
   Edit2,
+  Trash2,
   RefreshCw,
   LogOut,
-  Building2,
-  CheckCircle2,
-  AlertTriangle,
   Search,
-  Check,
-  X,
-  Calculator,
+  CheckCircle2,
+  AlertCircle,
+  ChevronLeft,
+  ChevronRight,
   Sliders,
+  Save,
+  X,
 } from "lucide-react"
+import { FnConfirmModal } from "../components/FnConfirmModal"
+import { OrgLookupModal, OrgLookupItem, formatPrefixCode } from "../components/OrgLookupModal"
+import { ReportHeaderItem } from "../fnm110c/types"
 
-interface ReportItem {
+interface ReportSelectionItem {
+  company_code: string
+  company_name: string
+  prefix_code: string
+  prefix_formatted: string
+  prefix_name_th: string
+  prefix_name_en: string
   report_code: string
-  report_name: string
+  report_name_th: string
+  report_name_en: string
   layout_code: string
   status: string
-  need_calc?: string
+  need_calc: string
 }
 
-const COMPANIES = [
-  { code: "99", name: "99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)" },
-  { code: "77", name: "77 — บ.ระยองอีซูซุ บอดี้แอนด์เพ้นท์ จก." },
-  { code: "88", name: "88 — บัญชีผู้บริหาร / กลาง" },
-]
+interface CompanyItem {
+  code: string
+  name: string
+}
+
+const PAGE_SIZE = 10
 
 export default function FNM210CPage() {
   const router = useRouter()
-  const [companyCode, setCompanyCode] = useState("99")
-  const [reports, setReports] = useState<ReportItem[]>([])
+  const [companies, setCompanies] = useState<CompanyItem[]>([])
+  const [headers, setHeaders] = useState<ReportHeaderItem[]>([])
+  const [filterCompany, setFilterCompany] = useState("")
+  const [items, setItems] = useState<ReportSelectionItem[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
+  const [page, setPage] = useState(1)
 
-  // Edit Modal State (SCRN03 in AS/400)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [successMsg, setSuccessMsg] = useState<string | null>(null)
+
   const [modalOpen, setModalOpen] = useState(false)
-  const [editingItem, setEditingItem] = useState<ReportItem | null>(null)
-  const [formData, setFormData] = useState({
-    report_code: "",
-    report_name: "",
-    layout_code: "01",
-    status: "A",
-    need_calc: "Y",
-  })
+  const [editingItem, setEditingItem] = useState<ReportSelectionItem | null>(null)
+  const [formCompany, setFormCompany] = useState("99")
+  const [formPrefix, setFormPrefix] = useState("0000")
+  const [formPrefixName, setFormPrefixName] = useState("")
+  const [formReport, setFormReport] = useState("01")
+  const [formStatus, setFormStatus] = useState("A")
+  const [formNeedCalc, setFormNeedCalc] = useState("Y")
   const [saving, setSaving] = useState(false)
-  const [msg, setMsg] = useState<{ text: string; type: "success" | "error" } | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
 
-  const fetchData = useCallback(async () => {
-    setLoading(true)
-    try {
-      const res = await fetch("/api/v1/finance/setup/reports")
-      if (res.ok) {
-        const data = await res.json()
-        setReports(data.reports || [])
+  const [orgLookupOpen, setOrgLookupOpen] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<ReportSelectionItem | null>(null)
+  const [deleting, setDeleting] = useState(false)
+
+  useEffect(() => {
+    const loadRefs = async () => {
+      try {
+        const [cmpRes, hdrRes] = await Promise.all([
+          fetch("/api/v1/finance/companies"),
+          fetch("/api/v1/finance/setup/report-headers"),
+        ])
+        if (cmpRes.ok) {
+          const list = await cmpRes.json()
+          if (Array.isArray(list)) setCompanies(list)
+        }
+        if (hdrRes.ok) {
+          const json = await hdrRes.json()
+          setHeaders(json.items || [])
+        }
+      } catch {
+        // handled on main fetch
       }
-    } catch {
-      // error handled
+    }
+    loadRefs()
+  }, [])
+
+  const fetchSelection = useCallback(async () => {
+    setLoading(true)
+    setErrorMsg(null)
+    try {
+      const params = new URLSearchParams()
+      if (filterCompany) params.set("company_code", filterCompany)
+      const qs = params.toString()
+      const res = await fetch(qs ? `/api/v1/finance/report-selection?${qs}` : "/api/v1/finance/report-selection")
+      if (!res.ok) throw new Error("ไม่สามารถโหลดรายการเลือกรายงานสำหรับคำนวณได้")
+      const json = await res.json()
+      setItems(json.items || [])
+      setPage(1)
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการโหลดข้อมูล")
+      setItems([])
     } finally {
       setLoading(false)
     }
+  }, [filterCompany])
+
+  useEffect(() => {
+    fetchSelection()
+  }, [fetchSelection])
+
+  const filteredItems = useMemo(() => {
+    if (!search.trim()) return items
+    const q = search.toLowerCase().trim()
+    return items.filter(
+      (it) =>
+        (it.company_code || "").toLowerCase().includes(q) ||
+        (it.company_name || "").toLowerCase().includes(q) ||
+        (it.prefix_formatted || "").toLowerCase().includes(q) ||
+        (it.prefix_name_th || "").toLowerCase().includes(q) ||
+        (it.report_code || "").toLowerCase().includes(q) ||
+        (it.report_name_th || "").toLowerCase().includes(q)
+    )
+  }, [items, search])
+
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
+  const paginatedItems = useMemo(
+    () => filteredItems.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filteredItems, safePage]
+  )
+
+  const showSuccess = (text: string) => {
+    setSuccessMsg(text)
+    setTimeout(() => setSuccessMsg(null), 3500)
+  }
+
+  const handleOpenAdd = useCallback(() => {
+    setEditingItem(null)
+    setFormCompany(filterCompany || "99")
+    setFormPrefix("0000")
+    setFormPrefixName("ส่วนกลาง")
+    setFormReport(headers[0]?.report_code || "01")
+    setFormStatus("A")
+    setFormNeedCalc("Y")
+    setFormError(null)
+    setModalOpen(true)
+  }, [filterCompany, headers])
+
+  const handleOpenEdit = useCallback((item: ReportSelectionItem) => {
+    setEditingItem(item)
+    setFormCompany(item.company_code || "")
+    setFormPrefix(item.prefix_code || "")
+    setFormPrefixName(item.prefix_name_th || "")
+    setFormReport(item.report_code || "01")
+    setFormStatus(item.status || "A")
+    setFormNeedCalc(item.need_calc || "Y")
+    setFormError(null)
+    setModalOpen(true)
   }, [])
 
   useEffect(() => {
-    fetchData()
-  }, [fetchData])
-
-  // Global F-Keys Listener
-  useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (modalOpen || orgLookupOpen || deleteTarget) return
       if (e.key === "F3") {
         e.preventDefault()
         router.push("/finance")
+      } else if (e.key === "F1") {
+        e.preventDefault()
+        handleOpenAdd()
       } else if (e.key === "F5") {
         e.preventDefault()
-        fetchData()
-      } else if (e.key === "Escape" && modalOpen) {
-        e.preventDefault()
-        setModalOpen(false)
+        fetchSelection()
       }
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [router, modalOpen, fetchData])
+  }, [router, modalOpen, orgLookupOpen, deleteTarget, handleOpenAdd, fetchSelection])
 
-  const handleOpenEdit = (item: ReportItem) => {
-    setEditingItem(item)
-    setFormData({
-      report_code: item.report_code,
-      report_name: item.report_name,
-      layout_code: item.layout_code,
-      status: item.status,
-      need_calc: item.need_calc || "Y",
-    })
-    setModalOpen(true)
-  }
-
-  const handleToggleNeedCalc = async (item: ReportItem) => {
+  const handleToggleNeedCalc = async (item: ReportSelectionItem) => {
     const nextVal = item.need_calc === "Y" ? "N" : "Y"
+    setErrorMsg(null)
     try {
-      const res = await fetch("/api/v1/finance/setup/reports", {
+      const res = await fetch("/api/v1/finance/report-selection", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          company_code: item.company_code,
+          prefix_code: item.prefix_code,
           report_code: item.report_code,
+          status: item.status,
           need_calc: nextVal,
         }),
       })
-      if (res.ok) {
-        setMsg({
-          text: `สลับสถานะคำนวณงบ ${item.report_code} เป็น ${nextVal === "Y" ? "คำนวณ (Yes)" : "ข้าม (No)"} แล้ว`,
-          type: "success",
-        })
-        setTimeout(() => setMsg(null), 3000)
-        fetchData()
-      }
-    } catch {
-      // error handled
-    }
-  }
-
-  const handleToggleStatus = async (item: ReportItem) => {
-    const nextVal = item.status === "A" ? "I" : "A"
-    try {
-      const res = await fetch("/api/v1/finance/setup/reports", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          report_code: item.report_code,
-          status: nextVal,
-        }),
-      })
-      if (res.ok) {
-        setMsg({
-          text: `สลับสถานะรูปแบบ ${item.report_code} เป็น ${nextVal === "A" ? "Active" : "Inactive"} แล้ว`,
-          type: "success",
-        })
-        setTimeout(() => setMsg(null), 3000)
-        fetchData()
-      }
-    } catch {
-      // error handled
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(json.detail || "ไม่สามารถสลับสถานะการคำนวณได้")
+      showSuccess(`ปรับการคำนวณรายงาน ${item.report_code} เป็น ${nextVal === "Y" ? "คำนวณ" : "ข้าม"} เรียบร้อยแล้ว`)
+      fetchSelection()
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการสลับสถานะ")
     }
   }
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!formReport.trim()) {
+      setFormError("กรุณาเลือกรหัสรูปแบบรายงาน")
+      return
+    }
     setSaving(true)
+    setFormError(null)
     try {
-      const res = await fetch("/api/v1/finance/setup/reports", {
+      const res = await fetch("/api/v1/finance/report-selection", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          company_code: formCompany.trim(),
+          prefix_code: formPrefix.trim().replace(/-/g, ""),
+          report_code: formReport.trim(),
+          status: formStatus,
+          need_calc: formNeedCalc,
+        }),
       })
-      if (res.ok) {
-        setMsg({ text: `ปรับปรุงการตั้งค่ารูปแบบ ${formData.report_code} สำเร็จ`, type: "success" })
-        setTimeout(() => setMsg(null), 3000)
-        setModalOpen(false)
-        fetchData()
-      } else {
-        setMsg({ text: "เกิดข้อผิดพลาดในการบันทึก", type: "error" })
-      }
-    } catch {
-      setMsg({ text: "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้", type: "error" })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(json.detail || "ไม่สามารถบันทึกการเลือกรายงานได้")
+      showSuccess(json.message || "บันทึกการเลือกรายงานเรียบร้อยแล้ว")
+      setModalOpen(false)
+      fetchSelection()
+    } catch (err: unknown) {
+      setFormError(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการบันทึก")
     } finally {
       setSaving(false)
     }
   }
 
-  const filteredReports = reports.filter(
-    (item) =>
-      item.report_code.toLowerCase().includes(search.toLowerCase()) ||
-      item.report_name.toLowerCase().includes(search.toLowerCase())
-  )
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return
+    setDeleting(true)
+    setErrorMsg(null)
+    try {
+      const params = new URLSearchParams({
+        company_code: deleteTarget.company_code,
+        prefix_code: deleteTarget.prefix_code,
+        report_code: deleteTarget.report_code,
+      })
+      const res = await fetch(`/api/v1/finance/report-selection?${params.toString()}`, {
+        method: "DELETE",
+      })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(json.detail || "ไม่สามารถลบรายการเลือกรายงานได้")
+      showSuccess(json.message || "ลบรายการเลือกรายงานเรียบร้อยแล้ว")
+      setDeleteTarget(null)
+      fetchSelection()
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการลบรายการ")
+      setDeleteTarget(null)
+    } finally {
+      setDeleting(false)
+    }
+  }
 
-  const activeReportsCount = reports.filter((r) => r.status === "A").length
-  const needCalcCount = reports.filter((r) => r.need_calc === "Y" && r.status === "A").length
+  const handleSelectOrg = (org: OrgLookupItem) => {
+    setFormCompany(org.company_code || formCompany)
+    setFormPrefix(org.prefix_code || "")
+    setFormPrefixName(org.name_th || org.name_en || "")
+  }
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 dark:bg-slate-950 font-sans pb-16">
-      {/* 1. Header Bar */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-4 shadow-sm">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 max-w-7xl mx-auto">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-xl">
-              <Calculator className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300">
-                  FNM210C
-                </span>
-                <span className="text-xs text-slate-500 font-mono">ISZLIB/GLSRC (FNM210 / FNM210S / SCRN01-03)</span>
-              </div>
-              <h1 className="text-xl font-bold text-slate-900 dark:text-white mt-0.5">
-                กำหนดรูปแบบรายงานที่ต้องการคำนวณ (Select Financial Reports For Calculation)
-              </h1>
-            </div>
+    <div className="flex flex-col h-[calc(100vh-4rem)] overflow-hidden bg-slate-50 dark:bg-slate-950">
+      {/* Clean Thai Header */}
+      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 shrink-0 shadow-sm">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h1 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-tight">
+              เลือกรูปแบบรายงานที่ต้องการคำนวณ
+            </h1>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              กำหนดบริษัท หน่วยงาน และรูปแบบรายงานที่ต้องการนำไปเตรียมและคำนวณงบการเงิน
+            </p>
           </div>
-
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700">
-              <Building2 className="w-4 h-4 text-slate-500" />
-              <select
-                value={companyCode}
-                onChange={(e) => setCompanyCode(e.target.value)}
-                className="bg-transparent text-sm font-semibold text-slate-800 dark:text-slate-200 focus:outline-none"
-              >
-                {COMPANIES.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+          {successMsg && (
+            <Badge className="bg-emerald-50 text-emerald-700 border border-emerald-300 text-xs font-medium">
+              <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+              {successMsg}
+            </Badge>
+          )}
         </div>
       </div>
 
-      {/* 2. Notification */}
-      {msg && (
-        <div className="max-w-7xl mx-auto px-6 mt-4 w-full">
-          <div
-            className={`p-3 rounded-lg text-sm font-medium flex items-center gap-2 ${
-              msg.type === "success"
-                ? "bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300"
-                : "bg-rose-50 text-rose-800 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300"
-            }`}
-          >
-            {msg.type === "success" ? <CheckCircle2 className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
-            {msg.text}
-          </div>
-        </div>
-      )}
-
-      {/* 3. Summary Cards */}
-      <div className="max-w-7xl mx-auto px-6 mt-6 w-full space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-slate-500">รูปแบบรายงานทั้งหมด</p>
-              <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1 font-mono">
-                {reports.length} <span className="text-xs font-normal text-slate-500">รูปแบบ</span>
-              </p>
-            </div>
-            <div className="p-3 bg-blue-50 dark:bg-blue-950 text-blue-600 rounded-lg">
-              <FileText className="w-5 h-5" />
-            </div>
+      {/* Inline Horizontal Filter Bar */}
+      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2 shrink-0 space-y-1.5">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+          <div className="md:col-span-5 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+              บริษัท
+            </label>
+            <select
+              value={filterCompany}
+              onChange={(e) => setFilterCompany(e.target.value)}
+              className="h-7 flex-1 min-w-0 text-xs border border-slate-300 dark:border-slate-700 rounded px-2 bg-white dark:bg-slate-950 font-medium"
+            >
+              <option value="">ทั้งหมด (ทุกบริษัท)</option>
+              {companies.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.code} — {c.name}
+                </option>
+              ))}
+            </select>
           </div>
 
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-slate-500">สถานะ Active</p>
-              <p className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">
-                {activeReportsCount} <span className="text-xs font-normal text-slate-500">รูปแบบ</span>
-              </p>
-            </div>
-            <div className="p-3 bg-emerald-50 dark:bg-emerald-950 text-emerald-600 rounded-lg">
-              <Check className="w-5 h-5" />
-            </div>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-slate-500">กำหนดให้คำนวณงบ (FNP230C)</p>
-              <p className="text-2xl font-bold font-mono text-indigo-600 dark:text-indigo-400 mt-1">
-                {needCalcCount} <span className="text-xs font-normal text-slate-500">รูปแบบ</span>
-              </p>
-            </div>
-            <div className="p-3 bg-indigo-50 dark:bg-indigo-950 text-indigo-600 rounded-lg">
-              <Sliders className="w-5 h-5" />
-            </div>
-          </div>
-        </div>
-
-        {/* 4. Table Controls */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
-          <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-col md:flex-row items-center justify-between gap-3">
-            <div className="relative w-full md:w-80">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
+          <div className="md:col-span-7 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+              ค้นหารายการ
+            </label>
+            <div className="relative flex-1 min-w-0">
+              <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
+              <Input
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="ค้นหารหัส หรือชื่อรูปแบบ..."
-                className="w-full pl-9 pr-4 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                onChange={(e) => {
+                  setSearch(e.target.value)
+                  setPage(1)
+                }}
+                placeholder="บริษัท รหัสหน่วยงาน หรือชื่อรายงาน..."
+                className="h-7 pl-8 text-xs bg-white dark:bg-slate-950"
               />
             </div>
-            <div className="text-xs text-slate-500">
-              แสดง {filteredReports.length} จากทั้งหมด {reports.length} รายการ (PAGE_SIZE = 10)
-            </div>
           </div>
+        </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="bg-slate-100 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300 font-semibold border-b border-slate-200 dark:border-slate-800 text-xs">
-                <tr>
-                  <th className="px-6 py-3 text-center w-28">รหัสรูปแบบ</th>
-                  <th className="px-6 py-3">ชื่อรูปแบบรายงานทางการเงิน</th>
-                  <th className="px-6 py-3 text-center w-36">Layout เริ่มต้น</th>
-                  <th className="px-6 py-3 text-center w-36">สถานะ (Activity)</th>
-                  <th className="px-6 py-3 text-center w-36">คำนวณงบ (Need)</th>
-                  <th className="px-6 py-3 text-center w-28">จัดการ</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {loading ? (
-                  <tr>
-                    <td colSpan={6} className="py-12 text-center text-slate-400">
-                      <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-blue-500" />
-                      กำลังโหลดข้อมูล...
-                    </td>
-                  </tr>
-                ) : filteredReports.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="py-12 text-center text-slate-400">
-                      ไม่พบรูปแบบรายงาน
-                    </td>
-                  </tr>
-                ) : (
-                  filteredReports.map((item) => (
-                    <tr
-                      key={item.report_code}
-                      onDoubleClick={() => handleOpenEdit(item)}
-                      title="ดับเบิลคลิกเพื่อแก้ไขรายการ (Edit)"
-                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 cursor-pointer transition"
-                    >
-                      <td className="px-6 py-3.5 text-center font-mono font-bold text-blue-600 dark:text-blue-400">
-                        {item.report_code}
-                      </td>
-                      <td className="px-6 py-3.5 font-medium text-slate-900 dark:text-white">
-                        {item.report_name}
-                      </td>
-                      <td className="px-6 py-3.5 text-center font-mono text-xs">
-                        <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                          Layout {item.layout_code}
-                        </span>
-                      </td>
-                      <td className="px-6 py-3.5 text-center">
-                        <button
-                          onClick={() => handleToggleStatus(item)}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-semibold cursor-pointer transition ${
-                            item.status === "A"
-                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 hover:bg-emerald-200"
-                              : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 hover:bg-slate-200"
-                          }`}
-                          title="คลิกเพื่อสลับสถานะ Active / Inactive"
+        {errorMsg && (
+          <div className="rounded border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs text-rose-700 font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Table & Pagination */}
+      <div className="flex-1 min-h-0 flex flex-col p-3 gap-2">
+        <div className="flex items-center justify-between text-[11px] text-slate-500 px-1 shrink-0">
+          <span>รายการเลือกรายงานสำหรับคำนวณ (ดับเบิลคลิกแถวเพื่อแก้ไข หรือคลิกที่ป้ายเพื่อสลับคำนวณ)</span>
+          <span className="font-mono">ทั้งหมด {filteredItems.length} รายการ</span>
+        </div>
+
+        <div className="flex-1 min-h-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md overflow-auto shadow-sm">
+          <Table className="w-full text-xs border-collapse">
+            <TableHeader className="bg-slate-100 dark:bg-slate-800 sticky top-0 z-10">
+              <TableRow className="h-8 border-b border-slate-200 dark:border-slate-700">
+                <TableHead className="w-40 text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">บริษัท</TableHead>
+                <TableHead className="w-44 text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">รหัสหน่วยงาน</TableHead>
+                <TableHead className="w-20 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">รหัสรายงาน</TableHead>
+                <TableHead className="text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">ชื่อรูปแบบรายงาน</TableHead>
+                <TableHead className="w-16 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">เลย์เอาต์</TableHead>
+                <TableHead className="w-28 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">ต้องการคำนวณ</TableHead>
+                <TableHead className="w-20 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">สถานะ</TableHead>
+                <TableHead className="w-20 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">จัดการ</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={8} className="h-40 text-center text-xs text-slate-400">
+                    <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2 text-rose-500" />
+                    กำลังโหลดข้อมูลการเลือกรายงาน...
+                  </TableCell>
+                </TableRow>
+              ) : paginatedItems.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={8} className="h-32 text-center text-xs text-slate-400">
+                    ไม่พบรายการเลือกรายงาน
+                  </TableCell>
+                </TableRow>
+              ) : (
+                paginatedItems.map((it, idx) => (
+                  <TableRow
+                    key={`${it.company_code}-${it.prefix_code}-${it.report_code}-${idx}`}
+                    onDoubleClick={() => handleOpenEdit(it)}
+                    className="h-8 cursor-pointer text-xs border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900"
+                  >
+                    <TableCell className="py-1">
+                      <span className="font-mono font-bold text-slate-800 mr-1.5">{it.company_code || "-"}</span>
+                      <span className="text-[11px] text-slate-500 truncate">{it.company_name}</span>
+                    </TableCell>
+                    <TableCell className="py-1">
+                      <span className="font-mono font-bold text-blue-700 mr-1.5">{it.prefix_formatted}</span>
+                      <span className="text-[11px] text-slate-500 truncate">{it.prefix_name_th}</span>
+                    </TableCell>
+                    <TableCell className="text-center font-mono font-bold text-slate-900 py-1">{it.report_code}</TableCell>
+                    <TableCell className="py-1 text-slate-800 dark:text-slate-200">{it.report_name_th}</TableCell>
+                    <TableCell className="text-center font-mono py-1">{it.layout_code}</TableCell>
+                    <TableCell className="text-center py-1">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleToggleNeedCalc(it)
+                        }}
+                        className={`px-2 py-0.5 rounded text-[11px] font-semibold border transition-colors ${
+                          it.need_calc === "Y"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100"
+                            : "bg-slate-100 text-slate-500 border-slate-300 hover:bg-slate-200"
+                        }`}
+                      >
+                        {it.need_calc === "Y" ? "Y — คำนวณ" : "N — ข้าม"}
+                      </button>
+                    </TableCell>
+                    <TableCell className="text-center py-1">
+                      <Badge className={`text-[10px] ${it.status === "A" ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>
+                        {it.status === "A" ? "ใช้งาน" : "ยกเลิก"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-center py-1">
+                      <div className="flex items-center justify-center gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleOpenEdit(it)
+                          }}
+                          className="h-6 w-6 p-0 text-slate-600 hover:text-blue-600"
                         >
-                          {item.status === "A" ? "Active (A)" : "Inactive (I)"}
-                        </button>
-                      </td>
-                      <td className="px-6 py-3.5 text-center">
-                        <button
-                          onClick={() => handleToggleNeedCalc(item)}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-semibold cursor-pointer transition ${
-                            item.need_calc === "Y"
-                              ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 hover:bg-indigo-200"
-                              : "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 hover:bg-rose-200"
-                          }`}
-                          title="คลิกเพื่อสลับการคำนวณงบ Yes / No"
+                          <Edit2 className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setDeleteTarget(it)
+                          }}
+                          className="h-6 w-6 p-0 text-rose-600 hover:bg-rose-50"
                         >
-                          {item.need_calc === "Y" ? "คำนวณ (Y)" : "ข้าม (N)"}
-                        </button>
-                      </td>
-                      <td className="px-6 py-3.5 text-center">
-                        <button
-                          onClick={() => handleOpenEdit(item)}
-                          className="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-md transition"
-                          title="แก้ไขรายละเอียด"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
+
+        {/* Pagination Bar */}
+        <div className="flex items-center justify-between px-2 py-1 text-xs text-slate-600 dark:text-slate-400 shrink-0">
+          <span>
+            แสดง {filteredItems.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1} ถึง{" "}
+            {Math.min(safePage * PAGE_SIZE, filteredItems.length)} จากทั้งหมด {filteredItems.length} รายการ
+          </span>
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="h-7 px-2 text-xs"
+            >
+              <ChevronLeft className="h-3.5 w-3.5 mr-0.5" /> ก่อนหน้า
+            </Button>
+            <span className="font-mono text-[11px] px-1">
+              หน้า {safePage} / {totalPages}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="h-7 px-2 text-xs"
+            >
+              ถัดไป <ChevronRight className="h-3.5 w-3.5 ml-0.5" />
+            </Button>
           </div>
         </div>
       </div>
 
-      {/* 5. Edit Modal (AS/400 SCRN03) */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <Sliders className="w-5 h-5 text-blue-600" />
-                กำหนดค่ารูปแบบงบ {formData.report_code}
-              </h2>
-              <button
-                onClick={() => setModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
+      {/* Single-Row Sticky Footer */}
+      <div className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 px-3 py-1.5 overflow-x-auto whitespace-nowrap shrink-0 shadow-md">
+        <div className="flex items-center gap-1.5 shrink-0">
+          <Button
+            type="button"
+            size="sm"
+            onClick={handleOpenAdd}
+            className="h-7 px-3 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
+          >
+            <Plus className="h-3.5 w-3.5 mr-1" />
+            เพิ่มการเลือกรายงาน (F1)
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={fetchSelection}
+            disabled={loading}
+            className="h-7 px-2.5 text-xs"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 mr-1 ${loading ? "animate-spin" : ""}`} />
+            รีเฟรช (F5)
+          </Button>
+        </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => router.push("/finance")}
+          className="h-7 px-3 text-xs font-semibold bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 shrink-0"
+        >
+          <LogOut className="h-3.5 w-3.5 mr-1" />
+          ออก (F3)
+        </Button>
+      </div>
+
+      {/* Add/Edit Modal */}
+      <Dialog open={modalOpen} onOpenChange={(next) => !saving && setModalOpen(next)}>
+        <DialogContent
+          showClose={false}
+          className="max-w-xl max-h-[90vh] flex flex-col p-0 gap-0 overflow-hidden bg-white dark:bg-slate-950"
+        >
+          <DialogHeader className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-900 text-white shrink-0">
+            <DialogTitle className="text-sm font-bold text-white flex items-center gap-2">
+              <Sliders className="h-4 w-4 text-emerald-400" />
+              <span>{editingItem ? "แก้ไขการเลือกรายงานคำนวณ" : "เพิ่มการเลือกรายงานคำนวณ"}</span>
+            </DialogTitle>
+            <DialogDescription className="text-[11px] text-slate-300 mt-0.5">
+              ระบุบริษัท หน่วยงาน และรูปแบบรายงานที่ต้องการนำไปคำนวณงบการเงิน
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSave} className="flex flex-col flex-1 min-h-0">
+            <div className="flex-1 min-h-0 overflow-auto p-4 space-y-2.5">
+              {formError && (
+                <div className="rounded border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs text-rose-700 font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>{formError}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+                <div className="md:col-span-12 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-28">
+                    บริษัท
+                  </label>
+                  <select
+                    value={formCompany}
+                    disabled={!!editingItem}
+                    onChange={(e) => setFormCompany(e.target.value)}
+                    className="h-7 flex-1 min-w-0 text-xs border border-slate-300 rounded px-2 bg-white"
+                  >
+                    {companies.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.code} — {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+                <div className="md:col-span-8 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-28">
+                    รหัสหน่วยงาน
+                  </label>
+                  <Input
+                    value={formPrefix}
+                    disabled={!!editingItem}
+                    onChange={(e) => setFormPrefix(e.target.value)}
+                    maxLength={6}
+                    placeholder="0000"
+                    className="h-7 flex-1 min-w-0 text-xs font-mono font-bold text-blue-700"
+                  />
+                  {!editingItem && (
+                    <>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => setOrgLookupOpen(true)}
+                        className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
+                      >
+                        <Search className="h-3.5 w-3.5 mr-1" />
+                        ค้นหา
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setFormPrefix("")
+                          setFormPrefixName("ทุกหน่วยงาน")
+                        }}
+                        className="h-7 px-2 text-xs shrink-0"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </Button>
+                    </>
+                  )}
+                </div>
+                <div className="md:col-span-4 text-xs text-slate-600 truncate px-2 py-1 bg-slate-50 rounded border border-slate-200 h-7 flex items-center">
+                  {formPrefixName || formatPrefixCode(formPrefix)}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+                <div className="md:col-span-12 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-28">
+                    รูปแบบรายงาน
+                  </label>
+                  <select
+                    value={formReport}
+                    disabled={!!editingItem}
+                    onChange={(e) => setFormReport(e.target.value)}
+                    className="h-7 flex-1 min-w-0 text-xs border border-slate-300 rounded px-2 bg-white"
+                  >
+                    {headers.map((h) => (
+                      <option key={h.report_code} value={h.report_code}>
+                        {h.report_code} — {h.thai_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+                <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-28">
+                    ต้องการคำนวณ
+                  </label>
+                  <select
+                    value={formNeedCalc}
+                    onChange={(e) => setFormNeedCalc(e.target.value)}
+                    className="h-7 flex-1 min-w-0 text-xs border border-slate-300 rounded px-2 bg-white"
+                  >
+                    <option value="Y">Y — ต้องการคำนวณ</option>
+                    <option value="N">N — ไม่ต้องการคำนวณ</option>
+                  </select>
+                </div>
+
+                <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">
+                    สถานะ
+                  </label>
+                  <select
+                    value={formStatus}
+                    onChange={(e) => setFormStatus(e.target.value)}
+                    className="h-7 flex-1 min-w-0 text-xs border border-slate-300 rounded px-2 bg-white"
+                  >
+                    <option value="A">A — ใช้งาน</option>
+                    <option value="I">I — ยกเลิก</option>
+                  </select>
+                </div>
+              </div>
             </div>
 
-            <form onSubmit={handleSave} className="p-6 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                  รหัสรูปแบบรายงาน (Report Code)
-                </label>
-                <input
-                  type="text"
-                  value={formData.report_code}
-                  disabled
-                  className="w-full px-3 py-2 border rounded-lg text-sm font-mono focus:outline-none bg-slate-100 dark:bg-slate-800 text-red-700 dark:text-red-400 font-bold border-slate-300 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                />
-              </div>
+            <DialogFooter className="px-4 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 flex flex-row items-center justify-end gap-2 shrink-0">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={saving}
+                onClick={() => setModalOpen(false)}
+                className="h-7 px-3 text-xs font-semibold"
+              >
+                ยกเลิก (Esc)
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={saving}
+                className="h-7 px-4 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white"
+              >
+                {saving ? <RefreshCw className="h-3.5 w-3.5 mr-1 animate-spin" /> : <Save className="h-3.5 w-3.5 mr-1" />}
+                บันทึกข้อมูล
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                  ชื่อรูปแบบรายงานทางการเงิน
-                </label>
-                <input
-                  type="text"
-                  maxLength={50}
-                  value={formData.report_name}
-                  onChange={(e) => setFormData({ ...formData, report_name: e.target.value })}
-                  className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  required
-                />
-              </div>
+      <OrgLookupModal
+        open={orgLookupOpen}
+        onOpenChange={setOrgLookupOpen}
+        onSelect={handleSelectOrg}
+        companyCode={formCompany}
+      />
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                  สถานะการใช้งาน (Record Activity - STS#)
-                </label>
-                <select
-                  value={formData.status}
-                  onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                  className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="A">A — Active (ใช้งาน)</option>
-                  <option value="I">I — Inactive (ระงับชั่วคราว)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                  ต้องการให้คำนวณงบ (Report Code As Need - NEED#)
-                </label>
-                <select
-                  value={formData.need_calc}
-                  onChange={(e) => setFormData({ ...formData, need_calc: e.target.value })}
-                  className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="Y">Y — Yes (นำเข้าคำนวณใน FNP230C)</option>
-                  <option value="N">N — No (ไม่ต้องคำนวณ)</option>
-                </select>
-              </div>
-
-              <div className="pt-3 flex items-center justify-end gap-2 border-t border-slate-200 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition"
-                >
-                  ยกเลิก (Esc)
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg shadow-sm transition disabled:opacity-50"
-                >
-                  {saving ? "กำลังบันทึก..." : "บันทึกการตั้งค่า"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* 6. Strict Rule 10: Sticky Bottom Footer */}
-      <footer className="fixed bottom-0 left-0 right-0 z-40 bg-slate-900 border-t border-slate-800 px-6 py-2.5 shadow-2xl flex items-center justify-between text-xs text-slate-400">
-        <div className="flex items-center gap-4">
-          <span className="font-mono text-emerald-400 font-bold">FNM210C</span>
-          <span className="hidden sm:inline text-slate-500">|</span>
-          <span className="hidden sm:inline">คลิกที่ปุ่มสถานะ หรือ [F5] เพื่อรีเฟรชข้อมูล</span>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            onClick={fetchData}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded font-semibold transition"
-          >
-            <RefreshCw className="w-3.5 h-3.5" /> รีเฟรช (F5)
-          </button>
-          <button
-            onClick={() => router.push("/finance")}
-            className="flex items-center gap-1.5 px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded font-bold transition shadow-sm"
-          >
-            <LogOut className="w-3.5 h-3.5" /> ออก (F3)
-          </button>
-        </div>
-      </footer>
+      <FnConfirmModal
+        open={!!deleteTarget}
+        onOpenChange={(next) => !next && setDeleteTarget(null)}
+        title="ยืนยันการลบรายการเลือกรายงาน"
+        description={`ต้องการลบรายการเลือกรายงาน ${deleteTarget?.report_code ?? ""} (${deleteTarget?.report_name_th ?? ""}) ของบริษัท ${deleteTarget?.company_code ?? ""} หน่วยงาน ${deleteTarget?.prefix_formatted ?? ""} ใช่หรือไม่?`}
+        confirmLabel="ยืนยันการลบ"
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   )
 }

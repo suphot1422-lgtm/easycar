@@ -1,35 +1,40 @@
 "use client"
 
-import { FnReportView, FnReportColumn } from "../components/FnReportView"
+import { FnReportView, FnReportColumn, FnHeaderGroup } from "../components/FnReportView"
+
+const HEADER_GROUPS: FnHeaderGroup[] = [
+  { label: "", colSpan: 3 },
+  { label: "เดือนปัจจุบัน", colSpan: 6, align: "center" },
+  { label: "สะสมทั้งปี", colSpan: 6, align: "center" },
+]
 
 const COLUMNS: FnReportColumn[] = [
-  { header: "บรรทัด", key: "line_no", width: "70px", align: "center" },
-  { header: "รหัสบัญชี", key: "account_code", width: "130px" },
-  { header: "ชื่อบัญชี / รายการ", key: "account_name" },
-  { header: "งบประมาณ", key: "cur_budget", width: "130px", align: "right", format: "currency" },
-  { header: "% งบ", key: "cur_budget_pct", width: "80px", align: "right", format: "percent" },
-  { header: "จริงเดือนนี้", key: "cur_month_amount", width: "130px", align: "right", format: "currency" },
-  { header: "% จริง", key: "percent_change", width: "80px", align: "right", format: "percent" },
-  { header: "ผลต่างเดือน", key: "cur_budget_var", width: "120px", align: "right", format: "currency" },
-  { header: "งบสะสม", key: "ytd_budget", width: "130px", align: "right", format: "currency" },
-  { header: "% งบปี", key: "ytd_budget_pct", width: "80px", align: "right", format: "percent" },
-  { header: "จริงสะสม", key: "ytd_amount", width: "130px", align: "right", format: "currency" },
-  { header: "ผลต่างสะสม", key: "ytd_budget_var", width: "120px", align: "right", format: "currency" },
+  { header: "บรรทัด", key: "line_no", width: "55px", align: "center" },
+  { header: "รายการ", key: "account_name" },
+  { header: "อ้างอิง", key: "ref_line", width: "55px", align: "center", format: "ref" },
+  { header: "งบประมาณ", key: "cbgfm5", width: "110px", align: "right", format: "currency" },
+  { header: "% งบ", key: "cbpfm5", width: "70px", align: "right", format: "percent" },
+  { header: "จริง", key: "catfm5", width: "110px", align: "right", format: "currency" },
+  { header: "% จริง", key: "capfm5", width: "70px", align: "right", format: "percent" },
+  { header: "ผลต่าง", key: "cvafm5", width: "105px", align: "right", format: "currency" },
+  { header: "% ผลต่าง", key: "cpcfm5", width: "75px", align: "right", format: "percent" },
+  { header: "งบประมาณ", key: "ybgfm5", width: "110px", align: "right", format: "currency" },
+  { header: "% งบ", key: "ybpfm5", width: "70px", align: "right", format: "percent" },
+  { header: "จริง", key: "yatfm5", width: "110px", align: "right", format: "currency" },
+  { header: "% จริง", key: "yapfm5", width: "70px", align: "right", format: "percent" },
+  { header: "ผลต่าง", key: "yvafm5", width: "105px", align: "right", format: "currency" },
+  { header: "% ผลต่าง", key: "ypcfm5", width: "75px", align: "right", format: "percent" },
 ]
 
 export default function FNR350CPage() {
   return (
     <FnReportView
-      programCode="FNR350C"
-      programTitle="งบการเงิน: เดือนปัจจุบัน-งบประมาณ,%,เดือนปัจจุบัน,%....สะสมทั้งปี-งบประมาณ,%,ปีปัจจุบัน,% (Layout 05)"
-      as400Source="ISZLIB/GLSRC (FNR350)"
+      programTitle="รายงานงบการเงิน: งบประมาณ-จริง-ผลต่าง พร้อมสัดส่วนร้อยละ"
       endpoint="/api/v1/finance/reports/statement?layout=05"
+      headerGroups={HEADER_GROUPS}
       columns={COLUMNS}
-      showReportSelector={true}
-      showPeriodSelector={true}
-      showCompanySelector={true}
-      amountKey="cur_month_amount"
       sortKey="line_no"
+      widePrint={true}
     />
   )
 }
