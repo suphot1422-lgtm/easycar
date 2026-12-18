@@ -72,7 +72,7 @@ export default function System14GLHubPage() {
             <Card
               key={cat.id}
               className={`border-slate-200 shadow-sm hover:shadow-md transition-shadow ${
-                hasGroups ? "md:col-span-2 lg:col-span-2" : ""
+                groupNames.length > 1 ? "md:col-span-2 lg:col-span-2" : ""
               }`}
             >
               <CardHeader className="pb-3 bg-slate-50/50 border-b border-slate-100">
@@ -86,7 +86,11 @@ export default function System14GLHubPage() {
               </CardHeader>
               <CardContent className="pt-3">
                 {hasGroups ? (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div
+                    className={`grid grid-cols-1 ${
+                      groupNames.length > 1 ? "md:grid-cols-2 gap-6" : "gap-4"
+                    }`}
+                  >
                     {groupNames.map((grpName) => {
                       const grpItems = cat.visibleItems.filter(
                         (i) => (i.group || "อื่นๆ") === grpName
