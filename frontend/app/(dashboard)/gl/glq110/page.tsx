@@ -55,7 +55,7 @@ export default function Glq110Page() {
   const router = useRouter()
   const metaAppliedRef = useRef(false)
 
-  const [mode, setMode] = useState<GLQMode>("F5")
+  const [mode, setMode] = useState<GLQMode>("F1")
   const [navHistory, setNavHistory] = useState<GlqNavSnapshot[]>([])
 
   const [companies, setCompanies] = useState<GlqCompanyOption[]>([])
