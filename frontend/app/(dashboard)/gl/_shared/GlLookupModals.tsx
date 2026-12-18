@@ -44,7 +44,7 @@ export interface GlPrefixLookupItem {
   display_name: string
 }
 
-interface ColumnDef<T> {
+export interface ColumnDef<T> {
   header: string
   className?: string
   render: (row: T) => React.ReactNode
@@ -63,7 +63,7 @@ interface LookupShellProps<T> {
   maxWidthClass?: string
 }
 
-function GlLookupModalShell<T>({
+export function GlLookupModalShell<T>({
   open,
   onOpenChange,
   title,

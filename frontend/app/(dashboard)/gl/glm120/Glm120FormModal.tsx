@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useEffect, useMemo, useState } from "react"
+import React, { useCallback, useEffect, useMemo, useState } from "react"
 import {
   Dialog,
   DialogContent,
@@ -11,14 +11,15 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { AlertCircle } from "lucide-react"
-import { cn } from "@/lib/utils"
+import { AlertCircle, Search } from "lucide-react"
+import { as400SortCompare, cn } from "@/lib/utils"
 import {
   CompanyOption,
   ERROR_INPUT_CLASS,
   extractApiError,
   GL_API_BASE,
 } from "../_shared/glUtils"
+import { GlLookupModalShell } from "../_shared/GlLookupModals"
 import { getGlm120RowKey } from "./Glm120Table"
 import { Glm120OrgForm, Glm120OrgItem, ORG_LEVEL_LABEL_MAP } from "./types"
 
@@ -26,6 +27,8 @@ const LBL =
   "text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap"
 const LOCKED_INPUT_CLASS =
   "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800/60 opacity-100 disabled:opacity-100 disabled:text-red-700 dark:disabled:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+
+type OrgLookupTarget = "company" | "div" | "dep" | "sec" | null
 
 interface Glm120FormModalProps {
   open: boolean
@@ -57,6 +60,7 @@ export function Glm120FormModal({
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [errorFields, setErrorFields] = useState<Record<string, boolean>>({})
+  const [lookupTarget, setLookupTarget] = useState<OrgLookupTarget>(null)
 
   const [form, setForm] = useState<Glm120OrgForm>({
     company_code: "",
@@ -69,7 +73,11 @@ export function Glm120FormModal({
   })
 
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      setLookupTarget(null)
+      return
+    }
+    setLookupTarget(null)
     setFormError(null)
     setErrorFields({})
 
@@ -101,7 +109,7 @@ export function Glm120FormModal({
   }, [open, editItem, defaultCompanyCode, companies])
 
   useEffect(() => {
-    if (!open) return
+    if (!open || lookupTarget) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "F12" || e.key === "Escape") {
         e.preventDefault()
@@ -110,7 +118,7 @@ export function Glm120FormModal({
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [open, onOpenChange])
+  }, [open, lookupTarget, onOpenChange])
 
   const clearFieldError = (field: string) => {
     setErrorFields((prev) => {
@@ -240,8 +248,105 @@ export function Glm120FormModal({
     }
   }
 
+  const fetchOrgLookupItems = useCallback(
+    async (q: string): Promise<Glm120OrgItem[]> => {
+      const cmpFilter = form.company_code.trim().toUpperCase()
+      const divFilter = form.div_code.trim().toUpperCase()
+      const depFilter = form.dep_code.trim().toUpperCase()
+      const qLower = q.trim().toLowerCase()
+
+      let rows: Glm120OrgItem[] = []
+      if (lookupTarget === "company") {
+        const level1 = allOrgItems.filter(
+          (i) => !i.div_code?.trim() && !i.dep_code?.trim() && !i.sec_code?.trim()
+        )
+        const map = new Map<string, Glm120OrgItem>()
+        for (const r of level1) {
+          map.set(r.company_code.trim().toUpperCase(), r)
+        }
+        for (const c of companies) {
+          const code = c.code.trim().toUpperCase()
+          if (!map.has(code)) {
+            map.set(code, {
+              company_code: code,
+              div_code: "",
+              dep_code: "",
+              sec_code: "",
+              prefix_code: "",
+              level: 1,
+              level_label: ORG_LEVEL_LABEL_MAP[1],
+              thai_name: c.name || "",
+              eng_name: "",
+              display_name: c.name || "",
+              status: "A",
+              status_text: "ปกติ",
+            })
+          }
+        }
+        rows = Array.from(map.values())
+      } else if (lookupTarget === "div") {
+        rows = allOrgItems.filter(
+          (i) =>
+            Boolean(i.div_code?.trim()) &&
+            !i.dep_code?.trim() &&
+            !i.sec_code?.trim() &&
+            (!cmpFilter || i.company_code.trim().toUpperCase() === cmpFilter)
+        )
+      } else if (lookupTarget === "dep") {
+        rows = allOrgItems.filter(
+          (i) =>
+            Boolean(i.dep_code?.trim()) &&
+            !i.sec_code?.trim() &&
+            (!cmpFilter || i.company_code.trim().toUpperCase() === cmpFilter) &&
+            (!divFilter || (i.div_code || "").trim().toUpperCase() === divFilter)
+        )
+      } else if (lookupTarget === "sec") {
+        rows = allOrgItems.filter(
+          (i) =>
+            Boolean(i.sec_code?.trim()) &&
+            (!cmpFilter || i.company_code.trim().toUpperCase() === cmpFilter) &&
+            (!divFilter || (i.div_code || "").trim().toUpperCase() === divFilter) &&
+            (!depFilter || (i.dep_code || "").trim().toUpperCase() === depFilter)
+        )
+      }
+
+      if (qLower) {
+        rows = rows.filter((r) => {
+          const fullCode = [r.company_code, r.div_code, r.dep_code, r.sec_code]
+            .map((v) => (v || "").trim())
+            .filter(Boolean)
+            .join("-")
+            .toLowerCase()
+          return (
+            fullCode.includes(qLower) ||
+            (r.thai_name || "").toLowerCase().includes(qLower) ||
+            (r.eng_name || "").toLowerCase().includes(qLower)
+          )
+        })
+      }
+
+      return [...rows].sort((a, b) => {
+        const c1 = as400SortCompare(a.company_code, b.company_code)
+        if (c1 !== 0) return c1
+        const c2 = as400SortCompare(a.div_code, b.div_code)
+        if (c2 !== 0) return c2
+        const c3 = as400SortCompare(a.dep_code, b.dep_code)
+        if (c3 !== 0) return c3
+        return as400SortCompare(a.sec_code, b.sec_code)
+      })
+    },
+    [lookupTarget, form.company_code, form.div_code, form.dep_code, allOrgItems, companies]
+  )
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && lookupTarget) return
+        onOpenChange(next)
+      }}
+    >
       <DialogContent
         showClose={false}
         className="max-w-2xl w-[95vw] max-h-[90vh] flex flex-col overflow-hidden p-0 gap-0"
@@ -279,74 +384,154 @@ export function Glm120FormModal({
                 <label className={LBL}>
                   รหัสบริษัท <span className="text-rose-600">*</span>
                 </label>
-                <Input
-                  value={form.company_code}
-                  maxLength={2}
-                  disabled={isEdit}
-                  onChange={(e) => {
-                    clearFieldError("company_code")
-                    setForm((p) => ({ ...p, company_code: e.target.value.toUpperCase() }))
-                  }}
-                  className={cn(
-                    "h-7 flex-1 min-w-0 text-xs font-mono font-bold text-center",
-                    isEdit && LOCKED_INPUT_CLASS,
-                    errorFields.company_code && ERROR_INPUT_CLASS
+                <div className="relative flex flex-1 min-w-0 items-center">
+                  <Input
+                    value={form.company_code}
+                    maxLength={2}
+                    disabled={isEdit}
+                    onKeyDown={(e) => {
+                      if (!isEdit && e.key === "F4") {
+                        e.preventDefault()
+                        setLookupTarget("company")
+                      }
+                    }}
+                    onChange={(e) => {
+                      clearFieldError("company_code")
+                      setForm((p) => ({ ...p, company_code: e.target.value.toUpperCase() }))
+                    }}
+                    className={cn(
+                      "h-7 flex-1 min-w-0 text-xs font-mono font-bold text-center",
+                      !isEdit && "px-6",
+                      isEdit && LOCKED_INPUT_CLASS,
+                      errorFields.company_code && ERROR_INPUT_CLASS
+                    )}
+                  />
+                  {!isEdit && (
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => setLookupTarget("company")}
+                      className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
+                      title="ค้นหารหัสบริษัท (F4)"
+                    >
+                      <Search className="w-3.5 h-3.5" />
+                    </button>
                   )}
-                />
+                </div>
               </div>
 
               <div className="md:col-span-6 flex items-center gap-2 min-w-0">
                 <label className={LBL}>รหัสสาขา</label>
-                <Input
-                  value={form.div_code}
-                  maxLength={2}
-                  disabled={isEdit}
-                  onChange={(e) => {
-                    clearFieldError("div_code")
-                    setForm((p) => ({ ...p, div_code: e.target.value.toUpperCase() }))
-                  }}
-                  className={cn(
-                    "h-7 flex-1 min-w-0 text-xs font-mono font-bold text-center",
-                    isEdit && LOCKED_INPUT_CLASS,
-                    errorFields.div_code && ERROR_INPUT_CLASS
+                <div className="relative flex flex-1 min-w-0 items-center">
+                  <Input
+                    value={form.div_code}
+                    maxLength={2}
+                    disabled={isEdit}
+                    onKeyDown={(e) => {
+                      if (!isEdit && e.key === "F4") {
+                        e.preventDefault()
+                        setLookupTarget("div")
+                      }
+                    }}
+                    onChange={(e) => {
+                      clearFieldError("div_code")
+                      setForm((p) => ({ ...p, div_code: e.target.value.toUpperCase() }))
+                    }}
+                    className={cn(
+                      "h-7 flex-1 min-w-0 text-xs font-mono font-bold text-center",
+                      !isEdit && "px-6",
+                      isEdit && LOCKED_INPUT_CLASS,
+                      errorFields.div_code && ERROR_INPUT_CLASS
+                    )}
+                  />
+                  {!isEdit && (
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => setLookupTarget("div")}
+                      className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
+                      title="ค้นหารหัสสาขา (F4)"
+                    >
+                      <Search className="w-3.5 h-3.5" />
+                    </button>
                   )}
-                />
+                </div>
               </div>
 
               <div className="md:col-span-6 flex items-center gap-2 min-w-0">
                 <label className={LBL}>รหัสฝ่าย/แผนก</label>
-                <Input
-                  value={form.dep_code}
-                  maxLength={2}
-                  disabled={isEdit}
-                  onChange={(e) => {
-                    clearFieldError("dep_code")
-                    setForm((p) => ({ ...p, dep_code: e.target.value.toUpperCase() }))
-                  }}
-                  className={cn(
-                    "h-7 flex-1 min-w-0 text-xs font-mono font-bold text-center",
-                    isEdit && LOCKED_INPUT_CLASS,
-                    errorFields.dep_code && ERROR_INPUT_CLASS
+                <div className="relative flex flex-1 min-w-0 items-center">
+                  <Input
+                    value={form.dep_code}
+                    maxLength={2}
+                    disabled={isEdit}
+                    onKeyDown={(e) => {
+                      if (!isEdit && e.key === "F4") {
+                        e.preventDefault()
+                        setLookupTarget("dep")
+                      }
+                    }}
+                    onChange={(e) => {
+                      clearFieldError("dep_code")
+                      setForm((p) => ({ ...p, dep_code: e.target.value.toUpperCase() }))
+                    }}
+                    className={cn(
+                      "h-7 flex-1 min-w-0 text-xs font-mono font-bold text-center",
+                      !isEdit && "px-6",
+                      isEdit && LOCKED_INPUT_CLASS,
+                      errorFields.dep_code && ERROR_INPUT_CLASS
+                    )}
+                  />
+                  {!isEdit && (
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => setLookupTarget("dep")}
+                      className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
+                      title="ค้นหารหัสฝ่าย/แผนก (F4)"
+                    >
+                      <Search className="w-3.5 h-3.5" />
+                    </button>
                   )}
-                />
+                </div>
               </div>
 
               <div className="md:col-span-6 flex items-center gap-2 min-w-0">
                 <label className={LBL}>รหัสหน่วยงานย่อย</label>
-                <Input
-                  value={form.sec_code}
-                  maxLength={2}
-                  disabled={isEdit}
-                  onChange={(e) => {
-                    clearFieldError("sec_code")
-                    setForm((p) => ({ ...p, sec_code: e.target.value.toUpperCase() }))
-                  }}
-                  className={cn(
-                    "h-7 flex-1 min-w-0 text-xs font-mono font-bold text-center",
-                    isEdit && LOCKED_INPUT_CLASS,
-                    errorFields.sec_code && ERROR_INPUT_CLASS
+                <div className="relative flex flex-1 min-w-0 items-center">
+                  <Input
+                    value={form.sec_code}
+                    maxLength={2}
+                    disabled={isEdit}
+                    onKeyDown={(e) => {
+                      if (!isEdit && e.key === "F4") {
+                        e.preventDefault()
+                        setLookupTarget("sec")
+                      }
+                    }}
+                    onChange={(e) => {
+                      clearFieldError("sec_code")
+                      setForm((p) => ({ ...p, sec_code: e.target.value.toUpperCase() }))
+                    }}
+                    className={cn(
+                      "h-7 flex-1 min-w-0 text-xs font-mono font-bold text-center",
+                      !isEdit && "px-6",
+                      isEdit && LOCKED_INPUT_CLASS,
+                      errorFields.sec_code && ERROR_INPUT_CLASS
+                    )}
+                  />
+                  {!isEdit && (
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => setLookupTarget("sec")}
+                      className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
+                      title="ค้นหารหัสหน่วยงานย่อย (F4)"
+                    >
+                      <Search className="w-3.5 h-3.5" />
+                    </button>
                   )}
-                />
+                </div>
               </div>
             </div>
 
@@ -474,5 +659,97 @@ export function Glm120FormModal({
         </form>
       </DialogContent>
     </Dialog>
+
+    <GlLookupModalShell<Glm120OrgItem>
+      open={lookupTarget !== null}
+      onOpenChange={(o) => !o && setLookupTarget(null)}
+      title={
+        lookupTarget === "company"
+          ? "ค้นหารหัสบริษัท"
+          : lookupTarget === "div"
+            ? "ค้นหารหัสสาขา"
+            : lookupTarget === "dep"
+              ? "ค้นหารหัสฝ่าย/แผนก"
+              : "ค้นหารหัสหน่วยงานย่อย"
+      }
+      subtitle="พิมพ์รหัสหรือชื่อหน่วยงานเพื่อค้นหา และดับเบิลคลิกหรือกดเลือกเพื่อนำค่ามาใส่ในแบบฟอร์ม"
+      searchPlaceholder="ค้นหารหัส ชื่อภาษาไทย หรือชื่อภาษาอังกฤษ..."
+      fetchItems={fetchOrgLookupItems}
+      getRowKey={(r, i) => getGlm120RowKey(r) || `org-${i}`}
+      onSelect={(row) => {
+        const nextCmp = (row.company_code || "").trim().toUpperCase()
+        const nextDiv = (row.div_code || "").trim().toUpperCase()
+        const nextDep = (row.dep_code || "").trim().toUpperCase()
+        const nextSec = (row.sec_code || "").trim().toUpperCase()
+        setErrorFields({})
+        setFormError(null)
+        if (lookupTarget === "company") {
+          setForm((p) => ({
+            ...p,
+            company_code: nextCmp,
+            div_code: nextCmp === p.company_code.trim().toUpperCase() ? p.div_code : "",
+            dep_code: nextCmp === p.company_code.trim().toUpperCase() ? p.dep_code : "",
+            sec_code: nextCmp === p.company_code.trim().toUpperCase() ? p.sec_code : "",
+          }))
+        } else if (lookupTarget === "div") {
+          setForm((p) => {
+            const same =
+              nextCmp === p.company_code.trim().toUpperCase() &&
+              nextDiv === p.div_code.trim().toUpperCase()
+            return {
+              ...p,
+              company_code: nextCmp,
+              div_code: nextDiv,
+              dep_code: same ? p.dep_code : "",
+              sec_code: same ? p.sec_code : "",
+            }
+          })
+        } else if (lookupTarget === "dep") {
+          setForm((p) => {
+            const same =
+              nextCmp === p.company_code.trim().toUpperCase() &&
+              nextDiv === p.div_code.trim().toUpperCase() &&
+              nextDep === p.dep_code.trim().toUpperCase()
+            return {
+              ...p,
+              company_code: nextCmp,
+              div_code: nextDiv,
+              dep_code: nextDep,
+              sec_code: same ? p.sec_code : "",
+            }
+          })
+        } else if (lookupTarget === "sec") {
+          setForm((p) => ({
+            ...p,
+            company_code: nextCmp,
+            div_code: nextDiv,
+            dep_code: nextDep,
+            sec_code: nextSec,
+          }))
+        }
+        setLookupTarget(null)
+      }}
+      columns={[
+        {
+          header: "รหัส",
+          className: "w-32 font-mono font-bold text-emerald-700 dark:text-emerald-400",
+          render: (r) =>
+            [r.company_code, r.div_code, r.dep_code, r.sec_code]
+              .map((v) => (v || "").trim())
+              .filter(Boolean)
+              .join("-") || "-",
+        },
+        {
+          header: "ชื่อภาษาไทย",
+          render: (r) => r.thai_name || r.display_name || "-",
+        },
+        {
+          header: "ชื่อภาษาอังกฤษ",
+          className: "text-slate-500",
+          render: (r) => r.eng_name || "-",
+        },
+      ]}
+    />
+    </>
   )
 }

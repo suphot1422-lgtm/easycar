@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useCallback, useEffect, useMemo, useState } from "react"
-import { AlertCircle, CheckCircle2, Loader2, X } from "lucide-react"
+import { AlertCircle, CheckCircle2, Loader2, Search, X } from "lucide-react"
 import {
   Dialog,
   DialogContent,
@@ -12,8 +12,9 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { cn } from "@/lib/utils"
+import { as400SortCompare, cn } from "@/lib/utils"
 import { CompanyOption, extractApiError } from "../_shared/glUtils"
+import { GlLookupModalShell } from "../_shared/GlLookupModals"
 import {
   ACCOUNT_NATURE_OPTIONS,
   GlAccountItem,
@@ -43,6 +44,8 @@ type InvalidField =
   | "stt_code"
   | "status"
   | null
+
+type AccountLookupTarget = "all" | "grp" | "subgrp" | "type" | "running" | null
 
 const LBL =
   "text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap"
@@ -75,9 +78,14 @@ export function Glm130FormModal({
   const [formError, setFormError] = useState<string | null>(null)
   const [invalidField, setInvalidField] = useState<InvalidField>(null)
   const [saving, setSaving] = useState(false)
+  const [lookupTarget, setLookupTarget] = useState<AccountLookupTarget>(null)
 
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      setLookupTarget(null)
+      return
+    }
+    setLookupTarget(null)
     setFormError(null)
     setInvalidField(null)
     if (editItem) {
@@ -244,7 +252,7 @@ export function Glm130FormModal({
   ])
 
   useEffect(() => {
-    if (!open) return
+    if (!open || lookupTarget) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "F12") {
         e.preventDefault()
@@ -253,10 +261,57 @@ export function Glm130FormModal({
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [open, saving, onOpenChange])
+  }, [open, lookupTarget, saving, onOpenChange])
+
+  const fetchAccountLookupItems = useCallback(
+    async (q: string): Promise<GlAccountItem[]> => {
+      const qs = new URLSearchParams({
+        company_code: companyCode || "99",
+        limit: "5000",
+        offset: "0",
+      })
+      if (lookupTarget === "grp") qs.set("level", "1")
+      else if (lookupTarget === "subgrp") qs.set("level", "2")
+      else if (lookupTarget === "type") qs.set("level", "3")
+      else if (lookupTarget === "running") qs.set("level", "4")
+      if (q) qs.set("search", q)
+
+      const res = await fetch(`/api/v1/gl/accounts?${qs.toString()}`)
+      if (!res.ok) return []
+      const data = await res.json().catch(() => ({ items: [] }))
+      let rows: GlAccountItem[] = Array.isArray(data?.items) ? data.items : []
+
+      const grpFilter = accGrp.trim().toUpperCase()
+      const subFilter = accSubgrp.trim().toUpperCase()
+      const typeFilter = accTypeCode.trim().toUpperCase()
+
+      if (lookupTarget === "subgrp" && grpFilter) {
+        rows = rows.filter((r) => (r.acc_grp || "").trim().toUpperCase() === grpFilter)
+      } else if (lookupTarget === "type") {
+        if (grpFilter) rows = rows.filter((r) => (r.acc_grp || "").trim().toUpperCase() === grpFilter)
+        if (subFilter) rows = rows.filter((r) => (r.acc_subgrp || "").trim().toUpperCase() === subFilter)
+      } else if (lookupTarget === "running") {
+        if (grpFilter) rows = rows.filter((r) => (r.acc_grp || "").trim().toUpperCase() === grpFilter)
+        if (subFilter) rows = rows.filter((r) => (r.acc_subgrp || "").trim().toUpperCase() === subFilter)
+        if (typeFilter) rows = rows.filter((r) => (r.acc_type_code || "").trim().toUpperCase() === typeFilter)
+      }
+
+      return [...rows].sort((a, b) => {
+        const c1 = as400SortCompare(a.acc_grp, b.acc_grp)
+        if (c1 !== 0) return c1
+        const c2 = as400SortCompare(a.acc_subgrp, b.acc_subgrp)
+        if (c2 !== 0) return c2
+        const c3 = as400SortCompare(a.acc_type_code, b.acc_type_code)
+        if (c3 !== 0) return c3
+        return as400SortCompare(a.acc_running, b.acc_running)
+      })
+    },
+    [companyCode, lookupTarget, accGrp, accSubgrp, accTypeCode]
+  )
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !saving && onOpenChange(next)}>
+    <>
+    <Dialog open={open} onOpenChange={(next) => !saving && !lookupTarget && onOpenChange(next)}>
       <DialogContent
         showClose={false}
         className="max-w-3xl max-h-[90vh] flex flex-col overflow-hidden p-0 gap-0"
@@ -315,13 +370,26 @@ export function Glm130FormModal({
 
               <div className="md:col-span-5 flex items-center gap-2 min-w-0">
                 <label className={LBL}>รหัส / ระดับ</label>
-                <div className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between text-xs">
+                <div className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between gap-1.5 text-xs">
                   <span className="font-mono font-bold text-blue-700 dark:text-blue-400 truncate">
                     {previewCode}
                   </span>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 shrink-0 ml-2">
-                    {derivedLevel > 0 ? getAccountLevelLabel(derivedLevel) : "รอระบุรหัสหมวด"}
-                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {derivedLevel > 0 ? getAccountLevelLabel(derivedLevel) : "รอระบุรหัสหมวด"}
+                    </span>
+                    {!isEdit && (
+                      <button
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => setLookupTarget("all")}
+                        className="text-slate-400 hover:text-blue-600 transition-colors shrink-0"
+                        title="ค้นหารหัสบัญชีทั้งหมด (F4)"
+                      >
+                        <Search className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -335,71 +403,151 @@ export function Glm130FormModal({
                   <label className={LBL}>
                     หมวด <span className="text-rose-600">*</span>
                   </label>
-                  <Input
-                    value={accGrp}
-                    maxLength={1}
-                    disabled={isEdit || saving}
-                    onChange={(e) => {
-                      setAccGrp(e.target.value.toUpperCase().slice(0, 1))
-                      clearErr("acc_grp")
-                    }}
-                    className={cn(
-                      "h-7 flex-1 min-w-0 text-xs font-mono text-center",
-                      isEdit && LOCKED_CLS,
-                      invalidField === "acc_grp" && ERR_CLS
+                  <div className="relative flex flex-1 min-w-0 items-center">
+                    <Input
+                      value={accGrp}
+                      maxLength={1}
+                      disabled={isEdit || saving}
+                      onKeyDown={(e) => {
+                        if (!isEdit && e.key === "F4") {
+                          e.preventDefault()
+                          setLookupTarget("grp")
+                        }
+                      }}
+                      onChange={(e) => {
+                        setAccGrp(e.target.value.toUpperCase().slice(0, 1))
+                        clearErr("acc_grp")
+                      }}
+                      className={cn(
+                        "h-7 flex-1 min-w-0 text-xs font-mono text-center",
+                        !isEdit && "px-6",
+                        isEdit && LOCKED_CLS,
+                        invalidField === "acc_grp" && ERR_CLS
+                      )}
+                    />
+                    {!isEdit && (
+                      <button
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => setLookupTarget("grp")}
+                        className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
+                        title="ค้นหาหมวดบัญชี (F4)"
+                      >
+                        <Search className="w-3.5 h-3.5" />
+                      </button>
                     )}
-                  />
+                  </div>
                 </div>
                 <div className="md:col-span-3 flex items-center gap-2 min-w-0">
                   <label className={LBL}>หมวดย่อย</label>
-                  <Input
-                    value={accSubgrp}
-                    maxLength={1}
-                    disabled={isEdit || saving}
-                    onChange={(e) => {
-                      setAccSubgrp(e.target.value.toUpperCase().slice(0, 1))
-                      clearErr("acc_subgrp")
-                    }}
-                    className={cn(
-                      "h-7 flex-1 min-w-0 text-xs font-mono text-center",
-                      isEdit && LOCKED_CLS,
-                      invalidField === "acc_subgrp" && ERR_CLS
+                  <div className="relative flex flex-1 min-w-0 items-center">
+                    <Input
+                      value={accSubgrp}
+                      maxLength={1}
+                      disabled={isEdit || saving}
+                      onKeyDown={(e) => {
+                        if (!isEdit && e.key === "F4") {
+                          e.preventDefault()
+                          setLookupTarget("subgrp")
+                        }
+                      }}
+                      onChange={(e) => {
+                        setAccSubgrp(e.target.value.toUpperCase().slice(0, 1))
+                        clearErr("acc_subgrp")
+                      }}
+                      className={cn(
+                        "h-7 flex-1 min-w-0 text-xs font-mono text-center",
+                        !isEdit && "px-6",
+                        isEdit && LOCKED_CLS,
+                        invalidField === "acc_subgrp" && ERR_CLS
+                      )}
+                    />
+                    {!isEdit && (
+                      <button
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => setLookupTarget("subgrp")}
+                        className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
+                        title="ค้นหาหมวดย่อย (F4)"
+                      >
+                        <Search className="w-3.5 h-3.5" />
+                      </button>
                     )}
-                  />
+                  </div>
                 </div>
                 <div className="md:col-span-3 flex items-center gap-2 min-w-0">
                   <label className={LBL}>ประเภท</label>
-                  <Input
-                    value={accTypeCode}
-                    maxLength={2}
-                    disabled={isEdit || saving}
-                    onChange={(e) => {
-                      setAccTypeCode(e.target.value.toUpperCase().slice(0, 2))
-                      clearErr("acc_type_code")
-                    }}
-                    className={cn(
-                      "h-7 flex-1 min-w-0 text-xs font-mono text-center",
-                      isEdit && LOCKED_CLS,
-                      invalidField === "acc_type_code" && ERR_CLS
+                  <div className="relative flex flex-1 min-w-0 items-center">
+                    <Input
+                      value={accTypeCode}
+                      maxLength={2}
+                      disabled={isEdit || saving}
+                      onKeyDown={(e) => {
+                        if (!isEdit && e.key === "F4") {
+                          e.preventDefault()
+                          setLookupTarget("type")
+                        }
+                      }}
+                      onChange={(e) => {
+                        setAccTypeCode(e.target.value.toUpperCase().slice(0, 2))
+                        clearErr("acc_type_code")
+                      }}
+                      className={cn(
+                        "h-7 flex-1 min-w-0 text-xs font-mono text-center",
+                        !isEdit && "px-6",
+                        isEdit && LOCKED_CLS,
+                        invalidField === "acc_type_code" && ERR_CLS
+                      )}
+                    />
+                    {!isEdit && (
+                      <button
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => setLookupTarget("type")}
+                        className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
+                        title="ค้นหาประเภทบัญชี (F4)"
+                      >
+                        <Search className="w-3.5 h-3.5" />
+                      </button>
                     )}
-                  />
+                  </div>
                 </div>
                 <div className="md:col-span-3 flex items-center gap-2 min-w-0">
                   <label className={LBL}>ลำดับย่อย</label>
-                  <Input
-                    value={accRunning}
-                    maxLength={3}
-                    disabled={isEdit || saving}
-                    onChange={(e) => {
-                      setAccRunning(e.target.value.toUpperCase().slice(0, 3))
-                      clearErr("acc_running")
-                    }}
-                    className={cn(
-                      "h-7 flex-1 min-w-0 text-xs font-mono text-center",
-                      isEdit && LOCKED_CLS,
-                      invalidField === "acc_running" && ERR_CLS
+                  <div className="relative flex flex-1 min-w-0 items-center">
+                    <Input
+                      value={accRunning}
+                      maxLength={3}
+                      disabled={isEdit || saving}
+                      onKeyDown={(e) => {
+                        if (!isEdit && e.key === "F4") {
+                          e.preventDefault()
+                          setLookupTarget("running")
+                        }
+                      }}
+                      onChange={(e) => {
+                        setAccRunning(e.target.value.toUpperCase().slice(0, 3))
+                        clearErr("acc_running")
+                      }}
+                      className={cn(
+                        "h-7 flex-1 min-w-0 text-xs font-mono text-center",
+                        !isEdit && "px-6",
+                        isEdit && LOCKED_CLS,
+                        invalidField === "acc_running" && ERR_CLS
+                      )}
+                    />
+                    {!isEdit && (
+                      <button
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => setLookupTarget("running")}
+                        className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
+                        title="ค้นหาลำดับย่อย (F4)"
+                      >
+                        <Search className="w-3.5 h-3.5" />
+                      </button>
                     )}
-                  />
+                  </div>
                 </div>
               </div>
             </div>
@@ -543,5 +691,105 @@ export function Glm130FormModal({
         </form>
       </DialogContent>
     </Dialog>
+
+    <GlLookupModalShell<GlAccountItem>
+      open={lookupTarget !== null}
+      onOpenChange={(o) => !o && setLookupTarget(null)}
+      title={
+        lookupTarget === "all"
+          ? "ค้นหารหัสบัญชีทั้งหมด"
+          : lookupTarget === "grp"
+            ? "ค้นหาหมวดบัญชี (ระดับ 1)"
+            : lookupTarget === "subgrp"
+              ? "ค้นหาหมวดย่อย (ระดับ 2)"
+              : lookupTarget === "type"
+                ? "ค้นหาประเภทบัญชี (ระดับ 3)"
+                : "ค้นหาลำดับย่อย (ระดับ 4)"
+      }
+      subtitle={`บริษัท ${companyCode || "99"} · ดับเบิลคลิกหรือกดเลือกเพื่อนำโครงสร้างรหัสมาใช้อ้างอิง`}
+      searchPlaceholder="ค้นหารหัสบัญชี หรือชื่อบัญชี (ภาษาไทย/อังกฤษ)..."
+      fetchItems={fetchAccountLookupItems}
+      getRowKey={(r, i) => getAccountRowKey(r) || `acc-${i}`}
+      onSelect={(row) => {
+        const g = (row.acc_grp || "").trim().toUpperCase()
+        const s = (row.acc_subgrp || "").trim().toUpperCase()
+        const t = (row.acc_type_code || "").trim().toUpperCase()
+        const run = (row.acc_running || "").trim().toUpperCase()
+        const nextStt = (row.stt_code || "").trim().toUpperCase()
+        const nextAct = (row.act_code || "").trim().toUpperCase()
+
+        if (lookupTarget === "all") {
+          setAccGrp(g)
+          setAccSubgrp(s)
+          setAccTypeCode(t)
+          setAccRunning(run)
+          if (nextStt === "B" || nextStt === "P") setSttCode(nextStt)
+          if (nextAct) setActCode(nextAct)
+        } else if (lookupTarget === "grp") {
+          const same = g === accGrp.trim().toUpperCase()
+          setAccGrp(g)
+          if (!same) {
+            setAccSubgrp("")
+            setAccTypeCode("")
+            setAccRunning("")
+          }
+          if (nextStt === "B" || nextStt === "P") setSttCode(nextStt)
+        } else if (lookupTarget === "subgrp") {
+          const same =
+            g === accGrp.trim().toUpperCase() &&
+            s === accSubgrp.trim().toUpperCase()
+          setAccGrp(g)
+          setAccSubgrp(s)
+          if (!same) {
+            setAccTypeCode("")
+            setAccRunning("")
+          }
+          if (nextStt === "B" || nextStt === "P") setSttCode(nextStt)
+        } else if (lookupTarget === "type") {
+          const same =
+            g === accGrp.trim().toUpperCase() &&
+            s === accSubgrp.trim().toUpperCase() &&
+            t === accTypeCode.trim().toUpperCase()
+          setAccGrp(g)
+          setAccSubgrp(s)
+          setAccTypeCode(t)
+          if (!same) setAccRunning("")
+          if (nextStt === "B" || nextStt === "P") setSttCode(nextStt)
+        } else if (lookupTarget === "running") {
+          setAccGrp(g)
+          setAccSubgrp(s)
+          setAccTypeCode(t)
+          setAccRunning(run)
+          if (nextStt === "B" || nextStt === "P") setSttCode(nextStt)
+          if (nextAct) setActCode(nextAct)
+        }
+
+        setInvalidField(null)
+        setFormError(null)
+        setLookupTarget(null)
+      }}
+      columns={[
+        {
+          header: "รหัสบัญชี",
+          className: "w-32 font-mono font-bold text-emerald-700 dark:text-emerald-400",
+          render: (r) => r.full_account_code || r.account_code || "-",
+        },
+        {
+          header: "ระดับ",
+          className: "w-28 text-slate-600",
+          render: (r) => r.level_label || getAccountLevelLabel(r.level),
+        },
+        {
+          header: "ชื่อบัญชี (ภาษาไทย)",
+          render: (r) => r.thai_name || r.display_name || "-",
+        },
+        {
+          header: "งบ",
+          className: "w-24 text-center",
+          render: (r) => (r.stt_code === "P" ? "งบกำไรขาดทุน" : r.stt_code === "B" ? "งบดุล" : "-"),
+        },
+      ]}
+    />
+    </>
   )
 }
