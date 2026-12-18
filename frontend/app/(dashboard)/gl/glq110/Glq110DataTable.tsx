@@ -183,7 +183,14 @@ export function Glq110DataTable({
                           <TableCell className="py-1 text-slate-900 dark:text-slate-100 font-medium">
                             {row.thai_name || row.display_name || "-"}
                           </TableCell>
-                          <TableCell className="py-1 text-slate-600 dark:text-slate-400 font-mono">
+                          <TableCell
+                            className={cn(
+                              "py-1 font-mono",
+                              isHeader
+                                ? "font-normal text-slate-500 dark:text-slate-400"
+                                : "font-semibold text-slate-800 dark:text-slate-200"
+                            )}
+                          >
                             {row.eng_name || "-"}
                           </TableCell>
                           <TableCell className="text-center py-1 text-slate-700 dark:text-slate-300">
