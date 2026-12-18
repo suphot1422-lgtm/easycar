@@ -581,8 +581,13 @@ export function Glm210PurchaseSalesSection({
           />
         </div>
 
-        {/* Row 8: ภาษีมูลค่าเพิ่ม + ชนิดเอกสารภาษี + อัตราภาษี % + ยอดภาษี */}
-        <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+        {/* Row 8: ภาษีมูลค่าเพิ่ม + ชนิดเอกสารภาษี (ซื้อเท่านั้น) + อัตราภาษี % + ยอดภาษี */}
+        <div
+          className={cn(
+            "flex items-center gap-2 min-w-0",
+            isPurchase ? "md:col-span-3" : "md:col-span-4"
+          )}
+        >
           <label className={LBL}>ภาษีมูลค่าเพิ่ม</label>
           <select
             value={draft.has_vat}
@@ -607,19 +612,26 @@ export function Glm210PurchaseSalesSection({
             <option value="N">ไม่มีภาษี (N)</option>
           </select>
         </div>
-        <div className="md:col-span-3 flex items-center gap-2 min-w-0">
-          <label className={LBL}>ชนิดเอกสารภาษี</label>
-          <select
-            value={draft.vat_doc_type}
-            disabled={isReadOnly}
-            onChange={(e) => patchDraft({ vat_doc_type: e.target.value as VatDocType })}
-            className={SEL}
-          >
-            <option value="1">1 — ใบกำกับภาษี</option>
-            <option value="2">2 — ใบส่งสินค้า</option>
-          </select>
-        </div>
-        <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+        {isPurchase && (
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className={LBL}>ชนิดเอกสารภาษี</label>
+            <select
+              value={draft.vat_doc_type}
+              disabled={isReadOnly}
+              onChange={(e) => patchDraft({ vat_doc_type: e.target.value as VatDocType })}
+              className={SEL}
+            >
+              <option value="1">1 — ใบกำกับภาษี</option>
+              <option value="2">2 — ใบส่งสินค้า</option>
+            </select>
+          </div>
+        )}
+        <div
+          className={cn(
+            "flex items-center gap-1.5 min-w-0",
+            isPurchase ? "md:col-span-2" : "md:col-span-3"
+          )}
+        >
           <label className={LBL}>% ภาษี</label>
           <AS400AmountInput
             value={Number(draft.vat_rate ?? 7)}
@@ -637,7 +649,12 @@ export function Glm210PurchaseSalesSection({
             className="h-7 flex-1 min-w-0 text-xs font-mono text-right"
           />
         </div>
-        <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+        <div
+          className={cn(
+            "flex items-center gap-2 min-w-0",
+            isPurchase ? "md:col-span-4" : "md:col-span-5"
+          )}
+        >
           <label className={LBL}>ยอดภาษีมูลค่าเพิ่ม</label>
           <AS400AmountInput
             value={Number(draft.vat_amount || 0)}
