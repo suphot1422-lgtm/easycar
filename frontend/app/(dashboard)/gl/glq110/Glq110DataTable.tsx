@@ -5,6 +5,7 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableFooter,
   TableHead,
   TableHeader,
   TableRow,
@@ -103,6 +104,22 @@ export function Glq110DataTable({
       </TableRow>
     )
   }
+
+  const f3BfRow =
+    mode === "F3" && !loading
+      ? rows.find((r) => r.row_type === "BALANCE_FORWARD")
+      : undefined
+  const f3BlRow =
+    mode === "F3" && !loading
+      ? rows.find((r) => r.row_type === "BALANCE_LEFT")
+      : undefined
+  const f3TxRows =
+    mode === "F3"
+      ? rows.filter(
+          (r) =>
+            r.row_type !== "BALANCE_FORWARD" && r.row_type !== "BALANCE_LEFT"
+        )
+      : []
 
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-hidden p-3">
@@ -296,8 +313,8 @@ export function Glq110DataTable({
           {/* ─── F3: แยกประเภทตามรหัสบัญชี ─── */}
           {mode === "F3" && (
             <>
-              <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800">
-                <TableRow className="h-8 border-b border-slate-200 dark:border-border hover:bg-transparent">
+              <TableHeader className="sticky top-0 z-20 bg-slate-100 dark:bg-slate-800">
+                <TableRow className="h-8 border-b border-slate-200 dark:border-border hover:bg-transparent [&>th]:bg-slate-100 dark:[&>th]:bg-slate-800">
                   <TableHead className="w-10 text-center font-mono text-xs font-semibold">#</TableHead>
                   <TableHead className="w-20 text-center text-xs font-semibold">สถานะ</TableHead>
                   <TableHead className="w-24 text-center font-mono text-xs font-semibold">วันที่</TableHead>
@@ -309,118 +326,192 @@ export function Glq110DataTable({
                   <TableHead className="w-28 text-right text-xs font-semibold">เครดิต</TableHead>
                   <TableHead className="w-32 text-right text-xs font-semibold">ยอดคงเหลือ</TableHead>
                 </TableRow>
+                {f3BfRow && (() => {
+                  const bfKey = getGlqRowKey("F3", f3BfRow, 0)
+                  const bfLabel = translateF3Narration(f3BfRow.narration, f3BfRow.row_type)
+                  return (
+                    <TableRow
+                      key={bfKey}
+                      onClick={() => onSelectRow(bfKey)}
+                      title={bfLabel}
+                      className="h-8 text-xs cursor-pointer bg-amber-50 dark:bg-amber-950 hover:bg-amber-50 dark:hover:bg-amber-950 [&>td]:bg-amber-50 dark:[&>td]:bg-amber-950 font-bold border-b-2 border-amber-200 dark:border-amber-800 shadow-[inset_0_-2px_0_0_rgba(253,230,138,1)] dark:shadow-[inset_0_-2px_0_0_rgba(146,64,14,1)]"
+                    >
+                      <TableCell className="text-center font-mono text-[11px] text-amber-700/70 dark:text-amber-400/70 py-1">
+                        -
+                      </TableCell>
+                      <TableCell className="text-center py-1">
+                        <GlStatusBadge status={f3BfRow.status} statusText={f3BfRow.status_text} />
+                      </TableCell>
+                      <TableCell className="text-center font-mono text-slate-700 dark:text-slate-300 py-1 whitespace-nowrap">
+                        {f3BfRow.display_date || f3BfRow.doc_date_formatted || ""}
+                      </TableCell>
+                      <TableCell className="text-center font-mono py-1 whitespace-nowrap" />
+                      <TableCell className="font-mono py-1 whitespace-nowrap" />
+                      <TableCell className="text-center font-mono py-1 whitespace-nowrap" />
+                      <TableCell
+                        className="py-1 truncate max-w-[260px] text-amber-900 dark:text-amber-300 font-bold"
+                        title={bfLabel}
+                      >
+                        {bfLabel}
+                      </TableCell>
+                      <TableCell className="text-right font-mono font-semibold text-emerald-700 dark:text-emerald-400 py-1 whitespace-nowrap">
+                        {(f3BfRow.debit || 0) > 0 || ((f3BfRow.debit || 0) === 0 && (f3BfRow.credit || 0) === 0)
+                          ? formatSignedAmount(f3BfRow.debit)
+                          : ""}
+                      </TableCell>
+                      <TableCell className="text-right font-mono font-semibold text-rose-700 dark:text-rose-400 py-1 whitespace-nowrap">
+                        {(f3BfRow.credit || 0) > 0 ? formatSignedAmount(f3BfRow.credit) : ""}
+                      </TableCell>
+                      <TableCell className="text-right font-mono font-semibold text-slate-900 dark:text-slate-100 py-1 whitespace-nowrap">
+                        {f3BfRow.running_balance !== undefined
+                          ? formatSignedAmount(f3BfRow.running_balance)
+                          : ""}
+                      </TableCell>
+                    </TableRow>
+                  )
+                })()}
               </TableHeader>
               <TableBody>
-                {loading || rows.length === 0
-                  ? renderLoadingOrEmpty()
-                  : rows.map((row, idx) => {
-                      const key = getGlqRowKey("F3", row, idx)
-                      const isBF = row.row_type === "BALANCE_FORWARD"
-                      const isBL = row.row_type === "BALANCE_LEFT"
-                      const isSummaryRow = isBF || isBL
-                      const label = translateF3Narration(row.narration, row.row_type)
-                      return (
-                        <TableRow
-                          key={key}
-                          onClick={() => onSelectRow(key)}
-                          onDoubleClick={() => {
-                            if (!isSummaryRow && row.doc_no) {
-                              onOpenVoucherModal(row.doc_code || "", row.doc_no, row.branch_code)
-                            }
-                          }}
-                          title={
-                            isSummaryRow
-                              ? label
-                              : "ดับเบิลคลิกเพื่อดูรายละเอียดใบสำคัญ"
+                {loading || rows.length === 0 ? (
+                  renderLoadingOrEmpty()
+                ) : f3TxRows.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={10} className="h-24 text-center text-xs text-slate-400">
+                      ไม่มีรายการเคลื่อนไหวในงวดนี้
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  f3TxRows.map((row, idx) => {
+                    const key = getGlqRowKey("F3", row, idx)
+                    const label = translateF3Narration(row.narration, row.row_type)
+                    return (
+                      <TableRow
+                        key={key}
+                        onClick={() => onSelectRow(key)}
+                        onDoubleClick={() => {
+                          if (row.doc_no) {
+                            onOpenVoucherModal(row.doc_code || "", row.doc_no, row.branch_code)
                           }
-                          className={
-                            isBF
-                              ? "h-8 text-xs bg-amber-50/80 dark:bg-amber-950/30 font-bold border-b border-amber-200 dark:border-amber-800"
-                              : isBL
-                                ? "h-8 text-xs bg-emerald-50/80 dark:bg-emerald-950/30 font-bold border-t border-emerald-300 dark:border-emerald-700"
-                                : rowClass(key, row.groupIndex ?? 0, true)
-                          }
+                        }}
+                        title="ดับเบิลคลิกเพื่อดูรายละเอียดใบสำคัญ"
+                        className={rowClass(key, row.groupIndex ?? 0, true)}
+                      >
+                        <TableCell className="text-center font-mono text-[11px] text-slate-500 py-1">
+                          {(page - 1) * pageSize + idx + 1}
+                        </TableCell>
+                        <TableCell className="text-center py-1">
+                          <GlStatusBadge status={row.status} statusText={row.status_text} />
+                        </TableCell>
+                        <TableCell className="text-center font-mono text-slate-700 dark:text-slate-300 py-1 whitespace-nowrap">
+                          {row.display_date || row.doc_date_formatted || ""}
+                        </TableCell>
+                        <TableCell className="text-center font-mono font-bold text-amber-700 dark:text-amber-400 py-1 whitespace-nowrap">
+                          {row.doc_code ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                onSelectRow(key)
+                                onDrillToF2(row.doc_code || "", undefined, key)
+                              }}
+                              className="hover:underline cursor-pointer"
+                              title="คลิกเพื่อดูแยกประเภทตามเอกสาร"
+                            >
+                              {row.doc_code}
+                            </button>
+                          ) : (
+                            ""
+                          )}
+                        </TableCell>
+                        <TableCell className="font-mono font-bold text-slate-800 dark:text-slate-100 py-1 whitespace-nowrap">
+                          {row.doc_no && Number(row.doc_no) > 0
+                            ? formatDocNo(row.doc_no)
+                            : ""}
+                        </TableCell>
+                        <TableCell className="text-center font-mono text-indigo-700 dark:text-indigo-400 py-1 whitespace-nowrap">
+                          {row.prefix_code ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                onSelectRow(key)
+                                onDrillToF4(row.prefix_code_raw || row.prefix_code || "", key)
+                              }}
+                              className="hover:underline cursor-pointer"
+                              title="คลิกเพื่อดูงบทดลองตามแผนก"
+                            >
+                              {row.prefix_code}
+                            </button>
+                          ) : (
+                            ""
+                          )}
+                        </TableCell>
+                        <TableCell
+                          className="py-1 truncate max-w-[260px] text-slate-800 dark:text-slate-200"
+                          title={label}
                         >
-                          <TableCell className="text-center font-mono text-[11px] text-slate-500 py-1">
-                            {idx + 1}
-                          </TableCell>
-                          <TableCell className="text-center py-1">
-                            <GlStatusBadge status={row.status} statusText={row.status_text} />
-                          </TableCell>
-                          <TableCell className="text-center font-mono text-slate-700 dark:text-slate-300 py-1 whitespace-nowrap">
-                            {row.display_date || row.doc_date_formatted || ""}
-                          </TableCell>
-                          <TableCell className="text-center font-mono font-bold text-amber-700 dark:text-amber-400 py-1 whitespace-nowrap">
-                            {row.doc_code ? (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  onSelectRow(key)
-                                  onDrillToF2(row.doc_code || "", undefined, key)
-                                }}
-                                className="hover:underline cursor-pointer"
-                                title="คลิกเพื่อดูแยกประเภทตามเอกสาร"
-                              >
-                                {row.doc_code}
-                              </button>
-                            ) : (
-                              ""
-                            )}
-                          </TableCell>
-                          <TableCell className="font-mono font-bold text-slate-800 dark:text-slate-100 py-1 whitespace-nowrap">
-                            {row.doc_no && Number(row.doc_no) > 0
-                              ? formatDocNo(row.doc_no)
-                              : ""}
-                          </TableCell>
-                          <TableCell className="text-center font-mono text-indigo-700 dark:text-indigo-400 py-1 whitespace-nowrap">
-                            {row.prefix_code ? (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  onSelectRow(key)
-                                  onDrillToF4(row.prefix_code_raw || row.prefix_code || "", key)
-                                }}
-                                className="hover:underline cursor-pointer"
-                                title="คลิกเพื่อดูงบทดลองตามแผนก"
-                              >
-                                {row.prefix_code}
-                              </button>
-                            ) : (
-                              ""
-                            )}
-                          </TableCell>
-                          <TableCell
-                            className={cn(
-                              "py-1 truncate max-w-[260px]",
-                              isBF
-                                ? "text-amber-900 dark:text-amber-300 font-bold"
-                                : isBL
-                                  ? "text-emerald-900 dark:text-emerald-300 font-bold"
-                                  : "text-slate-800 dark:text-slate-200"
-                            )}
-                            title={label}
-                          >
-                            {label}
-                          </TableCell>
-                          <TableCell className="text-right font-mono font-semibold text-emerald-700 dark:text-emerald-400 py-1 whitespace-nowrap">
-                            {(row.debit || 0) > 0 || (isBF && (row.debit || 0) === 0 && (row.credit || 0) === 0)
-                              ? formatSignedAmount(row.debit)
-                              : ""}
-                          </TableCell>
-                          <TableCell className="text-right font-mono font-semibold text-rose-700 dark:text-rose-400 py-1 whitespace-nowrap">
-                            {(row.credit || 0) > 0 ? formatSignedAmount(row.credit) : ""}
-                          </TableCell>
-                          <TableCell className="text-right font-mono font-semibold text-slate-900 dark:text-slate-100 py-1 whitespace-nowrap">
-                            {row.running_balance !== undefined
-                              ? formatSignedAmount(row.running_balance)
-                              : ""}
-                          </TableCell>
-                        </TableRow>
-                      )
-                    })}
+                          {label}
+                        </TableCell>
+                        <TableCell className="text-right font-mono font-semibold text-emerald-700 dark:text-emerald-400 py-1 whitespace-nowrap">
+                          {(row.debit || 0) > 0 ? formatSignedAmount(row.debit) : ""}
+                        </TableCell>
+                        <TableCell className="text-right font-mono font-semibold text-rose-700 dark:text-rose-400 py-1 whitespace-nowrap">
+                          {(row.credit || 0) > 0 ? formatSignedAmount(row.credit) : ""}
+                        </TableCell>
+                        <TableCell className="text-right font-mono font-semibold text-slate-900 dark:text-slate-100 py-1 whitespace-nowrap">
+                          {row.running_balance !== undefined
+                            ? formatSignedAmount(row.running_balance)
+                            : ""}
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })
+                )}
               </TableBody>
+              {f3BlRow && (() => {
+                const blKey = getGlqRowKey("F3", f3BlRow, rows.length)
+                const blLabel = translateF3Narration(f3BlRow.narration, f3BlRow.row_type)
+                return (
+                  <TableFooter className="sticky bottom-0 z-20 !bg-emerald-50 dark:!bg-emerald-950 border-t-2 border-emerald-300 dark:border-emerald-700 !border-b-0 [&>tr]:!border-b-0 [&>tr>td]:!border-b-0 shadow-[inset_0_2px_0_0_rgba(110,231,183,1)] dark:shadow-[inset_0_2px_0_0_rgba(4,120,87,1)]">
+                    <TableRow
+                      key={blKey}
+                      onClick={() => onSelectRow(blKey)}
+                      title={blLabel}
+                      className="h-8 text-xs cursor-pointer bg-emerald-50 dark:bg-emerald-950 hover:bg-emerald-50 dark:hover:bg-emerald-950 [&>td]:bg-emerald-50 dark:[&>td]:bg-emerald-950 font-bold"
+                    >
+                      <TableCell className="text-center font-mono text-[11px] text-emerald-700/70 dark:text-emerald-400/70 py-1">
+                        -
+                      </TableCell>
+                      <TableCell className="text-center py-1">
+                        <GlStatusBadge status={f3BlRow.status} statusText={f3BlRow.status_text} />
+                      </TableCell>
+                      <TableCell className="text-center font-mono text-slate-700 dark:text-slate-300 py-1 whitespace-nowrap">
+                        {f3BlRow.display_date || f3BlRow.doc_date_formatted || ""}
+                      </TableCell>
+                      <TableCell className="text-center font-mono py-1 whitespace-nowrap" />
+                      <TableCell className="font-mono py-1 whitespace-nowrap" />
+                      <TableCell className="text-center font-mono py-1 whitespace-nowrap" />
+                      <TableCell
+                        className="py-1 truncate max-w-[260px] text-emerald-900 dark:text-emerald-300 font-bold"
+                        title={blLabel}
+                      >
+                        {blLabel}
+                      </TableCell>
+                      <TableCell className="text-right font-mono font-semibold text-emerald-700 dark:text-emerald-400 py-1 whitespace-nowrap">
+                        {(f3BlRow.debit || 0) > 0 ? formatSignedAmount(f3BlRow.debit) : ""}
+                      </TableCell>
+                      <TableCell className="text-right font-mono font-semibold text-rose-700 dark:text-rose-400 py-1 whitespace-nowrap">
+                        {(f3BlRow.credit || 0) > 0 ? formatSignedAmount(f3BlRow.credit) : ""}
+                      </TableCell>
+                      <TableCell className="text-right font-mono font-semibold text-slate-900 dark:text-slate-100 py-1 whitespace-nowrap">
+                        {f3BlRow.running_balance !== undefined
+                          ? formatSignedAmount(f3BlRow.running_balance)
+                          : ""}
+                      </TableCell>
+                    </TableRow>
+                  </TableFooter>
+                )
+              })()}
             </>
           )}
 
