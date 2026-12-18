@@ -1860,7 +1860,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "label": "ข้อมูลรหัสหลักของระบบ",
             "fullLabel": "รายงานข้อมูลรหัสหลักของระบบ (GLR110C)",
             "code": "GLR110C",
-            "href": "/gl/glr110c"
+            "href": "/gl/glr110c",
+            "hidden": true
           },
           {
             "id": "gl-cat-2-item-2",
