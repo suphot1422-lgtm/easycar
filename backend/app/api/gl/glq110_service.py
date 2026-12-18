@@ -443,16 +443,10 @@ def get_trial_balance(
         )
 
     where_clause = " AND ".join(conditions)
-    if mode_u == "F5":
-        order_clause = (
-            't."CMPTYY" ASC, t."AGPTYY" ASC, t."ASGTYY" ASC, '
-            't."ATPTYY" ASC, t."ARNTYY" ASC, t."PFXTYY" ASC'
-        )
-    else:
-        order_clause = (
-            't."CMPTYY" ASC, t."PFXTYY" ASC, t."AGPTYY" ASC, '
-            't."ASGTYY" ASC, t."ATPTYY" ASC, t."ARNTYY" ASC'
-        )
+    order_clause = (
+        't."CMPTYY" ASC, t."AGPTYY" ASC, t."ASGTYY" ASC, '
+        't."ATPTYY" ASC, t."ARNTYY" ASC, t."PFXTYY" ASC'
+    )
 
     a_cols = ", ".join(f'COALESCE(t."A{m:02d}TYY", 0) AS "A{m:02d}TYY"' for m in range(1, 13))
     rows = db.execute(
@@ -488,76 +482,166 @@ def get_trial_balance(
     ).mappings().fetchall()
 
     prefix_name_map = load_prefix_name_map(db, cmp_c or "99")
-    total = len(rows)
     total_cur_dr = 0.0
     total_cur_cr = 0.0
     total_ytd_dr = 0.0
     total_ytd_cr = 0.0
 
-    paged_items: List[Dict[str, Any]] = []
-    slice_end = offset + limit
+    def _finalize_tb_entry(
+        base: Dict[str, Any], cur_amt: float, ytd_amt: float, bfat: float
+    ) -> Dict[str, Any]:
+        c_val = round(cur_amt, 2)
+        y_val = round(ytd_amt, 2)
+        return {
+            **base,
+            "brought_forward": round(bfat, 2),
+            "current_month_amount": c_val,
+            "ytd_amount": y_val,
+            "period_movement": c_val,
+            "balance_amount": y_val,
+            "current_debit": c_val if c_val > 0 else 0.0,
+            "current_credit": round(abs(c_val), 2) if c_val < 0 else 0.0,
+            "ytd_debit": y_val if y_val > 0 else 0.0,
+            "ytd_credit": round(abs(y_val), 2) if y_val < 0 else 0.0,
+        }
 
-    for idx, r in enumerate(rows):
-        sc_code = (r["sc_code"] or "B").strip().upper() or "B"
-        ac_code = (r["ac_code"] or "R").strip().upper() or "R"
-        cur_amt, ytd_amt = calc_tb_period_and_ytd(r, eff_period, sc_code)
-
-        if cur_amt >= 0:
-            total_cur_dr += cur_amt
-        else:
-            total_cur_cr += abs(cur_amt)
-        if ytd_amt >= 0:
-            total_ytd_dr += ytd_amt
-        else:
-            total_ytd_cr += abs(ytd_amt)
-
-        if offset <= idx < slice_end:
-            st = normalize_status(r["status"])
-            raw_pfx = r["raw_prefix_code"] or "0000"
-            pfx_raw_clean = normalize_prefix(raw_pfx)
-            acc_code = make_full_account_code(
-                r["acc_grp"], r["acc_subgrp"], r["acc_type_code"], r["acc_running"]
+    if mode_u == "F5":
+        agg_buckets: Dict[Tuple[str, str, str, str, str], Dict[str, Any]] = {}
+        for r in rows:
+            sc_code = (r["sc_code"] or "B").strip().upper() or "B"
+            ac_code = (r["ac_code"] or "R").strip().upper() or "R"
+            cur_amt, ytd_amt = calc_tb_period_and_ytd(r, eff_period, sc_code)
+            key = (
+                r["company_code"],
+                r["acc_grp"],
+                r["acc_subgrp"],
+                r["acc_type_code"],
+                r["acc_running"],
             )
-            acc_name = r["thai_name"] or r["eng_name"] or acc_code
-            paged_items.append(
-                {
-                    "status": st,
-                    "status_text": status_text(st),
-                    "year": int(r["year"] or yr2),
-                    "company_code": r["company_code"],
-                    "raw_prefix_code": raw_pfx,
-                    "prefix_code": format_prefix_code(raw_pfx),
-                    "prefix_code_raw": pfx_raw_clean,
-                    "prefix_name": prefix_name_map.get(pfx_raw_clean, ""),
-                    "acc_grp": r["acc_grp"],
-                    "acc_subgrp": r["acc_subgrp"],
-                    "acc_type_code": r["acc_type_code"],
-                    "acc_running": r["acc_running"],
-                    "account_code": acc_code,
-                    "compact_account_code": make_compact_account_code(
-                        r["acc_grp"], r["acc_subgrp"], r["acc_type_code"], r["acc_running"]
-                    ),
-                    "thai_name": r["thai_name"],
-                    "eng_name": r["eng_name"],
-                    "account_name": acc_name,
-                    "ac_code": ac_code,
-                    "act_code": ac_code,
-                    "act_label": ACT_CODE_LABELS.get(ac_code, ac_code),
-                    "sc_code": sc_code,
-                    "stt_code": sc_code,
-                    "stt_label": STT_CODE_LABELS.get(sc_code, sc_code),
-                    "account_type": ac_code,
-                    "brought_forward": round(float(r["BFATYY"] or 0.0), 2),
-                    "current_month_amount": cur_amt,
-                    "ytd_amount": ytd_amt,
-                    "period_movement": cur_amt,
-                    "balance_amount": ytd_amt,
-                    "current_debit": round(cur_amt, 2) if cur_amt > 0 else 0.0,
-                    "current_credit": round(abs(cur_amt), 2) if cur_amt < 0 else 0.0,
-                    "ytd_debit": round(ytd_amt, 2) if ytd_amt > 0 else 0.0,
-                    "ytd_credit": round(abs(ytd_amt), 2) if ytd_amt < 0 else 0.0,
+            bucket = agg_buckets.get(key)
+            if bucket is None:
+                st = normalize_status(r["status"])
+                acc_code = make_full_account_code(
+                    r["acc_grp"], r["acc_subgrp"], r["acc_type_code"], r["acc_running"]
+                )
+                acc_name = r["thai_name"] or r["eng_name"] or acc_code
+                bucket = {
+                    "base": {
+                        "status": st,
+                        "status_text": status_text(st),
+                        "year": int(r["year"] or yr2),
+                        "company_code": r["company_code"],
+                        "raw_prefix_code": "",
+                        "prefix_code": "",
+                        "prefix_code_raw": "",
+                        "prefix_name": "",
+                        "acc_grp": r["acc_grp"],
+                        "acc_subgrp": r["acc_subgrp"],
+                        "acc_type_code": r["acc_type_code"],
+                        "acc_running": r["acc_running"],
+                        "account_code": acc_code,
+                        "compact_account_code": make_compact_account_code(
+                            r["acc_grp"], r["acc_subgrp"], r["acc_type_code"], r["acc_running"]
+                        ),
+                        "thai_name": r["thai_name"],
+                        "eng_name": r["eng_name"],
+                        "account_name": acc_name,
+                        "ac_code": ac_code,
+                        "act_code": ac_code,
+                        "act_label": ACT_CODE_LABELS.get(ac_code, ac_code),
+                        "sc_code": sc_code,
+                        "stt_code": sc_code,
+                        "stt_label": STT_CODE_LABELS.get(sc_code, sc_code),
+                        "account_type": ac_code,
+                    },
+                    "cur": 0.0,
+                    "ytd": 0.0,
+                    "bfat": 0.0,
                 }
-            )
+                agg_buckets[key] = bucket
+            bucket["cur"] += cur_amt
+            bucket["ytd"] += ytd_amt
+            bucket["bfat"] += float(r["BFATYY"] or 0.0)
+
+        all_f5 = list(agg_buckets.values())
+        total = len(all_f5)
+        for b in all_f5:
+            c_val = round(b["cur"], 2)
+            y_val = round(b["ytd"], 2)
+            if c_val >= 0:
+                total_cur_dr += c_val
+            else:
+                total_cur_cr += abs(c_val)
+            if y_val >= 0:
+                total_ytd_dr += y_val
+            else:
+                total_ytd_cr += abs(y_val)
+
+        paged_items = [
+            _finalize_tb_entry(b["base"], b["cur"], b["ytd"], b["bfat"])
+            for b in all_f5[offset : offset + limit]
+        ]
+    else:
+        total = len(rows)
+        paged_items = []
+        slice_end = offset + limit
+        for idx, r in enumerate(rows):
+            sc_code = (r["sc_code"] or "B").strip().upper() or "B"
+            ac_code = (r["ac_code"] or "R").strip().upper() or "R"
+            cur_amt, ytd_amt = calc_tb_period_and_ytd(r, eff_period, sc_code)
+
+            if cur_amt >= 0:
+                total_cur_dr += cur_amt
+            else:
+                total_cur_cr += abs(cur_amt)
+            if ytd_amt >= 0:
+                total_ytd_dr += ytd_amt
+            else:
+                total_ytd_cr += abs(ytd_amt)
+
+            if offset <= idx < slice_end:
+                st = normalize_status(r["status"])
+                raw_pfx = r["raw_prefix_code"] or "0000"
+                pfx_raw_clean = normalize_prefix(raw_pfx)
+                acc_code = make_full_account_code(
+                    r["acc_grp"], r["acc_subgrp"], r["acc_type_code"], r["acc_running"]
+                )
+                acc_name = r["thai_name"] or r["eng_name"] or acc_code
+                paged_items.append(
+                    _finalize_tb_entry(
+                        {
+                            "status": st,
+                            "status_text": status_text(st),
+                            "year": int(r["year"] or yr2),
+                            "company_code": r["company_code"],
+                            "raw_prefix_code": raw_pfx,
+                            "prefix_code": format_prefix_code(raw_pfx),
+                            "prefix_code_raw": pfx_raw_clean,
+                            "prefix_name": prefix_name_map.get(pfx_raw_clean, ""),
+                            "acc_grp": r["acc_grp"],
+                            "acc_subgrp": r["acc_subgrp"],
+                            "acc_type_code": r["acc_type_code"],
+                            "acc_running": r["acc_running"],
+                            "account_code": acc_code,
+                            "compact_account_code": make_compact_account_code(
+                                r["acc_grp"], r["acc_subgrp"], r["acc_type_code"], r["acc_running"]
+                            ),
+                            "thai_name": r["thai_name"],
+                            "eng_name": r["eng_name"],
+                            "account_name": acc_name,
+                            "ac_code": ac_code,
+                            "act_code": ac_code,
+                            "act_label": ACT_CODE_LABELS.get(ac_code, ac_code),
+                            "sc_code": sc_code,
+                            "stt_code": sc_code,
+                            "stt_label": STT_CODE_LABELS.get(sc_code, sc_code),
+                            "account_type": ac_code,
+                        },
+                        cur_amt,
+                        ytd_amt,
+                        float(r["BFATYY"] or 0.0),
+                    )
+                )
 
     active_prefix_name = prefix_name_map.get(
         norm_pfx, "ส่วนกลาง" if norm_pfx == "0000" else ""

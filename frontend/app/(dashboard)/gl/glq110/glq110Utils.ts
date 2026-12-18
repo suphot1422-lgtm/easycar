@@ -123,7 +123,7 @@ export function annotateGroupedRows(mode: GLQMode, items: GlqRow[]): GlqRow[] {
     })
   }
 
-  if (mode === "F5") {
+  if (mode === "F4") {
     let groupIdx = 0
     return items.map((row, idx) => {
       const prev = idx > 0 ? items[idx - 1] : null
@@ -180,14 +180,14 @@ export function exportGlqToExcel(params: {
       .map((r, i) => `<tr><td>${i + 1}</td><td>${r.status === "I" ? "ยกเลิก" : "ปกติ"}</td><td style="mso-number-format:'\\@'">${escapeHtml(r.doc_date_formatted || r.display_date)}</td><td style="mso-number-format:'\\@'">${escapeHtml(r.doc_code)}</td><td style="mso-number-format:'\\@'">${escapeHtml(r.doc_no ? formatDocNo(r.doc_no) : "")}</td><td style="mso-number-format:'\\@'">${escapeHtml(r.prefix_code)}</td><td>${escapeHtml(translateF3Narration(r.narration, r.row_type))}</td><td>${r.debit ? Number(r.debit).toFixed(2) : ""}</td><td>${r.credit ? Number(r.credit).toFixed(2) : ""}</td><td>${r.running_balance !== undefined ? Number(r.running_balance).toFixed(2) : ""}</td></tr>`)
       .join("")
   } else if (mode === "F4") {
+    headers = ["#", "สถานะ", "รหัสบัญชี", "รหัสหน่วยงาน", "ชื่อบัญชี", "ยอดประจำงวด", "ยอดสะสมต้นปี"]
+    rowsHtml = items
+      .map((r, i) => `<tr><td>${i + 1}</td><td>${r.status === "I" ? "ยกเลิก" : "ปกติ"}</td><td style="mso-number-format:'\\@'">${escapeHtml(r.account_code)}</td><td style="mso-number-format:'\\@'">${escapeHtml(r.prefix_code)}</td><td>${escapeHtml(r.account_name)}${r.prefix_name ? ` (${escapeHtml(r.prefix_name)})` : ""}</td><td>${Number(r.current_month_amount || 0).toFixed(2)}</td><td>${Number(r.ytd_amount || 0).toFixed(2)}</td></tr>`)
+      .join("")
+  } else {
     headers = ["#", "สถานะ", "รหัสบัญชี", "ชื่อบัญชี", "ลักษณะบัญชี", "ประเภตรงบ", "ยอดประจำงวด", "ยอดสะสมต้นปี"]
     rowsHtml = items
       .map((r, i) => `<tr><td>${i + 1}</td><td>${r.status === "I" ? "ยกเลิก" : "ปกติ"}</td><td style="mso-number-format:'\\@'">${escapeHtml(r.account_code)}</td><td>${escapeHtml(r.account_name)}</td><td>${escapeHtml(getActTypeThaiLabel(r.ac_code || r.act_code))}</td><td>${escapeHtml(getSttTypeThaiLabel(r.sc_code || r.stt_code))}</td><td>${Number(r.current_month_amount || 0).toFixed(2)}</td><td>${Number(r.ytd_amount || 0).toFixed(2)}</td></tr>`)
-      .join("")
-  } else {
-    headers = ["#", "สถานะ", "รหัสบัญชี", "รหัสหน่วยงาน", "ชื่อบัญชี", "ยอดประจำงวด", "ยอดสะสมต้นปี"]
-    rowsHtml = items
-      .map((r, i) => `<tr><td>${i + 1}</td><td>${r.status === "I" ? "ยกเลิก" : "ปกติ"}</td><td style="mso-number-format:'\\@'">${escapeHtml(r.account_code)}</td><td style="mso-number-format:'\\@'">${escapeHtml(r.prefix_code)}</td><td>${escapeHtml(r.account_name)}</td><td>${Number(r.current_month_amount || 0).toFixed(2)}</td><td>${Number(r.ytd_amount || 0).toFixed(2)}</td></tr>`)
       .join("")
   }
 

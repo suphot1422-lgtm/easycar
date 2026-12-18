@@ -77,7 +77,7 @@ export function Glq110DataTable({
   }
 
   const colSpan =
-    mode === "F3" ? 10 : mode === "F2" ? 9 : mode === "F4" ? 8 : 7
+    mode === "F3" ? 10 : mode === "F2" ? 9 : mode === "F5" ? 8 : 7
 
   const renderLoadingOrEmpty = () => {
     if (loading) {
@@ -515,93 +515,8 @@ export function Glq110DataTable({
             </>
           )}
 
-          {/* ─── F4: งบทดลองตามแผนก ─── */}
+          {/* ─── F4: งบทดลองตามแผนก (แยกตามรหัสหน่วยงาน) ─── */}
           {mode === "F4" && (
-            <>
-              <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800">
-                <TableRow className="h-8 border-b border-slate-200 dark:border-border hover:bg-transparent">
-                  <TableHead className="w-10 text-center font-mono text-xs font-semibold">#</TableHead>
-                  <TableHead className="w-20 text-center text-xs font-semibold">สถานะ</TableHead>
-                  <TableHead className="w-32 font-mono text-xs font-semibold">รหัสบัญชี</TableHead>
-                  <TableHead className="min-w-[200px] text-xs font-semibold">ชื่อบัญชี</TableHead>
-                  <TableHead className="w-24 text-center text-xs font-semibold">ลักษณะบัญชี</TableHead>
-                  <TableHead className="w-24 text-center text-xs font-semibold">ประเภตรงบ</TableHead>
-                  <TableHead className="w-36 text-right text-xs font-semibold">ยอดประจำงวด</TableHead>
-                  <TableHead className="w-40 text-right text-xs font-semibold">ยอดสะสมต้นปี</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading || rows.length === 0
-                  ? renderLoadingOrEmpty()
-                  : rows.map((row, idx) => {
-                      const key = getGlqRowKey("F4", row, idx)
-                      const curAmt = Number(row.current_month_amount || 0)
-                      const ytdAmt = Number(row.ytd_amount || 0)
-                      return (
-                        <TableRow
-                          key={key}
-                          onClick={() => onSelectRow(key)}
-                          onDoubleClick={() =>
-                            onDrillToF3(
-                              row.account_code || "",
-                              row.prefix_code_raw || row.prefix_code || "",
-                              key
-                            )
-                          }
-                          title="ดับเบิลคลิกเพื่อดูแยกประเภทตามรหัสบัญชี"
-                          className={rowClass(key, idx, false)}
-                        >
-                          <TableCell className="text-center font-mono text-[11px] text-slate-500 py-1">
-                            {(page - 1) * pageSize + idx + 1}
-                          </TableCell>
-                          <TableCell className="text-center py-1">
-                            <GlStatusBadge status={row.status} statusText={row.status_text} />
-                          </TableCell>
-                          <TableCell className="font-mono font-bold text-emerald-700 dark:text-emerald-400 py-1 whitespace-nowrap">
-                            {row.account_code}
-                          </TableCell>
-                          <TableCell className="py-1 font-medium text-slate-900 dark:text-slate-100 truncate max-w-[280px]">
-                            {row.account_name || row.thai_name || "-"}
-                          </TableCell>
-                          <TableCell className="text-center py-1 text-slate-700 dark:text-slate-300">
-                            {getActTypeThaiLabel(row.ac_code || row.act_code, row.act_label)}
-                          </TableCell>
-                          <TableCell className="text-center py-1 text-slate-700 dark:text-slate-300">
-                            {getSttTypeThaiLabel(row.sc_code || row.stt_code, row.stt_label)}
-                          </TableCell>
-                          <TableCell
-                            className={cn(
-                              "text-right font-mono font-semibold py-1 whitespace-nowrap",
-                              curAmt < 0
-                                ? "text-rose-700 dark:text-rose-400"
-                                : curAmt > 0
-                                  ? "text-slate-900 dark:text-slate-100"
-                                  : "text-slate-300 dark:text-slate-600"
-                            )}
-                          >
-                            {formatSignedAmount(curAmt, true)}
-                          </TableCell>
-                          <TableCell
-                            className={cn(
-                              "text-right font-mono font-bold py-1 whitespace-nowrap",
-                              ytdAmt < 0
-                                ? "text-rose-700 dark:text-rose-400"
-                                : ytdAmt > 0
-                                  ? "text-sky-700 dark:text-sky-300"
-                                  : "text-slate-300 dark:text-slate-600"
-                            )}
-                          >
-                            {formatSignedAmount(ytdAmt, true)}
-                          </TableCell>
-                        </TableRow>
-                      )
-                    })}
-              </TableBody>
-            </>
-          )}
-
-          {/* ─── F5: งบทดลองตามบริษัท ─── */}
-          {mode === "F5" && (
             <>
               <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800">
                 <TableRow className="h-8 border-b border-slate-200 dark:border-border hover:bg-transparent">
@@ -618,7 +533,7 @@ export function Glq110DataTable({
                 {loading || rows.length === 0
                   ? renderLoadingOrEmpty()
                   : rows.map((row, idx) => {
-                      const key = getGlqRowKey("F5", row, idx)
+                      const key = getGlqRowKey("F4", row, idx)
                       const curAmt = Number(row.current_month_amount || 0)
                       const ytdAmt = Number(row.ytd_amount || 0)
                       return (
@@ -657,7 +572,7 @@ export function Glq110DataTable({
                                 title={
                                   row.prefix_name
                                     ? `${row.prefix_code} — ${row.prefix_name}`
-                                    : "คลิกเพื่อดูงบทดลองตามแผนก"
+                                    : "คลิกเพื่อกรองเฉพาะแผนกนี้"
                                 }
                               >
                                 {row.prefix_code}
@@ -673,6 +588,87 @@ export function Glq110DataTable({
                                 ({row.prefix_name})
                               </span>
                             )}
+                          </TableCell>
+                          <TableCell
+                            className={cn(
+                              "text-right font-mono font-semibold py-1 whitespace-nowrap",
+                              curAmt < 0
+                                ? "text-rose-700 dark:text-rose-400"
+                                : curAmt > 0
+                                  ? "text-slate-900 dark:text-slate-100"
+                                  : "text-slate-300 dark:text-slate-600"
+                            )}
+                          >
+                            {formatSignedAmount(curAmt, true)}
+                          </TableCell>
+                          <TableCell
+                            className={cn(
+                              "text-right font-mono font-bold py-1 whitespace-nowrap",
+                              ytdAmt < 0
+                                ? "text-rose-700 dark:text-rose-400"
+                                : ytdAmt > 0
+                                  ? "text-sky-700 dark:text-sky-300"
+                                  : "text-slate-300 dark:text-slate-600"
+                            )}
+                          >
+                            {formatSignedAmount(ytdAmt, true)}
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+              </TableBody>
+            </>
+          )}
+
+          {/* ─── F5: งบทดลองตามบริษัท (รวมยอดทุกหน่วยงาน) ─── */}
+          {mode === "F5" && (
+            <>
+              <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800">
+                <TableRow className="h-8 border-b border-slate-200 dark:border-border hover:bg-transparent">
+                  <TableHead className="w-10 text-center font-mono text-xs font-semibold">#</TableHead>
+                  <TableHead className="w-20 text-center text-xs font-semibold">สถานะ</TableHead>
+                  <TableHead className="w-32 font-mono text-xs font-semibold">รหัสบัญชี</TableHead>
+                  <TableHead className="min-w-[200px] text-xs font-semibold">ชื่อบัญชี</TableHead>
+                  <TableHead className="w-24 text-center text-xs font-semibold">ลักษณะบัญชี</TableHead>
+                  <TableHead className="w-24 text-center text-xs font-semibold">ประเภตรงบ</TableHead>
+                  <TableHead className="w-36 text-right text-xs font-semibold">ยอดประจำงวด</TableHead>
+                  <TableHead className="w-40 text-right text-xs font-semibold">ยอดสะสมต้นปี</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading || rows.length === 0
+                  ? renderLoadingOrEmpty()
+                  : rows.map((row, idx) => {
+                      const key = getGlqRowKey("F5", row, idx)
+                      const curAmt = Number(row.current_month_amount || 0)
+                      const ytdAmt = Number(row.ytd_amount || 0)
+                      return (
+                        <TableRow
+                          key={key}
+                          onClick={() => onSelectRow(key)}
+                          onDoubleClick={() =>
+                            onDrillToF3(row.account_code || "", "", key)
+                          }
+                          title="ดับเบิลคลิกเพื่อดูแยกประเภทตามรหัสบัญชี"
+                          className={rowClass(key, idx, false)}
+                        >
+                          <TableCell className="text-center font-mono text-[11px] text-slate-500 py-1">
+                            {(page - 1) * pageSize + idx + 1}
+                          </TableCell>
+                          <TableCell className="text-center py-1">
+                            <GlStatusBadge status={row.status} statusText={row.status_text} />
+                          </TableCell>
+                          <TableCell className="font-mono font-bold text-emerald-700 dark:text-emerald-400 py-1 whitespace-nowrap">
+                            {row.account_code}
+                          </TableCell>
+                          <TableCell className="py-1 font-medium text-slate-900 dark:text-slate-100 truncate max-w-[280px]">
+                            {row.account_name || row.thai_name || "-"}
+                          </TableCell>
+                          <TableCell className="text-center py-1 text-slate-700 dark:text-slate-300">
+                            {getActTypeThaiLabel(row.ac_code || row.act_code, row.act_label)}
+                          </TableCell>
+                          <TableCell className="text-center py-1 text-slate-700 dark:text-slate-300">
+                            {getSttTypeThaiLabel(row.sc_code || row.stt_code, row.stt_label)}
                           </TableCell>
                           <TableCell
                             className={cn(
