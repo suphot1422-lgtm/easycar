@@ -203,39 +203,46 @@ export function Glm210EntryStep({
         })
       )
       setLines(mapped)
+      if (!header.narration.trim() && mapped[0]?.narration) {
+        setHeader((prev) => ({
+          ...prev,
+          narration: prev.narration.trim() ? prev.narration : mapped[0].narration,
+        }))
+      }
     } catch (err) {
       setFormError(extractApiError(err, "ไม่สามารถโหลดแบบฟอร์มได้"))
     } finally {
       setLoadingTemplate(false)
     }
-  }, [isReadOnly, header.company_code, header.branch_code, header.doc_code])
+  }, [isReadOnly, header.company_code, header.branch_code, header.doc_code, header.narration])
 
   const buildSubLedgerApiPayload = (
     line: Glm210LineForm
   ): Record<string, unknown> | null => {
     if (line.link_type === "N" || !line.sub_ledger) return null
     const sl = line.sub_ledger
+    const fallbackNarration = header.narration.trim() || line.narration || ""
     return {
       link_type: line.link_type,
       invoice_no: sl.tax_invoice_no || "",
       invoice_date: sl.tax_invoice_date || header.doc_date,
       vendor_code: sl.partner_code || header.ref_code || "",
       customer_code: sl.partner_code || header.ref_code || "",
-      partner_name: sl.partner_name || header.ref_name || line.narration || "",
+      partner_name: sl.partner_name || header.ref_name || fallbackNarration,
       tax_id: sl.tax_id || "",
       base_amount: Number(sl.base_amount || 0),
       vat_rate: Number(sl.vat_rate ?? 7),
       vat_amount: Number(sl.vat_amount || 0),
       wht_form: sl.wht_doc_code || "W53",
       wht_doc_code: sl.wht_doc_code || "W53",
-      income_desc: sl.wht_income_type || line.narration || "",
+      income_desc: sl.wht_income_type || fallbackNarration,
       wht_rate: Number(sl.wht_rate ?? 3),
       wht_amount: Number(sl.wht_amount || 0),
       asset_branch: header.branch_code,
       asset_group: sl.asset_group || "",
       asset_type: sl.asset_type || "",
       asset_serial: Number(sl.asset_serial || 0),
-      asset_name: sl.asset_name || line.narration || "",
+      asset_name: sl.asset_name || fallbackNarration,
     }
   }
 
@@ -326,13 +333,13 @@ export function Glm210EntryStep({
         doc_date: header.doc_date.trim(),
         batch_no: Number(header.batch_no || 0),
         batch_amount: Number(header.batch_amount || 0),
-        narration: nonBlankLines[0]?.narration || header.narration || "",
+        narration: header.narration.trim() || nonBlankLines[0]?.narration || "",
         ref_code: header.ref_code.trim().toUpperCase(),
         lines: nonBlankLines.map((l, idx) => ({
           seq_no: idx + 1,
           prefix_code: l.prefix_code.trim().toUpperCase(),
           account_code: l.account_code.trim().toUpperCase(),
-          narration: l.narration.trim(),
+          narration: header.narration.trim() || l.narration.trim(),
           cheque_no: l.cheque_no.trim().toUpperCase(),
           debit: Number(l.debit || 0),
           credit: Number(l.credit || 0),

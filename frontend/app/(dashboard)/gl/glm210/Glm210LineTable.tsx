@@ -128,22 +128,19 @@ export function Glm210LineTable({
               <TableHead className="w-32 text-center text-xs font-semibold">
                 หน่วยงาน
               </TableHead>
-              <TableHead className="w-44 text-xs font-semibold">
+              <TableHead className="min-w-[280px] text-xs font-semibold">
                 รหัสบัญชี
               </TableHead>
-              <TableHead className="min-w-[200px] text-xs font-semibold">
-                คำอธิบายรายการ
-              </TableHead>
-              <TableHead className="w-28 text-center text-xs font-semibold">
+              <TableHead className="w-32 text-center text-xs font-semibold">
                 เลขที่เช็ค
               </TableHead>
-              <TableHead className="w-32 text-right text-xs font-semibold">
+              <TableHead className="w-36 text-right text-xs font-semibold">
                 เดบิต
               </TableHead>
-              <TableHead className="w-32 text-right text-xs font-semibold">
+              <TableHead className="w-36 text-right text-xs font-semibold">
                 เครดิต
               </TableHead>
-              <TableHead className="w-44 text-center text-xs font-semibold">
+              <TableHead className="w-48 text-center text-xs font-semibold">
                 เชื่อมระบบย่อย
               </TableHead>
               {!isReadOnly && (
@@ -172,7 +169,7 @@ export function Glm210LineTable({
 
                   {/* หน่วยงาน (Prefix + F4) */}
                   <TableCell className="p-0.5">
-                    <div className="flex items-center gap-0.5">
+                    <div className="relative flex items-center">
                       <Input
                         value={
                           isReadOnly
@@ -197,21 +194,22 @@ export function Glm210LineTable({
                         }
                         className={cn(
                           "h-7 flex-1 min-w-0 px-1.5 text-xs font-mono uppercase text-center",
+                          !isReadOnly && "pr-7",
                           isErrRow &&
                             errorField === "prefix_code" &&
                             ERROR_INPUT_CLASS
                         )}
                       />
                       {!isReadOnly && (
-                        <Button
+                        <button
                           type="button"
-                          size="sm"
+                          onMouseDown={(e) => e.preventDefault()}
                           onClick={() => onOpenPrefixLookup(idx)}
-                          className="h-7 w-7 p-0 shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white"
+                          className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
                           title="ค้นหารหัสหน่วยงาน (F4)"
                         >
-                          <Search className="w-3 h-3" />
-                        </Button>
+                          <Search className="w-3.5 h-3.5" />
+                        </button>
                       )}
                     </div>
                     {line.prefix_name && (
@@ -224,74 +222,62 @@ export function Glm210LineTable({
                     )}
                   </TableCell>
 
-                  {/* รหัสบัญชี (Account + F4) */}
+                  {/* รหัสบัญชี (Account + F4 + Inline Name) */}
                   <TableCell className="p-0.5">
-                    <div className="flex items-center gap-0.5">
-                      <Input
-                        value={
-                          isReadOnly
-                            ? line.full_account_code ||
-                              formatGlAccountCode(line.account_code)
-                            : line.account_code
-                        }
-                        maxLength={10}
-                        disabled={isReadOnly}
-                        onKeyDown={(e) => {
-                          if (e.key === "F4" && !isReadOnly) {
-                            e.preventDefault()
-                            onOpenAccountLookup(idx)
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <div className="relative w-32 shrink-0 flex items-center">
+                        <Input
+                          value={
+                            isReadOnly
+                              ? line.full_account_code ||
+                                formatGlAccountCode(line.account_code)
+                              : line.account_code
                           }
-                        }}
-                        onChange={(e) => {
-                          const clean = e.target.value
-                            .replace(/[-\s]/g, "")
-                            .toUpperCase()
-                          onUpdateLine(idx, {
-                            account_code: clean,
-                            full_account_code: formatGlAccountCode(clean),
-                            account_name: "",
-                          })
-                        }}
-                        className={cn(
-                          "h-7 flex-1 min-w-0 px-1.5 text-xs font-mono font-bold uppercase",
-                          isErrRow &&
-                            errorField === "account_code" &&
-                            ERROR_INPUT_CLASS
+                          maxLength={10}
+                          disabled={isReadOnly}
+                          onKeyDown={(e) => {
+                            if (e.key === "F4" && !isReadOnly) {
+                              e.preventDefault()
+                              onOpenAccountLookup(idx)
+                            }
+                          }}
+                          onChange={(e) => {
+                            const clean = e.target.value
+                              .replace(/[-\s]/g, "")
+                              .toUpperCase()
+                            onUpdateLine(idx, {
+                              account_code: clean,
+                              full_account_code: formatGlAccountCode(clean),
+                              account_name: "",
+                            })
+                          }}
+                          className={cn(
+                            "h-7 w-full px-1.5 text-xs font-mono font-bold uppercase",
+                            !isReadOnly && "pr-7",
+                            isErrRow &&
+                              errorField === "account_code" &&
+                              ERROR_INPUT_CLASS
+                          )}
+                        />
+                        {!isReadOnly && (
+                          <button
+                            type="button"
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => onOpenAccountLookup(idx)}
+                            className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
+                            title="ค้นหารหัสบัญชี (F4)"
+                          >
+                            <Search className="w-3.5 h-3.5" />
+                          </button>
                         )}
-                      />
-                      {!isReadOnly && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          onClick={() => onOpenAccountLookup(idx)}
-                          className="h-7 w-7 p-0 shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white"
-                          title="ค้นหารหัสบัญชี (F4)"
-                        >
-                          <Search className="w-3 h-3" />
-                        </Button>
-                      )}
-                    </div>
-                    {line.account_name && (
-                      <div
-                        className="text-[10px] text-slate-600 dark:text-slate-400 truncate px-1 mt-0.5 max-w-[170px]"
-                        title={line.account_name}
-                      >
-                        {line.account_name}
                       </div>
-                    )}
-                  </TableCell>
-
-                  {/* คำอธิบายรายการ */}
-                  <TableCell className="p-0.5">
-                    <Input
-                      value={line.narration}
-                      maxLength={60}
-                      disabled={isReadOnly}
-                      onChange={(e) =>
-                        onUpdateLine(idx, { narration: e.target.value })
-                      }
-                      className="h-7 w-full px-1.5 text-xs"
-                    />
+                      <span
+                        className="flex-1 min-w-0 truncate text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-border rounded px-2 h-7 flex items-center"
+                        title={line.account_name || ""}
+                      >
+                        {line.account_name || "-"}
+                      </span>
+                    </div>
                   </TableCell>
 
                   {/* เลขที่เช็ค */}

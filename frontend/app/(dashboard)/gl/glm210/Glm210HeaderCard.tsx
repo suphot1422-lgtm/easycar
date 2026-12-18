@@ -429,6 +429,18 @@ export function Glm210HeaderCard({
             />
           </div>
         )}
+
+        {/* Row 3: คำอธิบายรายการ */}
+        <div className="md:col-span-12 flex items-center gap-2 min-w-0">
+          <label className={LBL}>คำอธิบายรายการ</label>
+          <Input
+            value={header.narration}
+            maxLength={60}
+            disabled={isReadOnly}
+            onChange={(e) => onChange({ narration: e.target.value })}
+            className="h-7 flex-1 min-w-0 text-xs bg-white dark:bg-background border-slate-300 dark:border-border"
+          />
+        </div>
       </div>
 
       {/* Inline Soft-Red Alert Banner */}
