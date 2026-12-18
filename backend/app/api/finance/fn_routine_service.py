@@ -1029,15 +1029,17 @@ def _match_org_filter(tmm_cmp: str, tmm_pfx: str, org_fm: str, org_rm2: str) -> 
     if tgt_cmp and tmm_cmp != tgt_cmp:
         return False
     tgt_pfx = target_org[2:8]
+    if set(tgt_pfx.strip()).issubset({"0", ""}):
+        return True
     t_pfx = tmm_pfx.ljust(6, " ")
     div_f = tgt_pfx[0:1].strip()
     dep_f = tgt_pfx[1:4].strip()
     sec_f = tgt_pfx[4:6].strip()
-    if sec_f:
+    if sec_f and set(sec_f) != {"0"}:
         return t_pfx.strip() == tgt_pfx.strip()
-    if div_f and t_pfx[0:1].strip() != div_f:
+    if div_f and div_f != "0" and t_pfx[0:1].strip() != div_f:
         return False
-    if dep_f and t_pfx[1:4].strip() != dep_f:
+    if dep_f and set(dep_f) != {"0"} and t_pfx[1:4].strip() != dep_f:
         return False
     return True
 
