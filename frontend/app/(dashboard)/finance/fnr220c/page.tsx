@@ -416,11 +416,11 @@ export default function FNR220CPage() {
                 <TableHead className="w-24 text-right text-[10px] font-bold text-blue-700 py-1">เดบิต</TableHead>
                 <TableHead className="w-24 text-right text-[10px] font-bold text-purple-700 py-1">เครดิต</TableHead>
                 <TableHead className="w-24 text-right text-[10px] font-bold text-slate-600 py-1">งบประมาณ</TableHead>
-                <TableHead className="w-16 text-right text-[10px] font-bold text-slate-600 border-r border-slate-200 py-1">% ผลต่าง</TableHead>
+                <TableHead className="w-20 text-right text-[10px] font-bold text-slate-600 border-r border-slate-200 py-1 whitespace-nowrap">% ผลต่าง</TableHead>
                 <TableHead className="w-24 text-right text-[10px] font-bold text-blue-700 py-1">เดบิต</TableHead>
                 <TableHead className="w-24 text-right text-[10px] font-bold text-purple-700 py-1">เครดิต</TableHead>
                 <TableHead className="w-24 text-right text-[10px] font-bold text-slate-600 py-1">งบประมาณ</TableHead>
-                <TableHead className="w-16 text-right text-[10px] font-bold text-slate-600 py-1">% ผลต่าง</TableHead>
+                <TableHead className="w-20 text-right text-[10px] font-bold text-slate-600 py-1 whitespace-nowrap">% ผลต่าง</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -444,11 +444,11 @@ export default function FNR220CPage() {
                     className="h-8 border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900 text-xs"
                   >
                     <TableCell className="text-center font-mono font-bold text-slate-700 py-1">{r.company_code}</TableCell>
-                    <TableCell className="font-mono font-bold text-red-700 py-1">{r.account_code}</TableCell>
+                    <TableCell className="font-mono font-bold text-red-700 py-1 whitespace-nowrap">{r.account_code}</TableCell>
                     <TableCell className="py-1 text-slate-800 dark:text-slate-200 truncate max-w-[180px]">
                       {formatAccountName(r)}
                     </TableCell>
-                    <TableCell className="py-1 text-slate-600 truncate max-w-[120px]">
+                    <TableCell className="py-1 text-slate-600 whitespace-nowrap">
                       <span className="font-mono text-[11px]">{r.prefix_formatted}</span>
                     </TableCell>
                     <TableCell className="text-right font-mono text-blue-700 py-1">{r.cur_dr ? formatCurrency(r.cur_dr) : "-"}</TableCell>

@@ -860,10 +860,10 @@ export function FnReportView({
                                 col.align === "right" && "text-right font-mono",
                                 col.key === "line_no" && "font-mono text-slate-500",
                                 col.key === "account_code" && "font-mono font-semibold text-rose-700",
-                                isNumericCol && underline === "1" && "border-b border-slate-700 dark:border-slate-300",
+                                isNumericCol && underline === "1" && "!border-b !border-slate-800 dark:!border-slate-200",
                                 isNumericCol &&
                                   underline === "2" &&
-                                  "border-b-4 border-double border-slate-900 dark:border-slate-100 font-bold",
+                                  "!border-b-[3px] !border-double !border-slate-900 dark:!border-slate-100 font-bold",
                                 col.className
                               )}
                             >

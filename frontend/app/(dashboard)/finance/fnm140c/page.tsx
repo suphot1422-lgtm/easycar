@@ -215,8 +215,8 @@ export default function FNM140CPage() {
             <CardContent className="px-4 py-3">
               <form onSubmit={handleCopyReport} className="space-y-2.5">
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
-                  <div className="md:col-span-5 flex items-center gap-2 min-w-0">
-                    <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-24">
+                  <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+                    <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">
                       รายงานต้นทาง
                     </label>
                     <select
@@ -245,7 +245,7 @@ export default function FNM140CPage() {
                     />
                   </div>
 
-                  <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+                  <div className="md:col-span-5 flex items-center gap-2 min-w-0">
                     <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">
                       เลย์เอาต์ปลายทาง
                     </label>

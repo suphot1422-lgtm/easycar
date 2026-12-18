@@ -50,7 +50,9 @@ export default function FNM220CPage() {
   const [period, setPeriod] = useState<number>(1)
   const [prefixFilter, setPrefixFilter] = useState("")
   const [search, setSearch] = useState("")
+  const [debouncedSearch, setDebouncedSearch] = useState("")
   const [data, setData] = useState<WorkingPaperRow[]>([])
+  const [totalCount, setTotalCount] = useState(0)
   const [totals, setTotals] = useState<WorkingPaperTotals>({ debit: 0, credit: 0 })
   const [loading, setLoading] = useState(true)
   const [page, setPage] = useState(1)
@@ -79,60 +81,65 @@ export default function FNM220CPage() {
     loadCompanies()
   }, [])
 
-  const fetchData = useCallback(async () => {
-    setLoading(true)
-    setErrorMsg(null)
-    try {
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedSearch(search)
+      setPage(1)
+    }, 200)
+    return () => clearTimeout(t)
+  }, [search])
+
+  const buildQueryParams = useCallback(
+    (limitVal: number, offsetVal: number) => {
       const params = new URLSearchParams({
         company_code: companyCode,
         period: String(period),
-        limit: "1000",
+        limit: String(limitVal),
+        offset: String(offsetVal),
       })
       const yrNum = parseInt(year, 10)
       if (!isNaN(yrNum)) params.set("year", String(yrNum))
       if (prefixFilter.trim()) params.set("prefix_code", prefixFilter.trim().replace(/-/g, ""))
+      if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim())
+      return params
+    },
+    [companyCode, year, period, prefixFilter, debouncedSearch]
+  )
 
+  const fetchData = useCallback(async () => {
+    setLoading(true)
+    setErrorMsg(null)
+    try {
+      const params = buildQueryParams(PAGE_SIZE, (page - 1) * PAGE_SIZE)
       const res = await fetch(`/api/v1/finance/working-paper?${params.toString()}`)
       if (!res.ok) {
         const errJson = await res.json().catch(() => ({}))
         throw new Error(errJson.detail || "ไม่สามารถโหลดข้อมูลกระดาษทำการได้")
       }
       const json = await res.json()
-      setData(json.items || [])
+      const items = json.items || []
+      setData(items)
+      setTotalCount(Number(json.total ?? items.length))
       setTotals(json.totals || { debit: 0, credit: 0 })
-      setPage(1)
       setSelectedIdx(0)
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการโหลดข้อมูล")
       setData([])
+      setTotalCount(0)
       setTotals({ debit: 0, credit: 0 })
     } finally {
       setLoading(false)
     }
-  }, [companyCode, year, period, prefixFilter])
+  }, [buildQueryParams, page])
 
   useEffect(() => {
     fetchData()
   }, [fetchData])
 
-  const filteredData = useMemo(() => {
-    if (!search.trim()) return data
-    const q = search.toLowerCase().trim()
-    return data.filter(
-      (it) =>
-        (it.account_code || "").toLowerCase().includes(q) ||
-        (it.account_name || "").toLowerCase().includes(q) ||
-        (it.prefix_formatted || "").toLowerCase().includes(q) ||
-        (it.org_name || "").toLowerCase().includes(q)
-    )
-  }, [data, search])
-
-  const totalPages = Math.max(1, Math.ceil(filteredData.length / PAGE_SIZE))
+  const filteredData = data
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
   const safePage = Math.min(page, totalPages)
-  const paginatedData = useMemo(
-    () => filteredData.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
-    [filteredData, safePage]
-  )
+  const paginatedData = data
 
   const showSuccess = (text: string) => {
     setSuccessMsg(text)
@@ -153,8 +160,20 @@ export default function FNM220CPage() {
     printElement("working-paper-printable-area", "กระดาษทำการปรับปรุงงบทดลอง")
   }, [])
 
-  const handleExportExcel = useCallback(() => {
-    if (filteredData.length === 0) return
+  const handleExportExcel = useCallback(async () => {
+    if (totalCount === 0) return
+    let exportRows: WorkingPaperRow[] = data
+    try {
+      const params = buildQueryParams(10000, 0)
+      const res = await fetch(`/api/v1/finance/working-paper?${params.toString()}`)
+      if (res.ok) {
+        const json = await res.json()
+        if (Array.isArray(json?.items)) exportRows = json.items
+      }
+    } catch {
+      // fallback to current page rows
+    }
+    if (exportRows.length === 0) return
     exportReportToExcel({
       reportCode: "กระดาษทำการปรับปรุงงบทดลอง",
       reportTitle: "กระดาษทำการปรับปรุงงบทดลอง",
@@ -175,7 +194,7 @@ export default function FNM220CPage() {
         "เดบิต",
         "เครดิต",
       ],
-      rows: filteredData.map((r, idx) => [
+      rows: exportRows.map((r, idx) => [
         idx + 1,
         r.account_code,
         r.account_name,
@@ -187,7 +206,7 @@ export default function FNM220CPage() {
         r.credit,
       ]),
     })
-  }, [filteredData, companyCode, year, period, prefixFilter])
+  }, [totalCount, data, buildQueryParams, companyCode, year, period, prefixFilter])
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -267,7 +286,10 @@ export default function FNM220CPage() {
             <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">บริษัท</label>
             <select
               value={companyCode}
-              onChange={(e) => setCompanyCode(e.target.value)}
+              onChange={(e) => {
+                setCompanyCode(e.target.value)
+                setPage(1)
+              }}
               className="h-7 flex-1 min-w-0 text-xs border border-slate-300 rounded px-2 bg-white font-medium"
             >
               {companies.length === 0 ? (
@@ -286,7 +308,10 @@ export default function FNM220CPage() {
             <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ปีบัญชี</label>
             <Input
               value={year}
-              onChange={(e) => setYear(e.target.value.replace(/\D/g, "").slice(0, 2))}
+              onChange={(e) => {
+                setYear(e.target.value.replace(/\D/g, "").slice(0, 2))
+                setPage(1)
+              }}
               maxLength={2}
               className="h-7 flex-1 min-w-0 text-xs font-mono font-bold text-center"
             />
@@ -296,7 +321,10 @@ export default function FNM220CPage() {
             <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">งวด</label>
             <select
               value={period}
-              onChange={(e) => setPeriod(Number(e.target.value))}
+              onChange={(e) => {
+                setPeriod(Number(e.target.value))
+                setPage(1)
+              }}
               className="h-7 flex-1 min-w-0 text-xs border border-slate-300 rounded px-2 bg-white font-mono font-semibold"
             >
               {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
@@ -365,7 +393,7 @@ export default function FNM220CPage() {
       <div className="flex-1 min-h-0 flex flex-col p-3 gap-2">
         <div className="flex items-center justify-between text-[11px] text-slate-500 px-1 shrink-0">
           <span>รายการบัญชีในกระดาษทำการ (ดับเบิลคลิกที่แถวเพื่อปรับปรุงโอนย้ายยอด)</span>
-          <span className="font-mono">ทั้งหมด {filteredData.length.toLocaleString()} รายการ</span>
+          <span className="font-mono">ทั้งหมด {totalCount.toLocaleString()} รายการ</span>
         </div>
 
         <div className="flex-1 min-h-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md overflow-auto shadow-sm">
@@ -409,7 +437,7 @@ export default function FNM220CPage() {
                           : "hover:bg-slate-50 dark:hover:bg-slate-900"
                       }`}
                     >
-                      <TableCell className="font-mono font-bold text-red-700 py-1">{row.account_code}</TableCell>
+                      <TableCell className="font-mono font-bold text-red-700 py-1 whitespace-nowrap">{row.account_code}</TableCell>
                       <TableCell className="py-1 text-slate-800 dark:text-slate-200 truncate max-w-[220px]">
                         {row.account_name}
                       </TableCell>
@@ -440,8 +468,8 @@ export default function FNM220CPage() {
         {/* Pagination Bar */}
         <div className="flex items-center justify-between px-2 py-1 text-xs text-slate-600 dark:text-slate-400 shrink-0">
           <span>
-            แสดง {filteredData.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1} ถึง{" "}
-            {Math.min(safePage * PAGE_SIZE, filteredData.length)} จากทั้งหมด {filteredData.length.toLocaleString()} รายการ
+            แสดง {totalCount === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1} ถึง{" "}
+            {Math.min(safePage * PAGE_SIZE, totalCount)} จากทั้งหมด {totalCount.toLocaleString()} รายการ
           </span>
           <div className="flex items-center gap-1.5">
             <Button

@@ -531,8 +531,12 @@ def get_working_paper(
         params["q"] = term
 
     where_sql = " AND ".join(where_clauses)
-    total_count = db.execute(text(f'''
-        SELECT COUNT(*) FROM iszdta."GSKTMM" t
+    agg_row = db.execute(text(f'''
+        SELECT
+            COUNT(*) AS cnt,
+            COALESCE(SUM(CASE WHEN COALESCE(t.{p_col}, 0) > 0 THEN t.{p_col} ELSE 0 END), 0) AS sum_dr,
+            COALESCE(SUM(CASE WHEN COALESCE(t.{p_col}, 0) < 0 THEN ABS(t.{p_col}) ELSE 0 END), 0) AS sum_cr
+        FROM iszdta."GSKTMM" t
         LEFT JOIN iszdta."GSKAC1" a
             ON TRIM(t."AGPTMM") = TRIM(a."AGPAC1")
             AND TRIM(COALESCE(t."ASGTMM", '')) = TRIM(COALESCE(a."ASGAC1", ''))
@@ -540,7 +544,10 @@ def get_working_paper(
             AND TRIM(COALESCE(t."ARNTMM", '')) = TRIM(COALESCE(a."ARNAC1", ''))
             AND TRIM(a."CMPAC1") = TRIM(t."CMPTMM")
         WHERE {where_sql}
-    '''), params).scalar() or 0
+    '''), params).mappings().first()
+    total_count = int(agg_row["cnt"] or 0) if agg_row else 0
+    full_tot_dr = float(agg_row["sum_dr"] or 0) if agg_row else 0.0
+    full_tot_cr = float(agg_row["sum_cr"] or 0) if agg_row else 0.0
 
     rows = db.execute(text(f'''
         SELECT
@@ -608,7 +615,12 @@ def get_working_paper(
         "period": period,
         "total": total_count,
         "total_lines": len(items),
-        "totals": {"debit": round(tot_dr, 2), "credit": round(tot_cr, 2), "adjusted_dr": round(tot_dr, 2), "adjusted_cr": round(tot_cr, 2)},
+        "totals": {
+            "debit": round(full_tot_dr, 2),
+            "credit": round(full_tot_cr, 2),
+            "adjusted_dr": round(full_tot_dr, 2),
+            "adjusted_cr": round(full_tot_cr, 2),
+        },
         "items": items,
     }
 

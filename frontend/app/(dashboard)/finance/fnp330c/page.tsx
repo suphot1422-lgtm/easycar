@@ -180,7 +180,9 @@ export default function FNP330CPage() {
             </h1>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
               สำรองรูปแบบรายงาน บรรทัดข้อความ สูตรบัญชี สูตรยอดรวม และตารางปันส่วนทั้งหมด
-              {generatedAt ? ` • อัปเดตล่าสุด: ${generatedAt}` : ""}
+              {generatedAt
+                ? ` • อัปเดตล่าสุด: ${new Date(generatedAt).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "medium" })}`
+                : ""}
             </p>
           </div>
         </div>

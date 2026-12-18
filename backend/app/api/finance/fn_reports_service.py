@@ -240,6 +240,7 @@ def get_statement_layout(
             TRIM(COALESCE(r12."PRNR12", '')) AS r12_prn,
             TRIM(COALESCE(r12."UNLR12", '')) AS r12_unl,
             TRIM(COALESCE(r12."AMTR12", '')) AS r12_amt,
+            TRIM(COALESCE(r12."FM1R12", '')) AS r12_fm1,
             COALESCE(fm0."SDMFM0", 0) AS sdm_raw,
             COALESCE(fm0."EDMFM0", 0) AS edm_raw
         FROM {tbl} fm
@@ -279,6 +280,14 @@ def get_statement_layout(
         desc_en = r["desc_en"]
         val_flag = r["r12_val_flag"] or r["fm_val_flag"] or "1"
         ref_line = int(r["r12_ref_line"] or r["fm_ref_line"] or 0)
+        raw_unl = str(r["r12_unl"] or "").strip()
+        fm1_c = str(r["r12_fm1"] or "").strip()
+        if raw_unl in ("1", "2"):
+            unl_flag = raw_unl
+        elif val_flag.upper() == "S":
+            unl_flag = "2" if fm1_c in ("3", "9") else "1"
+        else:
+            unl_flag = ""
 
         entry: Dict[str, Any] = {
             "report_code": r["report_code"],
@@ -293,8 +302,9 @@ def get_statement_layout(
             "desc_en": desc_en,
             "account_name": select_lang_text(desc_th, desc_en, lang_c),
             "val_flag": val_flag,
+            "is_summary": val_flag.upper() == "S",
             "print_indent": parse_indent(r["r12_prn"]),
-            "underline_flag": r["r12_unl"],
+            "underline_flag": unl_flag,
             "amt_sign_flag": r["r12_amt"],
             "sub_flag": r["sub_flag"],
             "round_flag": r["round_flag"],
@@ -492,6 +502,10 @@ def get_inquiry_data(
             {"rep": rcd_c, "limit": limit},
         ).mappings().fetchall()
         for r in rows:
+            frc_c = str(r["FRCRM3"] or "1").strip()
+            toc_c = str(r["TOCRM3"] or "1").strip()
+            act_raw = str(r["ACTRM3"] or "A").strip().upper()[:1]
+            act_norm = {"+": "A", "-": "S", "*": "M", "/": "D"}.get(act_raw, act_raw or "A")
             items.append({
                 "line_no": int(r["RLNRM3"] or 0),
                 "desc_th": str(r["TNMR12"] or "").strip(),
@@ -499,9 +513,9 @@ def get_inquiry_data(
                 "seq_no": int(r["RNORM3"] or 0),
                 "start_line": str(r["SLNRM3"] or "").strip(),
                 "end_line": str(r["ELNRM3"] or "").strip(),
-                "from_col": str(r["FRCRM3"] or "").strip(),
-                "to_col": str(r["TOCRM3"] or "").strip(),
-                "action_code": str(r["ACTRM3"] or "").strip(),
+                "from_col": frc_c if frc_c in ("1", "2") else "1",
+                "to_col": toc_c if toc_c in ("1", "2") else "1",
+                "action_code": act_norm,
                 "status": str(r["STSRM3"] or "A").strip(),
             })
     elif mode_c == "F4":

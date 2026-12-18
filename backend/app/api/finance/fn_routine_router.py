@@ -96,7 +96,7 @@ def get_working_paper_endpoint(
     year: Optional[int] = Query(None),
     prefix_code: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
-    limit: int = Query(500, ge=1, le=2000),
+    limit: int = Query(500, ge=1, le=20000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):

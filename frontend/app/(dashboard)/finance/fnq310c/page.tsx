@@ -349,7 +349,7 @@ export default function FNQ310CPage() {
 
       {/* Inline Horizontal h-7 Criteria Bar & 5 Function Tabs */}
       <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3.5 py-2 space-y-2 shrink-0">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-2 items-center">
           <div className="md:col-span-3 flex items-center gap-2 min-w-0">
             <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
               รายงาน
@@ -378,9 +378,9 @@ export default function FNQ310CPage() {
             </select>
           </div>
 
-          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+          <div className="md:col-span-2 flex items-center gap-2 min-w-0">
             <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
-              รูปแบบเลย์เอาต์
+              เลย์เอาต์
             </label>
             <select
               value={layout}
@@ -395,7 +395,7 @@ export default function FNQ310CPage() {
             </select>
           </div>
 
-          <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
             <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
               บริษัท
             </label>

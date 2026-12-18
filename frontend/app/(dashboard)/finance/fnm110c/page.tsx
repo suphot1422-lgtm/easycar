@@ -383,8 +383,8 @@ export default function FNM110CPage() {
                         {item.eng_name || "-"}
                       </TableCell>
                       <TableCell className="text-center font-mono text-slate-600 py-1">{item.ref_line || 0}</TableCell>
-                      <TableCell className="text-center py-1">
-                        <Badge variant="outline" className="text-[10px] font-mono">
+                      <TableCell className="text-center py-1 whitespace-nowrap">
+                        <Badge variant="outline" className="text-[10px] font-mono whitespace-nowrap">
                           {item.val_type === "0" || item.val_type === "H" ? "หัวข้อ" : item.val_type === "S" ? "ยอดรวม" : "แสดงยอด"}
                         </Badge>
                       </TableCell>
@@ -393,8 +393,8 @@ export default function FNM110CPage() {
                       <TableCell className="text-center font-mono py-1">{item.amt_sign || "1"}</TableCell>
                       <TableCell className="text-center font-mono py-1">{item.fm1 || "-"}</TableCell>
                       <TableCell className="text-center font-mono py-1">{item.fm2 || "-"}</TableCell>
-                      <TableCell className="text-center py-1">
-                        <Badge className={`text-[10px] ${item.status === "A" ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>
+                      <TableCell className="text-center py-1 whitespace-nowrap">
+                        <Badge className={`text-[10px] whitespace-nowrap ${item.status === "A" ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>
                           {item.status === "A" ? "ใช้งาน" : "ยกเลิก"}
                         </Badge>
                       </TableCell>

@@ -266,9 +266,9 @@ export function AccountLookupModal({
                         <TableCell className="text-slate-500 dark:text-slate-400 text-[11px] py-1">
                           {acc.eng_name || "-"}
                         </TableCell>
-                        <TableCell className="text-center py-1">
+                        <TableCell className="text-center py-1 whitespace-nowrap">
                           <Badge
-                            className={`text-[10px] px-1.5 py-0 ${
+                            className={`text-[10px] px-1.5 py-0 whitespace-nowrap ${
                               acc.status === "A" ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"
                             }`}
                           >

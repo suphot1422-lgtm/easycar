@@ -394,8 +394,8 @@ export default function FNM120CPage() {
                         <TableCell className="py-1 text-slate-800 dark:text-slate-200 truncate max-w-[200px]">
                           {l.thai_name}
                         </TableCell>
-                        <TableCell className="text-center py-1">
-                          <Badge variant="outline" className="text-[10px]">
+                        <TableCell className="text-center py-1 whitespace-nowrap">
+                          <Badge variant="outline" className="text-[10px] whitespace-nowrap">
                             {l.val_type === "0" || l.val_type === "H" ? "หัวข้อ" : l.val_type === "S" ? "ยอดรวม" : "รายการ"}
                           </Badge>
                         </TableCell>
@@ -452,8 +452,8 @@ export default function FNM120CPage() {
               <TableHeader className="bg-slate-100 dark:bg-slate-800 sticky top-0 z-10">
                 <TableRow className="h-8 border-b border-slate-200 dark:border-slate-700">
                   <TableHead className="w-12 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">ลำดับ</TableHead>
-                  <TableHead className="w-28 text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">บัญชีเริ่มต้น</TableHead>
-                  <TableHead className="w-28 text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">บัญชีสิ้นสุด</TableHead>
+                  <TableHead className="w-32 text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1 whitespace-nowrap">บัญชีเริ่มต้น</TableHead>
+                  <TableHead className="w-32 text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1 whitespace-nowrap">บัญชีสิ้นสุด</TableHead>
                   <TableHead className="w-14 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">วิธี</TableHead>
                   <TableHead className="w-14 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">คอลัมน์</TableHead>
                   <TableHead className="w-14 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">มูลค่า</TableHead>
@@ -484,18 +484,18 @@ export default function FNM120CPage() {
                       className="h-8 cursor-pointer text-xs border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900"
                     >
                       <TableCell className="text-center font-mono font-bold text-slate-700 py-1">{acc.seq_no}</TableCell>
-                      <TableCell className="font-mono font-bold text-red-700 py-1">
-                        <div>{acc.start_acc}</div>
+                      <TableCell className="font-mono font-bold text-red-700 py-1 whitespace-nowrap">
+                        <div className="whitespace-nowrap">{acc.start_acc}</div>
                         {acc.start_acc_name && (
-                          <div className="text-[10px] font-sans font-normal text-slate-500 truncate max-w-[110px]">
+                          <div className="text-[10px] font-sans font-normal text-slate-500 truncate max-w-[130px]">
                             {acc.start_acc_name}
                           </div>
                         )}
                       </TableCell>
-                      <TableCell className="font-mono font-bold text-red-700 py-1">
-                        <div>{acc.end_acc}</div>
+                      <TableCell className="font-mono font-bold text-red-700 py-1 whitespace-nowrap">
+                        <div className="whitespace-nowrap">{acc.end_acc}</div>
                         {acc.end_acc_name && (
-                          <div className="text-[10px] font-sans font-normal text-slate-500 truncate max-w-[110px]">
+                          <div className="text-[10px] font-sans font-normal text-slate-500 truncate max-w-[130px]">
                             {acc.end_acc_name}
                           </div>
                         )}
@@ -507,8 +507,8 @@ export default function FNM120CPage() {
                         <span className="font-mono text-[11px] mr-1">{acc.org_formatted || acc.org_code}</span>
                         <span className="text-[10px] text-slate-500">{acc.org_name}</span>
                       </TableCell>
-                      <TableCell className="text-center py-1">
-                        <Badge className={`text-[10px] ${acc.status === "A" ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>
+                      <TableCell className="text-center py-1 whitespace-nowrap">
+                        <Badge className={`text-[10px] whitespace-nowrap ${acc.status === "A" ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>
                           {acc.status === "A" ? "ใช้งาน" : "ยกเลิก"}
                         </Badge>
                       </TableCell>

@@ -1502,6 +1502,8 @@ def get_fnr130_report(db: Session, report_code: Optional[str] = None) -> Dict[st
         rep_c = str(r["report_code"] or "").strip()
         s_fmt, _, s_ln = _format_rm3_line(r["sln"], rep_c)
         e_fmt, _, e_ln = _format_rm3_line(r["eln"], rep_c)
+        frc_raw = str(r["from_col"] or "1").strip()
+        toc_raw = str(r["to_col"] or "1").strip()
         items.append({
             "report_code": rep_c,
             "report_name_th": str(r["report_name_th"] or "").strip(),
@@ -1515,9 +1517,9 @@ def get_fnr130_report(db: Session, report_code: Optional[str] = None) -> Dict[st
             "end_line": e_ln,
             "start_line_fmt": s_fmt,
             "end_line_fmt": e_fmt,
-            "from_col": str(r["from_col"] or "1").strip(),
+            "from_col": frc_raw if frc_raw in {"1", "2"} else "1",
             "action_code": _normalize_action(r["action_code"]),
-            "to_col": str(r["to_col"] or "1").strip(),
+            "to_col": toc_raw if toc_raw in {"1", "2"} else "1",
             "status": str(r["status"] or "A").strip() or "A",
         })
     return {"report_code": rep, "total": len(items), "items": items}
