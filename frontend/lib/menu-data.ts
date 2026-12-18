@@ -1979,16 +1979,16 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "gl-cat-3-item-3",
             "group": "รายงานตรวจสอบ",
-            "label": "ลงบัญชีเรียงวันที่",
-            "fullLabel": "ลงบัญชีเรียงวันที่ (GLR210C)",
+            "label": "เรียงตามวันที่",
+            "fullLabel": "เรียงตามวันที่ (GLR210C)",
             "code": "GLR210C",
             "href": "/gl/glr210c"
           },
           {
             "id": "gl-cat-3-item-4",
             "group": "รายงานตรวจสอบ",
-            "label": "ลงบัญชีเรียงตามชุด",
-            "fullLabel": "ลงบัญชีเรียงตามชุด (GLR220C)",
+            "label": "เรียงตามชุดเอกสาร",
+            "fullLabel": "เรียงตามชุดเอกสาร (GLR220C)",
             "code": "GLR220C",
             "href": "/gl/glr220c"
           },
