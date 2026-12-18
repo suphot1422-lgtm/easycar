@@ -1962,6 +1962,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
         "items": [
           {
             "id": "gl-cat-3-item-1",
+            "group": "ลงบัญชีประจำวัน",
             "label": "การลงบัญชีประจำวัน",
             "fullLabel": "บันทึกการลงบัญชีประจำวัน (GLM210C)",
             "code": "GLM210C",
@@ -1969,6 +1970,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "gl-cat-3-item-2",
+            "group": "ลงบัญชีประจำวัน",
             "label": "พิมพ์แบบฟอร์มใบสำคัญ",
             "fullLabel": "พิมพ์แบบฟอร์มใบสำคัญ (APR410C)",
             "code": "APR410C",
@@ -1976,6 +1978,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "gl-cat-3-item-3",
+            "group": "รายงานตรวจสอบ",
             "label": "รายงานตรวจสอบการบันทึกบัญชีประจำวัน เรียงตามวันที่",
             "fullLabel": "รายงานตรวจสอบการบันทึกบัญชีประจำวัน เรียงตามวันที่ (GLR210C)",
             "code": "GLR210C",
@@ -1983,6 +1986,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "gl-cat-3-item-4",
+            "group": "รายงานตรวจสอบ",
             "label": "รายงานตรวจสอบการบันทึกบัญชีประจำวัน เรียงตามชุด",
             "fullLabel": "รายงานตรวจสอบการบันทึกบัญชีประจำวัน เรียงตามชุด (GLR220C)",
             "code": "GLR220C",
@@ -1990,6 +1994,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "gl-cat-3-item-5",
+            "group": "รายงานตรวจสอบ",
             "label": "รายงาน สรุปสมุดรายวันทั้งหมด",
             "fullLabel": "รายงาน สรุปสมุดรายวันทั้งหมด (GLR222C)",
             "code": "GLR222C",
@@ -2000,7 +2005,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "label": "ขั้นตอนของการห้ามแก้ไขข้อมูล",
             "fullLabel": "ขั้นตอนของการห้ามแก้ไขข้อมูล",
             "code": "GLP210C",
-            "href": "/gl/glp210c"
+            "href": "/gl/glp210c",
+            "hidden": true
           }
         ]
       },
