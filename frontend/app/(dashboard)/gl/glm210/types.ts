@@ -183,9 +183,9 @@ export function getVoucherKey(v: Glm210VoucherSummary): string {
 export function getSubLedgerThaiLabel(linkType?: string): string {
   switch ((linkType || "N").trim().toUpperCase()) {
     case "1":
-      return "ภาษีซื้อ"
+      return "ระบบซื้อ"
     case "2":
-      return "ภาษีขาย"
+      return "ระบบขาย"
     case "3":
       return "เพิ่มทรัพย์สิน"
     case "4":

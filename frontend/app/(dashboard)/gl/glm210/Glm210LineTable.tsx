@@ -31,8 +31,8 @@ import { getSubLedgerThaiLabel, Glm210LineForm, SubLedgerLinkType } from "./type
 
 const SUB_LEDGER_DROPDOWN_OPTIONS: { value: SubLedgerLinkType; label: string }[] = [
   { value: "N", label: "ไม่เชื่อมต่อ" },
-  { value: "1", label: "ภาษีซื้อ" },
-  { value: "2", label: "ภาษีขาย" },
+  { value: "1", label: "ระบบซื้อ" },
+  { value: "2", label: "ระบบขาย" },
   { value: "3", label: "เพิ่มทรัพย์สิน" },
   { value: "4", label: "จำหน่ายทรัพย์สิน" },
   { value: "5", label: "หัก ณ ที่จ่าย (จ่าย)" },
