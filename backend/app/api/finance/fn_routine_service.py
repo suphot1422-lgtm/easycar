@@ -1059,6 +1059,8 @@ def _normalize_rm2_codes(act_raw: str, val_raw: str) -> Tuple[str, str]:
     if act in valid_vals and val in valid_acts:
         act, val = val, act
     act = {"+": "A", "-": "S", "*": "M", "/": "D"}.get(act, act)
+    if not val and act in {"A", "S", "M", "D"}:
+        val = "Y"
     return act, val
 
 
@@ -1152,14 +1154,27 @@ def _preload_calc_sources(db: Session, year: int) -> Dict[str, Any]:
             continue
         sln_s = str(r["sln"] or "").strip()
         eln_s = str(r["eln"] or "").strip()
-        sln_key = sln_s if (len(sln_s) == 5 and sln_s.isdigit()) else f"{rep_c.zfill(2)}{sln_s.zfill(3)}"
-        eln_key = (eln_s if (len(eln_s) == 5 and eln_s.isdigit()) else f"{rep_c.zfill(2)}{eln_s.zfill(3)}") if eln_s else sln_key
+        if len(sln_s) == 5 and sln_s.isdigit():
+            sln_key = f"{rep_c.zfill(2)}{sln_s[2:]}" if sln_s.startswith("00") else sln_s
+        else:
+            sln_key = f"{rep_c.zfill(2)}{sln_s.zfill(3)}"
+        if eln_s:
+            if len(eln_s) == 5 and eln_s.isdigit():
+                eln_key = f"{rep_c.zfill(2)}{eln_s[2:]}" if eln_s.startswith("00") else eln_s
+            else:
+                eln_key = f"{rep_c.zfill(2)}{eln_s.zfill(3)}"
+        else:
+            eln_key = sln_key
+        frc_s = str(r["frc"] or "1").strip()
+        toc_s = str(r["toc"] or "1").strip()
+        toc_norm = int(toc_s) if toc_s.isdigit() and int(toc_s) in (1, 2) else 1
+        frc_norm = int(frc_s) if frc_s.isdigit() and int(frc_s) in (1, 2) else 1
         rm3_map.setdefault((rep_c, int(r["rln"])), []).append({
             "sln": sln_key,
             "eln": eln_key,
-            "frc": int(str(r["frc"] or "1").strip() or "1"),
+            "frc": frc_norm,
             "act": act,
-            "toc": int(str(r["toc"] or "1").strip() or "1"),
+            "toc": toc_norm,
         })
 
     bln_map: Dict[str, int] = {}

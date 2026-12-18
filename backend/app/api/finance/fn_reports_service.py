@@ -142,6 +142,32 @@ def get_reports_catalog(db: Session) -> Dict[str, Any]:
         }
         for r in rows
     ]
+    seen_codes = {item["report_code"] for item in items}
+    extra_rows = db.execute(text('''
+        SELECT DISTINCT TRIM("REPR12") AS report_code, TRIM(COALESCE("LAYR12", '01')) AS layout_code
+        FROM iszdta."GSKR12"
+        WHERE TRIM(COALESCE("REPR12", '')) <> ''
+        UNION
+        SELECT DISTINCT TRIM("REPRB1") AS report_code, '01' AS layout_code
+        FROM iszdta."GSKRB1"
+        WHERE TRIM(COALESCE("REPRB1", '')) <> ''
+        ORDER BY 1 ASC
+    ''')).mappings().fetchall()
+    for er in extra_rows:
+        code = str(er["report_code"] or "").strip()
+        if code and code not in seen_codes:
+            seen_codes.add(code)
+            items.append({
+                "report_code": code,
+                "layout_code": str(er["layout_code"] or "01") or "01",
+                "name_th": f"รายงาน {code}",
+                "name_en": f"Report {code}",
+                "ref_report": "",
+                "blank_lines": 0,
+                "sub_flag": "N",
+                "copy_from": "",
+            })
+    items.sort(key=lambda x: x["report_code"])
     return {"total": len(items), "items": items}
 
 
