@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react"
 import { useRouter } from "next/navigation"
+import { useNavigationGuard } from "@/lib/navigation-guard"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -19,6 +20,7 @@ import { LAYOUT_OPTIONS, ReportHeaderItem } from "../fnm110c/types"
 
 export default function FNM140CPage() {
   const router = useRouter()
+  const { clearGuard } = useNavigationGuard()
   const [headers, setHeaders] = useState<ReportHeaderItem[]>([])
 
   // Action 1: Copy report layout & formula
@@ -64,6 +66,7 @@ export default function FNM140CPage() {
       if (confirmCancelOpen) return
       if (e.key === "F3") {
         e.preventDefault()
+        clearGuard()
         router.push("/finance")
       }
     }
@@ -405,7 +408,7 @@ export default function FNM140CPage() {
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => router.push("/finance")}
+          onClick={() => { clearGuard(); router.push("/finance") }}
           className="h-7 px-3 text-xs font-semibold bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 shrink-0"
         >
           <LogOut className="h-3.5 w-3.5 mr-1" />

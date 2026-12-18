@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from "react"
 import { useRouter } from "next/navigation"
+import { useNavigationGuard } from "@/lib/navigation-guard"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -61,6 +62,7 @@ export function SetupReportView({
   showCompanyFilter = false,
 }: SetupReportViewProps) {
   const router = useRouter()
+  const { clearGuard } = useNavigationGuard()
   const [headers, setHeaders] = useState<ReportHeaderItem[]>([])
   const [companies, setCompanies] = useState<CompanyItem[]>([])
   const [reportCode, setReportCode] = useState("")
@@ -168,6 +170,7 @@ export function SetupReportView({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "F3") {
         e.preventDefault()
+        clearGuard()
         router.push("/finance")
       } else if (e.key === "F5") {
         e.preventDefault()
@@ -455,7 +458,7 @@ export function SetupReportView({
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => router.push("/finance")}
+          onClick={() => { clearGuard(); router.push("/finance") }}
           className="h-7 px-3 text-xs font-semibold bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 shrink-0"
         >
           <LogOut className="h-3.5 w-3.5 mr-1" />
