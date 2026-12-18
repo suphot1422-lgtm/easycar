@@ -33,8 +33,6 @@ const LBL =
   "text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap"
 const LOCKED_INPUT_CLASS =
   "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800/60 opacity-100 disabled:opacity-100 disabled:text-red-700 dark:disabled:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-const LOOKUP_BTN_CLASS =
-  "bg-emerald-600 hover:bg-emerald-700 text-white h-7 px-2 text-xs shrink-0"
 
 type LookupTarget = "from_code" | "to_code" | "acc1_code" | "acc2_code" | null
 
@@ -327,7 +325,7 @@ export function Glm170FormModal({
                   <label className={LBL}>
                     รหัสเจ้าหนี้ตั้งแต่ <span className="text-rose-600">*</span>
                   </label>
-                  <div className="flex flex-1 min-w-0 items-center gap-1">
+                  <div className="relative flex flex-1 min-w-0 items-center">
                     <Input
                       value={form.from_code}
                       maxLength={5}
@@ -345,20 +343,19 @@ export function Glm170FormModal({
                         }))
                       }}
                       className={cn(
-                        "h-7 flex-1 min-w-0 text-xs font-mono font-semibold",
+                        "h-7 flex-1 min-w-0 pr-7 text-xs font-mono font-semibold",
                         errorFields.from_code && ERROR_INPUT_CLASS
                       )}
                     />
-                    <Button
+                    <button
                       type="button"
-                      size="sm"
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={() => setLookupTarget("from_code")}
-                      className={LOOKUP_BTN_CLASS}
+                      className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
                       title="ค้นหารหัสเจ้าหนี้ (F4)"
                     >
-                      <Search className="w-3 h-3 mr-1" />
-                      ค้นหา
-                    </Button>
+                      <Search className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 </div>
 
@@ -366,7 +363,7 @@ export function Glm170FormModal({
                   <label className={LBL}>
                     ถึงรหัสเจ้าหนี้ <span className="text-rose-600">*</span>
                   </label>
-                  <div className="flex flex-1 min-w-0 items-center gap-1">
+                  <div className="relative flex flex-1 min-w-0 items-center">
                     <Input
                       value={form.to_code}
                       maxLength={5}
@@ -384,20 +381,19 @@ export function Glm170FormModal({
                         }))
                       }}
                       className={cn(
-                        "h-7 flex-1 min-w-0 text-xs font-mono font-semibold",
+                        "h-7 flex-1 min-w-0 pr-7 text-xs font-mono font-semibold",
                         errorFields.to_code && ERROR_INPUT_CLASS
                       )}
                     />
-                    <Button
+                    <button
                       type="button"
-                      size="sm"
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={() => setLookupTarget("to_code")}
-                      className={LOOKUP_BTN_CLASS}
+                      className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
                       title="ค้นหารหัสเจ้าหนี้ (F4)"
                     >
-                      <Search className="w-3 h-3 mr-1" />
-                      ค้นหา
-                    </Button>
+                      <Search className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 </div>
 
@@ -405,39 +401,40 @@ export function Glm170FormModal({
                   <label className={LBL}>
                     บัญชีเจ้าหนี้ <span className="text-rose-600">*</span>
                   </label>
-                  <div className="flex flex-1 min-w-0 items-center gap-1">
-                    <Input
-                      value={form.acc1_code}
-                      maxLength={7}
-                      onKeyDown={(e) => {
-                        if (e.key === "F4") {
-                          e.preventDefault()
-                          setLookupTarget("acc1_code")
-                        }
-                      }}
-                      onChange={(e) => {
-                        clearFieldError("acc1_code")
-                        setForm((p) => ({
-                          ...p,
-                          acc1_code: compactGlAccountCode(e.target.value),
-                          acc1_name: "",
-                        }))
-                      }}
-                      className={cn(
-                        "h-7 w-28 shrink-0 text-xs font-mono font-semibold",
-                        errorFields.acc1_code && ERROR_INPUT_CLASS
-                      )}
-                    />
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => setLookupTarget("acc1_code")}
-                      className={LOOKUP_BTN_CLASS}
-                      title="ค้นหารหัสบัญชี (F4)"
-                    >
-                      <Search className="w-3 h-3 mr-1" />
-                      ค้นหา
-                    </Button>
+                  <div className="flex flex-1 min-w-0 items-center gap-1.5">
+                    <div className="relative w-32 shrink-0 flex items-center">
+                      <Input
+                        value={form.acc1_code}
+                        maxLength={7}
+                        onKeyDown={(e) => {
+                          if (e.key === "F4") {
+                            e.preventDefault()
+                            setLookupTarget("acc1_code")
+                          }
+                        }}
+                        onChange={(e) => {
+                          clearFieldError("acc1_code")
+                          setForm((p) => ({
+                            ...p,
+                            acc1_code: compactGlAccountCode(e.target.value),
+                            acc1_name: "",
+                          }))
+                        }}
+                        className={cn(
+                          "h-7 w-full pr-7 text-xs font-mono font-semibold",
+                          errorFields.acc1_code && ERROR_INPUT_CLASS
+                        )}
+                      />
+                      <button
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => setLookupTarget("acc1_code")}
+                        className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
+                        title="ค้นหารหัสบัญชี (F4)"
+                      >
+                        <Search className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                     <Input
                       value={form.acc1_name}
                       readOnly
@@ -451,39 +448,40 @@ export function Glm170FormModal({
                   <label className={LBL}>
                     บัญชีจ่ายล่วงหน้า/ลดหนี้ <span className="text-rose-600">*</span>
                   </label>
-                  <div className="flex flex-1 min-w-0 items-center gap-1">
-                    <Input
-                      value={form.acc2_code}
-                      maxLength={7}
-                      onKeyDown={(e) => {
-                        if (e.key === "F4") {
-                          e.preventDefault()
-                          setLookupTarget("acc2_code")
-                        }
-                      }}
-                      onChange={(e) => {
-                        clearFieldError("acc2_code")
-                        setForm((p) => ({
-                          ...p,
-                          acc2_code: compactGlAccountCode(e.target.value),
-                          acc2_name: "",
-                        }))
-                      }}
-                      className={cn(
-                        "h-7 w-28 shrink-0 text-xs font-mono font-semibold",
-                        errorFields.acc2_code && ERROR_INPUT_CLASS
-                      )}
-                    />
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => setLookupTarget("acc2_code")}
-                      className={LOOKUP_BTN_CLASS}
-                      title="ค้นหารหัสบัญชี (F4)"
-                    >
-                      <Search className="w-3 h-3 mr-1" />
-                      ค้นหา
-                    </Button>
+                  <div className="flex flex-1 min-w-0 items-center gap-1.5">
+                    <div className="relative w-32 shrink-0 flex items-center">
+                      <Input
+                        value={form.acc2_code}
+                        maxLength={7}
+                        onKeyDown={(e) => {
+                          if (e.key === "F4") {
+                            e.preventDefault()
+                            setLookupTarget("acc2_code")
+                          }
+                        }}
+                        onChange={(e) => {
+                          clearFieldError("acc2_code")
+                          setForm((p) => ({
+                            ...p,
+                            acc2_code: compactGlAccountCode(e.target.value),
+                            acc2_name: "",
+                          }))
+                        }}
+                        className={cn(
+                          "h-7 w-full pr-7 text-xs font-mono font-semibold",
+                          errorFields.acc2_code && ERROR_INPUT_CLASS
+                        )}
+                      />
+                      <button
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => setLookupTarget("acc2_code")}
+                        className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
+                        title="ค้นหารหัสบัญชี (F4)"
+                      >
+                        <Search className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                     <Input
                       value={form.acc2_name}
                       readOnly

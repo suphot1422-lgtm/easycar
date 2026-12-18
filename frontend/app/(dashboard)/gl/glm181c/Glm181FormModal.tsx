@@ -31,8 +31,6 @@ const LBL =
   "text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap"
 const LOCKED_PK_CLASS =
   "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800/60 opacity-100 disabled:opacity-100 disabled:text-red-700 dark:disabled:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor] cursor-not-allowed"
-const F4_BTN_CLASS =
-  "bg-emerald-600 hover:bg-emerald-700 text-white h-7 px-2 text-xs shrink-0"
 
 interface Glm181FormModalProps {
   open: boolean
@@ -314,7 +312,7 @@ export function Glm181FormModal({
                   <label className={LBL}>
                     รหัสลูกหนี้ตั้งแต่ <span className="text-rose-600">*</span>
                   </label>
-                  <div className="flex flex-1 min-w-0 items-center gap-1">
+                  <div className="relative flex flex-1 min-w-0 items-center">
                     <Input
                       value={form.from_partner}
                       maxLength={7}
@@ -329,19 +327,19 @@ export function Glm181FormModal({
                         setForm((p) => ({ ...p, from_partner: e.target.value.toUpperCase() }))
                       }}
                       className={cn(
-                        "h-7 flex-1 min-w-0 text-xs font-mono",
+                        "h-7 flex-1 min-w-0 pr-7 text-xs font-mono",
                         errorFields.from_partner && ERROR_INPUT_CLASS
                       )}
                     />
-                    <Button
+                    <button
                       type="button"
-                      size="sm"
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={() => setCustTarget("from")}
-                      className={F4_BTN_CLASS}
+                      className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
+                      title="ค้นหารหัสลูกหนี้ (F4)"
                     >
-                      <Search className="w-3 h-3 mr-1" />
-                      ค้นหา (F4)
-                    </Button>
+                      <Search className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 </div>
 
@@ -349,7 +347,7 @@ export function Glm181FormModal({
                   <label className={LBL}>
                     ถึงลูกหนี้ <span className="text-rose-600">*</span>
                   </label>
-                  <div className="flex flex-1 min-w-0 items-center gap-1">
+                  <div className="relative flex flex-1 min-w-0 items-center">
                     <Input
                       value={form.to_partner}
                       maxLength={7}
@@ -364,19 +362,19 @@ export function Glm181FormModal({
                         setForm((p) => ({ ...p, to_partner: e.target.value.toUpperCase() }))
                       }}
                       className={cn(
-                        "h-7 flex-1 min-w-0 text-xs font-mono",
+                        "h-7 flex-1 min-w-0 pr-7 text-xs font-mono",
                         errorFields.to_partner && ERROR_INPUT_CLASS
                       )}
                     />
-                    <Button
+                    <button
                       type="button"
-                      size="sm"
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={() => setCustTarget("to")}
-                      className={F4_BTN_CLASS}
+                      className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
+                      title="ค้นหารหัสลูกหนี้ (F4)"
                     >
-                      <Search className="w-3 h-3 mr-1" />
-                      ค้นหา (F4)
-                    </Button>
+                      <Search className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 </div>
 
@@ -384,7 +382,7 @@ export function Glm181FormModal({
                   <label className={LBL}>
                     รหัสสินค้าตั้งแต่ <span className="text-rose-600">*</span>
                   </label>
-                  <div className="flex flex-1 min-w-0 items-center gap-1">
+                  <div className="relative flex flex-1 min-w-0 items-center">
                     <Input
                       value={form.from_item}
                       maxLength={20}
@@ -399,19 +397,19 @@ export function Glm181FormModal({
                         setForm((p) => ({ ...p, from_item: e.target.value.toUpperCase() }))
                       }}
                       className={cn(
-                        "h-7 flex-1 min-w-0 text-xs font-mono",
+                        "h-7 flex-1 min-w-0 pr-7 text-xs font-mono",
                         errorFields.from_item && ERROR_INPUT_CLASS
                       )}
                     />
-                    <Button
+                    <button
                       type="button"
-                      size="sm"
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={() => setItemTarget("from")}
-                      className={F4_BTN_CLASS}
+                      className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
+                      title="ค้นหารหัสสินค้า (F4)"
                     >
-                      <Search className="w-3 h-3 mr-1" />
-                      ค้นหา (F4)
-                    </Button>
+                      <Search className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 </div>
 
@@ -419,7 +417,7 @@ export function Glm181FormModal({
                   <label className={LBL}>
                     ถึงสินค้า <span className="text-rose-600">*</span>
                   </label>
-                  <div className="flex flex-1 min-w-0 items-center gap-1">
+                  <div className="relative flex flex-1 min-w-0 items-center">
                     <Input
                       value={form.to_item}
                       maxLength={20}
@@ -434,19 +432,19 @@ export function Glm181FormModal({
                         setForm((p) => ({ ...p, to_item: e.target.value.toUpperCase() }))
                       }}
                       className={cn(
-                        "h-7 flex-1 min-w-0 text-xs font-mono",
+                        "h-7 flex-1 min-w-0 pr-7 text-xs font-mono",
                         errorFields.to_item && ERROR_INPUT_CLASS
                       )}
                     />
-                    <Button
+                    <button
                       type="button"
-                      size="sm"
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={() => setItemTarget("to")}
-                      className={F4_BTN_CLASS}
+                      className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
+                      title="ค้นหารหัสสินค้า (F4)"
                     >
-                      <Search className="w-3 h-3 mr-1" />
-                      ค้นหา (F4)
-                    </Button>
+                      <Search className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 </div>
 
@@ -454,37 +452,39 @@ export function Glm181FormModal({
                   <label className={LBL}>
                     บัญชีขาย/รายได้ <span className="text-rose-600">*</span>
                   </label>
-                  <Input
-                    value={form.acc1_code}
-                    maxLength={10}
-                    onKeyDown={(e) => {
-                      if (e.key === "F4") {
-                        e.preventDefault()
-                        setAccTarget("acc1")
-                      }
-                    }}
-                    onChange={(e) => {
-                      clearErr("acc1_code")
-                      setForm((p) => ({
-                        ...p,
-                        acc1_code: compactGlAccountCode(e.target.value).slice(0, 7),
-                        acc1_name: "",
-                      }))
-                    }}
-                    className={cn(
-                      "h-7 w-28 shrink-0 text-xs font-mono font-bold",
-                      errorFields.acc1_code && ERROR_INPUT_CLASS
-                    )}
-                  />
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => setAccTarget("acc1")}
-                    className={F4_BTN_CLASS}
-                  >
-                    <Search className="w-3 h-3 mr-1" />
-                    ค้นหา (F4)
-                  </Button>
+                  <div className="relative w-32 shrink-0 flex items-center">
+                    <Input
+                      value={form.acc1_code}
+                      maxLength={10}
+                      onKeyDown={(e) => {
+                        if (e.key === "F4") {
+                          e.preventDefault()
+                          setAccTarget("acc1")
+                        }
+                      }}
+                      onChange={(e) => {
+                        clearErr("acc1_code")
+                        setForm((p) => ({
+                          ...p,
+                          acc1_code: compactGlAccountCode(e.target.value).slice(0, 7),
+                          acc1_name: "",
+                        }))
+                      }}
+                      className={cn(
+                        "h-7 w-full pr-7 text-xs font-mono font-bold",
+                        errorFields.acc1_code && ERROR_INPUT_CLASS
+                      )}
+                    />
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => setAccTarget("acc1")}
+                      className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
+                      title="ค้นหารหัสบัญชี (F4)"
+                    >
+                      <Search className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                   <span className="flex-1 min-w-0 truncate text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-border rounded px-2 h-7 flex items-center">
                     {form.acc1_name ||
                       (form.acc1_code ? formatGlAccountCode(form.acc1_code) : "-")}
@@ -493,37 +493,39 @@ export function Glm181FormModal({
 
                 <div className="md:col-span-12 flex items-center gap-2 min-w-0">
                   <label className={LBL}>บัญชีรอง</label>
-                  <Input
-                    value={form.acc2_code}
-                    maxLength={10}
-                    onKeyDown={(e) => {
-                      if (e.key === "F4") {
-                        e.preventDefault()
-                        setAccTarget("acc2")
-                      }
-                    }}
-                    onChange={(e) => {
-                      clearErr("acc2_code")
-                      setForm((p) => ({
-                        ...p,
-                        acc2_code: compactGlAccountCode(e.target.value).slice(0, 7),
-                        acc2_name: "",
-                      }))
-                    }}
-                    className={cn(
-                      "h-7 w-28 shrink-0 text-xs font-mono font-bold",
-                      errorFields.acc2_code && ERROR_INPUT_CLASS
-                    )}
-                  />
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => setAccTarget("acc2")}
-                    className={F4_BTN_CLASS}
-                  >
-                    <Search className="w-3 h-3 mr-1" />
-                    ค้นหา (F4)
-                  </Button>
+                  <div className="relative w-32 shrink-0 flex items-center">
+                    <Input
+                      value={form.acc2_code}
+                      maxLength={10}
+                      onKeyDown={(e) => {
+                        if (e.key === "F4") {
+                          e.preventDefault()
+                          setAccTarget("acc2")
+                        }
+                      }}
+                      onChange={(e) => {
+                        clearErr("acc2_code")
+                        setForm((p) => ({
+                          ...p,
+                          acc2_code: compactGlAccountCode(e.target.value).slice(0, 7),
+                          acc2_name: "",
+                        }))
+                      }}
+                      className={cn(
+                        "h-7 w-full pr-7 text-xs font-mono font-bold",
+                        errorFields.acc2_code && ERROR_INPUT_CLASS
+                      )}
+                    />
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => setAccTarget("acc2")}
+                      className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
+                      title="ค้นหารหัสบัญชี (F4)"
+                    >
+                      <Search className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                   <span className="flex-1 min-w-0 truncate text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-border rounded px-2 h-7 flex items-center">
                     {form.acc2_name ||
                       (form.acc2_code ? formatGlAccountCode(form.acc2_code) : "-")}
