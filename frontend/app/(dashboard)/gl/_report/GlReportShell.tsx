@@ -541,7 +541,7 @@ export function GlReportShell({ reportKey }: { reportKey: string }) {
         open={lookupTarget === "account" || lookupTarget === "from_account" || lookupTarget === "to_account"}
         onOpenChange={(o) => { if (!o) setLookupTarget(null) }}
         companyCode={filter.company_code || "99"}
-        detailOnly={false}
+        detailOnly={true}
         onSelect={(item) => {
           const code = item.full_account_code || item.account_code
           if (lookupTarget === "account") setFilter((p) => ({ ...p, account_code: code }))

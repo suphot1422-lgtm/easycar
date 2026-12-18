@@ -477,7 +477,7 @@ export default function Glp420cPage() {
           if (!open) setLookupTarget(null)
         }}
         companyCode={companyCode}
-        detailOnly={false}
+        detailOnly={true}
         onSelect={(item) => {
           if (lookupTarget === "PL") {
             setPlAccount(compactGlAccountCode(item.account_code))

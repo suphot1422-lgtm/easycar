@@ -766,7 +766,7 @@ export default function Glq110Page() {
         open={accountLookupOpen}
         onOpenChange={setAccountLookupOpen}
         companyCode={companyCode}
-        detailOnly={false}
+        detailOnly={true}
         onSelect={(item) => {
           setAccountCode(item.full_account_code || formatGlAccountCode(item.account_code))
           setPage(1)
