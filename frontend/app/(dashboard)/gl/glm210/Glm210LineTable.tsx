@@ -78,6 +78,7 @@ export function Glm210LineTable({
   const isBalanced = Math.abs(diff) < 0.005 && totalDebit > 0
   const batchVariance =
     batchAmount > 0 ? Math.round((totalDebit - batchAmount) * 100) / 100 : 0
+  const [focusedPrefixIdx, setFocusedPrefixIdx] = React.useState<number | null>(null)
 
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-hidden p-3 gap-2">
@@ -125,7 +126,7 @@ export function Glm210LineTable({
               <TableHead className="w-10 text-center font-mono text-xs font-semibold">
                 #
               </TableHead>
-              <TableHead className="w-32 text-center text-xs font-semibold">
+              <TableHead className="w-44 text-center text-xs font-semibold">
                 หน่วยงาน
               </TableHead>
               <TableHead className="min-w-[280px] text-xs font-semibold">
@@ -159,7 +160,7 @@ export function Glm210LineTable({
                 <TableRow
                   key={line.id}
                   className={cn(
-                    "border-b border-slate-100 dark:border-border/50 align-top",
+                    "border-b border-slate-100 dark:border-border/50 align-middle",
                     line.status === "I" && "bg-rose-50/40 opacity-60"
                   )}
                 >
@@ -167,59 +168,72 @@ export function Glm210LineTable({
                     {line.seq_no || idx + 1}
                   </TableCell>
 
-                  {/* หน่วยงาน (Prefix + F4) */}
+                  {/* หน่วยงาน (Prefix + F4 + Inline Name inside box) */}
                   <TableCell className="p-0.5">
-                    <div className="relative flex items-center">
-                      <Input
-                        value={
-                          isReadOnly
-                            ? formatGlPrefix(line.prefix_code) || line.prefix_code
-                            : line.prefix_code
-                        }
-                        maxLength={6}
-                        disabled={isReadOnly}
-                        onKeyDown={(e) => {
-                          if (e.key === "F4" && !isReadOnly) {
-                            e.preventDefault()
-                            onOpenPrefixLookup(idx)
-                          }
-                        }}
-                        onChange={(e) =>
-                          onUpdateLine(idx, {
-                            prefix_code: e.target.value
-                              .replace(/[-\s]/g, "")
-                              .toUpperCase(),
-                            prefix_name: "",
-                          })
-                        }
-                        className={cn(
-                          "h-7 flex-1 min-w-0 px-1.5 text-xs font-mono uppercase text-center",
-                          !isReadOnly && "pr-7",
-                          isErrRow &&
-                            errorField === "prefix_code" &&
-                            ERROR_INPUT_CLASS
-                        )}
-                      />
-                      {!isReadOnly && (
-                        <button
-                          type="button"
-                          onMouseDown={(e) => e.preventDefault()}
-                          onClick={() => onOpenPrefixLookup(idx)}
-                          className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
-                          title="ค้นหารหัสหน่วยงาน (F4)"
-                        >
-                          <Search className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                    {line.prefix_name && (
-                      <div
-                        className="text-[10px] text-slate-500 truncate px-1 mt-0.5 max-w-[120px]"
-                        title={line.prefix_name}
-                      >
-                        {line.prefix_name}
-                      </div>
-                    )}
+                    {(() => {
+                      const isEditingPfx = focusedPrefixIdx === idx && !isReadOnly
+                      const rawPfx = isReadOnly
+                        ? formatGlPrefix(line.prefix_code) || line.prefix_code
+                        : line.prefix_code
+                      const displayPfx = isEditingPfx
+                        ? line.prefix_code
+                        : rawPfx && line.prefix_name
+                          ? `${rawPfx} — ${line.prefix_name}`
+                          : rawPfx
+                      return (
+                        <div className="relative flex items-center">
+                          <Input
+                            value={displayPfx}
+                            maxLength={isEditingPfx ? 6 : undefined}
+                            disabled={isReadOnly}
+                            title={
+                              line.prefix_name
+                                ? `${line.prefix_code} — ${line.prefix_name}`
+                                : line.prefix_code
+                            }
+                            onFocus={() => setFocusedPrefixIdx(idx)}
+                            onBlur={() =>
+                              setFocusedPrefixIdx((cur) => (cur === idx ? null : cur))
+                            }
+                            onKeyDown={(e) => {
+                              if (e.key === "F4" && !isReadOnly) {
+                                e.preventDefault()
+                                onOpenPrefixLookup(idx)
+                              }
+                            }}
+                            onChange={(e) =>
+                              onUpdateLine(idx, {
+                                prefix_code: e.target.value
+                                  .replace(/[-\s]/g, "")
+                                  .toUpperCase(),
+                                prefix_name: "",
+                              })
+                            }
+                            className={cn(
+                              "h-7 flex-1 min-w-0 px-1.5 text-xs truncate",
+                              isEditingPfx || !line.prefix_name
+                                ? "font-mono uppercase text-center"
+                                : "text-left",
+                              !isReadOnly && "pr-7",
+                              isErrRow &&
+                                errorField === "prefix_code" &&
+                                ERROR_INPUT_CLASS
+                            )}
+                          />
+                          {!isReadOnly && (
+                            <button
+                              type="button"
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={() => onOpenPrefixLookup(idx)}
+                              className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
+                              title="ค้นหารหัสหน่วยงาน (F4)"
+                            >
+                              <Search className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      )
+                    })()}
                   </TableCell>
 
                   {/* รหัสบัญชี (Account + F4 + Inline Name) */}

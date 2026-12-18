@@ -261,6 +261,8 @@ export function Glm210SubLedgerModals({
   const isPrepaid = linkType === "7"
   const lineAmount = line ? Math.max(Number(line.debit || 0), Number(line.credit || 0)) : 0
   const isDebitLine = line ? Number(line.debit || 0) > 0 : true
+  const activeLinkLabel =
+    LINK_OPTIONS.find((o) => o.value === linkType)?.label || "ระบบย่อย"
 
   const handleConfirm = () => {
     if (isPrepaid) {
@@ -388,42 +390,12 @@ export function Glm210SubLedgerModals({
         >
           <DialogHeader className="shrink-0 px-4 py-2.5 border-b bg-slate-50 dark:bg-slate-900">
             <DialogTitle className="text-sm font-bold text-slate-900 dark:text-slate-100">
-              เชื่อมโยงระบบย่อย — บรรทัดที่ {line?.seq_no ?? 1}
+              เชื่อมโยง{activeLinkLabel} — บรรทัดที่ {line?.seq_no ?? 1}
               {line?.account_code ? ` (${line.account_code})` : ""}
             </DialogTitle>
           </DialogHeader>
 
           <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3 text-xs">
-            {/* Link Type Selector */}
-            <div className="space-y-1.5">
-              <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-                ประเภทการเชื่อมโยงระบบย่อย
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {LINK_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    disabled={isReadOnly}
-                    onClick={() => {
-                      setLinkType(opt.value)
-                      patchForm({ link_type: opt.value })
-                    }}
-                    className={cn(
-                      "h-7 px-2.5 rounded border text-xs font-semibold transition-colors",
-                      linkType === opt.value
-                        ? opt.value === "7"
-                          ? "bg-amber-600 border-amber-600 text-white"
-                          : "bg-emerald-600 border-emerald-600 text-white"
-                        : "bg-white dark:bg-background border-slate-300 dark:border-border text-slate-700 dark:text-slate-300 hover:bg-slate-50"
-                    )}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
             {/* Prepaid Unsupported Polite Warning */}
             {isPrepaid && (
               <div className="rounded border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-800 dark:text-amber-300 font-medium flex items-start gap-2">
