@@ -2017,7 +2017,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "gl-cat-4-item-1",
             "group": "บัญชีแยกประเภท",
-            "label": "ประจำเดือน",
+            "label": "แยกตามวันที่เอกสาร",
             "fullLabel": "รายงานบัญชีแยกประเภทประจำเดือน (GLR310C)",
             "code": "GLR310C",
             "href": "/gl/glr310c",
@@ -2049,7 +2049,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "gl-cat-4-item-4",
             "group": "งบทดลอง",
-            "label": "แยกตามแผนกและรหัสบัญชี",
+            "label": "แยกตามรหัสบัญชี",
             "fullLabel": "รายงานงบทดลองแยกตามแผนกและรหัสบัญชี (GLR330C)",
             "code": "GLR330C",
             "href": "/gl/glr330c"
@@ -2057,7 +2057,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "gl-cat-4-item-5",
             "group": "งบทดลอง",
-            "label": "แยกตามบริษัทและรหัสบัญชี",
+            "label": "แยกตามบริษัท",
             "fullLabel": "รายงานงบทดลองแยกตามบริษัทและรหัสบัญชี (GLR340C)",
             "code": "GLR340C",
             "href": "/gl/glr340c",
@@ -2069,7 +2069,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "gl-cat-4-item-6",
             "group": "งบทดลอง",
-            "label": "แยกตามบริษัท (กลุ่มแผนก)",
+            "label": "แยกตามจัดกลุ่มแผนก",
             "fullLabel": "รายงานงบทดลองแยกตามบริษัท (การจัดกลุ่มแผนก) (GLR350C)",
             "code": "GLR350C",
             "href": "/gl/glr350c"
@@ -2077,7 +2077,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "gl-cat-4-item-7",
             "group": "งบทดลอง",
-            "label": "แยกตามแผนก ทั้งปี",
+            "label": "แยกตามแผนก/ทั้งปี",
             "fullLabel": "รายงาน งบทดลอง แยกตามแผนก ทั้งปี (GLR370C)",
             "code": "GLR370C",
             "href": "/gl/glr370c"
@@ -2085,7 +2085,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "gl-cat-4-item-8",
             "group": "งบทดลอง",
-            "label": "ทั้งปี เปรียบเทียบงบประมาณ",
+            "label": "เปรียบเทียบงบประมาณ",
             "fullLabel": "รายงาน งบทดลอง ทั้งปี เปรียบเทียบงบประมาณ (GLR372C)",
             "code": "GLR372C",
             "href": "/gl/glr372c"

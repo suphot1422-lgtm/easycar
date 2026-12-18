@@ -33,7 +33,7 @@ export default function System14GLHubPage() {
     >
       <div className="flex items-center gap-2.5 min-w-0 pr-2">
         <FileText className="h-3.5 w-3.5 text-slate-400 group-hover:text-sky-600 shrink-0" />
-        <span className="truncate font-medium">{item.label}</span>
+        <span className="truncate font-normal">{item.label}</span>
       </div>
       <ArrowRight className="h-3.5 w-3.5 text-slate-300 group-hover:text-sky-600 group-hover:translate-x-0.5 transition-all shrink-0" />
     </Link>
@@ -76,7 +76,7 @@ export default function System14GLHubPage() {
               }`}
             >
               <CardHeader className="pb-3 bg-slate-50/50 border-b border-slate-100">
-                <CardTitle className="text-sm font-semibold text-slate-800 flex items-center gap-2">
+                <CardTitle className="text-sm font-bold text-slate-800 flex items-center gap-2">
                   <Folder className="h-4 w-4 text-sky-600" />
                   {cat.name}
                 </CardTitle>
@@ -94,7 +94,7 @@ export default function System14GLHubPage() {
                       return (
                         <div key={grpName} className="space-y-1">
                           <div className="flex items-center justify-between pb-1.5 mb-1 border-b border-slate-200">
-                            <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                            <span className="text-xs font-normal text-slate-800 flex items-center gap-1.5">
                               <Folder className="h-3.5 w-3.5 text-sky-600" />
                               {grpName}
                             </span>

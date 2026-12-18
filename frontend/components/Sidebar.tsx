@@ -355,10 +355,10 @@ export function Sidebar() {
                                 }
                               }}
                               className={cn(
-                                "w-full flex items-center justify-between px-2 py-1.5 text-xs font-bold rounded transition-all text-left",
+                                "w-full flex items-center justify-between px-2 py-1.5 text-[13px] font-bold rounded transition-all text-left",
                                 active
                                   ? "bg-rose-600 text-white shadow-sm shadow-rose-600/30"
-                                  : "text-slate-800 hover:text-rose-600 hover:bg-white hover:shadow-xs"
+                                  : "text-slate-900 hover:text-rose-600 hover:bg-white hover:shadow-xs"
                               )}
                             >
                               <span className="flex items-center gap-1.5 truncate">
@@ -381,7 +381,7 @@ export function Sidebar() {
                             {/* Category Title Header */}
                             <button
                               onClick={() => toggleCategory(cat.id)}
-                              className="w-full flex items-center justify-between px-2 py-1.5 text-xs font-bold text-slate-800 hover:text-slate-950 rounded hover:bg-slate-200/60 transition-colors text-left"
+                              className="w-full flex items-center justify-between px-2 py-1.5 text-[13px] font-bold text-slate-900 hover:text-slate-950 rounded hover:bg-slate-200/60 transition-colors text-left"
                             >
                               <span className="flex items-center gap-1.5 truncate">
                                 <Folder className="h-3.5 w-3.5 text-slate-600 shrink-0" />
@@ -415,10 +415,10 @@ export function Sidebar() {
                                       }
                                     }}
                                     className={cn(
-                                      "group flex items-center px-2.5 py-1.5 rounded-md text-[13px] font-bold leading-snug transition-all",
+                                      "group flex items-center px-2.5 py-1.5 rounded-md text-[12.5px] font-normal leading-snug transition-all",
                                       active
-                                        ? "bg-rose-600 text-white font-bold shadow-sm shadow-rose-600/30"
-                                        : "text-slate-900 font-bold hover:text-rose-600 hover:bg-white hover:shadow-xs"
+                                        ? "bg-rose-600 text-white font-normal shadow-sm shadow-rose-600/30"
+                                        : "text-slate-700 font-normal hover:text-rose-600 hover:bg-white hover:shadow-xs"
                                     )}
                                   >
                                     <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -464,7 +464,7 @@ export function Sidebar() {
                                       <div key={gKey} className="space-y-0.5">
                                         <button
                                           onClick={() => toggleSubGroup(gKey)}
-                                          className="w-full flex items-center justify-between px-2 py-1 text-xs font-bold text-slate-700 hover:text-slate-950 rounded hover:bg-slate-200/60 transition-colors text-left"
+                                          className="w-full flex items-center justify-between px-2 py-1 text-[12.5px] font-normal text-slate-800 hover:text-slate-950 rounded hover:bg-slate-200/60 transition-colors text-left"
                                         >
                                           <span className="flex items-center gap-1.5 truncate">
                                             <Folder className="h-3 w-3 text-rose-500 shrink-0" />
