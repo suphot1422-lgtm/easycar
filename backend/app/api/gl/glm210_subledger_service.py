@@ -152,6 +152,8 @@ def get_subledger_meta(db: Session, company_code: str = "99") -> Dict[str, Any]:
         "vendor_types": _query_bikcde(db, "VT"),
         "establishment_types": _query_bikcde(db, "CQ"),
         "currencies": _query_bikcde(db, "CU"),
+        "depreciation_types": _query_bikcde(db, "DE"),
+        "wht_expense_types": _query_bikcde(db, "PT"),
         "default_vat_rate": float(va1),
     }
 
@@ -211,6 +213,9 @@ def get_subledger_partner_info(
                        TRIM(COALESCE(v."AMPVM1", '')) AS est_type,
                        COALESCE(v."SDTVM1", 0) AS sdt,
                        TRIM(COALESCE(v."VTPVM1", '')) AS vtp,
+                       TRIM(COALESCE(v."TA1VM1", '')) AS ta1,
+                       TRIM(COALESCE(v."TA2VM1", '')) AS ta2,
+                       TRIM(COALESCE(v."TA3VM1", '')) AS ta3,
                        TRIM(COALESCE(v3."TAXVM3", '')) AS tax_id
                 FROM iszdta."BIKVM1" v
                 LEFT JOIN iszdta."BIKVM3" v3 ON TRIM(COALESCE(v."VNOVM1", '')) = TRIM(COALESCE(v3."VNOVM3", ''))
@@ -232,6 +237,9 @@ def get_subledger_partner_info(
             "branch_no": str(sdt).zfill(5) if sdt > 0 else "",
             "tax_id": row["tax_id"] if row else "",
             "vendor_type": row["vtp"] if row else "",
+            "address1": row["ta1"] if row else "",
+            "address2": row["ta2"] if row else "",
+            "address3": row["ta3"] if row else "",
             "is_walkin": is_walkin_vendor(c),
             "linked_account_code": acc_code,
             "linked_account_name": acc_name,
@@ -242,7 +250,9 @@ def get_subledger_partner_info(
             """
             SELECT TRIM(COALESCE("CNOCM1", '')) AS code,
                    TRIM(COALESCE("TNMCM1", '')) AS thai_name,
-                   TRIM(COALESCE("ENMCM1", '')) AS eng_name
+                   TRIM(COALESCE("ENMCM1", '')) AS eng_name,
+                   TRIM(COALESCE("TA1CM1", '')) AS ta1,
+                   TRIM(COALESCE("TA2CM1", '')) AS ta2
             FROM iszdta."BIKCM1"
             WHERE TRIM(COALESCE("CNOCM1", '')) = :c
             LIMIT 1
@@ -250,6 +260,49 @@ def get_subledger_partner_info(
         ),
         {"c": c},
     ).mappings().first()
+    partner_name = (row["thai_name"] or row["eng_name"]) if row else ""
+    addr1 = (row["ta1"] or "") if row else ""
+    addr2 = (row["ta2"] or "") if row else ""
+    found = bool(row)
+    if not row and c.startswith("1") and len(c) == 7:
+        mas = db.execute(
+            text(
+                """
+                SELECT TRIM(COALESCE("PREMAS", '')) AS pre,
+                       TRIM(COALESCE("FNMMAS", '')) AS fnm,
+                       TRIM(COALESCE("LNMMAS", '')) AS lnm,
+                       TRIM(COALESCE("AD1MAS", '')) AS ad1,
+                       TRIM(COALESCE("AD2MAS", '')) AS ad2
+                FROM iszdta."BIKMAS"
+                WHERE TRIM(COALESCE("CMPMAS", '')) IN (:cmp, '99')
+                  AND TRIM(COALESCE("ETYMAS", '')) = '1'
+                  AND TRIM(COALESCE("EPNMAS", '')) = :epn
+                LIMIT 1
+                """
+            ),
+            {"cmp": cmp, "epn": c[1:]},
+        ).mappings().first()
+        if mas:
+            found = True
+            pre_txt = ""
+            if mas["pre"]:
+                pre_row = db.execute(
+                    text(
+                        """
+                        SELECT TRIM(COALESCE("TNMCDE", '')) AS tnm
+                        FROM iszdta."BIKCDE"
+                        WHERE TRIM(COALESCE("FMTCDE", '')) = '1'
+                          AND TRIM(COALESCE("CIDCDE", '')) = 'PE'
+                          AND TRIM(COALESCE("CNOCDE", '')) = :p
+                        LIMIT 1
+                        """
+                    ),
+                    {"p": mas["pre"]},
+                ).mappings().first()
+                pre_txt = (pre_row["tnm"] if pre_row else "") or ""
+            partner_name = " ".join(p for p in [pre_txt, mas["fnm"], mas["lnm"]] if p)
+            addr1 = mas["ad1"] or ""
+            addr2 = mas["ad2"] or ""
     am3 = db.execute(
         text(
             """
@@ -273,13 +326,16 @@ def get_subledger_partner_info(
         db, "GSKCM2", "CM2", "FCNCM2", "TCNCM2", cmp, c
     )
     return {
-        "found": bool(row),
+        "found": found,
         "code": c,
-        "partner_name": (row["thai_name"] or row["eng_name"]) if row else "",
+        "partner_name": partner_name,
         "establishment_type": (am3["est_type"] if am3 else "") or "00",
         "branch_no": str(bfi).zfill(5) if bfi > 0 else "",
         "tax_id": tax_id[:13],
         "vendor_type": "",
+        "address1": addr1,
+        "address2": addr2,
+        "address3": "",
         "is_walkin": is_walkin_customer(c),
         "linked_account_code": acc_code,
         "linked_account_name": acc_name,

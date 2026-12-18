@@ -249,8 +249,8 @@ export function Glm210PurchaseSalesSection({
           </select>
         </div>
 
-        {/* Row 2: สาขา + แผนก + ประเภทเจ้าหนี้ (Lk=1) */}
-        <div className={cn("flex items-center gap-2 min-w-0", isPurchase ? "md:col-span-4" : "md:col-span-6")}>
+        {/* Row 2: สาขา + แผนก */}
+        <div className="md:col-span-6 flex items-center gap-2 min-w-0">
           <label className={LBL}>สาขา</label>
           <select
             value={draft.branch_code}
@@ -268,7 +268,7 @@ export function Glm210PurchaseSalesSection({
             ))}
           </select>
         </div>
-        <div className={cn("flex items-center gap-2 min-w-0", isPurchase ? "md:col-span-4" : "md:col-span-6")}>
+        <div className="md:col-span-6 flex items-center gap-2 min-w-0">
           <label className={LBL}>แผนก</label>
           <select
             value={draft.dept_code}
@@ -286,26 +286,6 @@ export function Glm210PurchaseSalesSection({
             ))}
           </select>
         </div>
-        {isPurchase && (
-          <div className="md:col-span-4 flex items-center gap-2 min-w-0">
-            <label className={LBL}>
-              ประเภทเจ้าหนี้{draft.doc_type === "4" ? " *" : ""}
-            </label>
-            <select
-              value={draft.vendor_type}
-              disabled={isReadOnly}
-              onChange={(e) => patchDraft({ vendor_type: e.target.value })}
-              className={SEL}
-            >
-              <option value="">— เลือกประเภทเจ้าหนี้ —</option>
-              {(meta?.vendor_types || []).map((v) => (
-                <option key={v.code} value={v.code}>
-                  {v.code} — {v.thai_name}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
 
         {/* Row 3: เลขที่ใบกำกับภาษี / เอกสาร + วันที่ */}
         <div className="md:col-span-7 flex items-center gap-2 min-w-0">
@@ -340,6 +320,27 @@ export function Glm210PurchaseSalesSection({
           2. ข้อมูล{partnerLabel}และบัญชี
         </div>
         <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-2 items-center">
+
+        {isPurchase && (
+          <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+            <label className={LBL}>
+              ประเภทเจ้าหนี้{draft.doc_type === "4" ? " *" : ""}
+            </label>
+            <select
+              value={draft.vendor_type}
+              disabled={isReadOnly}
+              onChange={(e) => patchDraft({ vendor_type: e.target.value })}
+              className={SEL}
+            >
+              <option value="">— เลือกประเภทเจ้าหนี้ —</option>
+              {(meta?.vendor_types || []).map((v) => (
+                <option key={v.code} value={v.code}>
+                  {v.code} — {v.thai_name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         {/* Row 4: รหัส + ชื่อเจ้าหนี้ / ลูกหนี้ */}
         <div className="md:col-span-12 flex items-center gap-2 min-w-0">

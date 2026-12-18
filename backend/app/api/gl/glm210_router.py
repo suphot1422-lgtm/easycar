@@ -26,6 +26,11 @@ from app.api.gl.glm210_subledger_service import (
     get_subledger_meta,
     get_subledger_partner_info,
 )
+from app.api.gl.glm210_asset_service import (
+    list_asset_subtypes,
+    list_undisposed_assets,
+)
+from app.api.gl.glm210_wht_service import preview_next_wht_no
 
 router = APIRouter()
 
@@ -117,6 +122,41 @@ def api_glm210_subledger_partner_info(
     db: Session = Depends(get_db),
 ):
     return get_subledger_partner_info(db, kind, code, company_code)
+
+
+@router.get("/glm210/subledger/asset-subtypes")
+def api_glm210_asset_subtypes(
+    company_code: str = Query("99"),
+    branch_code: str = Query("00"),
+    asset_group: str = Query(""),
+    search: str = Query(""),
+    db: Session = Depends(get_db),
+):
+    return list_asset_subtypes(db, company_code, branch_code, asset_group, search)
+
+
+@router.get("/glm210/subledger/undisposed-assets")
+def api_glm210_undisposed_assets(
+    company_code: str = Query("99"),
+    branch_code: str = Query(""),
+    asset_group: str = Query(""),
+    dispose_date: str = Query(""),
+    search: str = Query(""),
+    db: Session = Depends(get_db),
+):
+    return list_undisposed_assets(db, company_code, branch_code, asset_group, dispose_date, search)
+
+
+@router.get("/glm210/subledger/wht-next-no")
+def api_glm210_wht_next_no(
+    company_code: str = Query("99"),
+    branch_code: str = Query("00"),
+    year: int = Query(26),
+    period: int = Query(1),
+    wht_type: str = Query("B"),
+    db: Session = Depends(get_db),
+):
+    return preview_next_wht_no(db, year, company_code, branch_code, period, wht_type)
 
 
 @router.get("/glm210/vouchers")

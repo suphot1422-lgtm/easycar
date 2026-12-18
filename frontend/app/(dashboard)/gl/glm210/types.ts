@@ -94,6 +94,8 @@ export interface Glm210SubLedgerMeta {
   vendor_types: Glm210SubLedgerMetaOption[]
   establishment_types: Glm210SubLedgerMetaOption[]
   currencies: Glm210SubLedgerMetaOption[]
+  depreciation_types?: Glm210SubLedgerMetaOption[]
+  wht_expense_types?: Glm210SubLedgerMetaOption[]
   default_vat_rate: number
 }
 
@@ -105,9 +107,82 @@ export interface Glm210PartnerInfo {
   branch_no?: string
   tax_id?: string
   vendor_type?: string
+  address1?: string
+  address2?: string
+  address3?: string
   is_walkin?: boolean
   linked_account_code?: string
   linked_account_name?: string
+}
+
+export interface Glm210AssetSubtypeOption {
+  code: string
+  thai_name: string
+  next_serial: number
+}
+
+export interface Glm210UndisposedAssetOption {
+  branch_code: string
+  dept_code: string
+  asset_group: string
+  asset_type: string
+  asset_serial: number
+  barcode: string
+  account_code: string
+  account_name: string
+  vendor_code: string
+  tax_invoice_no: string
+  tax_invoice_date_formatted: string
+  start_date_formatted: string
+  cost_amount: number
+  depreciated_amt: number
+  net_value: number
+  desc1: string
+  desc2: string
+}
+
+export interface Glm210AssetItem {
+  sub_seq?: number
+  status?: "A" | "I"
+  doc_type: "1" | "2"
+  branch_code: string
+  dept_code: string
+  tax_invoice_no: string
+  tax_invoice_date: string
+  partner_code: string
+  partner_name: string
+  account_code: string
+  account_name?: string
+  asset_group: string
+  asset_type: string
+  asset_type_name?: string
+  asset_serial: number
+  barcode?: string
+  dep_type: string
+  dep_type_name?: string
+  start_date: string
+  end_date: string
+  useful_life: number
+  base_amount: number
+  salvage_value: number
+  depreciated_amt: number
+  asset_name: string
+  asset_desc2: string
+}
+
+export interface Glm210PrepaidItem {
+  sub_seq: number
+  status: "A" | "I"
+  prefix_code: string
+  account_code: string
+  account_name?: string
+  partner_code?: string
+  invoice_no?: string
+  cheque_no?: string
+  amount: number
+  due_date: string
+  narration: string
+  is_posted?: boolean
 }
 
 export interface Glm210SubLedgerPayload {
@@ -141,8 +216,33 @@ export interface Glm210SubLedgerPayload {
   wht_amount?: number
   asset_group?: string
   asset_type?: string
+  asset_type_name?: string
   asset_serial?: number
   asset_name?: string
+  asset_desc2?: string
+  barcode?: string
+  dep_type?: string
+  dep_type_name?: string
+  start_date?: string
+  end_date?: string
+  useful_life?: number
+  salvage_value?: number
+  depreciated_amt?: number
+  asset_items?: Glm210AssetItem[]
+  pay_date?: string
+  cert_date?: string
+  payee_name?: string
+  address1?: string
+  address2?: string
+  address3?: string
+  address4?: string
+  wht_type?: "A" | "B" | "C" | "R"
+  wht_doc_no?: number
+  expense_type?: string
+  prefix_code?: string
+  num_months?: number
+  narration?: string
+  prepaid_items?: Glm210PrepaidItem[]
   remark?: string
 }
 

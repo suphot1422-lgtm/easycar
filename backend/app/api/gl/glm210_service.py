@@ -40,6 +40,24 @@ from app.api.gl.glm210_subledger_service import (
     sync_voucher_ref_fields,
     write_purchase_sales_subledger,
 )
+from app.api.gl.glm210_asset_service import (
+    cancel_asset_links,
+    delete_or_restore_asset_links,
+    load_asset_subledgers,
+    write_asset_subledger,
+)
+from app.api.gl.glm210_wht_service import (
+    cancel_wht_links,
+    delete_existing_wht_links,
+    load_wht_subledgers,
+    write_wht_subledger,
+)
+from app.api.gl.glm210_prepaid_service import (
+    cancel_prepaid_links,
+    delete_existing_prepaid_links,
+    load_prepaid_subledgers,
+    write_prepaid_subledger,
+)
 
 BRANCH_SUFFIX_PREFIXES = ("A", "C", "P", "R", "T")
 
@@ -745,81 +763,14 @@ def _load_sub_ledger_map(
     dcd: str,
     doc_no: int,
 ) -> Dict[int, Dict[str, Any]]:
-    """Load saved sub-ledger details from BIKPV1, BIKSV1, BIKAS2, and BIKPV2 keyed by GL line seq_no."""
+    """Load saved sub-ledger details from BIKPV1, BIKSV1, BIKAS2, BIKPV2, and GSKGT3 keyed by GL line seq_no."""
     out: Dict[int, Dict[str, Any]] = load_purchase_sales_subledgers(db, year, cmp, brn, dcd, doc_no)
-    params = {"yr": year, "cmp": cmp, "brn": brn, "dcd": dcd, "dno": doc_no}
-
-    as2_rows = db.execute(
-        text(
-            """
-            SELECT "RSEAS2", TRIM(COALESCE("VNOAS2", '')) AS partner_code,
-                   TRIM(COALESCE("ASBAS2", '')) AS asset_group,
-                   TRIM(COALESCE("ASTAS2", '')) AS asset_type,
-                   COALESCE("SERAS2", 0) AS asset_serial,
-                   TRIM(COALESCE("PD1AS2", '')) AS desc1,
-                   TRIM(COALESCE("TNMAS2", '')) AS tnm,
-                   COALESCE("CSTAS2", 0) AS cost_amount
-            FROM iszdta."BIKAS2"
-            WHERE TRIM(COALESCE("CMPAS2", '')) = :cmp
-              AND TRIM(COALESCE("BRNAS2", '')) = :brn
-              AND TRIM(COALESCE("RDCAS2", '')) = :dcd
-              AND "RDNAS2" = :dno
-            """
-        ),
-        {"cmp": cmp, "brn": brn, "dcd": dcd, "dno": doc_no},
-    ).mappings().all()
-    for r in as2_rows:
-        seq = int(r["RSEAS2"] or 0)
-        if seq > 0:
-            out[seq] = {
-                "link_type": "3",
-                "partner_code": r["partner_code"] or "",
-                "asset_group": r["asset_group"] or "",
-                "asset_type": r["asset_type"] or "",
-                "asset_serial": int(r["asset_serial"] or 0),
-                "asset_name": r["desc1"] or r["tnm"] or "",
-                "base_amount": round(float(r["cost_amount"] or 0), 2),
-            }
-
-    pv2_rows = db.execute(
-        text(
-            """
-            SELECT "RSEPV2", TRIM(COALESCE("VNOPV2", '')) AS partner_code,
-                   TRIM(COALESCE("TNMPV2", '')) AS partner_name,
-                   TRIM(COALESCE("TAXPV2", '')) AS tax_id,
-                   TRIM(COALESCE("DCDPV2", '')) AS wht_doc_code,
-                   TRIM(COALESCE("ANMPV2", '')) AS wht_income_type,
-                   COALESCE("VPCPV2", 3) AS wht_rate,
-                   COALESCE("VAMPV2", 0) AS wht_amount,
-                   COALESCE("AMTPV2", 0) AS base_amount
-            FROM iszdta."BIKPV2"
-            WHERE "YARPV2" = :yr
-              AND TRIM(COALESCE("CMPPV2", '')) = :cmp
-              AND TRIM(COALESCE("BRNPV2", '')) = :brn
-              AND TRIM(COALESCE("RDCPV2", '')) = :dcd
-              AND "RDNPV2" = :dno
-            """
-        ),
-        params,
-    ).mappings().all()
-    for r in pv2_rows:
-        seq = int(r["RSEPV2"] or 0)
-        if seq > 0:
-            wdcd = (r["wht_doc_code"] or "W53").strip().upper()
-            if wdcd not in ("W01", "W03", "W53"):
-                wdcd = "W53"
-            out[seq] = {
-                "link_type": "5",
-                "partner_code": r["partner_code"] or "",
-                "partner_name": r["partner_name"] or "",
-                "tax_id": r["tax_id"] or "",
-                "wht_doc_code": wdcd,
-                "wht_income_type": r["wht_income_type"] or "",
-                "wht_rate": float(r["wht_rate"] or 3),
-                "wht_amount": round(float(r["wht_amount"] or 0), 2),
-                "base_amount": round(float(r["base_amount"] or 0), 2),
-            }
-
+    for k, val in load_asset_subledgers(db, cmp, brn, dcd, doc_no).items():
+        out[k] = val
+    for k, val in load_wht_subledgers(db, year, cmp, brn, dcd, doc_no).items():
+        out[k] = val
+    for k, val in load_prepaid_subledgers(db, year, cmp, brn, dcd, doc_no).items():
+        out[k] = val
     return out
 
 
@@ -1055,11 +1006,6 @@ def _validate_and_normalize_voucher(
     for idx, ln in enumerate(raw_lines, start=1):
         st = normalize_status(ln.get("status", "A"))
         lnk = str(ln.get("link_type") or "N").strip().upper() or "N"
-        if lnk == "7":
-            raise HTTPException(
-                status_code=400,
-                detail="ยังไม่รองรับการเชื่อมโยงรายการค่าใช้จ่ายจ่ายล่วงหน้าในขณะนี้ เนื่องจากยังไม่ได้ตั้งค่าแฟ้มข้อมูลรองรับในระบบ",
-            )
 
         pfx = normalize_prefix(ln.get("prefix_code") or "")
         acc_raw = str(ln.get("account_code") or ln.get("full_account_code") or "").strip()
@@ -1290,55 +1236,13 @@ def _delete_existing_sub_ledger_links(
     brn: str,
     dcd: str,
     doc_no: int,
-) -> Dict[Tuple[int, str], int]:
-    """Delete prior sub-ledger rows for this voucher on PUT and preserve existing WHT certificate doc numbers."""
-    params = {"yr": year, "cmp": cmp, "brn": brn, "dcd": dcd, "dno": doc_no}
-    preserved_wht: Dict[Tuple[int, str], int] = {}
-    existing_wht = db.execute(
-        text(
-            """
-            SELECT "RSEPV2", TRIM(COALESCE("DCDPV2", '')) AS wdcd, COALESCE("DNOPV2", 0) AS wno
-            FROM iszdta."BIKPV2"
-            WHERE "YARPV2" = :yr
-              AND TRIM(COALESCE("CMPPV2", '')) = :cmp
-              AND TRIM(COALESCE("BRNPV2", '')) = :brn
-              AND TRIM(COALESCE("RDCPV2", '')) = :dcd
-              AND "RDNPV2" = :dno
-            """
-        ),
-        params,
-    ).mappings().all()
-    for r in existing_wht:
-        seq = int(r["RSEPV2"] or 0)
-        wdcd = (r["wdcd"] or "").strip().upper()
-        wno = int(r["wno"] or 0)
-        if seq > 0 and wdcd and wno > 0:
-            preserved_wht[(seq, wdcd)] = wno
-
+) -> Tuple[Dict[Tuple[int, str], int], Dict[Tuple[int, int, str, str], int], Dict[int, set]]:
+    """Delete prior sub-ledger rows on PUT and preserve WHT cert numbers, asset serials, and locked prepaid rows."""
     check_and_delete_purchase_sales_links(db, year, cmp, brn, dcd, doc_no)
-    db.execute(
-        text(
-            """
-            DELETE FROM iszdta."BIKAS2"
-            WHERE TRIM(COALESCE("CMPAS2", '')) = :cmp
-              AND TRIM(COALESCE("BRNAS2", '')) = :brn AND TRIM(COALESCE("RDCAS2", '')) = :dcd
-              AND "RDNAS2" = :dno
-            """
-        ),
-        {"cmp": cmp, "brn": brn, "dcd": dcd, "dno": doc_no},
-    )
-    db.execute(
-        text(
-            """
-            DELETE FROM iszdta."BIKPV2"
-            WHERE "YARPV2" = :yr AND TRIM(COALESCE("CMPPV2", '')) = :cmp
-              AND TRIM(COALESCE("BRNPV2", '')) = :brn AND TRIM(COALESCE("RDCPV2", '')) = :dcd
-              AND "RDNPV2" = :dno
-            """
-        ),
-        params,
-    )
-    return preserved_wht
+    preserved_wht = delete_existing_wht_links(db, year, cmp, brn, dcd, doc_no)
+    preserved_assets = delete_or_restore_asset_links(db, cmp, brn, dcd, doc_no)
+    locked_prepaid = delete_existing_prepaid_links(db, year, cmp, brn, dcd, doc_no)
+    return preserved_wht, preserved_assets, locked_prepaid
 
 
 def _write_sub_ledger_links(
@@ -1346,8 +1250,10 @@ def _write_sub_ledger_links(
     v: Dict[str, Any],
     doc_no: int,
     preserved_wht: Optional[Dict[Tuple[int, str], int]] = None,
+    preserved_assets: Optional[Dict[Tuple[int, int, str, str], int]] = None,
+    locked_prepaid: Optional[Dict[int, set]] = None,
 ) -> List[Dict[str, Any]]:
-    """Write optional sub-ledger linkage records (LINK# 1..6; reject LINK# 7)."""
+    """Write optional sub-ledger linkage records (LINK# 1..7)."""
     udt, tim = _today_yymmdd_hhmmss()
     created_refs: List[Dict[str, Any]] = []
     entries: List[Tuple[Dict[str, Any], Dict[str, Any]]] = []
@@ -1372,168 +1278,24 @@ def _write_sub_ledger_links(
         ltype = str(sl.get("link_type") or ln.get("link_type") or "N").strip().upper()
         if ltype == "N" or not ltype:
             continue
-        if ltype == "7":
-            raise HTTPException(
-                status_code=400,
-                detail="ยังไม่รองรับการเชื่อมโยงรายการค่าใช้จ่ายจ่ายล่วงหน้าในขณะนี้ เนื่องจากยังไม่ได้ตั้งค่าแฟ้มข้อมูลรองรับในระบบ",
-            )
-
-        dep = str(sl.get("dept_code") or (ln["prefix_code"][2:4] if len(ln["prefix_code"]) >= 4 else "00")).strip()[:2]
-        inv_date = parse_flexible_yymmdd(sl.get("invoice_date") or sl.get("ref_date"), "วันที่ใบกำกับ") if (sl.get("invoice_date") or sl.get("ref_date")) else v["doc_date"]
 
         if ltype in ("1", "2"):
             ps_refs, ref_info = write_purchase_sales_subledger(db, v, doc_no, ln, sl, ltype)
             created_refs.extend(ps_refs)
             if ref_info:
                 last_chgvat_ref = ref_info
-
         elif ltype in ("3", "4"):
-            # Fixed Asset -> BIKAS2 (+ BIKAS1 for new acquisition LINK# 3)
-            asb = str(sl.get("asset_branch") or v["branch_code"])[:2]
-            ast = str(sl.get("asset_type") or "")[:4]
-            ser = int(sl.get("asset_serial") or 0)
-            cost_amt = round(float(sl.get("cost_amount") or ln["amount"] or 0), 2)
-            sal_amt = round(float(sl.get("salvage_amount") or 1), 2)
-            life_yr = int(sl.get("useful_life") or 5)
-            desc1 = str(sl.get("asset_name") or ln["narration"])[:50]
-            desc2 = str(sl.get("asset_desc2") or "")[:50]
-            db.execute(
-                text(
-                    """
-                    INSERT INTO iszdta."BIKAS2" (
-                        "STSAS2", "CMPAS2", "BRNAS2", "DEPAS2",
-                        "RCDAS2", "RNOAS2", "RSQAS2", "RDVAS2", "VNOAS2",
-                        "AGPAS2", "ASGAS2", "ATPAS2", "ARNAS2", "TNMAS2",
-                        "RDCAS2", "RDNAS2", "RSEAS2", "RDTAS2",
-                        "ASBAS2", "ASTAS2", "SERAS2", "STDAS2", "ENDAS2",
-                        "YARAS2", "TYPAS2", "CSTAS2", "ADPAS2", "ADTAS2", "SALAS2",
-                        "PD1AS2", "PD2AS2", "USRAS2", "UPDAS2", "TIMAS2", "VUPAS2"
-                    ) VALUES (
-                        'A', :cmp, :brn, :dep,
-                        :rcd, :rno, :rsq, :rdv, :vno,
-                        :agp, :asg, :atp, :arn, :tnm,
-                        :dcd, :dno, :seq, :ddt,
-                        :asb, :ast, :ser, :ddt, 0,
-                        :life, :atyp, :cst, 0, 0, :sal,
-                        :pd1, :pd2, :usr, :udt, :tim, 'N'
-                    )
-                    """
-                ),
-                {
-                    "cmp": v["company_code"], "brn": v["branch_code"], "dep": dep,
-                    "rcd": str(sl.get("ref_doc_code") or v["doc_code"])[:3],
-                    "rno": str(sl.get("invoice_no") or ln["ref_doc_no"] or format_doc_no(doc_no))[:15],
-                    "rsq": ln["seq_no"], "rdv": inv_date,
-                    "vno": str(sl.get("vendor_code") or ln["ref_code"] or "")[:5],
-                    "agp": ln["agp"], "asg": ln["asg"], "atp": ln["atp"], "arn": ln["arn"],
-                    "tnm": desc1[:40], "dcd": v["doc_code"], "dno": doc_no, "seq": ln["seq_no"], "ddt": v["doc_date"],
-                    "asb": asb, "ast": ast, "ser": ser, "life": life_yr,
-                    "atyp": str(sl.get("dep_type") or "SL")[:3], "cst": cost_amt, "sal": sal_amt,
-                    "pd1": desc1, "pd2": desc2, "usr": v["user_id"], "udt": udt, "tim": tim,
-                },
+            created_refs.extend(
+                write_asset_subledger(db, v, doc_no, ln, sl, ltype, preserved_assets or {}, udt, tim)
             )
-            if ltype == "3" and ast and ser > 0:
-                exists_as1 = db.execute(
-                    text(
-                        """
-                        SELECT COUNT(*) FROM iszdta."BIKAS1"
-                        WHERE TRIM(COALESCE("CMPAS1", '')) = :cmp
-                          AND TRIM(COALESCE("ASBAS1", '')) = :asb
-                          AND TRIM(COALESCE("ASTAS1", '')) = :ast
-                          AND "SERAS1" = :ser
-                        """
-                    ),
-                    {"cmp": v["company_code"], "asb": asb, "ast": ast, "ser": ser},
-                ).scalar() or 0
-                if exists_as1 == 0:
-                    db.execute(
-                        text(
-                            """
-                            INSERT INTO iszdta."BIKAS1" (
-                                "STSAS1", "CMPAS1", "BRNAS1", "DEPAS1", "ASBAS1", "ASTAS1", "SERAS1",
-                                "YPSAS1", "STDAS1", "ENDAS1", "YARAS1", "TYPAS1",
-                                "CSTAS1", "ADPAS1", "ADTAS1", "SALAS1", "PD1AS1", "PD2AS1",
-                                "RCDAS1", "RNOAS1", "RSQAS1", "RDVAS1", "VNOAS1"
-                            ) VALUES (
-                                'A', :cmp, :brn, :dep, :asb, :ast, :ser,
-                                0, :ddt, 0, :life, :atyp,
-                                :cst, 0, 0, :sal, :pd1, :pd2,
-                                :dcd, :rno, :seq, :rdv, :vno
-                            )
-                            """
-                        ),
-                        {
-                            "cmp": v["company_code"], "brn": v["branch_code"], "dep": dep,
-                            "asb": asb, "ast": ast, "ser": ser, "ddt": v["doc_date"], "life": life_yr,
-                            "atyp": str(sl.get("dep_type") or "SL")[:3], "cst": cost_amt, "sal": sal_amt,
-                            "pd1": desc1, "pd2": desc2, "dcd": v["doc_code"],
-                            "rno": str(sl.get("invoice_no") or format_doc_no(doc_no))[:15],
-                            "seq": ln["seq_no"], "rdv": inv_date,
-                            "vno": str(sl.get("vendor_code") or ln["ref_code"] or "")[:5],
-                        },
-                    )
-            created_refs.append({"link_type": ltype, "asset": f"{asb}-{ast}-{ser}"})
-
         elif ltype in ("5", "6"):
-            # WHT Certificate -> BIKNB1 (W01/W03/W53) + BIKPV2
-            form_raw = str(sl.get("wht_form") or sl.get("wht_doc_code") or "W53").strip().upper()
-            if form_raw in ("C", "W01", "1", "PND1"):
-                wht_dcd = "W01"
-                wht_flag = "C"
-            elif form_raw in ("A", "W03", "3", "PND3"):
-                wht_dcd = "W03"
-                wht_flag = "A"
-            else:
-                wht_dcd = "W53"
-                wht_flag = "B"
-
-            wht_no = (preserved_wht or {}).get((ln["seq_no"], wht_dcd)) or 0
-            if wht_no <= 0:
-                wht_no = allocate_biknb1(db, v["year"], v["company_code"], v["branch_code"], wht_dcd, v["period"])
-            wht_partner = str(
-                (sl.get("customer_code") if ltype == "6" else sl.get("vendor_code"))
-                or sl.get("vendor_code")
-                or sl.get("customer_code")
-                or ln["ref_code"]
-                or ""
-            )[:5]
-            base_amt = round(float(sl.get("base_amount") or 0), 2)
-            wht_rate = round(float(sl.get("wht_rate") or 3.0), 1)
-            wht_amt = round(float(sl.get("wht_amount") or ln["amount"] or 0), 2)
-            db.execute(
-                text(
-                    """
-                    INSERT INTO iszdta."BIKPV2" (
-                        "STSPV2", "YARPV2", "CMPPV2", "BRNPV2", "IDTPV2", "DCDPV2", "DNOPV2", "SEQPV2",
-                        "DEPPV2", "VNOPV2", "AGPPV2", "ASGPV2", "ATPPV2", "ARNPV2",
-                        "ANMPV2", "TNMPV2", "TA1PV2", "TA2PV2", "TAXPV2", "TDTPV2",
-                        "WTHPV2", "TPIPV2", "VPCPV2", "VAMPV2", "AMTPV2",
-                        "RDCPV2", "RDNPV2", "RSEPV2", "RDTPV2"
-                    ) VALUES (
-                        'A', :yar, :cmp, :brn, :ddt, :wdcd, :wno, :seq,
-                        :dep, :vno, :agp, :asg, :atp, :arn,
-                        :anm, :tnm, :ta1, :ta2, :tax, :ddt,
-                        :wflg, :tpi, :vpct, :wamt, :bamt,
-                        :dcd, :dno, :seq, :ddt
-                    )
-                    """
-                ),
-                {
-                    "yar": v["year"], "cmp": v["company_code"], "brn": v["branch_code"],
-                    "ddt": v["doc_date"], "wdcd": wht_dcd, "wno": wht_no, "seq": ln["seq_no"],
-                    "dep": dep, "vno": wht_partner,
-                    "agp": ln["agp"], "asg": ln["asg"], "atp": ln["atp"], "arn": ln["arn"],
-                    "anm": str(sl.get("income_desc") or ln["narration"])[:40],
-                    "tnm": str(sl.get("partner_name") or "")[:50],
-                    "ta1": str(sl.get("address1") or "")[:50],
-                    "ta2": str(sl.get("address2") or "")[:50],
-                    "tax": str(sl.get("tax_id") or "")[:15],
-                    "wflg": wht_flag, "tpi": str(sl.get("income_type") or "01")[:2],
-                    "vpct": wht_rate, "wamt": wht_amt, "bamt": base_amt,
-                    "dcd": v["doc_code"], "dno": doc_no,
-                },
+            created_refs.extend(
+                write_wht_subledger(db, v, doc_no, ln, sl, ltype, preserved_wht)
             )
-            created_refs.append({"link_type": ltype, "wht_doc_code": wht_dcd, "wht_doc_no": format_doc_no(wht_no)})
+        elif ltype == "7":
+            created_refs.extend(
+                write_prepaid_subledger(db, v, doc_no, ln, sl, locked_prepaid or {}, udt, tim)
+            )
 
     if last_chgvat_ref:
         sync_voucher_ref_fields(
@@ -1578,11 +1340,14 @@ def create_glm210_voucher(db: Session, payload: Dict[str, Any]) -> Dict[str, Any
                     detail=f"เลขที่ใบสำคัญ {v['doc_code']}-{format_doc_no(doc_no)} มีอยู่แล้วในระบบ",
                 )
 
-        preserved_wht = _delete_existing_sub_ledger_links(
+        preserved_wht, preserved_assets, locked_prepaid = _delete_existing_sub_ledger_links(
             db, v["year"], v["company_code"], v["branch_code"], v["doc_code"], doc_no
         )
         _insert_gt1_and_gmm_lines(db, v, doc_no)
-        sub_refs = _write_sub_ledger_links(db, v, doc_no, preserved_wht=preserved_wht)
+        sub_refs = _write_sub_ledger_links(
+            db, v, doc_no, preserved_wht=preserved_wht,
+            preserved_assets=preserved_assets, locked_prepaid=locked_prepaid,
+        )
         db.commit()
     except HTTPException:
         db.rollback()
@@ -1664,11 +1429,14 @@ def update_glm210_voucher(
             ),
             key_params,
         )
-        preserved_wht = _delete_existing_sub_ledger_links(
+        preserved_wht, preserved_assets, locked_prepaid = _delete_existing_sub_ledger_links(
             db, v["year"], v["company_code"], v["branch_code"], v["doc_code"], doc_no
         )
         _insert_gt1_and_gmm_lines(db, v, doc_no)
-        sub_refs = _write_sub_ledger_links(db, v, doc_no, preserved_wht=preserved_wht)
+        sub_refs = _write_sub_ledger_links(
+            db, v, doc_no, preserved_wht=preserved_wht,
+            preserved_assets=preserved_assets, locked_prepaid=locked_prepaid,
+        )
         db.commit()
     except HTTPException:
         db.rollback()
@@ -1746,30 +1514,9 @@ def cancel_glm210_voucher(
             ),
             params,
         )
-        db.execute(
-            text(
-                """
-                UPDATE iszdta."BIKAS2"
-                SET "STSAS2" = 'I', "USRAS2" = 'WEBUSER', "UPDAS2" = :udt, "TIMAS2" = :tim
-                WHERE TRIM(COALESCE("CMPAS2", '')) = :cmp
-                  AND TRIM(COALESCE("BRNAS2", '')) = :brn AND TRIM(COALESCE("RDCAS2", '')) = :dcd
-                  AND "RDNAS2" = :dno
-                """
-            ),
-            {k: params[k] for k in ("cmp", "brn", "dcd", "dno", "udt", "tim")},
-        )
-        db.execute(
-            text(
-                """
-                UPDATE iszdta."BIKPV2"
-                SET "STSPV2" = 'I'
-                WHERE "YARPV2" = :yr AND TRIM(COALESCE("CMPPV2", '')) = :cmp
-                  AND TRIM(COALESCE("BRNPV2", '')) = :brn AND TRIM(COALESCE("RDCPV2", '')) = :dcd
-                  AND "RDNPV2" = :dno
-                """
-            ),
-            params,
-        )
+        cancel_asset_links(db, detail["company_code"], detail["branch_code"], detail["doc_code"], detail["doc_no"], udt, tim)
+        cancel_wht_links(db, detail["year"], detail["company_code"], detail["branch_code"], detail["doc_code"], detail["doc_no"])
+        cancel_prepaid_links(db, detail["year"], detail["company_code"], detail["branch_code"], detail["doc_code"], detail["doc_no"])
         db.commit()
     except HTTPException:
         db.rollback()

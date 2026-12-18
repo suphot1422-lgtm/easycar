@@ -229,28 +229,69 @@ export function Glm210EntryStep({
         items: sl.items,
       }
     }
-    return {
-      link_type: line.link_type,
-      invoice_no: sl.tax_invoice_no || "",
-      invoice_date: sl.tax_invoice_date || header.doc_date,
-      vendor_code: sl.partner_code || header.ref_code || "",
-      customer_code: sl.partner_code || header.ref_code || "",
-      partner_name: sl.partner_name || header.ref_name || fallbackNarration,
-      tax_id: sl.tax_id || "",
-      base_amount: Number(sl.base_amount || 0),
-      vat_rate: Number(sl.vat_rate ?? 7),
-      vat_amount: Number(sl.vat_amount || 0),
-      wht_form: sl.wht_doc_code || "W53",
-      wht_doc_code: sl.wht_doc_code || "W53",
-      income_desc: sl.wht_income_type || fallbackNarration,
-      wht_rate: Number(sl.wht_rate ?? 3),
-      wht_amount: Number(sl.wht_amount || 0),
-      asset_branch: header.branch_code,
-      asset_group: sl.asset_group || "",
-      asset_type: sl.asset_type || "",
-      asset_serial: Number(sl.asset_serial || 0),
-      asset_name: sl.asset_name || fallbackNarration,
+    if (line.link_type === "3" || line.link_type === "4") {
+      return {
+        link_type: line.link_type,
+        asset_items: Array.isArray(sl.asset_items) ? sl.asset_items : [],
+        doc_type: sl.doc_type || "1",
+        branch_code: sl.branch_code || header.branch_code,
+        dept_code: sl.dept_code || "00",
+        tax_invoice_no: sl.tax_invoice_no || "",
+        tax_invoice_date: sl.tax_invoice_date || header.doc_date,
+        partner_code: sl.partner_code || header.ref_code || "",
+        account_code: sl.account_code || line.account_code,
+        asset_group: sl.asset_group || "",
+        asset_type: sl.asset_type || "",
+        asset_serial: Number(sl.asset_serial || 0),
+        dep_type: sl.dep_type || "101",
+        start_date: sl.start_date || header.doc_date,
+        useful_life: Number(sl.useful_life || 0),
+        base_amount: Number(sl.base_amount || 0),
+        salvage_value: Number(sl.salvage_value ?? 1),
+        depreciated_amt: Number(sl.depreciated_amt || 0),
+        asset_name: sl.asset_name || fallbackNarration,
+        asset_desc2: sl.asset_desc2 || "",
+        status: sl.status || line.status || "A",
+      }
     }
+    if (line.link_type === "5" || line.link_type === "6") {
+      return {
+        link_type: line.link_type,
+        status: sl.status || line.status || "A",
+        branch_code: sl.branch_code || header.branch_code,
+        dept_code: sl.dept_code || "00",
+        pay_date: sl.pay_date || sl.tax_invoice_date || header.doc_date,
+        cert_date: sl.cert_date || sl.pay_date || header.doc_date,
+        account_code: sl.account_code || line.account_code,
+        account_name: sl.account_name || line.account_name,
+        partner_code: sl.partner_code || header.ref_code || "",
+        payee_name: sl.payee_name || sl.partner_name || header.ref_name || fallbackNarration,
+        address1: sl.address1 || "",
+        address2: sl.address2 || "",
+        address3: sl.address3 || "",
+        address4: sl.address4 || "",
+        tax_id: sl.tax_id || "",
+        wht_type: sl.wht_type || (line.link_type === "6" ? "R" : "B"),
+        wht_doc_code: sl.wht_doc_code || "W53",
+        expense_type: sl.expense_type || "",
+        wht_rate: Number(sl.wht_rate ?? 3),
+        base_amount: Number(sl.base_amount || 0),
+        wht_amount: Number(sl.wht_amount || 0),
+      }
+    }
+    if (line.link_type === "7") {
+      return {
+        link_type: "7",
+        prefix_code: sl.prefix_code || line.prefix_code,
+        account_code: sl.account_code || "",
+        partner_code: sl.partner_code || header.ref_code || "",
+        start_date: sl.start_date || header.doc_date,
+        num_months: Number(sl.num_months || 1),
+        narration: sl.narration || fallbackNarration,
+        prepaid_items: Array.isArray(sl.prepaid_items) ? sl.prepaid_items : [],
+      }
+    }
+    return null
   }
 
   const handleSave = useCallback(async () => {
@@ -648,6 +689,8 @@ export function Glm210EntryStep({
         initialLinkType={pendingSubLedgerType}
         companyCode={header.company_code}
         branchCode={header.branch_code}
+        year={header.year}
+        period={header.period}
         defaultDate={header.doc_date}
         defaultPartnerCode={header.ref_code}
         defaultPartnerName={header.ref_name}
