@@ -46,7 +46,7 @@ export default function GLM310CPage() {
   const [docDate, setDocDate] = useState(initRange.dateTo)
   const [description, setDescription] = useState("")
   const [lines, setLines] = useState<Glm310DraftLine[]>([
-    { from_barcode: "", asset_name: "", cost: 0, acc_dep: 0, nbv: 0, to_branch: "01", to_dept: "00" },
+    { from_barcode: "", to_barcode: "", asset_name: "", cost: 0, acc_dep: 0, nbv: 0, to_branch: "01", to_dept: "00" },
   ])
   const [glLines, setGlLines] = useState<GlJournalLine[]>([])
   const [editingDocNo, setEditingDocNo] = useState<number | null>(null)
@@ -123,7 +123,7 @@ export default function GLM310CPage() {
     setPeriod(r.period)
     setDocDate(r.dateTo)
     setDescription("")
-    setLines([{ from_barcode: "", asset_name: "", cost: 0, acc_dep: 0, nbv: 0, to_branch: branchCode === "00" ? "01" : "00", to_dept: "00" }])
+    setLines([{ from_barcode: "", to_barcode: "", asset_name: "", cost: 0, acc_dep: 0, nbv: 0, to_branch: branchCode === "00" ? "01" : "00", to_dept: "00" }])
     setGlLines([])
     setStep(2)
   }, [branchCode])
@@ -233,6 +233,7 @@ export default function GLM310CPage() {
         (json.lines || []).length > 0
           ? json.lines.map((l: any) => ({
               from_barcode: l.from_barcode || "",
+              to_barcode: l.to_barcode || "",
               asset_name: l.asset_name || "",
               cost: Number(l.cost) || 0,
               acc_dep: Number(l.acc_dep) || 0,
@@ -240,7 +241,7 @@ export default function GLM310CPage() {
               to_branch: l.to_branch || "01",
               to_dept: l.to_dept || "00",
             }))
-          : [{ from_barcode: "", asset_name: "", cost: 0, acc_dep: 0, nbv: 0, to_branch: "01", to_dept: "00" }]
+          : [{ from_barcode: "", to_barcode: "", asset_name: "", cost: 0, acc_dep: 0, nbv: 0, to_branch: "01", to_dept: "00" }]
       )
       setGlLines(json.gl_lines || [])
       setFormError(null)
@@ -275,6 +276,78 @@ export default function GLM310CPage() {
       setCancelling(false)
     }
   }
+
+  const previewInputKey = lines
+    .map((l) => `${l.from_barcode.trim()}|${l.to_branch}|${l.to_dept}`)
+    .join(";;")
+
+  useEffect(() => {
+    if (step !== 2 || (editingDocNo !== null && editingStatus !== "A")) return
+    const validLines = previewInputKey
+      .split(";;")
+      .map((s) => {
+        const [from_barcode, to_branch, to_dept] = s.split("|")
+        return { from_barcode: from_barcode || "", to_branch: to_branch || "", to_dept: to_dept || "" }
+      })
+      .filter((l) => l.from_barcode.length > 0 && l.to_branch && l.to_dept)
+    if (validLines.length === 0) return
+
+    const controller = new AbortController()
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch("/api/v1/assets/glm310/preview", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            company_code: companyCode,
+            branch_code: branchCode,
+            period,
+            doc_date: docDate,
+            description: "",
+            lines: validLines,
+            ...(editingDocNo !== null ? { edit_doc_no: editingDocNo } : {}),
+          }),
+        })
+        if (!res.ok) return
+        const json = await res.json()
+        const byFrom = new Map<string, any>(
+          ((json.lines || []) as any[]).map((pl) => [String(pl.from_barcode || "").trim(), pl])
+        )
+        setLines((prev) => {
+          let changed = false
+          const next = prev.map((row) => {
+            const pl = byFrom.get(row.from_barcode.trim())
+            if (!pl) return row
+            const nextBarcode = String(pl.to_barcode || "")
+            const nextName = String(pl.asset_name || row.asset_name || "")
+            const nextCost = Number(pl.cost) || 0
+            const nextDep = Number(pl.acc_dep) || 0
+            const nextNbv = Number(pl.nbv) || 0
+            if (
+              (row.to_barcode || "") === nextBarcode &&
+              row.asset_name === nextName &&
+              Number(row.cost || 0) === nextCost &&
+              Number(row.acc_dep || 0) === nextDep &&
+              Number(row.nbv || 0) === nextNbv
+            ) {
+              return row
+            }
+            changed = true
+            return { ...row, to_barcode: nextBarcode, asset_name: nextName, cost: nextCost, acc_dep: nextDep, nbv: nextNbv }
+          })
+          return changed ? next : prev
+        })
+      } catch {
+        // Silent on background preview abort/network/validation errors
+      }
+    }, 150)
+
+    return () => {
+      controller.abort()
+      clearTimeout(timer)
+    }
+  }, [step, editingDocNo, editingStatus, companyCode, branchCode, period, docDate, previewInputKey])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -388,7 +461,7 @@ export default function GLM310CPage() {
             setLines((prev) =>
               prev.map((r, i) =>
                 i === pickerRowIdx
-                  ? { ...r, from_barcode: asset.barcode, asset_name: asset.asset_name, cost: asset.cost, acc_dep: asset.acc_dep, nbv: asset.nbv }
+                  ? { ...r, from_barcode: asset.barcode, to_barcode: "", asset_name: asset.asset_name, cost: asset.cost, acc_dep: asset.acc_dep, nbv: asset.nbv }
                   : r
               )
             )

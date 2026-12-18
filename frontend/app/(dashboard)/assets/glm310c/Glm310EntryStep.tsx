@@ -84,21 +84,24 @@ export function Glm310EntryStep({
     const defToDep = departments[0]?.code || "00"
     setLines((prev) => [
       ...prev,
-      { from_barcode: "", asset_name: "", cost: 0, acc_dep: 0, nbv: 0, to_branch: defToBrn, to_dept: defToDep },
+      { from_barcode: "", to_barcode: "", asset_name: "", cost: 0, acc_dep: 0, nbv: 0, to_branch: defToBrn, to_dept: defToDep },
     ])
   }
 
   const updateLine = (idx: number, patch: Partial<Glm310DraftLine>) => {
     onClearError()
     setGlLines([])
-    setLines((prev) => prev.map((r, i) => (i === idx ? { ...r, ...patch } : r)))
+    const resetToBarcode = "from_barcode" in patch || "to_branch" in patch || "to_dept" in patch
+    setLines((prev) =>
+      prev.map((r, i) => (i === idx ? { ...r, ...patch, ...(resetToBarcode ? { to_barcode: "" } : {}) } : r))
+    )
   }
 
   const removeLine = (idx: number) => {
     onClearError()
     setGlLines([])
     if (lines.length <= 1) {
-      setLines([{ from_barcode: "", asset_name: "", cost: 0, acc_dep: 0, nbv: 0, to_branch: "01", to_dept: "00" }])
+      setLines([{ from_barcode: "", to_barcode: "", asset_name: "", cost: 0, acc_dep: 0, nbv: 0, to_branch: "01", to_dept: "00" }])
       return
     }
     setLines((prev) => prev.filter((_, i) => i !== idx))
@@ -264,13 +267,14 @@ export function Glm310EntryStep({
                 <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800">
             <TableRow className="h-8 text-[11px] font-bold">
               <TableHead className="w-10 text-center">#</TableHead>
-              <TableHead className="w-56">รหัสบาร์โค้ดทรัพย์สิน *</TableHead>
-              <TableHead>ชื่อทรัพย์สิน</TableHead>
-              <TableHead className="w-40">สาขาปลายทาง *</TableHead>
-              <TableHead className="w-44">แผนกปลายทาง *</TableHead>
-              <TableHead className="w-28 text-right">ราคาทุน</TableHead>
-              <TableHead className="w-28 text-right">ค่าเสื่อมสะสม</TableHead>
-              {!readOnly && <TableHead className="w-12 text-center">ลบ</TableHead>}
+              <TableHead className="min-w-[205px] w-[205px]">รหัสบาร์โค้ดเดิม *</TableHead>
+              <TableHead className="min-w-[140px]">ชื่อทรัพย์สิน</TableHead>
+              <TableHead className="w-36">สาขาปลายทาง *</TableHead>
+              <TableHead className="w-36">แผนกปลายทาง *</TableHead>
+              <TableHead className="min-w-[175px] w-[175px]">รหัสบาร์โค้ดใหม่ (ปลายทาง)</TableHead>
+              <TableHead className="w-24 text-right">ราคาทุน</TableHead>
+              <TableHead className="w-24 text-right">ค่าเสื่อมสะสม</TableHead>
+              {!readOnly && <TableHead className="w-10 text-center">ลบ</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -278,22 +282,21 @@ export function Glm310EntryStep({
               <TableRow key={idx} className="h-9 text-xs">
                 <TableCell className="text-center font-mono text-slate-400">{idx + 1}</TableCell>
                 <TableCell>
-                  <div className="flex gap-1">
+                  <div className="flex items-center gap-1">
                     <Input
                       value={ln.from_barcode}
                       readOnly={readOnly}
                       onChange={(e) => updateLine(idx, { from_barcode: e.target.value.toUpperCase() })}
-                      className="h-7 text-xs font-mono font-bold"
+                      className="h-7 min-w-0 flex-1 text-xs font-mono font-bold px-2"
                     />
                     {!readOnly && (
-                      <Button type="button" variant="outline" size="sm" onClick={() => onOpenAssetPicker(idx)} className="h-7 px-2 text-xs" title="ค้นหาทรัพย์สิน (F2)">
-                        <Search className="h-3 w-3 mr-0.5" />
-                        F2
+                      <Button type="button" variant="outline" size="sm" onClick={() => onOpenAssetPicker(idx)} className="h-7 w-7 p-0 shrink-0" title="ค้นหาทรัพย์สิน (F2)">
+                        <Search className="h-3.5 w-3.5" />
                       </Button>
                     )}
                   </div>
                 </TableCell>
-                <TableCell className="truncate max-w-[200px] font-medium">{ln.asset_name || "-"}</TableCell>
+                <TableCell className="truncate max-w-[180px] font-medium">{ln.asset_name || "-"}</TableCell>
                 <TableCell>
                   <select
                     value={ln.to_branch}
@@ -321,6 +324,15 @@ export function Glm310EntryStep({
                       </option>
                     ))}
                   </select>
+                </TableCell>
+                <TableCell>
+                  {ln.to_barcode ? (
+                    <span className="inline-block px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-mono text-xs font-bold whitespace-nowrap">
+                      {ln.to_barcode}
+                    </span>
+                  ) : (
+                    <span className="font-mono text-xs text-slate-400">-</span>
+                  )}
                 </TableCell>
                 <TableCell className="text-right font-mono">{formatCurrency(ln.cost)}</TableCell>
                 <TableCell className="text-right font-mono text-rose-600">{formatCurrency(ln.acc_dep)}</TableCell>

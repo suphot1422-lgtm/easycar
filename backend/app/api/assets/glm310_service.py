@@ -225,7 +225,12 @@ def get_glm310_voucher_detail(db: Session, company_code: str, branch_code: str, 
     }
 
 
-def _validate_and_preview_lines(db: Session, req: Any, allocate_serials: bool = False) -> Dict[str, Any]:
+def _validate_and_preview_lines(
+    db: Session,
+    req: Any,
+    allocate_serials: bool = False,
+    existing_serial_map: Optional[Dict[Any, int]] = None,
+) -> Dict[str, Any]:
     cmp_c = (req.company_code or "99").strip()
     brn_c = (req.branch_code or "00").strip()
     doc_date_num = parse_date_to_as400(req.doc_date)
@@ -244,6 +249,7 @@ def _validate_and_preview_lines(db: Session, req: Any, allocate_serials: bool = 
 
     dept_names = load_department_names(db, cmp_c)
     seen_barcodes = set()
+    preview_serial_offsets: Dict[Any, int] = {}
     computed_lines: List[Dict[str, Any]] = []
     gl_lines: List[Dict[str, Any]] = []
     narr_base = ((req.description or "").strip() or "โอนย้ายทรัพย์สินระหว่างสาขา")[:60]
@@ -285,7 +291,11 @@ def _validate_and_preview_lines(db: Session, req: Any, allocate_serials: bool = 
         if not cde:
             raise HTTPException(status_code=400, detail={"message": f"รายการที่ {idx}: ไม่พบรหัสประเภทย่อยปลายทาง ({grp}-{to_typ})", "field": "lines"})
 
-        if allocate_serials:
+        reuse_key = (parsed["barcode"], to_brn, to_typ)
+        reused_ser = (existing_serial_map or {}).get(reuse_key)
+        if reused_ser is not None and int(reused_ser) > 0:
+            to_ser = int(reused_ser)
+        elif allocate_serials:
             upd = db.execute(text("""
                 UPDATE iszdta."BIKCDE" SET "VA1CDE" = COALESCE("VA1CDE", 0) + 1
                 WHERE TRIM("CIDCDE") = :grp AND TRIM("CNOCDE") = :typ
@@ -293,7 +303,10 @@ def _validate_and_preview_lines(db: Session, req: Any, allocate_serials: bool = 
             """), {"grp": grp, "typ": to_typ}).fetchone()
             to_ser = int(upd[0])
         else:
-            to_ser = int(cde["va1"] or 0) + 1
+            serial_key = (grp, to_typ)
+            offset = preview_serial_offsets.get(serial_key, 0) + 1
+            preview_serial_offsets[serial_key] = offset
+            to_ser = int(cde["va1"] or 0) + offset
 
         to_barcode = build_transfer_barcode(grp, to_abbr, to_dep, parsed["sub_mat"], to_ser, parsed["mmyy"])
         if to_barcode == parsed["barcode"]:
@@ -352,15 +365,36 @@ def _validate_and_preview_lines(db: Session, req: Any, allocate_serials: bool = 
     }
 
 
+def _load_existing_transfer_serial_map(
+    db: Session, company_code: str, branch_code: str, doc_no: int
+) -> Dict[Any, int]:
+    """Preserve destination serial numbers for unchanged lines when editing an existing voucher."""
+    rows = db.execute(text("""
+        SELECT "ITNIT2", "FWHIT2", "SERIT2"
+        FROM iszdta."BIKIT2"
+        WHERE "CMPIT2"=:cmp AND "BRNIT2"=:brn AND TRIM("DCDIT2")=:dcd AND "DNOIT2"=:dno
+          AND "STSIT2"='A' AND MOD(CAST("SEQIT2" AS INTEGER), 10) = 0
+    """), {"cmp": company_code, "brn": branch_code, "dcd": RCD_TRANSFER, "dno": doc_no}).mappings().fetchall()
+    serial_map: Dict[Any, int] = {}
+    for r in rows:
+        from_p = parse_asset_barcode(str(r["ITNIT2"] or ""))
+        to_p = parse_asset_barcode(str(r["SERIT2"] or ""))
+        to_brn = str(r["FWHIT2"] or "").strip()
+        if from_p["barcode"] and to_brn and to_p["type_code"] and to_p["serial_no"] > 0:
+            serial_map[(from_p["barcode"], to_brn, to_p["type_code"])] = int(to_p["serial_no"])
+    return serial_map
+
+
 def preview_glm310_voucher(db: Session, req: Any) -> Dict[str, Any]:
     edit_doc_no = getattr(req, "edit_doc_no", None)
     if edit_doc_no:
         cmp_c = (req.company_code or "99").strip()
         brn_c = (req.branch_code or "00").strip()
         try:
+            existing_map = _load_existing_transfer_serial_map(db, cmp_c, brn_c, int(edit_doc_no))
             _reverse_glm310_voucher_in_tx(db, cmp_c, brn_c, int(edit_doc_no), mark_inactive=False)
             db.flush()
-            res = _validate_and_preview_lines(db, req, allocate_serials=False)
+            res = _validate_and_preview_lines(db, req, allocate_serials=False, existing_serial_map=existing_map)
             res["next_doc_no"] = int(edit_doc_no)
         finally:
             db.rollback()
@@ -620,9 +654,10 @@ def _reverse_glm310_voucher_in_tx(
 def update_glm310_voucher(db: Session, doc_no: int, req: Any) -> Dict[str, Any]:
     cmp_c = (req.company_code or "99").strip()
     brn_c = (req.branch_code or "00").strip()
+    existing_map = _load_existing_transfer_serial_map(db, cmp_c, brn_c, doc_no)
     _reverse_glm310_voucher_in_tx(db, cmp_c, brn_c, doc_no, mark_inactive=False)
     db.flush()
-    res = _validate_and_preview_lines(db, req, allocate_serials=True)
+    res = _validate_and_preview_lines(db, req, allocate_serials=True, existing_serial_map=existing_map)
     saved_gl = _write_glm310_voucher_rows(db, req, res, doc_no)
     db.commit()
     return {
