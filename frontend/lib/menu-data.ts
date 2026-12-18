@@ -1759,15 +1759,16 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "gl-cat-1-item-1",
             "group": "บันทึกข้อมูล",
-            "label": "บันทึกข้อมูลรหัสหลักของระบบ",
+            "label": "ข้อมูลรหัสหลักของระบบ",
             "fullLabel": "บันทึกข้อมูลรหัสหลักของระบบ (GLM110C)",
             "code": "GLM110C",
-            "href": "/gl/glm110"
+            "href": "/gl/glm110",
+            "hidden": true
           },
           {
             "id": "gl-cat-1-item-2",
             "group": "บันทึกข้อมูล",
-            "label": "บันทึกแผนผังขององค์กร",
+            "label": "แผนผังขององค์กร",
             "fullLabel": "บันทึกแผนผังขององค์กร (GLM120C)",
             "code": "GLM120C",
             "href": "/gl/glm120c"
@@ -1775,7 +1776,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "gl-cat-1-item-3",
             "group": "บันทึกข้อมูล",
-            "label": "บันทึกแผนผังของรหัสบัญชี",
+            "label": "แผนผังของรหัสบัญชี",
             "fullLabel": "บันทึกแผนผังของรหัสบัญชี (GLM130C)",
             "code": "GLM130C",
             "href": "/gl/glm130c"
@@ -1783,7 +1784,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "gl-cat-1-item-4",
             "group": "บันทึกข้อมูล",
-            "label": "บันทึกค่างบประมาณ",
+            "label": "ค่างบประมาณ",
             "fullLabel": "บันทึกค่างบประมาณ (GLM140C)",
             "code": "GLM140C",
             "href": "/gl/glm140c"
@@ -1791,7 +1792,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "gl-cat-1-item-5",
             "group": "บันทึกข้อมูล",
-            "label": "บันทึกยอดยกมาต้นงวด",
+            "label": "ยอดยกมาต้นงวด",
             "fullLabel": "บันทึกยอดยกมาต้นงวด (GLM150C)",
             "code": "GLM150C",
             "href": "/gl/glm150c"
@@ -1799,7 +1800,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "gl-cat-1-item-6",
             "group": "บันทึกข้อมูล",
-            "label": "บันทึกข้อมูลเชื่อมระหว่างระบบลูกหนี้กับระบบบัญชี",
+            "label": "ข้อมูลเชื่อมระหว่างระบบลูกหนี้กับระบบบัญชี",
             "fullLabel": "บันทึกข้อมูลเชื่อมระหว่างระบบลูกหนี้กับระบบบัญชี (GLM160C)",
             "code": "GLM160C",
             "href": "/gl/glm160c"
@@ -1807,7 +1808,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "gl-cat-1-item-7",
             "group": "บันทึกข้อมูล",
-            "label": "บันทึกข้อมูลเชื่อมระหว่างระบบเจ้าหนี้กับระบบบัญชี",
+            "label": "ข้อมูลเชื่อมระหว่างระบบเจ้าหนี้กับระบบบัญชี",
             "fullLabel": "บันทึกข้อมูลเชื่อมระหว่างระบบเจ้าหนี้กับระบบบัญชี (GLM170C)",
             "code": "GLM170C",
             "href": "/gl/glm170c"
@@ -1815,7 +1816,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "gl-cat-1-item-8",
             "group": "บันทึกข้อมูล",
-            "label": "บันทึกข้อมูลเชื่อมระหว่างรหัสสินค้า(จัดซื้อ)กับระบบบัญชี",
+            "label": "ข้อมูลเชื่อมระหว่างรหัสสินค้า(จัดซื้อ)กับระบบบัญชี",
             "fullLabel": "บันทึกข้อมูลเชื่อมระหว่างรหัสสินค้า(จัดซื้อ)กับระบบบัญชี (GLM180C)",
             "code": "GLM180C",
             "href": "/gl/glm180c"
@@ -1823,7 +1824,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "gl-cat-1-item-9",
             "group": "บันทึกข้อมูล",
-            "label": "บันทึกข้อมูลเชื่อมระหว่างรหัสสินค้า(ขาย)กับระบบบัญชี",
+            "label": "ข้อมูลเชื่อมระหว่างรหัสสินค้า(ขาย)กับระบบบัญชี",
             "fullLabel": "บันทึกข้อมูลเชื่อมระหว่างรหัสสินค้า(ขาย)กับระบบบัญชี (GLM181C)",
             "code": "GLM181C",
             "href": "/gl/glm181c"
@@ -1831,7 +1832,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "gl-cat-1-item-10",
             "group": "บันทึกข้อมูล",
-            "label": "บันทึกข้อมูลสินค้าคงเหลือกับระบบบัญชี",
+            "label": "ข้อมูลสินค้าคงเหลือกับระบบบัญชี",
             "fullLabel": "บันทึกข้อมูลสินค้าคงเหลือกับระบบบัญชี (GLM200C)",
             "code": "GLM200C",
             "href": "/gl/glm200c"
@@ -1839,7 +1840,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "gl-cat-1-item-11",
             "group": "บันทึกข้อมูล",
-            "label": "บันทึกเชื่อมประเภทเคลื่อนไหวสินค้ากับแบบฟอร์มที่ลงบัญชี",
+            "label": "เชื่อมประเภทเคลื่อนไหวสินค้ากับแบบฟอร์มที่ลงบัญชี",
             "fullLabel": "บันทึกเชื่อมประเภทเคลื่อนไหวสินค้ากับแบบฟอร์มที่ลงบัญชี (GLM220C)",
             "code": "GLM220C",
             "href": "/gl/glm220c"
@@ -1940,7 +1941,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
         "items": [
           {
             "id": "gl-cat-3-item-1",
-            "label": "บันทึกการลงบัญชีประจำวัน",
+            "label": "การลงบัญชีประจำวัน",
             "fullLabel": "บันทึกการลงบัญชีประจำวัน (GLM210C)",
             "code": "GLM210C",
             "href": "/gl/glm210c"
