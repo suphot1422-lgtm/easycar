@@ -1784,8 +1784,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "gl-cat-1-item-4",
             "group": "บันทึกข้อมูล",
-            "label": "ค่างบประมาณ",
-            "fullLabel": "บันทึกค่างบประมาณ (GLM140C)",
+            "label": "กำหนดงบประมาณ",
+            "fullLabel": "กำหนดงบประมาณ (GLM140C)",
             "code": "GLM140C",
             "href": "/gl/glm140c"
           },
@@ -1819,7 +1819,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "label": "เชื่อมรหัสลูกหนี้/เงินจ่ายคืน",
             "fullLabel": "เชื่อมรหัสลูกหนี้/เงินจ่ายคืน (GLM161C)",
             "code": "GLM161C",
-            "href": "/gl/glm161c"
+            "href": "/gl/glm161c",
+            "hidden": true
           },
           {
             "id": "gl-cat-1-item-8",
@@ -1882,8 +1883,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "gl-cat-2-item-4",
             "group": "รายงาน",
-            "label": "ค่างบประมาณ",
-            "fullLabel": "รายงานค่างบประมาณ (GLR140C)",
+            "label": "กำหนดงบประมาณ",
+            "fullLabel": "รายงานกำหนดงบประมาณ (GLR140C)",
             "code": "GLR140C",
             "href": "/gl/glr140c"
           },
@@ -1917,7 +1918,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "label": "เชื่อมรหัสลูกหนี้/เงินจ่ายคืน",
             "fullLabel": "รายงานเชื่อมรหัสลูกหนี้/เงินจ่ายคืน (GLR161C)",
             "code": "GLR161C",
-            "href": "/gl/glr161c"
+            "href": "/gl/glr161c",
+            "hidden": true
           },
           {
             "id": "gl-cat-2-item-8",
