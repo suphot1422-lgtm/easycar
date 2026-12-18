@@ -213,8 +213,12 @@ export function Glm210PurchaseSalesSection({
         </div>
       )}
 
-      {/* Main Form Grid (SCRN11 / SCRN19 100% Fields, Inline Horizontal Layout) */}
-      <div className="border border-border rounded-lg p-3 bg-card grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-2 items-center">
+      {/* Section 1: ข้อมูลเอกสาร */}
+      <div className="border border-border rounded-lg p-3 bg-card space-y-2">
+        <div className="text-xs font-bold text-slate-800 dark:text-slate-200 border-b border-slate-100 dark:border-border pb-1.5">
+          1. ข้อมูลเอกสาร
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-2 items-center">
         {/* Row 1: ประเภทเอกสาร (1-4) + สถานะ */}
         <div className="md:col-span-8 flex items-center gap-2 min-w-0">
           <label className={LBL}>ประเภทเอกสาร *</label>
@@ -327,6 +331,15 @@ export function Glm210PurchaseSalesSection({
             />
           </div>
         </div>
+        </div>
+      </div>
+
+      {/* Section 2: ข้อมูลเจ้าหนี้ / ลูกหนี้ และบัญชี */}
+      <div className="border border-border rounded-lg p-3 bg-card space-y-2">
+        <div className="text-xs font-bold text-slate-800 dark:text-slate-200 border-b border-slate-100 dark:border-border pb-1.5">
+          2. ข้อมูล{partnerLabel}และบัญชี
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-2 items-center">
 
         {/* Row 4: รหัส + ชื่อเจ้าหนี้ / ลูกหนี้ */}
         <div className="md:col-span-12 flex items-center gap-2 min-w-0">
@@ -477,6 +490,15 @@ export function Glm210PurchaseSalesSection({
             className="h-7 flex-1 min-w-0 text-xs bg-slate-50 dark:bg-slate-800/40"
           />
         </div>
+        </div>
+      </div>
+
+      {/* Section 3: จำนวนเงินและภาษีมูลค่าเพิ่ม */}
+      <div className="border border-border rounded-lg p-3 bg-card space-y-2">
+        <div className="text-xs font-bold text-slate-800 dark:text-slate-200 border-b border-slate-100 dark:border-border pb-1.5">
+          3. จำนวนเงินและภาษีมูลค่าเพิ่ม
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-2 items-center">
 
         {/* Row 7: สกุลเงิน / อัตราแลกเปลี่ยน + จำนวนเงินสกุล + จำนวนเงินบาท */}
         <div className="md:col-span-4 flex items-center gap-1.5 min-w-0">
@@ -624,6 +646,7 @@ export function Glm210PurchaseSalesSection({
             onChange={(val) => patchDraft({ vat_amount: val })}
             className="h-7 flex-1 min-w-0 text-xs font-mono text-right font-semibold"
           />
+        </div>
         </div>
       </div>
 
