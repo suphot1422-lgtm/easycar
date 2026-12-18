@@ -1066,9 +1066,11 @@ def update_purchase_link(db: Session, payload: Dict[str, Any]) -> Dict[str, Any]
     return {"status": "success", "message": "แก้ไขข้อมูลการเชื่อมสินค้าจัดซื้อกับบัญชีเรียบร้อยแล้ว"}
 
 
-# ─── GLM181: Sales Item-to-GL Account Linking (GSKPM5) ───────────────────────
-def list_sales_links(
+# ─── GLM181 & GLM161: Sales / Kickback Item-to-GL Account Linking ─────────────
+def _list_cust_item_links(
     db: Session,
+    table_name: str,
+    suffix: str,
     company_code: str = "99",
     status: Optional[str] = None,
     search: Optional[str] = None,
@@ -1079,23 +1081,23 @@ def list_sales_links(
     conds = ["1=1"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
     if cmp_c and cmp_c != "ALL":
-        conds.append("TRIM(COALESCE(t.\"CMPPM5\", '')) = :cmp")
+        conds.append(f'TRIM(COALESCE(t."CMP{suffix}", \'\')) = :cmp')
         params["cmp"] = cmp_c
     if status and status.strip() and status.strip().upper() != "ALL":
         st = validate_status(status)
-        conds.append("COALESCE(NULLIF(TRIM(t.\"STSPM5\"), ''), 'A') = :st")
+        conds.append(f'COALESCE(NULLIF(TRIM(t."STS{suffix}"), \'\'), \'A\') = :st')
         params["st"] = st
     if search and search.strip():
         params["s"] = f"%{search.strip()}%"
         conds.append(
-            """(
-                CAST(t."LVLPM5" AS TEXT) ILIKE :s
-                OR TRIM(COALESCE(t."FVNPM5", '')) ILIKE :s
-                OR TRIM(COALESCE(t."TVNPM5", '')) ILIKE :s
-                OR TRIM(COALESCE(t."FTNPM5", '')) ILIKE :s
-                OR TRIM(COALESCE(t."TTNPM5", '')) ILIKE :s
-                OR TRIM(COALESCE(t."ACCPM5", '')) ILIKE :s
-                OR TRIM(COALESCE(t."ACNPM5", '')) ILIKE :s
+            f"""(
+                CAST(t."LVL{suffix}" AS TEXT) ILIKE :s
+                OR TRIM(COALESCE(t."FVN{suffix}", '')) ILIKE :s
+                OR TRIM(COALESCE(t."TVN{suffix}", '')) ILIKE :s
+                OR TRIM(COALESCE(t."FTN{suffix}", '')) ILIKE :s
+                OR TRIM(COALESCE(t."TTN{suffix}", '')) ILIKE :s
+                OR TRIM(COALESCE(t."ACC{suffix}", '')) ILIKE :s
+                OR TRIM(COALESCE(t."ACN{suffix}", '')) ILIKE :s
                 OR TRIM(COALESCE(a1."TNMAC1", '')) ILIKE :s
                 OR TRIM(COALESCE(a1."ENMAC1", '')) ILIKE :s
                 OR TRIM(COALESCE(a2."TNMAC1", '')) ILIKE :s
@@ -1107,38 +1109,38 @@ def list_sales_links(
     a1_expr = _acc_join_expr("a1")
     a2_expr = _acc_join_expr("a2")
     join_sql = f"""
-        FROM iszdta."GSKPM5" t
+        FROM iszdta."{table_name}" t
         LEFT JOIN iszdta."GSKAC1" a1
-            ON TRIM(COALESCE(t."CMPPM5", '')) = TRIM(COALESCE(a1."CMPAC1", ''))
-           AND TRIM(COALESCE(t."ACCPM5", '')) = {a1_expr}
+            ON TRIM(COALESCE(t."CMP{suffix}", '')) = TRIM(COALESCE(a1."CMPAC1", ''))
+           AND TRIM(COALESCE(t."ACC{suffix}", '')) = {a1_expr}
         LEFT JOIN iszdta."GSKAC1" a2
-            ON TRIM(COALESCE(t."CMPPM5", '')) = TRIM(COALESCE(a2."CMPAC1", ''))
-           AND TRIM(COALESCE(t."ACNPM5", '')) != ''
-           AND TRIM(COALESCE(t."ACNPM5", '')) = {a2_expr}
+            ON TRIM(COALESCE(t."CMP{suffix}", '')) = TRIM(COALESCE(a2."CMPAC1", ''))
+           AND TRIM(COALESCE(t."ACN{suffix}", '')) != ''
+           AND TRIM(COALESCE(t."ACN{suffix}", '')) = {a2_expr}
     """
     total = db.execute(text(f"SELECT COUNT(*) {join_sql} WHERE {where_sql}"), params).scalar() or 0
-    next_level = _next_level_for_table(db, "GSKPM5", "CMPPM5", "LVLPM5", cmp_c)
+    next_level = _next_level_for_table(db, table_name, f"CMP{suffix}", f"LVL{suffix}", cmp_c)
 
     rows = db.execute(
         text(
             f"""
             SELECT
-                COALESCE(NULLIF(TRIM(t."STSPM5"), ''), 'A') AS status,
-                TRIM(COALESCE(t."CMPPM5", '')) AS company_code,
-                t."LVLPM5" AS level,
-                TRIM(COALESCE(t."FVNPM5", '')) AS from_partner,
-                TRIM(COALESCE(t."TVNPM5", '')) AS to_partner,
-                TRIM(COALESCE(t."FTNPM5", '')) AS from_item,
-                TRIM(COALESCE(t."TTNPM5", '')) AS to_item,
-                TRIM(COALESCE(t."ACCPM5", '')) AS acc1_code,
+                COALESCE(NULLIF(TRIM(t."STS{suffix}"), ''), 'A') AS status,
+                TRIM(COALESCE(t."CMP{suffix}", '')) AS company_code,
+                t."LVL{suffix}" AS level,
+                TRIM(COALESCE(t."FVN{suffix}", '')) AS from_partner,
+                TRIM(COALESCE(t."TVN{suffix}", '')) AS to_partner,
+                TRIM(COALESCE(t."FTN{suffix}", '')) AS from_item,
+                TRIM(COALESCE(t."TTN{suffix}", '')) AS to_item,
+                TRIM(COALESCE(t."ACC{suffix}", '')) AS acc1_code,
                 TRIM(COALESCE(a1."TNMAC1", '')) AS acc1_tnm,
                 TRIM(COALESCE(a1."ENMAC1", '')) AS acc1_enm,
-                TRIM(COALESCE(t."ACNPM5", '')) AS acc2_code,
+                TRIM(COALESCE(t."ACN{suffix}", '')) AS acc2_code,
                 TRIM(COALESCE(a2."TNMAC1", '')) AS acc2_tnm,
                 TRIM(COALESCE(a2."ENMAC1", '')) AS acc2_enm
             {join_sql}
             WHERE {where_sql}
-            ORDER BY t."CMPPM5" ASC, t."LVLPM5" ASC
+            ORDER BY t."CMP{suffix}" ASC, t."LVL{suffix}" ASC
             LIMIT :limit OFFSET :offset
             """
         ),
@@ -1167,7 +1169,14 @@ def list_sales_links(
     return {"total": int(total), "next_level": next_level, "items": items}
 
 
-def create_sales_link(db: Session, payload: Dict[str, Any]) -> Dict[str, Any]:
+def _save_cust_item_link(
+    db: Session,
+    table_name: str,
+    suffix: str,
+    label_th: str,
+    payload: Dict[str, Any],
+    is_update: bool,
+) -> Dict[str, Any]:
     cmp_c = validate_linking_company(db, payload.get("company_code"))
     lvl = validate_level(payload.get("level"))
     st = validate_status(payload.get("status"))
@@ -1177,87 +1186,102 @@ def create_sales_link(db: Session, payload: Dict[str, Any]) -> Dict[str, Any]:
     f_itm, t_itm = validate_range_pair(
         payload.get("from_item"), payload.get("to_item"), 20, "รหัสสินค้า"
     )
-    acc1, _ = validate_gl_account(db, cmp_c, payload.get("acc1_code"), "รหัสบัญชีขาย/รายได้", True)
+    acc1, _ = validate_gl_account(db, cmp_c, payload.get("acc1_code"), "รหัสบัญชีหลัก", True)
     acc2, _ = validate_gl_account(db, cmp_c, payload.get("acc2_code"), "รหัสบัญชีรอง", False)
 
-    if _key_exists_cmp_lvl(db, "GSKPM5", "CMPPM5", "LVLPM5", cmp_c, lvl):
+    exists = _key_exists_cmp_lvl(db, table_name, f"CMP{suffix}", f"LVL{suffix}", cmp_c, lvl)
+    if not is_update and exists:
         raise HTTPException(
             status_code=400,
-            detail=f"ข้อมูลการเชื่อมสินค้าขายลำดับที่ {lvl} ของบริษัทรหัส {cmp_c} มีอยู่ในระบบแล้ว",
+            detail=f"ข้อมูล{label_th}ลำดับที่ {lvl} ของบริษัทรหัส {cmp_c} มีอยู่ในระบบแล้ว",
+        )
+    if is_update and not exists:
+        raise HTTPException(
+            status_code=404,
+            detail=f"ไม่พบข้อมูล{label_th}ลำดับที่ {lvl} ของบริษัทรหัส {cmp_c}",
         )
 
-    db.execute(
-        text(
-            """
-            INSERT INTO iszdta."GSKPM5" (
-                "STSPM5", "CMPPM5", "LVLPM5", "FVNPM5", "TVNPM5",
-                "FTNPM5", "TTNPM5", "ACCPM5", "ACNPM5"
-            ) VALUES (
-                :sts, :cmp, :lvl, :fvn, :tvn, :ftn, :ttn, :acc1, :acc2
-            )
-            """
-        ),
-        {
-            "sts": st,
-            "cmp": cmp_c,
-            "lvl": lvl,
-            "fvn": f_cus,
-            "tvn": t_cus,
-            "ftn": f_itm,
-            "ttn": t_itm,
-            "acc1": acc1,
-            "acc2": acc2 or None,
-        },
-    )
+    sql_params = {
+        "sts": st,
+        "cmp": cmp_c,
+        "lvl": lvl,
+        "fvn": f_cus,
+        "tvn": t_cus,
+        "ftn": f_itm,
+        "ttn": t_itm,
+        "acc1": acc1,
+        "acc2": acc2 or None,
+    }
+    if not is_update:
+        db.execute(
+            text(
+                f"""
+                INSERT INTO iszdta."{table_name}" (
+                    "STS{suffix}", "CMP{suffix}", "LVL{suffix}", "FVN{suffix}", "TVN{suffix}",
+                    "FTN{suffix}", "TTN{suffix}", "ACC{suffix}", "ACN{suffix}"
+                ) VALUES (
+                    :sts, :cmp, :lvl, :fvn, :tvn, :ftn, :ttn, :acc1, :acc2
+                )
+                """
+            ),
+            sql_params,
+        )
+    else:
+        db.execute(
+            text(
+                f"""
+                UPDATE iszdta."{table_name}"
+                SET "STS{suffix}" = :sts,
+                    "FVN{suffix}" = :fvn,
+                    "TVN{suffix}" = :tvn,
+                    "FTN{suffix}" = :ftn,
+                    "TTN{suffix}" = :ttn,
+                    "ACC{suffix}" = :acc1,
+                    "ACN{suffix}" = :acc2
+                WHERE TRIM(COALESCE("CMP{suffix}", '')) = :cmp
+                  AND "LVL{suffix}" = :lvl
+                """
+            ),
+            sql_params,
+        )
     db.commit()
-    return {"status": "success", "message": "เพิ่มข้อมูลการเชื่อมสินค้าขายกับบัญชีเรียบร้อยแล้ว"}
+    action_lbl = "แก้ไข" if is_update else "เพิ่ม"
+    return {"status": "success", "message": f"{action_lbl}ข้อมูล{label_th}เรียบร้อยแล้ว"}
+
+
+def list_sales_links(
+    db: Session,
+    company_code: str = "99",
+    status: Optional[str] = None,
+    search: Optional[str] = None,
+    limit: int = 2000,
+    offset: int = 0,
+) -> Dict[str, Any]:
+    return _list_cust_item_links(db, "GSKPM5", "PM5", company_code, status, search, limit, offset)
+
+
+def create_sales_link(db: Session, payload: Dict[str, Any]) -> Dict[str, Any]:
+    return _save_cust_item_link(db, "GSKPM5", "PM5", "การเชื่อมสินค้าขายกับบัญชี", payload, False)
 
 
 def update_sales_link(db: Session, payload: Dict[str, Any]) -> Dict[str, Any]:
-    cmp_c = validate_linking_company(db, payload.get("company_code"))
-    lvl = validate_level(payload.get("level"))
-    st = validate_status(payload.get("status"))
-    f_cus, t_cus = validate_range_pair(
-        payload.get("from_partner"), payload.get("to_partner"), 7, "รหัสลูกหนี้"
-    )
-    f_itm, t_itm = validate_range_pair(
-        payload.get("from_item"), payload.get("to_item"), 20, "รหัสสินค้า"
-    )
-    acc1, _ = validate_gl_account(db, cmp_c, payload.get("acc1_code"), "รหัสบัญชีขาย/รายได้", True)
-    acc2, _ = validate_gl_account(db, cmp_c, payload.get("acc2_code"), "รหัสบัญชีรอง", False)
+    return _save_cust_item_link(db, "GSKPM5", "PM5", "การเชื่อมสินค้าขายกับบัญชี", payload, True)
 
-    if not _key_exists_cmp_lvl(db, "GSKPM5", "CMPPM5", "LVLPM5", cmp_c, lvl):
-        raise HTTPException(
-            status_code=404,
-            detail=f"ไม่พบข้อมูลการเชื่อมสินค้าขายลำดับที่ {lvl} ของบริษัทรหัส {cmp_c}",
-        )
 
-    db.execute(
-        text(
-            """
-            UPDATE iszdta."GSKPM5"
-            SET "STSPM5" = :sts,
-                "FVNPM5" = :fvn,
-                "TVNPM5" = :tvn,
-                "FTNPM5" = :ftn,
-                "TTNPM5" = :ttn,
-                "ACCPM5" = :acc1,
-                "ACNPM5" = :acc2
-            WHERE TRIM(COALESCE("CMPPM5", '')) = :cmp
-              AND "LVLPM5" = :lvl
-            """
-        ),
-        {
-            "sts": st,
-            "cmp": cmp_c,
-            "lvl": lvl,
-            "fvn": f_cus,
-            "tvn": t_cus,
-            "ftn": f_itm,
-            "ttn": t_itm,
-            "acc1": acc1,
-            "acc2": acc2 or None,
-        },
-    )
-    db.commit()
-    return {"status": "success", "message": "แก้ไขข้อมูลการเชื่อมสินค้าขายกับบัญชีเรียบร้อยแล้ว"}
+def list_kickback_links(
+    db: Session,
+    company_code: str = "99",
+    status: Optional[str] = None,
+    search: Optional[str] = None,
+    limit: int = 2000,
+    offset: int = 0,
+) -> Dict[str, Any]:
+    return _list_cust_item_links(db, "GSKCM3", "CM3", company_code, status, search, limit, offset)
+
+
+def create_kickback_link(db: Session, payload: Dict[str, Any]) -> Dict[str, Any]:
+    return _save_cust_item_link(db, "GSKCM3", "CM3", "การเชื่อมรหัสลูกหนี้/เงินจ่ายคืน", payload, False)
+
+
+def update_kickback_link(db: Session, payload: Dict[str, Any]) -> Dict[str, Any]:
+    return _save_cust_item_link(db, "GSKCM3", "CM3", "การเชื่อมรหัสลูกหนี้/เงินจ่ายคืน", payload, True)

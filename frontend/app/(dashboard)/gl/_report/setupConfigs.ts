@@ -174,10 +174,10 @@ export const SETUP_REPORT_CONFIGS: Record<string, GlReportConfig> = {
 export const SETUP_LINK_CONFIGS: Record<string, GlReportConfig> = {
   glr160: {
     key: "glr160",
-    title: "รายงานข้อมูลเชื่อมระหว่างระบบลูกหนี้กับระบบบัญชี",
+    title: "รายงานเชื่อมรหัสลูกหนี้",
     subtitle: "ผังการเชื่อมโยงรหัสลูกหนี้กับรหัสบัญชีแยกประเภท",
     endpoint: "/reports/glr160",
-    excelName: "รายงานเชื่อมลูกหนี้กับระบบบัญชี",
+    excelName: "รายงานเชื่อมรหัสลูกหนี้",
     printOrientation: "landscape",
     drillDown: "none",
     useCompany: true,
@@ -195,12 +195,37 @@ export const SETUP_LINK_CONFIGS: Record<string, GlReportConfig> = {
     ],
   },
 
+  glr161: {
+    key: "glr161",
+    title: "รายงานเชื่อมรหัสลูกหนี้/เงินจ่ายคืน",
+    subtitle: "ผังการเชื่อมโยงช่วงรหัสลูกหนี้และรหัสสินค้า/เงินจ่ายคืนกับรหัสบัญชี",
+    endpoint: "/reports/glr161",
+    excelName: "รายงานเชื่อมรหัสลูกหนี้เงินจ่ายคืน",
+    printOrientation: "landscape",
+    drillDown: "none",
+    useCompany: true,
+    useLang: true,
+    useSearch: true,
+    getColumns: () => [
+      { key: "status", header: "สถานะ", align: "center", format: "status", width: "76px" },
+      { key: "level_no", header: "ลำดับ", align: "center", format: "number", width: "60px" },
+      { key: "from_customer", header: "จากลูกหนี้", align: "center", format: "mono", width: "92px" },
+      { key: "to_customer", header: "ถึงลูกหนี้", align: "center", format: "mono", width: "92px" },
+      { key: "from_product", header: "จากรหัสสินค้า", align: "left", format: "mono", width: "120px" },
+      { key: "to_product", header: "ถึงรหัสสินค้า", align: "left", format: "mono", width: "120px" },
+      { key: "account_from", header: "จากรหัสบัญชี", align: "center", format: "account", width: "100px" },
+      { key: "account_from_name", header: "ชื่อบัญชี (ต้นทาง)", align: "left", width: "160px" },
+      { key: "account_to", header: "ถึงรหัสบัญชี", align: "center", format: "account", width: "100px" },
+      { key: "account_to_name", header: "ชื่อบัญชี (ปลายทาง)", align: "left", width: "160px" },
+    ],
+  },
+
   glr170: {
     key: "glr170",
-    title: "รายงานข้อมูลเชื่อมระหว่างระบบเจ้าหนี้กับระบบบัญชี",
+    title: "รายงานเชื่อมรหัสเจ้าหนี้",
     subtitle: "ผังการเชื่อมโยงรหัสเจ้าหนี้กับรหัสบัญชีแยกประเภท",
     endpoint: "/reports/glr170",
-    excelName: "รายงานเชื่อมเจ้าหนี้กับระบบบัญชี",
+    excelName: "รายงานเชื่อมรหัสเจ้าหนี้",
     printOrientation: "landscape",
     drillDown: "none",
     useCompany: true,
@@ -220,10 +245,10 @@ export const SETUP_LINK_CONFIGS: Record<string, GlReportConfig> = {
 
   glr180: {
     key: "glr180",
-    title: "รายงานข้อมูลเชื่อมระหว่างรหัสสินค้า(จัดซื้อ)กับระบบบัญชี",
+    title: "รายงานเชื่อมรหัสสินค้า (ซื้อ)",
     subtitle: "ผังการเชื่อมโยงช่วงรหัสเจ้าหนี้และรหัสสินค้าด้านจัดซื้อกับรหัสบัญชี",
     endpoint: "/reports/glr180",
-    excelName: "รายงานเชื่อมสินค้าจัดซื้อกับระบบบัญชี",
+    excelName: "รายงานเชื่อมรหัสสินค้าซื้อ",
     printOrientation: "landscape",
     drillDown: "none",
     useCompany: true,
@@ -245,10 +270,10 @@ export const SETUP_LINK_CONFIGS: Record<string, GlReportConfig> = {
 
   glr181: {
     key: "glr181",
-    title: "รายงานข้อมูลเชื่อมระหว่างรหัสสินค้า(ขาย)กับระบบบัญชี",
+    title: "รายงานเชื่อมรหัสสินค้า (ขาย)",
     subtitle: "ผังการเชื่อมโยงช่วงรหัสลูกหนี้และรหัสสินค้าด้านขายกับรหัสบัญชี",
     endpoint: "/reports/glr181",
-    excelName: "รายงานเชื่อมสินค้าขายกับระบบบัญชี",
+    excelName: "รายงานเชื่อมรหัสสินค้าขาย",
     printOrientation: "landscape",
     drillDown: "none",
     useCompany: true,
@@ -270,10 +295,10 @@ export const SETUP_LINK_CONFIGS: Record<string, GlReportConfig> = {
 
   glr200: {
     key: "glr200",
-    title: "รายงานข้อมูลสินค้าคงเหลือกับระบบบัญชี",
+    title: "รายงานผังบัญชีสินค้าคงคลัง",
     subtitle: "ผังการเชื่อมโยงประเภทและช่วงรหัสสินค้าคงเหลือกับบัญชีสินค้าคงเหลือและบัญชีต้นทุน",
     endpoint: "/reports/glr200",
-    excelName: "รายงานเชื่อมสินค้าคงเหลือกับระบบบัญชี",
+    excelName: "รายงานผังบัญชีสินค้าคงคลัง",
     printOrientation: "landscape",
     drillDown: "none",
     useCompany: true,

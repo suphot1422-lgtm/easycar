@@ -11,10 +11,12 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.api.gl.glm160_181_service import (
     create_customer_link,
+    create_kickback_link,
     create_purchase_link,
     create_sales_link,
     create_vendor_link,
     list_customer_links,
+    list_kickback_links,
     list_purchase_links,
     list_sales_links,
     list_vendor_links,
@@ -25,6 +27,7 @@ from app.api.gl.glm160_181_service import (
     lookup_items,
     lookup_vendors,
     update_customer_link,
+    update_kickback_link,
     update_purchase_link,
     update_sales_link,
     update_vendor_link,
@@ -301,6 +304,42 @@ def api_update_sales_link(
     db: Session = Depends(get_db),
 ):
     return update_sales_link(db, payload.model_dump())
+
+
+# ─── 5.1 GLM161: Customer / Kickback Item-to-GL Account Linking (GSKCM3) ──────
+@router.get("/linking/kickback")
+def api_list_kickback_links(
+    company_code: str = Query("99"),
+    status: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    limit: int = Query(2000, ge=1, le=5000),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    return list_kickback_links(
+        db,
+        company_code=company_code,
+        status=status,
+        search=search,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.post("/linking/kickback")
+def api_create_kickback_link(
+    payload: SalesLinkPayload,
+    db: Session = Depends(get_db),
+):
+    return create_kickback_link(db, payload.model_dump())
+
+
+@router.put("/linking/kickback")
+def api_update_kickback_link(
+    payload: SalesLinkPayload,
+    db: Session = Depends(get_db),
+):
+    return update_kickback_link(db, payload.model_dump())
 
 
 # ─── 6. GLM200: Inventory Movement-to-GL Account Linking (GSKPM4) ────────────

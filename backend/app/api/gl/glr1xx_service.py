@@ -900,6 +900,26 @@ def _query_product_link(
     )
 
 
+def get_glr161(
+    db: Session,
+    company_code: str = "99",
+    lang: int = 1,
+    search: Optional[str] = None,
+) -> Dict[str, Any]:
+    """รายงานเชื่อมรหัสลูกหนี้/เงินจ่ายคืน (GSKCM3 + GSKAC1)"""
+    return _query_product_link(
+        db=db,
+        table_name="GSKCM3",
+        suffix="CM3",
+        report_code="GLR161",
+        title="รายงานเชื่อมรหัสลูกหนี้/เงินจ่ายคืน",
+        party_key="customer",
+        company_code=company_code,
+        lang=lang,
+        search=search,
+    )
+
+
 def get_glr180(
     db: Session,
     company_code: str = "99",

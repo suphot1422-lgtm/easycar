@@ -19,6 +19,7 @@ from app.api.gl.glr1xx_service import (
     get_glr140,
     get_glr150,
     get_glr160,
+    get_glr161,
     get_glr170,
     get_glr180,
     get_glr181,
@@ -121,6 +122,16 @@ def route_glr160(
     db: Session = Depends(get_db),
 ):
     return get_glr160(db, company_code=company_code, lang=lang, search=search)
+
+
+@router.get("/reports/glr161")
+def route_glr161(
+    company_code: str = Query("99"),
+    lang: int = Query(1, ge=1, le=3),
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    return get_glr161(db, company_code=company_code, lang=lang, search=search)
 
 
 @router.get("/reports/glr170")
