@@ -86,7 +86,16 @@ export function Glm210PurchaseSalesSection({
   const isTaxInvMulti = draft.doc_type === "1" || draft.doc_type === "4"
   const isLinkApAr = draft.doc_type === "4"
   const isCreditNote = draft.doc_type === "3"
-  const signedAmt = (v: number, cn = isCreditNote) => (cn ? -Math.abs(v) : Math.abs(v))
+  const applyDocSign = (v: number, dt: PurchaseSalesDocType = draft.doc_type) => {
+    if (dt === "3") return -Math.abs(v)
+    if (dt === "4") return v
+    return Math.abs(v)
+  }
+  const signedWithRef = (mag: number, refVal: number) => {
+    if (isCreditNote) return -Math.abs(mag)
+    if (isLinkApAr) return refVal < 0 ? -Math.abs(mag) : Math.abs(mag)
+    return Math.abs(mag)
+  }
 
   const patchDraft = (patch: Partial<Glm210PurchaseSalesItem>) => {
     onClearError()
@@ -108,7 +117,7 @@ export function Glm210PurchaseSalesSection({
   const usedTotal = isTaxInvMulti
     ? savedActiveTotal + draftActiveAmt
     : Number(draft.base_amount || 0) + Number(draft.has_vat === "Y" ? draft.vat_amount || 0 : 0)
-  const remainBal = Math.round((lineAmount - usedTotal) * 100) / 100
+  const remainBal = Math.round((lineAmount - (isLinkApAr ? Math.abs(usedTotal) : usedTotal)) * 100) / 100
 
   const sideWarning = (() => {
     if (isPurchase && draft.doc_type === "2" && !isDebitLine) {
@@ -140,14 +149,22 @@ export function Glm210PurchaseSalesSection({
       onLocalError(`กรุณาระบุชื่อ${partnerLabel}`)
       return
     }
-    if (Number(draft.cur_amount || 0) <= 0 || Number(draft.base_amount || 0) <= 0) {
-      onLocalError("กรุณาระบุมูลค่าฐานภาษีก่อนภาษีมูลค่าเพิ่มมากกว่า 0")
+    if (
+      isLinkApAr
+        ? Math.abs(Number(draft.cur_amount || 0)) <= 0 || Math.abs(Number(draft.base_amount || 0)) <= 0
+        : Number(draft.cur_amount || 0) <= 0 || Number(draft.base_amount || 0) <= 0
+    ) {
+      onLocalError(
+        isLinkApAr
+          ? "กรุณาระบุมูลค่าฐานภาษีก่อนภาษีมูลค่าเพิ่มไม่เท่ากับ 0"
+          : "กรุณาระบุมูลค่าฐานภาษีก่อนภาษีมูลค่าเพิ่มมากกว่า 0"
+      )
       return
     }
     if (
       draft.has_vat === "Y" &&
       Number(draft.vat_rate || 0) > 0 &&
-      Number(draft.vat_amount || 0) >= Number(draft.base_amount || 0)
+      Math.abs(Number(draft.vat_amount || 0)) >= Math.abs(Number(draft.base_amount || 0))
     ) {
       onLocalError("ยอดภาษีมูลค่าเพิ่มต้องน้อยกว่ามูลค่าฐานภาษี (กรุณาระบุมูลค่าฐานภาษีก่อน VAT)")
       return
@@ -172,16 +189,17 @@ export function Glm210PurchaseSalesSection({
       ? nextItems.filter((it) => it.status !== "I")
       : nextItems.filter((it) => it.status !== "I" && it.has_vat === "Y")
     const nextSum = Math.round(nextActiveItems.reduce((acc, it) => acc + itemEffAmt(it), 0) * 100) / 100
+    const effNextSum = isLinkApAr ? Math.round(Math.abs(nextSum) * 100) / 100 : nextSum
     const sumLabel = isLinkApAr ? "ยอดมูลค่ารวมภาษี" : "ยอดภาษีรวม"
     const docLabel = isLinkApAr ? "ใบตั้งหนี้" : "ใบกำกับภาษี"
-    if (nextSum > lineAmount + 0.01) {
+    if (effNextSum > lineAmount + 0.01) {
       if (editingIndex === null) {
         onLocalError(`${sumLabel} (${nextSum.toLocaleString("en-US", { minimumFractionDigits: 2 })}) เกินยอดบรรทัดบัญชี (${lineAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })})`)
         return
       }
       const normalized = nextItems.map((it, i) => ({ ...it, sub_seq: i + 1 }))
       onChangeItems(normalized)
-      const overAmt = Math.round((nextSum - lineAmount) * 100) / 100
+      const overAmt = Math.round((effNextSum - lineAmount) * 100) / 100
       const nextIdx = editingIndex + 1 < normalized.length ? editingIndex + 1 : editingIndex
       onChangeEditingIndex(nextIdx)
       onChangeDraft({ ...normalized[nextIdx] })
@@ -202,7 +220,7 @@ export function Glm210PurchaseSalesSection({
       vat_amount: 0,
       status: "A",
     })
-    const nextRemain = Math.round((lineAmount - nextSum) * 100) / 100
+    const nextRemain = Math.round((lineAmount - effNextSum) * 100) / 100
     if (nextActiveItems.length > 0 && nextRemain > 0.01) {
       onLocalError(
         `บันทึกใบย่อยแล้ว (รวม ${nextSum.toLocaleString("en-US", { minimumFractionDigits: 2 })} บาท) — กรุณากรอก${docLabel}ใบที่ #${nextItems.length + 1} อีก ${nextRemain.toLocaleString("en-US", { minimumFractionDigits: 2 })} บาท ให้ครบยอดบรรทัดบัญชี ${lineAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })} บาท`
@@ -215,12 +233,11 @@ export function Glm210PurchaseSalesSection({
       onLocalError("กรุณาลบรายการใบย่อยในตารางออกก่อนเปลี่ยนประเภทเอกสาร")
       return
     }
-    const nextCn = nextType === "3"
     patchDraft({
       doc_type: nextType,
-      cur_amount: signedAmt(Number(draft.cur_amount || 0), nextCn),
-      base_amount: signedAmt(Number(draft.base_amount || 0), nextCn),
-      vat_amount: draft.has_vat === "Y" ? signedAmt(Number(draft.vat_amount || 0), nextCn) : 0,
+      cur_amount: applyDocSign(Number(draft.cur_amount || 0), nextType),
+      base_amount: applyDocSign(Number(draft.base_amount || 0), nextType),
+      vat_amount: draft.has_vat === "Y" ? applyDocSign(Number(draft.vat_amount || 0), nextType) : 0,
     })
   }
 
@@ -582,12 +599,13 @@ export function Glm210PurchaseSalesSection({
             decimals={4}
             disabled={isReadOnly || draft.currency_code === "BHT"}
             onChange={(rate) => {
-              const base = signedAmt(Math.round(Math.abs(Number(draft.cur_amount || 0)) * rate * 100) / 100)
+              const curAmt = Number(draft.cur_amount || 0)
+              const base = signedWithRef(Math.round(Math.abs(curAmt) * rate * 100) / 100, curAmt)
               const vRate = draft.has_vat === "Y" ? Number(draft.vat_rate || 7) : 0
               patchDraft({
                 exchange_rate: rate,
                 base_amount: base,
-                vat_amount: draft.has_vat === "Y" ? signedAmt(Math.round(Math.abs(base) * vRate) / 100) : 0,
+                vat_amount: draft.has_vat === "Y" ? signedWithRef(Math.round(Math.abs(base) * vRate) / 100, base) : 0,
               })
             }}
             className="h-7 flex-1 min-w-0 text-xs font-mono text-right"
@@ -600,14 +618,14 @@ export function Glm210PurchaseSalesSection({
             decimals={2}
             disabled={isReadOnly}
             onChange={(val) => {
-              const cur = signedAmt(val)
+              const cur = applyDocSign(val)
               const rate = Number(draft.exchange_rate || 1)
-              const base = signedAmt(Math.round(Math.abs(cur) * rate * 100) / 100)
+              const base = signedWithRef(Math.round(Math.abs(cur) * rate * 100) / 100, cur)
               const vRate = draft.has_vat === "Y" ? Number(draft.vat_rate || 7) : 0
               patchDraft({
                 cur_amount: cur,
                 base_amount: base,
-                vat_amount: draft.has_vat === "Y" ? signedAmt(Math.round(Math.abs(base) * vRate) / 100) : 0,
+                vat_amount: draft.has_vat === "Y" ? signedWithRef(Math.round(Math.abs(base) * vRate) / 100, base) : 0,
               })
             }}
             className="h-7 flex-1 min-w-0 text-xs font-mono text-right"
@@ -620,12 +638,12 @@ export function Glm210PurchaseSalesSection({
             decimals={2}
             disabled={isReadOnly}
             onChange={(val) => {
-              const base = signedAmt(val)
+              const base = applyDocSign(val)
               const vRate = draft.has_vat === "Y" ? Number(draft.vat_rate || 7) : 0
               patchDraft({
                 base_amount: base,
                 cur_amount: draft.currency_code === "BHT" ? base : draft.cur_amount,
-                vat_amount: draft.has_vat === "Y" ? signedAmt(Math.round(Math.abs(base) * vRate) / 100) : 0,
+                vat_amount: draft.has_vat === "Y" ? signedWithRef(Math.round(Math.abs(base) * vRate) / 100, base) : 0,
               })
             }}
             className="h-7 flex-1 min-w-0 text-xs font-mono text-right"
@@ -653,7 +671,10 @@ export function Glm210PurchaseSalesSection({
                 patchDraft({
                   has_vat: "Y",
                   vat_rate: r,
-                  vat_amount: signedAmt(Math.round(Math.abs(Number(draft.base_amount || 0)) * r) / 100),
+                  vat_amount: signedWithRef(
+                    Math.round(Math.abs(Number(draft.base_amount || 0)) * r) / 100,
+                    Number(draft.base_amount || 0)
+                  ),
                 })
               }
             }}
@@ -693,7 +714,10 @@ export function Glm210PurchaseSalesSection({
                 vat_rate: val,
                 vat_amount:
                   draft.has_vat === "Y"
-                    ? signedAmt(Math.round(Math.abs(Number(draft.base_amount || 0)) * val) / 100)
+                    ? signedWithRef(
+                        Math.round(Math.abs(Number(draft.base_amount || 0)) * val) / 100,
+                        Number(draft.base_amount || 0)
+                      )
                     : 0,
               })
             }
@@ -712,13 +736,13 @@ export function Glm210PurchaseSalesSection({
             decimals={2}
             disabled={isReadOnly || draft.has_vat === "N"}
             onChange={(val) => {
-              const svat = signedAmt(val)
+              const svat = applyDocSign(val)
               const curBase = Number(draft.base_amount || 0)
               const vRate = Number(draft.vat_rate || 0)
               if (Math.abs(svat) > 0 && Math.abs(curBase) === 0 && draft.has_vat === "Y" && vRate > 0) {
-                const base = signedAmt(Math.round(((Math.abs(svat) * 100) / vRate) * 100) / 100)
+                const base = signedWithRef(Math.round(((Math.abs(svat) * 100) / vRate) * 100) / 100, svat)
                 const exRate = Number(draft.exchange_rate || 1) || 1
-                const cur = signedAmt(Math.round((Math.abs(base) / exRate) * 100) / 100)
+                const cur = signedWithRef(Math.round((Math.abs(base) / exRate) * 100) / 100, base)
                 patchDraft({ vat_amount: svat, base_amount: base, cur_amount: cur })
                 return
               }

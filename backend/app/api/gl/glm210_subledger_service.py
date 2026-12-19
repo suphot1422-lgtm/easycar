@@ -526,14 +526,24 @@ def load_purchase_sales_subledgers(
                 "account_name": (acc_row or {}).get("thai_name") or (acc_row or {}).get("eng_name") or r["tnm"] or "",
                 "currency_code": r["cur_code"] or "BHT",
                 "exchange_rate": round(float(r["cur_rate"] or 1.0), 4),
-                "cur_amount": (-round(abs(float(r["cur_amt"] or 0)), 2) if dtype == "3" else round(abs(float(r["cur_amt"] or 0)), 2)),
-                "base_amount": (-round(abs(float(r["base_amt"] or 0)), 2) if dtype == "3" else round(abs(float(r["base_amt"] or 0)), 2)),
+                "cur_amount": (
+                    -round(abs(float(r["cur_amt"] or 0)), 2) if dtype == "3"
+                    else round(float(r["cur_amt"] or 0), 2) if dtype == "4"
+                    else round(abs(float(r["cur_amt"] or 0)), 2)
+                ),
+                "base_amount": (
+                    -round(abs(float(r["base_amt"] or 0)), 2) if dtype == "3"
+                    else round(float(r["base_amt"] or 0), 2) if dtype == "4"
+                    else round(abs(float(r["base_amt"] or 0)), 2)
+                ),
                 "has_vat": "N" if (r["has_vat"] or "Y") == "N" else "Y",
                 "vat_doc_type": "2" if (r["vte"] or "1") == "0" else "1",
                 "vat_rate": float(r["vat_rate"] or 0),
                 "vat_amount": (
                     0.0 if (r["has_vat"] or "Y") == "N"
-                    else (-round(abs(float(r["vat_amount"] or 0)), 2) if dtype == "3" else round(abs(float(r["vat_amount"] or 0)), 2))
+                    else -round(abs(float(r["vat_amount"] or 0)), 2) if dtype == "3"
+                    else round(float(r["vat_amount"] or 0), 2) if dtype == "4"
+                    else round(abs(float(r["vat_amount"] or 0)), 2)
                 ),
             }
         )
@@ -615,14 +625,24 @@ def load_purchase_sales_subledgers(
                 "account_name": (acc_row or {}).get("thai_name") or (acc_row or {}).get("eng_name") or r["tnm"] or "",
                 "currency_code": r["cur_code"] or "BHT",
                 "exchange_rate": round(float(r["cur_rate"] or 1.0), 4),
-                "cur_amount": (-round(abs(float(r["cur_amt"] or 0)), 2) if dtype == "3" else round(abs(float(r["cur_amt"] or 0)), 2)),
-                "base_amount": (-round(abs(float(r["base_amt"] or 0)), 2) if dtype == "3" else round(abs(float(r["base_amt"] or 0)), 2)),
+                "cur_amount": (
+                    -round(abs(float(r["cur_amt"] or 0)), 2) if dtype == "3"
+                    else round(float(r["cur_amt"] or 0), 2) if dtype == "4"
+                    else round(abs(float(r["cur_amt"] or 0)), 2)
+                ),
+                "base_amount": (
+                    -round(abs(float(r["base_amt"] or 0)), 2) if dtype == "3"
+                    else round(float(r["base_amt"] or 0), 2) if dtype == "4"
+                    else round(abs(float(r["base_amt"] or 0)), 2)
+                ),
                 "has_vat": "N" if (r["has_vat"] or "Y") == "N" else "Y",
                 "vat_doc_type": "2" if (r["vte"] or "1") == "0" else "1",
                 "vat_rate": float(r["vat_rate"] or 0),
                 "vat_amount": (
                     0.0 if (r["has_vat"] or "Y") == "N"
-                    else (-round(abs(float(r["vat_amount"] or 0)), 2) if dtype == "3" else round(abs(float(r["vat_amount"] or 0)), 2))
+                    else -round(abs(float(r["vat_amount"] or 0)), 2) if dtype == "3"
+                    else round(float(r["vat_amount"] or 0), 2) if dtype == "4"
+                    else round(abs(float(r["vat_amount"] or 0)), 2)
                 ),
             }
         )
@@ -1100,10 +1120,16 @@ def write_purchase_sales_subledger(
         if dtype == "3":
             cur_amt = abs(cur_amt)
             base_amt = abs(base_amt)
-        if base_amt <= 0 and cur_amt > 0:
-            base_amt = round(cur_amt * cur_rate, 2)
-        if cur_amt <= 0:
-            raise HTTPException(status_code=400, detail=f"บรรทัดที่ {ln['seq_no']} รายการย่อย {idx}: จำนวนเงินต้องมากกว่า 0")
+        if dtype == "4":
+            if base_amt == 0 and cur_amt != 0:
+                base_amt = round(cur_amt * cur_rate, 2)
+            if cur_amt == 0 or base_amt == 0:
+                raise HTTPException(status_code=400, detail=f"บรรทัดที่ {ln['seq_no']} รายการย่อย {idx}: จำนวนเงินต้องไม่เท่ากับ 0")
+        else:
+            if base_amt <= 0 and cur_amt > 0:
+                base_amt = round(cur_amt * cur_rate, 2)
+            if cur_amt <= 0:
+                raise HTTPException(status_code=400, detail=f"บรรทัดที่ {ln['seq_no']} รายการย่อย {idx}: จำนวนเงินต้องมากกว่า 0")
 
         has_vat = "N" if str(it.get("has_vat") or "Y").strip().upper() == "N" else "Y"
         vat_doc_type = "2" if str(it.get("vat_doc_type") or "1").strip() == "2" else "1"
@@ -1112,12 +1138,12 @@ def write_purchase_sales_subledger(
         if dtype == "3":
             vat_amt = abs(vat_amt)
         if item_sts == "A" and has_vat == "Y" and vat_rate > 0:
-            if base_amt <= 0:
+            if (abs(base_amt) <= 0 if dtype == "4" else base_amt <= 0):
                 raise HTTPException(
                     status_code=400,
-                    detail=f"บรรทัดที่ {ln['seq_no']} รายการย่อย {idx}: กรุณาระบุมูลค่าฐานภาษีก่อนภาษีมูลค่าเพิ่มมากกว่า 0",
+                    detail=f"บรรทัดที่ {ln['seq_no']} รายการย่อย {idx}: กรุณาระบุมูลค่าฐานภาษีก่อนภาษีมูลค่าเพิ่ม",
                 )
-            if vat_amt >= base_amt:
+            if abs(vat_amt) >= abs(base_amt):
                 raise HTTPException(
                     status_code=400,
                     detail=f"บรรทัดที่ {ln['seq_no']} รายการย่อย {idx}: ยอดภาษีมูลค่าเพิ่ม ({vat_amt:,.2f}) ต้องน้อยกว่ามูลค่าฐานภาษี ({base_amt:,.2f}) กรุณาระบุมูลค่าฐานภาษีก่อน VAT",
@@ -1446,13 +1472,14 @@ def write_purchase_sales_subledger(
             detail=f"บรรทัดที่ {ln['seq_no']}: ยอดภาษีรวม ({active_vat_sum:,.2f}) น้อยกว่ายอดเงินในบรรทัดบัญชี ({line_amt:,.2f}) ขาดอีก {remain_amt:,.2f} บาท กรุณาเพิ่มใบกำกับภาษีย่อยให้ครบ",
         )
     if first_dtype == "4" and has_active_apar_item:
-        if active_apar_sum > line_amt + 0.01:
+        abs_apar_sum = round(abs(active_apar_sum), 2)
+        if abs_apar_sum > line_amt + 0.01:
             raise HTTPException(
                 status_code=400,
                 detail=f"บรรทัดที่ {ln['seq_no']}: ยอดมูลค่ารวมภาษี ({active_apar_sum:,.2f}) เกินยอดบรรทัดบัญชี ({line_amt:,.2f})",
             )
-        if active_apar_sum < line_amt - 0.01:
-            remain_amt = round(line_amt - active_apar_sum, 2)
+        if abs_apar_sum < line_amt - 0.01:
+            remain_amt = round(line_amt - abs_apar_sum, 2)
             raise HTTPException(
                 status_code=400,
                 detail=f"บรรทัดที่ {ln['seq_no']}: ยอดมูลค่ารวมภาษี ({active_apar_sum:,.2f}) น้อยกว่ายอดบรรทัดบัญชี ({line_amt:,.2f}) ขาดอีก {remain_amt:,.2f} บาท กรุณาเพิ่มใบตั้งหนี้ย่อยให้ครบ",

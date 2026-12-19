@@ -427,8 +427,17 @@ export function Glm210SubLedgerModals({
         if (!it.tax_invoice_no?.trim()) { setModalError(`${pfx}กรุณาระบุเลขที่ใบกำกับภาษี / เอกสาร`); return }
         if (!it.partner_code?.trim()) { setModalError(`${pfx}กรุณาระบุรหัส${pLabel}`); return }
         if (!it.partner_name?.trim()) { setModalError(`${pfx}กรุณาระบุชื่อ${pLabel}`); return }
-        if (Math.abs(Number(it.cur_amount || 0)) <= 0 || Math.abs(Number(it.base_amount || 0)) <= 0) {
-          setModalError(`${pfx}กรุณาระบุมูลค่าฐานภาษีก่อนภาษีมูลค่าเพิ่มมากกว่า 0`)
+        const allowNeg = it.doc_type === "3" || it.doc_type === "4"
+        if (
+          allowNeg
+            ? Math.abs(Number(it.cur_amount || 0)) <= 0 || Math.abs(Number(it.base_amount || 0)) <= 0
+            : Number(it.cur_amount || 0) <= 0 || Number(it.base_amount || 0) <= 0
+        ) {
+          setModalError(
+            it.doc_type === "4"
+              ? `${pfx}กรุณาระบุมูลค่าฐานภาษีก่อนภาษีมูลค่าเพิ่มไม่เท่ากับ 0`
+              : `${pfx}กรุณาระบุมูลค่าฐานภาษีก่อนภาษีมูลค่าเพิ่มมากกว่า 0`
+          )
           return
         }
         if (
@@ -466,7 +475,8 @@ export function Glm210SubLedgerModals({
             0
           ) * 100
         ) / 100
-        if (sumTotal > lineAmount + 0.01) {
+        const absSumTotal = Math.round(Math.abs(sumTotal) * 100) / 100
+        if (absSumTotal > lineAmount + 0.01) {
           if (editingPsIdx !== null && editingPsIdx < finalItems.length) {
             const normalizedItems = finalItems.map((it, i) => ({
               ...it,
@@ -474,7 +484,7 @@ export function Glm210SubLedgerModals({
               partner_code: it.partner_code.trim().toUpperCase(),
               sub_seq: i + 1,
             }))
-            const overAmt = Math.round((sumTotal - lineAmount) * 100) / 100
+            const overAmt = Math.round((absSumTotal - lineAmount) * 100) / 100
             const nextIdx = editingPsIdx + 1 < normalizedItems.length ? editingPsIdx + 1 : editingPsIdx
             setPsItems(normalizedItems)
             setEditingPsIdx(nextIdx)
@@ -487,8 +497,8 @@ export function Glm210SubLedgerModals({
           setModalError(`ยอดมูลค่ารวมภาษี (${sumTotal.toLocaleString("en-US", { minimumFractionDigits: 2 })}) เกินยอดบรรทัดบัญชี (${lineAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })})`)
           return
         }
-        if (activeApArItems.length > 0 && sumTotal < lineAmount - 0.01) {
-          const remain = Math.round((lineAmount - sumTotal) * 100) / 100
+        if (activeApArItems.length > 0 && absSumTotal < lineAmount - 0.01) {
+          const remain = Math.round((lineAmount - absSumTotal) * 100) / 100
           const hadDraftDoc = Boolean(psDraft.tax_invoice_no.trim())
           const normalizedItems = finalItems.map((it, i) => ({
             ...it,
