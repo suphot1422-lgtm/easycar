@@ -247,7 +247,7 @@ export function Glm210SubLedgerModals({
     setEditingAssetIdx(null)
 
     if ((lt === "1" || lt === "2") && savedPs.length > 0) {
-      if (savedPs[0].doc_type === "1") {
+      if (savedPs[0].doc_type === "1" || savedPs[0].doc_type === "4") {
         setPsItems(savedPs.map((it, i) => ({ ...it, sub_seq: i + 1 })))
         setPsDraft({ ...savedPs[0] })
         setEditingPsIdx(0)
@@ -406,7 +406,7 @@ export function Glm210SubLedgerModals({
     if (isVat) {
       const pLabel = linkType === "1" ? "เจ้าหนี้" : "ลูกหนี้"
       let finalItems: Glm210PurchaseSalesItem[] = []
-      if (psDraft.doc_type === "1" && psItems.length > 0) {
+      if ((psDraft.doc_type === "1" || psDraft.doc_type === "4") && psItems.length > 0) {
         if (editingPsIdx !== null && editingPsIdx >= 0 && editingPsIdx < psItems.length) {
           finalItems = psItems.map((it, i) => (i === editingPsIdx ? { ...psDraft, sub_seq: i + 1 } : it))
         } else if (psDraft.tax_invoice_no.trim()) {
@@ -453,10 +453,50 @@ export function Glm210SubLedgerModals({
         if (dType === "2" && isDebitLine) { setModalError("ใบเพิ่มหนี้ระบบขาย (ประเภท 2) ใช้ได้เฉพาะบรรทัดด้านเครดิตเท่านั้น"); return }
         if (dType === "3" && !isDebitLine) { setModalError("ใบลดหนี้ระบบขาย (ประเภท 3) ใช้ได้เฉพาะบรรทัดด้านเดบิตเท่านั้น"); return }
       }
-      if (dType === "4" && finalItems[0].status !== "I") {
-        const totalWithVat = Number(finalItems[0].base_amount || 0) + (finalItems[0].has_vat === "Y" ? Number(finalItems[0].vat_amount || 0) : 0)
-        if (Math.abs(totalWithVat - lineAmount) > 0.01) {
-          setModalError(`ยอดมูลค่า + ภาษี (${totalWithVat.toLocaleString("en-US", { minimumFractionDigits: 2 })}) ต้องเท่ากับยอดบรรทัดบัญชี`)
+      if (dType === "4") {
+        const activeApArItems = finalItems.filter((it) => it.status !== "I")
+        const sumTotal = Math.round(
+          activeApArItems.reduce(
+            (acc, it) => acc + Number(it.base_amount || 0) + (it.has_vat === "Y" ? Number(it.vat_amount || 0) : 0),
+            0
+          ) * 100
+        ) / 100
+        if (sumTotal > lineAmount + 0.01) {
+          setModalError(`ยอดมูลค่ารวมภาษี (${sumTotal.toLocaleString("en-US", { minimumFractionDigits: 2 })}) เกินยอดบรรทัดบัญชี (${lineAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })})`)
+          return
+        }
+        if (activeApArItems.length > 0 && sumTotal < lineAmount - 0.01) {
+          const remain = Math.round((lineAmount - sumTotal) * 100) / 100
+          const hadDraftDoc = Boolean(psDraft.tax_invoice_no.trim())
+          const normalizedItems = finalItems.map((it, i) => ({
+            ...it,
+            tax_invoice_no: it.tax_invoice_no.trim().toUpperCase(),
+            partner_code: it.partner_code.trim().toUpperCase(),
+            sub_seq: i + 1,
+          }))
+          const baseItem = editingPsIdx !== null && editingPsIdx < normalizedItems.length
+            ? normalizedItems[editingPsIdx]
+            : normalizedItems[normalizedItems.length - 1]
+          setPsItems(normalizedItems)
+          setEditingPsIdx(null)
+          setPsDraft({
+            ...baseItem,
+            tax_invoice_no: "",
+            cur_amount: 0,
+            base_amount: 0,
+            vat_rate: baseItem.has_vat === "Y" ? (psMeta?.default_vat_rate ?? 7) : 0,
+            vat_amount: 0,
+            status: "A",
+          })
+          const sumStr = sumTotal.toLocaleString("en-US", { minimumFractionDigits: 2 })
+          const remStr = remain.toLocaleString("en-US", { minimumFractionDigits: 2 })
+          const lineStr = lineAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })
+          const nextSeq = normalizedItems.length + 1
+          setModalError(
+            hadDraftDoc
+              ? `บันทึกใบตั้งหนี้แล้ว (รวม ${sumStr} บาท) — กรุณากรอกใบที่ #${nextSeq} อีก ${remStr} บาท ให้ครบยอดบรรทัดบัญชี ${lineStr} บาท`
+              : `ยอดมูลค่ารวมภาษี (${sumStr}) ยังไม่ครบยอดบรรทัดบัญชี (${lineStr}) — กรุณากรอกใบที่ #${nextSeq} อีก ${remStr} บาท`
+          )
           return
         }
       }

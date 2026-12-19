@@ -83,19 +83,28 @@ export function Glm210PurchaseSalesSection({
 }: Glm210PurchaseSalesSectionProps) {
   const isPurchase = linkType === "1"
   const partnerLabel = isPurchase ? "เจ้าหนี้" : "ลูกหนี้"
-  const isTaxInvMulti = draft.doc_type === "1"
+  const isTaxInvMulti = draft.doc_type === "1" || draft.doc_type === "4"
+  const isLinkApAr = draft.doc_type === "4"
 
   const patchDraft = (patch: Partial<Glm210PurchaseSalesItem>) => {
     onClearError()
     onChangeDraft({ ...draft, ...patch })
   }
 
-  const savedActiveVat = items
-    .filter((it, idx) => idx !== editingIndex && it.status !== "I" && it.has_vat === "Y")
-    .reduce((acc, it) => acc + Number(it.vat_amount || 0), 0)
-  const draftVatActive = draft.status !== "I" && draft.has_vat === "Y" ? Number(draft.vat_amount || 0) : 0
+  const itemEffAmt = (it: Glm210PurchaseSalesItem) =>
+    isLinkApAr
+      ? it.status !== "I"
+        ? Number(it.base_amount || 0) + (it.has_vat === "Y" ? Number(it.vat_amount || 0) : 0)
+        : 0
+      : it.status !== "I" && it.has_vat === "Y"
+        ? Number(it.vat_amount || 0)
+        : 0
+  const savedActiveTotal = items
+    .filter((_, idx) => idx !== editingIndex)
+    .reduce((acc, it) => acc + itemEffAmt(it), 0)
+  const draftActiveAmt = itemEffAmt(draft)
   const usedTotal = isTaxInvMulti
-    ? savedActiveVat + draftVatActive
+    ? savedActiveTotal + draftActiveAmt
     : Number(draft.base_amount || 0) + Number(draft.has_vat === "Y" ? draft.vat_amount || 0 : 0)
   const remainBal = Math.round((lineAmount - usedTotal) * 100) / 100
 
@@ -141,9 +150,13 @@ export function Glm210PurchaseSalesSection({
       onLocalError("ยอดภาษีมูลค่าเพิ่มต้องน้อยกว่ามูลค่าฐานภาษี (กรุณาระบุมูลค่าฐานภาษีก่อน VAT)")
       return
     }
+    if (isPurchase && draft.doc_type === "4" && !draft.vendor_type?.trim()) {
+      onLocalError("กรุณาเลือกประเภทเจ้าหนี้สำหรับการเชื่อมระบบเจ้าหนี้")
+      return
+    }
     const cleanItem: Glm210PurchaseSalesItem = {
       ...draft,
-      doc_type: "1",
+      doc_type: draft.doc_type,
       tax_invoice_no: draft.tax_invoice_no.trim().toUpperCase(),
       partner_code: draft.partner_code.trim().toUpperCase(),
     }
@@ -153,10 +166,14 @@ export function Glm210PurchaseSalesSection({
     } else {
       nextItems = [...items, { ...cleanItem, sub_seq: items.length + 1 }]
     }
-    const nextActiveVatItems = nextItems.filter((it) => it.status !== "I" && it.has_vat === "Y")
-    const nextSumVat = Math.round(nextActiveVatItems.reduce((acc, it) => acc + Number(it.vat_amount || 0), 0) * 100) / 100
-    if (nextSumVat > lineAmount + 0.01) {
-      onLocalError(`ยอดภาษีรวม (${nextSumVat.toLocaleString("en-US", { minimumFractionDigits: 2 })}) เกินยอดบรรทัดบัญชี (${lineAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })})`)
+    const nextActiveItems = isLinkApAr
+      ? nextItems.filter((it) => it.status !== "I")
+      : nextItems.filter((it) => it.status !== "I" && it.has_vat === "Y")
+    const nextSum = Math.round(nextActiveItems.reduce((acc, it) => acc + itemEffAmt(it), 0) * 100) / 100
+    const sumLabel = isLinkApAr ? "ยอดมูลค่ารวมภาษี" : "ยอดภาษีรวม"
+    const docLabel = isLinkApAr ? "ใบตั้งหนี้" : "ใบกำกับภาษี"
+    if (nextSum > lineAmount + 0.01) {
+      onLocalError(`${sumLabel} (${nextSum.toLocaleString("en-US", { minimumFractionDigits: 2 })}) เกินยอดบรรทัดบัญชี (${lineAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })})`)
       return
     }
     onChangeItems(nextItems.map((it, i) => ({ ...it, sub_seq: i + 1 })))
@@ -171,17 +188,17 @@ export function Glm210PurchaseSalesSection({
       vat_amount: 0,
       status: "A",
     })
-    const nextRemain = Math.round((lineAmount - nextSumVat) * 100) / 100
-    if (nextActiveVatItems.length > 0 && nextRemain > 0.01) {
+    const nextRemain = Math.round((lineAmount - nextSum) * 100) / 100
+    if (nextActiveItems.length > 0 && nextRemain > 0.01) {
       onLocalError(
-        `บันทึกใบย่อยแล้ว (รวมภาษี ${nextSumVat.toLocaleString("en-US", { minimumFractionDigits: 2 })} บาท) — กรุณากรอกใบกำกับภาษีใบที่ #${nextItems.length + 1} อีก ${nextRemain.toLocaleString("en-US", { minimumFractionDigits: 2 })} บาท ให้ครบยอดบรรทัดบัญชี ${lineAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })} บาท`
+        `บันทึกใบย่อยแล้ว (รวม ${nextSum.toLocaleString("en-US", { minimumFractionDigits: 2 })} บาท) — กรุณากรอก${docLabel}ใบที่ #${nextItems.length + 1} อีก ${nextRemain.toLocaleString("en-US", { minimumFractionDigits: 2 })} บาท ให้ครบยอดบรรทัดบัญชี ${lineAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })} บาท`
       )
     }
   }
 
   const handleDocTypeChange = (nextType: PurchaseSalesDocType) => {
-    if (items.length > 0 && nextType !== "1") {
-      onLocalError("กรุณาลบรายการใบกำกับภาษีย่อยในตารางออกก่อนเปลี่ยนประเภทเอกสาร")
+    if (items.length > 0 && nextType !== items[0].doc_type) {
+      onLocalError("กรุณาลบรายการใบย่อยในตารางออกก่อนเปลี่ยนประเภทเอกสาร")
       return
     }
     patchDraft({ doc_type: nextType })
@@ -214,7 +231,7 @@ export function Glm210PurchaseSalesSection({
         </div>
         <div className="flex items-center gap-2">
           <span className="text-slate-500">
-            {isTaxInvMulti ? "ยอดภาษีที่บันทึก:" : "มูลค่ารวมภาษี:"}
+            {draft.doc_type === "1" ? "ยอดภาษีที่บันทึก:" : isLinkApAr ? "มูลค่ารวมภาษีที่บันทึก:" : "มูลค่ารวมภาษี:"}
           </span>
           <strong className="font-mono text-slate-800 dark:text-slate-200">{fmtAmt(usedTotal)}</strong>
           <span className="text-slate-400">|</span>
