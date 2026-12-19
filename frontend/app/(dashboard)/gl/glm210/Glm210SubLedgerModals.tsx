@@ -462,6 +462,23 @@ export function Glm210SubLedgerModals({
           ) * 100
         ) / 100
         if (sumTotal > lineAmount + 0.01) {
+          if (editingPsIdx !== null && editingPsIdx < finalItems.length) {
+            const normalizedItems = finalItems.map((it, i) => ({
+              ...it,
+              tax_invoice_no: it.tax_invoice_no.trim().toUpperCase(),
+              partner_code: it.partner_code.trim().toUpperCase(),
+              sub_seq: i + 1,
+            }))
+            const overAmt = Math.round((sumTotal - lineAmount) * 100) / 100
+            const nextIdx = editingPsIdx + 1 < normalizedItems.length ? editingPsIdx + 1 : editingPsIdx
+            setPsItems(normalizedItems)
+            setEditingPsIdx(nextIdx)
+            setPsDraft({ ...normalizedItems[nextIdx] })
+            setModalError(
+              `อัปเดตใบย่อย #${editingPsIdx + 1} แล้ว (รวม ${sumTotal.toLocaleString("en-US", { minimumFractionDigits: 2 })} บาท) — ยังเกินยอดบรรทัดบัญชี (${lineAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })}) อยู่ ${overAmt.toLocaleString("en-US", { minimumFractionDigits: 2 })} บาท กรุณาแก้ไขใบที่ #${nextIdx + 1} ต่อไป`
+            )
+            return
+          }
           setModalError(`ยอดมูลค่ารวมภาษี (${sumTotal.toLocaleString("en-US", { minimumFractionDigits: 2 })}) เกินยอดบรรทัดบัญชี (${lineAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })})`)
           return
         }
@@ -504,6 +521,23 @@ export function Glm210SubLedgerModals({
         const activeVatItems = finalItems.filter((it) => it.status !== "I" && it.has_vat === "Y")
         const sumVat = Math.round(activeVatItems.reduce((acc, it) => acc + Number(it.vat_amount || 0), 0) * 100) / 100
         if (sumVat > lineAmount + 0.01) {
+          if (editingPsIdx !== null && editingPsIdx < finalItems.length) {
+            const normalizedItems = finalItems.map((it, i) => ({
+              ...it,
+              tax_invoice_no: it.tax_invoice_no.trim().toUpperCase(),
+              partner_code: it.partner_code.trim().toUpperCase(),
+              sub_seq: i + 1,
+            }))
+            const overAmt = Math.round((sumVat - lineAmount) * 100) / 100
+            const nextIdx = editingPsIdx + 1 < normalizedItems.length ? editingPsIdx + 1 : editingPsIdx
+            setPsItems(normalizedItems)
+            setEditingPsIdx(nextIdx)
+            setPsDraft({ ...normalizedItems[nextIdx] })
+            setModalError(
+              `อัปเดตใบย่อย #${editingPsIdx + 1} แล้ว (รวมภาษี ${sumVat.toLocaleString("en-US", { minimumFractionDigits: 2 })} บาท) — ยังเกินยอดบรรทัดบัญชี (${lineAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })}) อยู่ ${overAmt.toLocaleString("en-US", { minimumFractionDigits: 2 })} บาท กรุณาแก้ไขใบที่ #${nextIdx + 1} ต่อไป`
+            )
+            return
+          }
           setModalError(`ยอดภาษีรวม (${sumVat.toLocaleString("en-US", { minimumFractionDigits: 2 })}) เกินยอดบรรทัดบัญชี`)
           return
         }
@@ -578,6 +612,18 @@ export function Glm210SubLedgerModals({
         const activeAssets = finalAssets.filter((x) => x.status !== "I")
         const sumCost = Math.round(activeAssets.reduce((a, x) => a + Number(x.base_amount || 0), 0) * 100) / 100
         if (sumCost > lineAmount + 0.01) {
+          if (editingAssetIdx !== null && editingAssetIdx < finalAssets.length) {
+            const normalizedAssets = finalAssets.map((it, i) => ({ ...it, sub_seq: i + 1 }))
+            const overAmt = Math.round((sumCost - lineAmount) * 100) / 100
+            const nextIdx = editingAssetIdx + 1 < normalizedAssets.length ? editingAssetIdx + 1 : editingAssetIdx
+            setAssetItems(normalizedAssets)
+            setEditingAssetIdx(nextIdx)
+            setAssetDraft({ ...normalizedAssets[nextIdx] })
+            setModalError(
+              `อัปเดตทรัพย์สิน #${editingAssetIdx + 1} แล้ว (รวม ${sumCost.toLocaleString("en-US", { minimumFractionDigits: 2 })} บาท) — ยังเกินยอดบรรทัดบัญชี (${lineAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })}) อยู่ ${overAmt.toLocaleString("en-US", { minimumFractionDigits: 2 })} บาท กรุณาแก้ไขรายการที่ #${nextIdx + 1} ต่อไป`
+            )
+            return
+          }
           setModalError(`ยอดรวมราคาทุนทรัพย์สิน (${sumCost.toLocaleString("en-US", { minimumFractionDigits: 2 })}) เกินยอดบรรทัดบัญชี`)
           return
         }
