@@ -1054,6 +1054,12 @@ def write_purchase_sales_subledger(
         if not inv_no:
             raise HTTPException(status_code=400, detail=f"บรรทัดที่ {ln['seq_no']} รายการย่อย {idx}: กรุณาระบุเลขที่ใบกำกับภาษี / เอกสาร")
         inv_date = _parse_yymmdd(it.get("tax_invoice_date") or it.get("invoice_date") or it.get("ref_date"), "วันที่เอกสารอ้างอิง", fallback=v["doc_date"])
+        today_yymmdd = int(date.today().strftime("%y%m%d"))
+        if item_sts == "A" and inv_date > today_yymmdd:
+            raise HTTPException(
+                status_code=400,
+                detail=f"บรรทัดที่ {ln['seq_no']} รายการย่อย {idx}: วันที่ใบกำกับภาษี / เอกสารต้องไม่เกินวันที่ปัจจุบัน",
+            )
         pcode = str(it.get("partner_code") or it.get("vendor_code" if ltype == "1" else "customer_code") or ln["ref_code"] or "").strip().upper()[:7]
         if not pcode:
             lbl = "เจ้าหนี้" if ltype == "1" else "ลูกหนี้"
@@ -1135,6 +1141,24 @@ def write_purchase_sales_subledger(
                 ).first()
                 if ex_pv:
                     raise HTTPException(status_code=409, detail=f"เลขที่ใบกำกับภาษีซื้อ {inv_no} ({wrcd}) ของเจ้าหนี้ {pcode} มีอยู่แล้วในระบบ")
+                ex_600_i = db.execute(
+                    text(
+                        """
+                        SELECT 1 FROM iszdta."BIKPV1"
+                        WHERE "YARPV1" = :yr AND TRIM(COALESCE("CMPPV1", '')) = :cmp
+                          AND TRIM(COALESCE("BRNPV1", '')) = :brn AND TRIM(COALESCE("VNOPV1", '')) = :pcode
+                          AND TRIM(COALESCE("RCDPV1", '')) = '600' AND TRIM(COALESCE("RNOPV1", '')) = :rno
+                          AND "RSQPV1" = 1 AND UPPER(TRIM(COALESCE("STSPV1", 'A'))) = 'I'
+                        LIMIT 1
+                        """
+                    ),
+                    {"yr": yar, "cmp": cmp, "brn": line_brn, "pcode": pcode[:5], "rno": inv_no},
+                ).first()
+                if ex_600_i:
+                    raise HTTPException(
+                        status_code=409,
+                        detail=f"เลขที่ใบกำกับภาษีซื้อ {inv_no} (600) ของเจ้าหนี้ {pcode} เคยถูกยกเลิกไปแล้ว ไม่สามารถนำมาใช้ซ้ำได้",
+                    )
                 if ym1_dcd:
                     ex_ym = db.execute(
                         text(
@@ -1278,13 +1302,13 @@ def write_purchase_sales_subledger(
                             """
                             SELECT 1 FROM iszdta."BIKAM1"
                             WHERE "YARAM1" = :yr AND TRIM(COALESCE("CMPAM1", '')) = :cmp
-                              AND TRIM(COALESCE("BRNAM1", '')) = :brn AND TRIM(COALESCE("CNOAM1", '')) = :pcode
+                              AND TRIM(COALESCE("BRNAM1", '')) = :brn
                               AND TRIM(COALESCE("DCDAM1", '')) = :rcd AND TRIM(COALESCE("DNOAM1", '')) = :rno
                               AND "SEQAM1" = 0 AND COALESCE(NULLIF(TRIM("STSAM1"), ''), 'A') != 'I'
                             LIMIT 1
                             """
                         ),
-                        {"yr": yar, "cmp": cmp, "brn": item_brn, "pcode": pcode[:7], "rcd": am1_dcd, "rno": inv_no},
+                        {"yr": yar, "cmp": cmp, "brn": item_brn, "rcd": am1_dcd, "rno": inv_no},
                     ).first()
                     if ex_am:
                         raise HTTPException(status_code=409, detail=f"เอกสารลูกหนี้ {am1_dcd}-{inv_no} ของลูกหนี้ {pcode} มีอยู่แล้วในระบบ")

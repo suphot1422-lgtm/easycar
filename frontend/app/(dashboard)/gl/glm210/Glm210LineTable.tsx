@@ -59,6 +59,27 @@ interface Glm210LineTableProps {
   onChangeSubLedgerType: (idx: number, nextType: SubLedgerLinkType) => void
 }
 
+function inferAutoLinkType(
+  accountCode: string,
+  debit: number,
+  credit: number
+): SubLedgerLinkType {
+  const c = (accountCode || "").replace(/-/g, "").trim()
+  if (c === "093000" || c === "541000" || (c >= "535500" && c <= "535900")) return "1"
+  if (c === "580100" || c === "580200" || c === "580300") return "5"
+  if (c === "091100" || c === "091200") return "6"
+  if (c === "090900" && credit <= 0) return "7"
+  if (
+    [
+      "210000", "220000", "230000", "240000", "250000", "260000", "261000",
+      "290000", "291000", "310000", "320000", "330000", "340000", "350000", "390000",
+    ].includes(c)
+  ) {
+    return credit > 0 && debit <= 0 ? "4" : "3"
+  }
+  return "N"
+}
+
 export function Glm210LineTable({
   companyCode,
   lines,
@@ -246,21 +267,31 @@ export function Glm210LineTable({
                         buttonStyle={rowDisabled ? "none" : "inline-icon"}
                         fetchOptions={(q) => fetchGlAccountLiveOptions(companyCode, q, true)}
                         onOpenLookup={rowDisabled ? undefined : () => onOpenAccountLookup(idx)}
-                        onChange={(clean) =>
-                          onUpdateLine(idx, {
+                        onChange={(clean) => {
+                          const patch: Partial<Glm210LineForm> = {
                             account_code: clean,
                             full_account_code: formatGlAccountCode(clean),
                             account_name: "",
-                          })
-                        }
+                          }
+                          if (clean.length === 6 && line.link_type === "N" && !line.sub_ledger) {
+                            const autoLt = inferAutoLinkType(clean, line.debit, line.credit)
+                            if (autoLt !== "N") patch.link_type = autoLt
+                          }
+                          onUpdateLine(idx, patch)
+                        }}
                         onSelect={(opt) => {
                           const r = opt.raw
-                          onUpdateLine(idx, {
+                          const patch: Partial<Glm210LineForm> = {
                             account_code: r.account_code,
                             full_account_code:
                               r.full_account_code || formatGlAccountCode(r.account_code),
                             account_name: r.thai_name || r.display_name || "",
-                          })
+                          }
+                          if (line.link_type === "N" && !line.sub_ledger) {
+                            const autoLt = inferAutoLinkType(r.account_code, line.debit, line.credit)
+                            if (autoLt !== "N") patch.link_type = autoLt
+                          }
+                          onUpdateLine(idx, patch)
                         }}
                         inputClassName={cn(
                           "h-7 w-full px-1.5 text-xs font-mono font-bold uppercase",

@@ -755,7 +755,7 @@ def _truncate_bikas1_on_disposal(
         yps = int(r["YPSAS1"] or 0)
         end1 = int(r["ENDAS1"] or 0)
         end_yy = int(str(end1).zfill(6)[0:2])
-        if end1 < disp_dt and end_yy < disp_yy:
+        if end1 < prev_day_yymmdd(disp_dt):
             continue
         months = {f"A{m:02d}AS1": float(r[f"A{m:02d}AS1"] or 0) for m in range(1, 13)}
         new_end = end1
@@ -877,6 +877,18 @@ def write_asset_subledger(
                 "PD1AS2": pd1, "PD2AS2": pd2, "USRAS2": v["user_id"], "UPDAS2": udt, "TIMAS2": tim,
                 "VUPAS2": "N", "ABBAS2": brn2,
             }
+            if sts == "A":
+                dup_as2 = db.execute(
+                    text(
+                        'SELECT 1 FROM iszdta."BIKAS2" '
+                        'WHERE TRIM(COALESCE("CMPAS2",\'\'))=:cmp AND TRIM(COALESCE("RCDAS2",\'\'))=\'603\' '
+                        'AND TRIM(COALESCE("RNOAS2",\'\'))=:rno AND "RSQAS2"=:rsq '
+                        'AND COALESCE(NULLIF(TRIM("STSAS2"),\'\'), \'A\') != \'I\' LIMIT 1'
+                    ),
+                    {"cmp": v["company_code"], "rno": rno, "rsq": sub_idx},
+                ).first()
+                if dup_as2:
+                    raise HTTPException(status_code=409, detail=f"เลขที่เอกสารทรัพย์สิน {rno} ลำดับ {sub_idx} (603) มีอยู่แล้วในระบบ")
             _insert_bikas2_row(db, row_as2)
             generate_bikas1_schedule(db, row_as2)
             if sts == "A":
@@ -904,6 +916,18 @@ def write_asset_subledger(
             pd1 = str(it.get("asset_name") or orig["PD1AS2"] or "").strip()[:50]
             pd2 = str(it.get("asset_desc2") or orig["PD2AS2"] or "").strip()[:50]
             bar = format_asset_barcode(asb, ast, dep2, ser, rdv)
+            if sts == "A":
+                dup_disp = db.execute(
+                    text(
+                        'SELECT 1 FROM iszdta."BIKAS2" '
+                        'WHERE TRIM(COALESCE("CMPAS2",\'\'))=:cmp AND TRIM(COALESCE("RCDAS2",\'\'))=:rcd '
+                        'AND TRIM(COALESCE("RNOAS2",\'\'))=:rno AND "RSQAS2"=:rsq '
+                        'AND COALESCE(NULLIF(TRIM("STSAS2"),\'\'), \'A\') != \'I\' LIMIT 1'
+                    ),
+                    {"cmp": v["company_code"], "rcd": rcd_disp, "rno": rno, "rsq": sub_idx},
+                ).first()
+                if dup_disp:
+                    raise HTTPException(status_code=409, detail=f"เลขที่เอกสารทรัพย์สิน {rno} ลำดับ {sub_idx} ({rcd_disp}) มีอยู่แล้วในระบบ")
             _insert_bikas2_row(
                 db,
                 {

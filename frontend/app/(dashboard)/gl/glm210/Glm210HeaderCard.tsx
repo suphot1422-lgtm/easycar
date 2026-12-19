@@ -124,7 +124,7 @@ export function Glm210HeaderCard({
             className="h-7 px-2.5 text-xs border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-700 dark:text-emerald-300 gap-1"
           >
             <FileDown className="w-3.5 h-3.5" />
-            {loadingTemplate ? "กำลังโหลด..." : "โหลดแบบฟอร์ม (F9)"}
+            {loadingTemplate ? "กำลังโหลด..." : "โหลดแบบฟอร์ม"}
           </Button>
         )}
       </div>

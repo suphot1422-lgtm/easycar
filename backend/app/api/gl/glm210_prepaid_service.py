@@ -383,6 +383,17 @@ def write_prepaid_subledger(
             raise HTTPException(status_code=400, detail=f"งวดที่ #{ssq}: วันที่ตัดจ่ายต้องไม่น้อยกว่าวันที่เอกสารใบสำคัญ")
         if amt <= 0 and sts == "A":
             raise HTTPException(status_code=400, detail=f"งวดที่ #{ssq}: จำนวนเงินตัดจ่ายต้องมากกว่า 0")
+        rvc = str(it.get("partner_code") or sl.get("partner_code") or ln.get("ref_code") or v.get("ref_code") or "").strip().upper()[:7]
+        if rvc and sts == "A":
+            v_short = rvc[:5]
+            is_walkin = (len(v_short) == 5 and "99900" <= v_short <= "99999") or v_short in ("11111", "66666", "AMEND")
+            if not is_walkin:
+                ex_v = db.execute(
+                    text('SELECT 1 FROM iszdta."BIKVM1" WHERE TRIM(COALESCE("VNOVM1", \'\')) = :v LIMIT 1'),
+                    {"v": v_short},
+                ).first()
+                if not ex_v:
+                    raise HTTPException(status_code=400, detail=f"งวดที่ #{ssq}: ไม่พบรหัสเจ้าหนี้ '{rvc}' ในระบบ")
 
         db.execute(
             text(
@@ -404,7 +415,7 @@ def write_prepaid_subledger(
                 "sts": sts, "yar": v["year"], "cmp": v["company_code"], "brn": v["branch_code"],
                 "prd": v["period"], "dcd": v["doc_code"], "dno": doc_no, "seq": ln["seq_no"], "ssq": ssq,
                 "bat": v["batch_amount"], "ddt": v["doc_date"], "nar": str(it.get("narration") or "")[:60],
-                "rvc": str(it.get("partner_code") or ln.get("ref_code") or "")[:7],
+                "rvc": rvc,
                 "rno": str(it.get("invoice_no") or "")[:15],
                 "pfx": pfx, "agp": agp, "asg": asg, "atp": atp, "arn": arn, "amt": amt,
                 "chq": str(it.get("cheque_no") or "")[:12], "due": due_dt,

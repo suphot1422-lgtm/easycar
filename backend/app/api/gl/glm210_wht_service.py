@@ -142,7 +142,7 @@ def _row_to_wht_dict(r: Any, fallback_seq: int = 0) -> Dict[str, Any]:
         "account_name": (r["ANMPV2"] or "").strip(),
         "payee_name": (r["TNMPV2"] or "").strip(),
         "partner_name": (r["TNMPV2"] or "").strip(),
-        "partner_code": (r["VNOPV2"] or "").strip(),
+        "partner_code": "",
         "address1": (r["TA1PV2"] or "").strip(),
         "address2": (r["TA2PV2"] or "").strip(),
         "address3": (r["TA3PV2"] or "").strip(),

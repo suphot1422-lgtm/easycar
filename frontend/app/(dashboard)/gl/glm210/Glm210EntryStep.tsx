@@ -504,7 +504,7 @@ export function Glm210EntryStep({
         setCancelConfirmOpen(true)
       } else if (e.key === "F9" && !e.shiftKey && !isReadOnly) {
         e.preventDefault()
-        handleLoadTemplate()
+        handleResequence()
       } else if (e.key === "F8" && header.is_edit && header.doc_no > 0) {
         e.preventDefault()
         setPrintModalOpen(true)
@@ -522,7 +522,7 @@ export function Glm210EntryStep({
     header.is_cancellable,
     header.doc_no,
     handleSave,
-    handleLoadTemplate,
+    handleResequence,
     onBack,
   ])
 
@@ -727,6 +727,8 @@ export function Glm210EntryStep({
         defaultDate={header.doc_date}
         defaultPartnerCode={header.ref_code}
         defaultPartnerName={header.ref_name}
+        firstLineAccountCode={lines[0]?.account_code || ""}
+        firstLineAccountName={lines[0]?.account_name || ""}
         isReadOnly={isReadOnly}
         onSave={(lt: SubLedgerLinkType, payload: Glm210SubLedgerPayload | null) => {
           if (subLedgerLineIdx !== null) {

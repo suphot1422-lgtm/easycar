@@ -480,6 +480,24 @@ export function Glm210PrepaidSection({
                 className="h-7 flex-1 text-xs font-mono text-right"
               />
             </div>
+            <div className="md:col-span-3 flex items-center gap-1.5">
+              <label className={LBL}>เลขที่ใบแจ้งหนี้</label>
+              <Input
+                value={rowDraft.invoice_no || ""}
+                maxLength={14}
+                onChange={(e) => setRowDraft({ ...rowDraft, invoice_no: e.target.value.toUpperCase() })}
+                className="h-7 flex-1 text-xs font-mono uppercase"
+              />
+            </div>
+            <div className="md:col-span-3 flex items-center gap-1.5">
+              <label className={LBL}>เลขที่เช็ค</label>
+              <Input
+                value={rowDraft.cheque_no || ""}
+                maxLength={12}
+                onChange={(e) => setRowDraft({ ...rowDraft, cheque_no: e.target.value.toUpperCase() })}
+                className="h-7 flex-1 text-xs font-mono uppercase"
+              />
+            </div>
             <div className="md:col-span-6 flex items-center gap-1.5">
               <label className={LBL}>คำอธิบาย</label>
               <Input
@@ -520,6 +538,8 @@ export function Glm210PrepaidSection({
                 <TableHead className="w-28 text-[11px]">รหัสบัญชี</TableHead>
                 <TableHead className="w-24 text-center text-[11px]">วันที่ตัดจ่าย</TableHead>
                 <TableHead className="w-28 text-right text-[11px]">จำนวนเงิน</TableHead>
+                <TableHead className="w-28 text-[11px]">เลขที่ใบแจ้งหนี้</TableHead>
+                <TableHead className="w-24 text-[11px]">เลขที่เช็ค</TableHead>
                 <TableHead className="text-[11px]">คำอธิบาย</TableHead>
                 <TableHead className="w-24 text-center text-[11px]">สถานะ</TableHead>
                 {!isReadOnly && <TableHead className="w-16 text-center text-[11px]">จัดการ</TableHead>}
@@ -528,7 +548,7 @@ export function Glm210PrepaidSection({
             <TableBody>
               {items.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={isReadOnly ? 7 : 8} className="text-center text-xs text-slate-400 py-6">
+                  <TableCell colSpan={isReadOnly ? 9 : 10} className="text-center text-xs text-slate-400 py-6">
                     ยังไม่มีรายการตารางตัดจ่าย — กรอกข้อมูลด้านบนแล้วกด &ldquo;สร้างตารางตัดจ่ายอัตโนมัติ&rdquo;
                   </TableCell>
                 </TableRow>
@@ -548,6 +568,8 @@ export function Glm210PrepaidSection({
                     <TableCell className="text-right font-mono text-xs font-semibold">
                       {Number(it.amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2 })}
                     </TableCell>
+                    <TableCell className="font-mono text-xs">{it.invoice_no || "-"}</TableCell>
+                    <TableCell className="font-mono text-xs">{it.cheque_no || "-"}</TableCell>
                     <TableCell className="text-xs truncate max-w-[160px]">{it.narration}</TableCell>
                     <TableCell className="text-center text-[11px]">
                       {it.is_posted ? (

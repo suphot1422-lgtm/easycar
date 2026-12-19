@@ -43,6 +43,8 @@ interface Glm210SubLedgerModalsProps {
   defaultDate: string
   defaultPartnerCode: string
   defaultPartnerName: string
+  firstLineAccountCode?: string
+  firstLineAccountName?: string
   isReadOnly: boolean
   onSave: (linkType: SubLedgerLinkType, payload: Glm210SubLedgerPayload | null) => void
 }
@@ -77,6 +79,8 @@ export function Glm210SubLedgerModals({
   defaultDate,
   defaultPartnerCode,
   defaultPartnerName,
+  firstLineAccountCode = "",
+  firstLineAccountName = "",
   isReadOnly,
   onSave,
 }: Glm210SubLedgerModalsProps) {
@@ -256,8 +260,19 @@ export function Glm210SubLedgerModals({
       setPsItems([])
       const initCode = sl?.partner_code ?? line.ref_code ?? defaultPartnerCode ?? ""
       const initRate = sl?.vat_rate ?? (psMeta?.default_vat_rate ?? 7)
+      const lineAcc = (line.account_code || "").replace(/-/g, "").trim()
+      const isPurchaseVatAcc = lt === "1" && !sl && (lineAcc === "093000" || lineAcc === "541000")
+      const defVatDocType = isPurchaseVatAcc
+        ? (lineAcc === "093000" ? "2" : "1")
+        : (sl?.vat_doc_type ?? "1")
+      const defAccCode = isPurchaseVatAcc
+        ? (firstLineAccountCode || line.account_code || "")
+        : (sl?.account_code || line.account_code || "")
+      const defAccName = isPurchaseVatAcc
+        ? (firstLineAccountName || line.account_name || "")
+        : (sl?.account_name || line.account_name || "")
       setPsDraft({
-        doc_type: sl?.doc_type ?? "1",
+        doc_type: isPurchaseVatAcc ? "1" : (sl?.doc_type ?? "1"),
         branch_code: sl?.branch_code || defBrn,
         dept_code: sl?.dept_code || defDep,
         tax_invoice_no: sl?.tax_invoice_no ?? line.ref_doc_no ?? "",
@@ -268,14 +283,14 @@ export function Glm210SubLedgerModals({
         establishment_type: sl?.establishment_type ?? "00",
         branch_no: sl?.branch_no ?? "",
         tax_id: sl?.tax_id ?? "",
-        account_code: sl?.account_code || line.account_code || "",
-        account_name: sl?.account_name || line.account_name || "",
+        account_code: defAccCode,
+        account_name: defAccName,
         currency_code: sl?.currency_code || "BHT",
         exchange_rate: sl?.exchange_rate ?? 1,
         cur_amount: sl?.cur_amount ?? 0,
         base_amount: sl?.base_amount ?? 0,
-        has_vat: sl?.has_vat ?? "Y",
-        vat_doc_type: sl?.vat_doc_type ?? "1",
+        has_vat: isPurchaseVatAcc ? "Y" : (sl?.has_vat ?? "Y"),
+        vat_doc_type: defVatDocType,
         vat_rate: initRate,
         vat_amount: sl?.vat_amount ?? 0,
         status: sl?.status ?? "A",
