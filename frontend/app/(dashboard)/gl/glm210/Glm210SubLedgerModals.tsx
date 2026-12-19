@@ -536,6 +536,7 @@ export function Glm210SubLedgerModals({
             {isVat && (
               <Glm210PurchaseSalesSection
                 linkType={linkType as "1" | "2"}
+                companyCode={companyCode}
                 lineAccountCode={line?.account_code || ""}
                 lineAmount={lineAmount}
                 isDebitLine={isDebitLine}

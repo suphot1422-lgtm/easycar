@@ -17,6 +17,8 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { AS400LiveSearchInput } from "@/components/ui/as400-live-search-input"
+import { fetchGlPrefixLiveOptions } from "../_shared/glLiveSearchFetchers"
 import { as400SortCompare, cn, formatCurrency } from "@/lib/utils"
 import {
   CompanyOption,
@@ -350,25 +352,29 @@ export default function Glm150Page() {
             <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
               แผนก/หน่วยงาน
             </label>
-            <Input
+            <AS400LiveSearchInput
               value={prefixFilter}
               maxLength={8}
-              onChange={(e) => {
-                setPrefixFilter(e.target.value.toUpperCase())
+              uppercase
+              stripDashes
+              wrapperClassName="flex-1 min-w-0"
+              buttonStyle="button"
+              buttonLabel="ค้นหา (F4)"
+              buttonTitle="ค้นหาแผนก/หน่วยงาน (F4)"
+              buttonClassName="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+              disabled={!companyCode}
+              fetchOptions={(q) => fetchGlPrefixLiveOptions(companyCode, q)}
+              onOpenLookup={!companyCode ? undefined : () => setPrefixLookupOpen(true)}
+              onChange={(next) => {
+                setPrefixFilter(next)
                 setPage(1)
               }}
-              className="h-7 flex-1 min-w-0 text-xs font-mono bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700"
+              onSelect={(opt) => {
+                setPrefixFilter(opt.raw.prefix_code)
+                setPage(1)
+              }}
+              inputClassName="h-7 w-full text-xs font-mono bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700"
             />
-            <Button
-              type="button"
-              size="sm"
-              disabled={!companyCode}
-              className="h-7 px-2.5 text-xs gap-1 shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white"
-              onClick={() => setPrefixLookupOpen(true)}
-            >
-              <Search className="w-3 h-3" />
-              ค้นหา (F4)
-            </Button>
           </div>
 
           <div className="md:col-span-3 flex items-center gap-2 min-w-0">

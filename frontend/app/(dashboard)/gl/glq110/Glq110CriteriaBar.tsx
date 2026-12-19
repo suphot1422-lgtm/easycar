@@ -5,6 +5,12 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { AlertCircle, RotateCcw, Search, X } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { AS400LiveSearchInput } from "@/components/ui/as400-live-search-input"
+import {
+  fetchGlAccountLiveOptions,
+  fetchGlDocCodeLiveOptions,
+  fetchGlPrefixLiveOptions,
+} from "../_shared/glLiveSearchFetchers"
 import {
   GLQ_MODE_CONFIG,
   GLQ_MODES,
@@ -201,86 +207,57 @@ export function Glq110CriteriaBar({
       <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-1.5 items-center">
         <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
           <label className={LBL}>รหัสบัญชี</label>
-          <div className="flex flex-1 min-w-0 items-center gap-1">
-            <Input
-              value={accountCode}
-              maxLength={12}
-              onKeyDown={(e) => {
-                if (e.key === "F4") {
-                  e.preventDefault()
-                  e.stopPropagation()
-                  onOpenAccountLookup()
-                }
-              }}
-              onChange={(e) => onAccountCodeChange(e.target.value.toUpperCase())}
-              className="h-7 flex-1 min-w-0 text-xs font-mono bg-white dark:bg-background border-slate-300 dark:border-border"
-            />
-            <Button
-              type="button"
-              size="sm"
-              onClick={onOpenAccountLookup}
-              className={F4_BTN}
-              title="ค้นหารหัสบัญชี (F4)"
-            >
-              <Search className="w-3 h-3" />
-            </Button>
-          </div>
+          <AS400LiveSearchInput
+            value={accountCode}
+            maxLength={12}
+            uppercase
+            wrapperClassName="flex-1 min-w-0"
+            buttonStyle="button"
+            buttonClassName={F4_BTN}
+            buttonTitle="ค้นหารหัสบัญชี (F4)"
+            fetchOptions={(q) => fetchGlAccountLiveOptions(companyCode, q, false)}
+            onOpenLookup={onOpenAccountLookup}
+            onChange={onAccountCodeChange}
+            onSelect={(opt) => onAccountCodeChange(opt.raw.full_account_code || opt.raw.account_code)}
+            inputClassName="h-7 w-full text-xs font-mono bg-white dark:bg-background border-slate-300 dark:border-border"
+          />
         </div>
 
         <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
           <label className={LBL}>รหัสหน่วยงาน</label>
-          <div className="flex flex-1 min-w-0 items-center gap-1">
-            <Input
-              value={prefixCode}
-              maxLength={8}
-              onKeyDown={(e) => {
-                if (e.key === "F4") {
-                  e.preventDefault()
-                  e.stopPropagation()
-                  onOpenPrefixLookup()
-                }
-              }}
-              onChange={(e) => onPrefixCodeChange(e.target.value.toUpperCase())}
-              className="h-7 flex-1 min-w-0 text-xs font-mono bg-white dark:bg-background border-slate-300 dark:border-border"
-            />
-            <Button
-              type="button"
-              size="sm"
-              onClick={onOpenPrefixLookup}
-              className={F4_BTN}
-              title="ค้นหารหัสหน่วยงาน (F4)"
-            >
-              <Search className="w-3 h-3" />
-            </Button>
-          </div>
+          <AS400LiveSearchInput
+            value={prefixCode}
+            maxLength={8}
+            uppercase
+            stripDashes
+            wrapperClassName="flex-1 min-w-0"
+            buttonStyle="button"
+            buttonClassName={F4_BTN}
+            buttonTitle="ค้นหารหัสหน่วยงาน (F4)"
+            fetchOptions={(q) => fetchGlPrefixLiveOptions(companyCode, q)}
+            onOpenLookup={onOpenPrefixLookup}
+            onChange={onPrefixCodeChange}
+            onSelect={(opt) => onPrefixCodeChange(opt.raw.prefix_code)}
+            inputClassName="h-7 w-full text-xs font-mono bg-white dark:bg-background border-slate-300 dark:border-border"
+          />
         </div>
 
         <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
           <label className={LBL}>รหัสเอกสาร</label>
-          <div className="flex flex-1 min-w-0 items-center gap-1">
-            <Input
-              value={docCode}
-              maxLength={3}
-              onKeyDown={(e) => {
-                if (e.key === "F4") {
-                  e.preventDefault()
-                  e.stopPropagation()
-                  onOpenDocCodeLookup()
-                }
-              }}
-              onChange={(e) => onDocCodeChange(e.target.value.toUpperCase())}
-              className="h-7 flex-1 min-w-0 text-xs font-mono uppercase bg-white dark:bg-background border-slate-300 dark:border-border"
-            />
-            <Button
-              type="button"
-              size="sm"
-              onClick={onOpenDocCodeLookup}
-              className={F4_BTN}
-              title="ค้นหารหัสเอกสาร (F4)"
-            >
-              <Search className="w-3 h-3" />
-            </Button>
-          </div>
+          <AS400LiveSearchInput
+            value={docCode}
+            maxLength={3}
+            uppercase
+            wrapperClassName="flex-1 min-w-0"
+            buttonStyle="button"
+            buttonClassName={F4_BTN}
+            buttonTitle="ค้นหารหัสเอกสาร (F4)"
+            fetchOptions={fetchGlDocCodeLiveOptions}
+            onOpenLookup={onOpenDocCodeLookup}
+            onChange={onDocCodeChange}
+            onSelect={(opt) => onDocCodeChange(opt.raw.code.slice(0, 3).toUpperCase())}
+            inputClassName="h-7 w-full text-xs font-mono uppercase bg-white dark:bg-background border-slate-300 dark:border-border"
+          />
         </div>
 
         <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">

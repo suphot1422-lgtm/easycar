@@ -13,10 +13,17 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Check, Pencil, Plus, Search, Trash2, X } from "lucide-react"
+import { Check, Pencil, Plus, Trash2, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { formatGlAccountCode, GL_API_BASE } from "../_shared/glUtils"
 import { GlLookupModalShell } from "../_shared/GlLookupModals"
+import { AS400LiveSearchInput } from "@/components/ui/as400-live-search-input"
+import {
+  fetchGlAccountLiveOptions,
+  fetchGlAssetSubtypeLiveOptions,
+  fetchGlUndisposedAssetLiveOptions,
+  fetchGlVendorLiveOptions,
+} from "../_shared/glLiveSearchFetchers"
 import {
   Glm210AssetItem,
   Glm210AssetSubtypeOption,
@@ -375,40 +382,32 @@ export function Glm210AssetSection({
         <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-2 items-center">
           <div className="md:col-span-12 flex items-center gap-2 min-w-0">
             <label className={LBL}>รหัสเจ้าหนี้ / คู่ค้า</label>
-            <div className="relative w-32 shrink-0 flex items-center">
-              <Input
-                value={draft.partner_code}
-                maxLength={5}
-                disabled={isReadOnly || !isAdd}
-                onKeyDown={(e) => {
-                  if (!isReadOnly && isAdd && e.key === "F4") {
-                    e.preventDefault()
-                    onOpenVendorLookup()
-                  } else if (!isReadOnly && isAdd && e.key === "Enter") {
-                    e.preventDefault()
-                    onFetchVendorInfo(draft.partner_code)
-                  }
-                }}
-                onBlur={() => {
-                  if (!isReadOnly && isAdd && draft.partner_code.trim()) {
-                    onFetchVendorInfo(draft.partner_code)
-                  }
-                }}
-                onChange={(e) => patchDraft({ partner_code: e.target.value.toUpperCase() })}
-                className={cn("h-7 w-full text-xs font-mono uppercase", !isReadOnly && isAdd && "pr-7")}
-              />
-              {!isReadOnly && isAdd && (
-                <button
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={onOpenVendorLookup}
-                  className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
-                  title="ค้นหารหัสเจ้าหนี้ (F4)"
-                >
-                  <Search className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
+            <AS400LiveSearchInput
+              value={draft.partner_code}
+              maxLength={5}
+              disabled={isReadOnly || !isAdd}
+              uppercase
+              wrapperClassName="w-32 shrink-0"
+              buttonStyle={!isReadOnly && isAdd ? "inline-icon" : "none"}
+              buttonTitle="ค้นหารหัสเจ้าหนี้ (F4)"
+              fetchOptions={fetchGlVendorLiveOptions}
+              onOpenLookup={!isReadOnly && isAdd ? onOpenVendorLookup : undefined}
+              onBlurCustom={() => {
+                if (!isReadOnly && isAdd && draft.partner_code.trim()) {
+                  onFetchVendorInfo(draft.partner_code)
+                }
+              }}
+              onChange={(next) => patchDraft({ partner_code: next })}
+              onSelect={(opt) => {
+                const r = opt.raw
+                patchDraft({
+                  partner_code: r.code,
+                  partner_name: r.display_name || r.thai_name,
+                })
+                onFetchVendorInfo(r.code)
+              }}
+              inputClassName="h-7 w-full text-xs font-mono uppercase"
+            />
             <Input
               value={draft.partner_name}
               disabled
@@ -418,32 +417,27 @@ export function Glm210AssetSection({
 
           <div className="md:col-span-12 flex items-center gap-2 min-w-0">
             <label className={LBL}>รหัสบัญชีทรัพย์สิน</label>
-            <div className="relative w-32 shrink-0 flex items-center">
-              <Input
-                value={draft.account_code}
-                maxLength={7}
-                disabled={isReadOnly}
-                onKeyDown={(e) => {
-                  if (!isReadOnly && e.key === "F4") {
-                    e.preventDefault()
-                    onOpenAccountLookup()
-                  }
-                }}
-                onChange={(e) => patchDraft({ account_code: e.target.value })}
-                className={cn("h-7 w-full text-xs font-mono", !isReadOnly && "pr-7")}
-              />
-              {!isReadOnly && (
-                <button
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={onOpenAccountLookup}
-                  className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
-                  title="ค้นหารหัสบัญชี (F4)"
-                >
-                  <Search className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
+            <AS400LiveSearchInput
+              value={draft.account_code}
+              maxLength={7}
+              disabled={isReadOnly}
+              uppercase
+              stripDashes
+              wrapperClassName="w-32 shrink-0"
+              buttonStyle={isReadOnly ? "none" : "inline-icon"}
+              buttonTitle="ค้นหารหัสบัญชี (F4)"
+              fetchOptions={(q) => fetchGlAccountLiveOptions(companyCode, q, true)}
+              onOpenLookup={isReadOnly ? undefined : onOpenAccountLookup}
+              onChange={(next) => patchDraft({ account_code: next, account_name: "" })}
+              onSelect={(opt) => {
+                const r = opt.raw
+                patchDraft({
+                  account_code: r.account_code,
+                  account_name: r.display_name || r.thai_name,
+                })
+              }}
+              inputClassName="h-7 w-full text-xs font-mono"
+            />
             <Input
               disabled
               value={
@@ -465,34 +459,63 @@ export function Glm210AssetSection({
               onChange={(e) => patchDraft({ asset_group: e.target.value.toUpperCase() })}
               className={cn("h-7 w-14 shrink-0 text-xs font-mono text-center uppercase", !isAdd && "bg-slate-50 dark:bg-slate-800/40")}
             />
-            <div className="relative w-28 shrink-0 flex items-center">
-              <Input
-                value={draft.asset_type}
-                maxLength={4}
-                disabled={isReadOnly}
-                placeholder="ประเภทย่อย"
-                onKeyDown={(e) => {
-                  if (!isReadOnly && (e.key === "F2" || e.key === "F4")) {
-                    e.preventDefault()
-                    if (isAdd) setSubtypeModalOpen(true)
-                    else setUndisposedModalOpen(true)
-                  }
-                }}
-                onChange={(e) => patchDraft({ asset_type: e.target.value.toUpperCase() })}
-                className={cn("h-7 w-full text-xs font-mono uppercase", !isReadOnly && "pr-7")}
-              />
-              {!isReadOnly && (
-                <button
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => (isAdd ? setSubtypeModalOpen(true) : setUndisposedModalOpen(true))}
-                  className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
-                  title={isAdd ? "ค้นหาประเภทย่อยทรัพย์สิน (F2)" : "ค้นหาทรัพย์สินที่ยังไม่จำหน่าย (F2)"}
-                >
-                  <Search className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
+            <AS400LiveSearchInput<Glm210AssetSubtypeOption | Glm210UndisposedAssetOption>
+              value={draft.asset_type}
+              maxLength={4}
+              disabled={isReadOnly}
+              uppercase
+              placeholder="ประเภทย่อย"
+              wrapperClassName="w-28 shrink-0"
+              buttonStyle={isReadOnly ? "none" : "inline-icon"}
+              buttonTitle={isAdd ? "ค้นหาประเภทย่อยทรัพย์สิน (F2)" : "ค้นหาทรัพย์สินที่ยังไม่จำหน่าย (F2)"}
+              fetchOptions={async (q) =>
+                isAdd
+                  ? fetchGlAssetSubtypeLiveOptions(companyCode, draft.branch_code, draft.asset_group, q)
+                  : fetchGlUndisposedAssetLiveOptions(
+                      companyCode,
+                      draft.branch_code,
+                      draft.asset_group,
+                      draft.start_date,
+                      q
+                    )
+              }
+              onOpenLookup={
+                isReadOnly
+                  ? undefined
+                  : () => (isAdd ? setSubtypeModalOpen(true) : setUndisposedModalOpen(true))
+              }
+              onChange={(next) => patchDraft({ asset_type: next })}
+              onSelect={(opt) => {
+                if (isAdd) {
+                  const r = opt.raw as Glm210AssetSubtypeOption
+                  patchDraft({
+                    asset_type: r.code,
+                    asset_type_name: r.thai_name,
+                    asset_serial: r.next_serial,
+                  })
+                } else {
+                  const r = opt.raw as Glm210UndisposedAssetOption
+                  patchDraft({
+                    branch_code: r.branch_code || draft.branch_code,
+                    dept_code: r.dept_code || draft.dept_code,
+                    asset_group: r.asset_group,
+                    asset_type: r.asset_type,
+                    asset_serial: r.asset_serial,
+                    barcode: r.barcode,
+                    account_code: r.account_code || draft.account_code,
+                    account_name: r.account_name || draft.account_name,
+                    partner_code: r.vendor_code || draft.partner_code,
+                    tax_invoice_no: r.tax_invoice_no || draft.tax_invoice_no,
+                    tax_invoice_date: r.tax_invoice_date_formatted || draft.tax_invoice_date,
+                    base_amount: r.cost_amount,
+                    depreciated_amt: r.depreciated_amt,
+                    asset_name: r.desc1 || draft.asset_name,
+                    asset_desc2: r.desc2 || draft.asset_desc2,
+                  })
+                }
+              }}
+              inputClassName="h-7 w-full text-xs font-mono uppercase"
+            />
             <Input
               type="text"
               inputMode="numeric"

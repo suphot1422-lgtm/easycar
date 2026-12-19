@@ -513,6 +513,7 @@ export function Glm210EntryStep({
       />
 
       <Glm210LineTable
+        companyCode={header.company_code}
         lines={lines}
         isReadOnly={isReadOnly}
         batchAmount={header.batch_amount}

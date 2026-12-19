@@ -4,8 +4,19 @@ import React from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import {
+  AS400LiveSearchInput,
+  type AS400LiveSearchOption,
+} from "@/components/ui/as400-live-search-input"
 import { RefreshCw, Search } from "lucide-react"
 import { cn } from "@/lib/utils"
+import {
+  fetchGlAccountLiveOptions,
+  fetchGlCustomerLiveOptions,
+  fetchGlDocCodeLiveOptions,
+  fetchGlPrefixLiveOptions,
+  fetchGlVendorLiveOptions,
+} from "../_shared/glLiveSearchFetchers"
 import {
   GlReportConfig,
   GlReportFilterState,
@@ -59,40 +70,37 @@ function LookupInput({
   value,
   onChange,
   onLookup,
+  fetchOptions,
+  onSelectValue,
   widthClass = "w-24",
   ariaLabel,
+  stripDashes = false,
 }: {
   value: string
   onChange: (v: string) => void
   onLookup: () => void
+  fetchOptions: (q: string) => Promise<AS400LiveSearchOption<unknown>[]>
+  onSelectValue: (opt: AS400LiveSearchOption<unknown>) => void
   widthClass?: string
   ariaLabel: string
+  stripDashes?: boolean
 }) {
   return (
-    <div className="flex items-center gap-1">
-      <Input
-        value={value}
-        onChange={(e) => onChange(e.target.value.toUpperCase())}
-        onKeyDown={(e) => {
-          if (e.key === "F4") {
-            e.preventDefault()
-            onLookup()
-          }
-        }}
-        aria-label={ariaLabel}
-        className={cn("h-7 px-2 text-xs font-mono uppercase", widthClass)}
-      />
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={onLookup}
-        title="ค้นหา (F4)"
-        className="h-7 w-7 p-0 shrink-0"
-      >
-        <Search className="w-3.5 h-3.5 text-slate-500" />
-      </Button>
-    </div>
+    <AS400LiveSearchInput
+      value={value}
+      onChange={onChange}
+      onSelect={onSelectValue}
+      fetchOptions={fetchOptions}
+      onOpenLookup={onLookup}
+      ariaLabel={ariaLabel}
+      uppercase
+      stripDashes={stripDashes}
+      buttonStyle="button"
+      buttonTitle="ค้นหา (F4)"
+      buttonClassName="h-7 w-7 p-0 justify-center bg-white dark:bg-background hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-500 border border-input"
+      wrapperClassName="shrink-0"
+      inputClassName={cn("h-7 px-2 text-xs font-mono uppercase", widthClass)}
+    />
   )
 }
 
@@ -255,6 +263,9 @@ export function GlReportFilterBar({
               value={filter.prefix_code}
               onChange={(v) => onChange({ prefix_code: v })}
               onLookup={() => onOpenLookup("prefix")}
+              fetchOptions={(q) => fetchGlPrefixLiveOptions(filter.company_code, q)}
+              onSelectValue={(opt) => onChange({ prefix_code: (opt.raw as { prefix_code: string }).prefix_code })}
+              stripDashes
               widthClass="w-20"
               ariaLabel="รหัสหน่วยงาน"
             />
@@ -315,6 +326,8 @@ export function GlReportFilterBar({
               value={filter.doc_code}
               onChange={(v) => onChange({ doc_code: v })}
               onLookup={() => onOpenLookup("doc_code")}
+              fetchOptions={fetchGlDocCodeLiveOptions}
+              onSelectValue={(opt) => onChange({ doc_code: opt.code })}
               widthClass="w-16"
               ariaLabel="รหัสเอกสาร"
             />
@@ -328,6 +341,8 @@ export function GlReportFilterBar({
                 value={filter.from_doc_code}
                 onChange={(v) => onChange({ from_doc_code: v })}
                 onLookup={() => onOpenLookup("from_doc_code")}
+                fetchOptions={fetchGlDocCodeLiveOptions}
+                onSelectValue={(opt) => onChange({ from_doc_code: opt.code })}
                 widthClass="w-16"
                 ariaLabel="จากรหัสเอกสาร"
               />
@@ -336,6 +351,8 @@ export function GlReportFilterBar({
                 value={filter.to_doc_code}
                 onChange={(v) => onChange({ to_doc_code: v })}
                 onLookup={() => onOpenLookup("to_doc_code")}
+                fetchOptions={fetchGlDocCodeLiveOptions}
+                onSelectValue={(opt) => onChange({ to_doc_code: opt.code })}
                 widthClass="w-16"
                 ariaLabel="ถึงรหัสเอกสาร"
               />
@@ -349,6 +366,9 @@ export function GlReportFilterBar({
               value={filter.account_code}
               onChange={(v) => onChange({ account_code: v })}
               onLookup={() => onOpenLookup("account")}
+              fetchOptions={(q) => fetchGlAccountLiveOptions(filter.company_code, q, false)}
+              onSelectValue={(opt) => onChange({ account_code: (opt.raw as { account_code: string }).account_code })}
+              stripDashes
               widthClass="w-28"
               ariaLabel="รหัสบัญชี"
             />
@@ -362,6 +382,9 @@ export function GlReportFilterBar({
                 value={filter.from_account}
                 onChange={(v) => onChange({ from_account: v })}
                 onLookup={() => onOpenLookup("from_account")}
+                fetchOptions={(q) => fetchGlAccountLiveOptions(filter.company_code, q, false)}
+                onSelectValue={(opt) => onChange({ from_account: (opt.raw as { account_code: string }).account_code })}
+                stripDashes
                 widthClass="w-24"
                 ariaLabel="จากรหัสบัญชี"
               />
@@ -370,6 +393,9 @@ export function GlReportFilterBar({
                 value={filter.to_account}
                 onChange={(v) => onChange({ to_account: v })}
                 onLookup={() => onOpenLookup("to_account")}
+                fetchOptions={(q) => fetchGlAccountLiveOptions(filter.company_code, q, false)}
+                onSelectValue={(opt) => onChange({ to_account: (opt.raw as { account_code: string }).account_code })}
+                stripDashes
                 widthClass="w-24"
                 ariaLabel="ถึงรหัสบัญชี"
               />
@@ -380,11 +406,25 @@ export function GlReportFilterBar({
         {config.usePartner && (
           <InlineField label="รหัสลูกหนี้/เจ้าหนี้:">
             <div className="flex items-center gap-1">
-              <Input
+              <AS400LiveSearchInput
                 value={filter.partner_code}
-                onChange={(e) => onChange({ partner_code: e.target.value.toUpperCase() })}
-                aria-label="รหัสลูกหนี้หรือเจ้าหนี้"
-                className="h-7 w-24 px-2 text-xs font-mono uppercase"
+                onChange={(v) => onChange({ partner_code: v })}
+                onSelect={(opt) => onChange({ partner_code: opt.code })}
+                fetchOptions={async (q) => {
+                  const [custs, vends] = await Promise.all([
+                    fetchGlCustomerLiveOptions(q, 10),
+                    fetchGlVendorLiveOptions(q, 10),
+                  ])
+                  return [
+                    ...custs.map((c) => ({ ...c, key: `C-${c.key}`, sublabel: "ลูกหนี้" })),
+                    ...vends.map((v) => ({ ...v, key: `V-${v.key}`, sublabel: "เจ้าหนี้" })),
+                  ]
+                }}
+                ariaLabel="รหัสลูกหนี้หรือเจ้าหนี้"
+                uppercase
+                buttonStyle="none"
+                wrapperClassName="w-24 shrink-0"
+                inputClassName="h-7 px-2 text-xs font-mono uppercase"
               />
               <Button
                 type="button"

@@ -13,8 +13,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { AlertCircle, Check, Pencil, Plus, Search, Trash2, X } from "lucide-react"
+import { AlertCircle, Check, Pencil, Plus, Trash2, X } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { AS400LiveSearchInput } from "@/components/ui/as400-live-search-input"
+import {
+  fetchGlAccountLiveOptions,
+  fetchGlCustomerLiveOptions,
+  fetchGlVendorLiveOptions,
+} from "../_shared/glLiveSearchFetchers"
 import {
   Glm210PurchaseSalesItem,
   Glm210SubLedgerMeta,
@@ -24,6 +30,7 @@ import {
 
 interface Glm210PurchaseSalesSectionProps {
   linkType: "1" | "2"
+  companyCode: string
   lineAccountCode: string
   lineAmount: number
   isDebitLine: boolean
@@ -56,6 +63,7 @@ const fmtAmt = (n: number) =>
 
 export function Glm210PurchaseSalesSection({
   linkType,
+  companyCode,
   lineAmount,
   isDebitLine,
   isReadOnly,
@@ -345,45 +353,32 @@ export function Glm210PurchaseSalesSection({
         {/* Row 4: รหัส + ชื่อเจ้าหนี้ / ลูกหนี้ */}
         <div className="md:col-span-12 flex items-center gap-2 min-w-0">
           <label className={LBL}>รหัส{partnerLabel} *</label>
-          <div className="relative w-32 shrink-0 flex items-center">
-            <Input
-              value={draft.partner_code}
-              maxLength={isPurchase ? 5 : 7}
-              disabled={isReadOnly}
-              onKeyDown={(e) => {
-                if (!isReadOnly && e.key === "F4") {
-                  e.preventDefault()
-                  onOpenPartnerLookup()
-                } else if (!isReadOnly && e.key === "Enter") {
-                  e.preventDefault()
-                  onFetchPartnerInfo(draft.partner_code)
-                }
-              }}
-              onBlur={() => {
-                if (!isReadOnly && draft.partner_code.trim()) {
-                  onFetchPartnerInfo(draft.partner_code)
-                }
-              }}
-              onChange={(e) =>
-                patchDraft({ partner_code: e.target.value.toUpperCase() })
+          <AS400LiveSearchInput
+            value={draft.partner_code}
+            maxLength={isPurchase ? 5 : 7}
+            disabled={isReadOnly}
+            uppercase
+            wrapperClassName="w-32 shrink-0"
+            buttonStyle={isReadOnly ? "none" : "inline-icon"}
+            buttonTitle={`ค้นหารหัส${partnerLabel} (F4)`}
+            fetchOptions={isPurchase ? fetchGlVendorLiveOptions : fetchGlCustomerLiveOptions}
+            onOpenLookup={isReadOnly ? undefined : onOpenPartnerLookup}
+            onBlurCustom={() => {
+              if (!isReadOnly && draft.partner_code.trim()) {
+                onFetchPartnerInfo(draft.partner_code)
               }
-              className={cn(
-                "h-7 w-full text-xs font-mono uppercase",
-                !isReadOnly && "pr-7"
-              )}
-            />
-            {!isReadOnly && (
-              <button
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={onOpenPartnerLookup}
-                className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
-                title={`ค้นหารหัส${partnerLabel} (F4)`}
-              >
-                <Search className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
+            }}
+            onChange={(next) => patchDraft({ partner_code: next })}
+            onSelect={(opt) => {
+              const r = opt.raw
+              patchDraft({
+                partner_code: r.code,
+                partner_name: r.display_name || r.thai_name,
+              })
+              onFetchPartnerInfo(r.code)
+            }}
+            inputClassName="h-7 w-full text-xs font-mono uppercase"
+          />
           <Input
             value={draft.partner_name}
             maxLength={40}
@@ -456,35 +451,27 @@ export function Glm210PurchaseSalesSection({
         {/* Row 6: รหัสบัญชี */}
         <div className="md:col-span-12 flex items-center gap-2 min-w-0">
           <label className={LBL}>รหัสบัญชี</label>
-          <div className="relative w-32 shrink-0 flex items-center">
-            <Input
-              value={draft.account_code}
-              maxLength={7}
-              disabled={isReadOnly}
-              onKeyDown={(e) => {
-                if (!isReadOnly && e.key === "F4") {
-                  e.preventDefault()
-                  onOpenAccountLookup()
-                }
-              }}
-              onChange={(e) => patchDraft({ account_code: e.target.value })}
-              className={cn(
-                "h-7 w-full text-xs font-mono",
-                !isReadOnly && "pr-7"
-              )}
-            />
-            {!isReadOnly && (
-              <button
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={onOpenAccountLookup}
-                className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
-                title="ค้นหารหัสบัญชี 6 หลัก (F4)"
-              >
-                <Search className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
+          <AS400LiveSearchInput
+            value={draft.account_code}
+            maxLength={7}
+            disabled={isReadOnly}
+            uppercase
+            stripDashes
+            wrapperClassName="w-32 shrink-0"
+            buttonStyle={isReadOnly ? "none" : "inline-icon"}
+            buttonTitle="ค้นหารหัสบัญชี 6 หลัก (F4)"
+            fetchOptions={(q) => fetchGlAccountLiveOptions(companyCode, q, true)}
+            onOpenLookup={isReadOnly ? undefined : onOpenAccountLookup}
+            onChange={(next) => patchDraft({ account_code: next, account_name: "" })}
+            onSelect={(opt) => {
+              const r = opt.raw
+              patchDraft({
+                account_code: r.account_code,
+                account_name: r.display_name || r.thai_name,
+              })
+            }}
+            inputClassName="h-7 w-full text-xs font-mono"
+          />
           <Input
             disabled
             value={draft.account_name || ""}

@@ -16,12 +16,16 @@ import {
   CheckCircle2,
   Link2,
   Plus,
-  Search,
   Trash2,
   XCircle,
 } from "lucide-react"
 import { cn, formatCurrency } from "@/lib/utils"
 import { AS400AmountInput } from "@/components/ui/as400-amount-input"
+import { AS400LiveSearchInput } from "@/components/ui/as400-live-search-input"
+import {
+  fetchGlAccountLiveOptions,
+  fetchGlPrefixLiveOptions,
+} from "../_shared/glLiveSearchFetchers"
 import {
   ERROR_INPUT_CLASS,
   formatGlAccountCode,
@@ -41,6 +45,7 @@ const SUB_LEDGER_DROPDOWN_OPTIONS: { value: SubLedgerLinkType; label: string }[]
 ]
 
 interface Glm210LineTableProps {
+  companyCode: string
   lines: Glm210LineForm[]
   isReadOnly: boolean
   batchAmount: number
@@ -57,6 +62,7 @@ interface Glm210LineTableProps {
 }
 
 export function Glm210LineTable({
+  companyCode,
   lines,
   isReadOnly,
   batchAmount,
@@ -181,57 +187,44 @@ export function Glm210LineTable({
                           ? `${rawPfx} — ${line.prefix_name}`
                           : rawPfx
                       return (
-                        <div className="relative flex items-center">
-                          <Input
-                            value={displayPfx}
-                            maxLength={isEditingPfx ? 6 : undefined}
-                            disabled={isReadOnly}
-                            title={
-                              line.prefix_name
-                                ? `${line.prefix_code} — ${line.prefix_name}`
-                                : line.prefix_code
-                            }
-                            onFocus={() => setFocusedPrefixIdx(idx)}
-                            onBlur={() =>
-                              setFocusedPrefixIdx((cur) => (cur === idx ? null : cur))
-                            }
-                            onKeyDown={(e) => {
-                              if (e.key === "F4" && !isReadOnly) {
-                                e.preventDefault()
-                                onOpenPrefixLookup(idx)
-                              }
-                            }}
-                            onChange={(e) =>
-                              onUpdateLine(idx, {
-                                prefix_code: e.target.value
-                                  .replace(/[-\s]/g, "")
-                                  .toUpperCase(),
-                                prefix_name: "",
-                              })
-                            }
-                            className={cn(
-                              "h-7 flex-1 min-w-0 px-1.5 text-xs truncate",
-                              isEditingPfx || !line.prefix_name
-                                ? "font-mono uppercase text-center"
-                                : "text-left",
-                              !isReadOnly && "pr-7",
-                              isErrRow &&
-                                errorField === "prefix_code" &&
-                                ERROR_INPUT_CLASS
-                            )}
-                          />
-                          {!isReadOnly && (
-                            <button
-                              type="button"
-                              onMouseDown={(e) => e.preventDefault()}
-                              onClick={() => onOpenPrefixLookup(idx)}
-                              className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
-                              title="ค้นหารหัสหน่วยงาน (F4)"
-                            >
-                              <Search className="w-3.5 h-3.5" />
-                            </button>
+                        <AS400LiveSearchInput
+                          value={line.prefix_code}
+                          displayValue={displayPfx}
+                          maxLength={isEditingPfx ? 6 : undefined}
+                          disabled={isReadOnly}
+                          uppercase
+                          stripDashes
+                          title={
+                            line.prefix_name
+                              ? `${line.prefix_code} — ${line.prefix_name}`
+                              : line.prefix_code
+                          }
+                          buttonTitle="ค้นหารหัสหน่วยงาน (F4)"
+                          buttonStyle={isReadOnly ? "none" : "inline-icon"}
+                          fetchOptions={(q) => fetchGlPrefixLiveOptions(companyCode, q)}
+                          onOpenLookup={isReadOnly ? undefined : () => onOpenPrefixLookup(idx)}
+                          onFocusCustom={() => setFocusedPrefixIdx(idx)}
+                          onBlurCustom={() =>
+                            setFocusedPrefixIdx((cur) => (cur === idx ? null : cur))
+                          }
+                          onChange={(next) =>
+                            onUpdateLine(idx, { prefix_code: next, prefix_name: "" })
+                          }
+                          onSelect={(opt) => {
+                            const r = opt.raw
+                            onUpdateLine(idx, {
+                              prefix_code: r.prefix_code,
+                              prefix_name: r.thai_name || r.display_name || "",
+                            })
+                          }}
+                          inputClassName={cn(
+                            "h-7 flex-1 min-w-0 px-1.5 text-xs truncate",
+                            isEditingPfx || !line.prefix_name
+                              ? "font-mono uppercase text-center"
+                              : "text-left",
+                            isErrRow && errorField === "prefix_code" && ERROR_INPUT_CLASS
                           )}
-                        </div>
+                        />
                       )
                     })()}
                   </TableCell>
@@ -239,52 +232,44 @@ export function Glm210LineTable({
                   {/* รหัสบัญชี (Account + F4 + Inline Name) */}
                   <TableCell className="p-0.5">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <div className="relative w-32 shrink-0 flex items-center">
-                        <Input
-                          value={
-                            isReadOnly
-                              ? line.full_account_code ||
-                                formatGlAccountCode(line.account_code)
-                              : line.account_code
-                          }
-                          maxLength={10}
-                          disabled={isReadOnly}
-                          onKeyDown={(e) => {
-                            if (e.key === "F4" && !isReadOnly) {
-                              e.preventDefault()
-                              onOpenAccountLookup(idx)
-                            }
-                          }}
-                          onChange={(e) => {
-                            const clean = e.target.value
-                              .replace(/[-\s]/g, "")
-                              .toUpperCase()
-                            onUpdateLine(idx, {
-                              account_code: clean,
-                              full_account_code: formatGlAccountCode(clean),
-                              account_name: "",
-                            })
-                          }}
-                          className={cn(
-                            "h-7 w-full px-1.5 text-xs font-mono font-bold uppercase",
-                            !isReadOnly && "pr-7",
-                            isErrRow &&
-                              errorField === "account_code" &&
-                              ERROR_INPUT_CLASS
-                          )}
-                        />
-                        {!isReadOnly && (
-                          <button
-                            type="button"
-                            onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => onOpenAccountLookup(idx)}
-                            className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
-                            title="ค้นหารหัสบัญชี (F4)"
-                          >
-                            <Search className="w-3.5 h-3.5" />
-                          </button>
+                      <AS400LiveSearchInput
+                        value={line.account_code}
+                        displayValue={
+                          isReadOnly
+                            ? line.full_account_code ||
+                              formatGlAccountCode(line.account_code)
+                            : line.account_code
+                        }
+                        maxLength={10}
+                        disabled={isReadOnly}
+                        uppercase
+                        stripDashes
+                        wrapperClassName="w-32 shrink-0"
+                        buttonTitle="ค้นหารหัสบัญชี (F4)"
+                        buttonStyle={isReadOnly ? "none" : "inline-icon"}
+                        fetchOptions={(q) => fetchGlAccountLiveOptions(companyCode, q, true)}
+                        onOpenLookup={isReadOnly ? undefined : () => onOpenAccountLookup(idx)}
+                        onChange={(clean) =>
+                          onUpdateLine(idx, {
+                            account_code: clean,
+                            full_account_code: formatGlAccountCode(clean),
+                            account_name: "",
+                          })
+                        }
+                        onSelect={(opt) => {
+                          const r = opt.raw
+                          onUpdateLine(idx, {
+                            account_code: r.account_code,
+                            full_account_code:
+                              r.full_account_code || formatGlAccountCode(r.account_code),
+                            account_name: r.thai_name || r.display_name || "",
+                          })
+                        }}
+                        inputClassName={cn(
+                          "h-7 w-full px-1.5 text-xs font-mono font-bold uppercase",
+                          isErrRow && errorField === "account_code" && ERROR_INPUT_CLASS
                         )}
-                      </div>
+                      />
                       <span
                         className="flex-1 min-w-0 truncate text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-border rounded px-2 h-7 flex items-center"
                         title={line.account_name || ""}

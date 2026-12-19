@@ -11,8 +11,12 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { AlertCircle, Search } from "lucide-react"
+import { AlertCircle } from "lucide-react"
 import { as400SortCompare, cn } from "@/lib/utils"
+import {
+  AS400LiveSearchInput,
+  type AS400LiveSearchOption,
+} from "@/components/ui/as400-live-search-input"
 import {
   CompanyOption,
   ERROR_INPUT_CLASS,
@@ -248,22 +252,20 @@ export function Glm120FormModal({
     }
   }
 
-  const fetchOrgLookupItems = useCallback(
-    async (q: string): Promise<Glm120OrgItem[]> => {
+  const filterOrgRows = useCallback(
+    (target: Exclude<OrgLookupTarget, null>, q: string): Glm120OrgItem[] => {
       const cmpFilter = form.company_code.trim().toUpperCase()
       const divFilter = form.div_code.trim().toUpperCase()
       const depFilter = form.dep_code.trim().toUpperCase()
       const qLower = q.trim().toLowerCase()
 
       let rows: Glm120OrgItem[] = []
-      if (lookupTarget === "company") {
+      if (target === "company") {
         const level1 = allOrgItems.filter(
           (i) => !i.div_code?.trim() && !i.dep_code?.trim() && !i.sec_code?.trim()
         )
         const map = new Map<string, Glm120OrgItem>()
-        for (const r of level1) {
-          map.set(r.company_code.trim().toUpperCase(), r)
-        }
+        for (const r of level1) map.set(r.company_code.trim().toUpperCase(), r)
         for (const c of companies) {
           const code = c.code.trim().toUpperCase()
           if (!map.has(code)) {
@@ -284,7 +286,7 @@ export function Glm120FormModal({
           }
         }
         rows = Array.from(map.values())
-      } else if (lookupTarget === "div") {
+      } else if (target === "div") {
         rows = allOrgItems.filter(
           (i) =>
             Boolean(i.div_code?.trim()) &&
@@ -292,7 +294,7 @@ export function Glm120FormModal({
             !i.sec_code?.trim() &&
             (!cmpFilter || i.company_code.trim().toUpperCase() === cmpFilter)
         )
-      } else if (lookupTarget === "dep") {
+      } else if (target === "dep") {
         rows = allOrgItems.filter(
           (i) =>
             Boolean(i.dep_code?.trim()) &&
@@ -300,7 +302,7 @@ export function Glm120FormModal({
             (!cmpFilter || i.company_code.trim().toUpperCase() === cmpFilter) &&
             (!divFilter || (i.div_code || "").trim().toUpperCase() === divFilter)
         )
-      } else if (lookupTarget === "sec") {
+      } else {
         rows = allOrgItems.filter(
           (i) =>
             Boolean(i.sec_code?.trim()) &&
@@ -335,7 +337,43 @@ export function Glm120FormModal({
         return as400SortCompare(a.sec_code, b.sec_code)
       })
     },
-    [lookupTarget, form.company_code, form.div_code, form.dep_code, allOrgItems, companies]
+    [form.company_code, form.div_code, form.dep_code, allOrgItems, companies]
+  )
+
+  const fetchOrgLookupItems = useCallback(
+    async (q: string): Promise<Glm120OrgItem[]> =>
+      lookupTarget ? filterOrgRows(lookupTarget, q) : [],
+    [lookupTarget, filterOrgRows]
+  )
+
+  const fetchOrgLiveOptions = useCallback(
+    async (
+      target: Exclude<OrgLookupTarget, null>,
+      q: string
+    ): Promise<AS400LiveSearchOption<Glm120OrgItem>[]> =>
+      filterOrgRows(target, q)
+        .slice(0, 20)
+        .map((r, i) => {
+          const code =
+            target === "company"
+              ? r.company_code
+              : target === "div"
+                ? r.div_code
+                : target === "dep"
+                  ? r.dep_code
+                  : r.sec_code
+          const full = [r.company_code, r.div_code, r.dep_code, r.sec_code]
+            .filter(Boolean)
+            .join("-")
+          return {
+            key: `${full}-${i}`,
+            code: (code || "").trim(),
+            label: r.thai_name || r.display_name || "-",
+            sublabel: full,
+            raw: r,
+          }
+        }),
+    [filterOrgRows]
   )
 
   return (
@@ -384,154 +422,155 @@ export function Glm120FormModal({
                 <label className={LBL}>
                   รหัสบริษัท <span className="text-rose-600">*</span>
                 </label>
-                <div className="relative flex flex-1 min-w-0 items-center">
-                  <Input
-                    value={form.company_code}
-                    maxLength={2}
-                    disabled={isEdit}
-                    onKeyDown={(e) => {
-                      if (!isEdit && e.key === "F4") {
-                        e.preventDefault()
-                        setLookupTarget("company")
-                      }
-                    }}
-                    onChange={(e) => {
-                      clearFieldError("company_code")
-                      setForm((p) => ({ ...p, company_code: e.target.value.toUpperCase() }))
-                    }}
-                    className={cn(
-                      "h-7 flex-1 min-w-0 text-xs font-mono font-bold text-center",
-                      !isEdit && "px-6",
-                      isEdit && LOCKED_INPUT_CLASS,
-                      errorFields.company_code && ERROR_INPUT_CLASS
-                    )}
-                  />
-                  {!isEdit && (
-                    <button
-                      type="button"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => setLookupTarget("company")}
-                      className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
-                      title="ค้นหารหัสบริษัท (F4)"
-                    >
-                      <Search className="w-3.5 h-3.5" />
-                    </button>
+                <AS400LiveSearchInput
+                  value={form.company_code}
+                  maxLength={2}
+                  disabled={isEdit}
+                  uppercase
+                  wrapperClassName="flex-1 min-w-0"
+                  buttonStyle={isEdit ? "none" : "inline-icon"}
+                  buttonTitle="ค้นหารหัสบริษัท (F4)"
+                  fetchOptions={(q) => fetchOrgLiveOptions("company", q)}
+                  onOpenLookup={isEdit ? undefined : () => setLookupTarget("company")}
+                  onChange={(next) => {
+                    clearFieldError("company_code")
+                    setForm((p) => ({ ...p, company_code: next }))
+                  }}
+                  onSelect={(opt) => {
+                    const nextCmp = (opt.raw.company_code || "").trim().toUpperCase()
+                    clearFieldError("company_code")
+                    setForm((p) => ({
+                      ...p,
+                      company_code: nextCmp,
+                      div_code: nextCmp === p.company_code.trim().toUpperCase() ? p.div_code : "",
+                      dep_code: nextCmp === p.company_code.trim().toUpperCase() ? p.dep_code : "",
+                      sec_code: nextCmp === p.company_code.trim().toUpperCase() ? p.sec_code : "",
+                    }))
+                  }}
+                  inputClassName={cn(
+                    "h-7 flex-1 min-w-0 text-xs font-mono font-bold text-center",
+                    isEdit && LOCKED_INPUT_CLASS,
+                    errorFields.company_code && ERROR_INPUT_CLASS
                   )}
-                </div>
+                />
               </div>
 
               <div className="md:col-span-6 flex items-center gap-2 min-w-0">
                 <label className={LBL}>รหัสสาขา</label>
-                <div className="relative flex flex-1 min-w-0 items-center">
-                  <Input
-                    value={form.div_code}
-                    maxLength={2}
-                    disabled={isEdit}
-                    onKeyDown={(e) => {
-                      if (!isEdit && e.key === "F4") {
-                        e.preventDefault()
-                        setLookupTarget("div")
+                <AS400LiveSearchInput
+                  value={form.div_code}
+                  maxLength={2}
+                  disabled={isEdit}
+                  uppercase
+                  wrapperClassName="flex-1 min-w-0"
+                  buttonStyle={isEdit ? "none" : "inline-icon"}
+                  buttonTitle="ค้นหารหัสสาขา (F4)"
+                  fetchOptions={(q) => fetchOrgLiveOptions("div", q)}
+                  onOpenLookup={isEdit ? undefined : () => setLookupTarget("div")}
+                  onChange={(next) => {
+                    clearFieldError("div_code")
+                    setForm((p) => ({ ...p, div_code: next }))
+                  }}
+                  onSelect={(opt) => {
+                    const nextCmp = (opt.raw.company_code || "").trim().toUpperCase()
+                    const nextDiv = (opt.raw.div_code || "").trim().toUpperCase()
+                    clearFieldError("div_code")
+                    setForm((p) => {
+                      const same =
+                        nextCmp === p.company_code.trim().toUpperCase() &&
+                        nextDiv === p.div_code.trim().toUpperCase()
+                      return {
+                        ...p,
+                        company_code: nextCmp,
+                        div_code: nextDiv,
+                        dep_code: same ? p.dep_code : "",
+                        sec_code: same ? p.sec_code : "",
                       }
-                    }}
-                    onChange={(e) => {
-                      clearFieldError("div_code")
-                      setForm((p) => ({ ...p, div_code: e.target.value.toUpperCase() }))
-                    }}
-                    className={cn(
-                      "h-7 flex-1 min-w-0 text-xs font-mono font-bold text-center",
-                      !isEdit && "px-6",
-                      isEdit && LOCKED_INPUT_CLASS,
-                      errorFields.div_code && ERROR_INPUT_CLASS
-                    )}
-                  />
-                  {!isEdit && (
-                    <button
-                      type="button"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => setLookupTarget("div")}
-                      className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
-                      title="ค้นหารหัสสาขา (F4)"
-                    >
-                      <Search className="w-3.5 h-3.5" />
-                    </button>
+                    })
+                  }}
+                  inputClassName={cn(
+                    "h-7 flex-1 min-w-0 text-xs font-mono font-bold text-center",
+                    isEdit && LOCKED_INPUT_CLASS,
+                    errorFields.div_code && ERROR_INPUT_CLASS
                   )}
-                </div>
+                />
               </div>
 
               <div className="md:col-span-6 flex items-center gap-2 min-w-0">
                 <label className={LBL}>รหัสฝ่าย/แผนก</label>
-                <div className="relative flex flex-1 min-w-0 items-center">
-                  <Input
-                    value={form.dep_code}
-                    maxLength={2}
-                    disabled={isEdit}
-                    onKeyDown={(e) => {
-                      if (!isEdit && e.key === "F4") {
-                        e.preventDefault()
-                        setLookupTarget("dep")
+                <AS400LiveSearchInput
+                  value={form.dep_code}
+                  maxLength={2}
+                  disabled={isEdit}
+                  uppercase
+                  wrapperClassName="flex-1 min-w-0"
+                  buttonStyle={isEdit ? "none" : "inline-icon"}
+                  buttonTitle="ค้นหารหัสฝ่าย/แผนก (F4)"
+                  fetchOptions={(q) => fetchOrgLiveOptions("dep", q)}
+                  onOpenLookup={isEdit ? undefined : () => setLookupTarget("dep")}
+                  onChange={(next) => {
+                    clearFieldError("dep_code")
+                    setForm((p) => ({ ...p, dep_code: next }))
+                  }}
+                  onSelect={(opt) => {
+                    const nextCmp = (opt.raw.company_code || "").trim().toUpperCase()
+                    const nextDiv = (opt.raw.div_code || "").trim().toUpperCase()
+                    const nextDep = (opt.raw.dep_code || "").trim().toUpperCase()
+                    clearFieldError("dep_code")
+                    setForm((p) => {
+                      const same =
+                        nextCmp === p.company_code.trim().toUpperCase() &&
+                        nextDiv === p.div_code.trim().toUpperCase() &&
+                        nextDep === p.dep_code.trim().toUpperCase()
+                      return {
+                        ...p,
+                        company_code: nextCmp,
+                        div_code: nextDiv,
+                        dep_code: nextDep,
+                        sec_code: same ? p.sec_code : "",
                       }
-                    }}
-                    onChange={(e) => {
-                      clearFieldError("dep_code")
-                      setForm((p) => ({ ...p, dep_code: e.target.value.toUpperCase() }))
-                    }}
-                    className={cn(
-                      "h-7 flex-1 min-w-0 text-xs font-mono font-bold text-center",
-                      !isEdit && "px-6",
-                      isEdit && LOCKED_INPUT_CLASS,
-                      errorFields.dep_code && ERROR_INPUT_CLASS
-                    )}
-                  />
-                  {!isEdit && (
-                    <button
-                      type="button"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => setLookupTarget("dep")}
-                      className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
-                      title="ค้นหารหัสฝ่าย/แผนก (F4)"
-                    >
-                      <Search className="w-3.5 h-3.5" />
-                    </button>
+                    })
+                  }}
+                  inputClassName={cn(
+                    "h-7 flex-1 min-w-0 text-xs font-mono font-bold text-center",
+                    isEdit && LOCKED_INPUT_CLASS,
+                    errorFields.dep_code && ERROR_INPUT_CLASS
                   )}
-                </div>
+                />
               </div>
 
               <div className="md:col-span-6 flex items-center gap-2 min-w-0">
                 <label className={LBL}>รหัสหน่วยงานย่อย</label>
-                <div className="relative flex flex-1 min-w-0 items-center">
-                  <Input
-                    value={form.sec_code}
-                    maxLength={2}
-                    disabled={isEdit}
-                    onKeyDown={(e) => {
-                      if (!isEdit && e.key === "F4") {
-                        e.preventDefault()
-                        setLookupTarget("sec")
-                      }
-                    }}
-                    onChange={(e) => {
-                      clearFieldError("sec_code")
-                      setForm((p) => ({ ...p, sec_code: e.target.value.toUpperCase() }))
-                    }}
-                    className={cn(
-                      "h-7 flex-1 min-w-0 text-xs font-mono font-bold text-center",
-                      !isEdit && "px-6",
-                      isEdit && LOCKED_INPUT_CLASS,
-                      errorFields.sec_code && ERROR_INPUT_CLASS
-                    )}
-                  />
-                  {!isEdit && (
-                    <button
-                      type="button"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => setLookupTarget("sec")}
-                      className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
-                      title="ค้นหารหัสหน่วยงานย่อย (F4)"
-                    >
-                      <Search className="w-3.5 h-3.5" />
-                    </button>
+                <AS400LiveSearchInput
+                  value={form.sec_code}
+                  maxLength={2}
+                  disabled={isEdit}
+                  uppercase
+                  wrapperClassName="flex-1 min-w-0"
+                  buttonStyle={isEdit ? "none" : "inline-icon"}
+                  buttonTitle="ค้นหารหัสหน่วยงานย่อย (F4)"
+                  fetchOptions={(q) => fetchOrgLiveOptions("sec", q)}
+                  onOpenLookup={isEdit ? undefined : () => setLookupTarget("sec")}
+                  onChange={(next) => {
+                    clearFieldError("sec_code")
+                    setForm((p) => ({ ...p, sec_code: next }))
+                  }}
+                  onSelect={(opt) => {
+                    clearFieldError("sec_code")
+                    setForm((p) => ({
+                      ...p,
+                      company_code: (opt.raw.company_code || "").trim().toUpperCase(),
+                      div_code: (opt.raw.div_code || "").trim().toUpperCase(),
+                      dep_code: (opt.raw.dep_code || "").trim().toUpperCase(),
+                      sec_code: (opt.raw.sec_code || "").trim().toUpperCase(),
+                    }))
+                  }}
+                  inputClassName={cn(
+                    "h-7 flex-1 min-w-0 text-xs font-mono font-bold text-center",
+                    isEdit && LOCKED_INPUT_CLASS,
+                    errorFields.sec_code && ERROR_INPUT_CLASS
                   )}
-                </div>
+                />
               </div>
             </div>
 

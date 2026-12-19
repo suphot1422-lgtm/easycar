@@ -13,10 +13,16 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Lock, Pencil, Plus, Search, Sparkles, Trash2, Check, X } from "lucide-react"
+import { Lock, Pencil, Plus, Sparkles, Trash2, Check, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { formatGlAccountCode, formatGlPrefix } from "../_shared/glUtils"
 import { GlAccountLookupModal, GlPrefixLookupModal } from "../_shared/GlLookupModals"
+import { AS400LiveSearchInput } from "@/components/ui/as400-live-search-input"
+import {
+  fetchGlAccountLiveOptions,
+  fetchGlPrefixLiveOptions,
+  fetchGlVendorLiveOptions,
+} from "../_shared/glLiveSearchFetchers"
 import { Glm210PrepaidItem } from "./types"
 
 interface Glm210PrepaidSectionProps {
@@ -276,93 +282,65 @@ export function Glm210PrepaidSection({
         <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-2 items-center">
           <div className="md:col-span-6 flex items-center gap-2 min-w-0">
             <label className={LBL}>หน่วยงานค่าใช้จ่าย *</label>
-            <div className="relative flex-1 min-w-0 flex items-center">
-              <Input
-                value={genPrefix}
-                maxLength={6}
-                disabled={isReadOnly}
-                placeholder="เช่น 0006"
-                onKeyDown={(e) => {
-                  if (!isReadOnly && e.key === "F4") {
-                    e.preventDefault()
-                    setPrefixModalTarget("gen")
-                  }
-                }}
-                onChange={(e) => onChangeGen({ prefix_code: e.target.value.toUpperCase() })}
-                className={cn("h-7 w-full text-xs font-mono uppercase", !isReadOnly && "pr-7")}
-              />
-              {!isReadOnly && (
-                <button
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => setPrefixModalTarget("gen")}
-                  className="absolute right-2 text-slate-400 hover:text-blue-600"
-                  title="ค้นหาหน่วยงาน (F4)"
-                >
-                  <Search className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
+            <AS400LiveSearchInput
+              value={genPrefix}
+              maxLength={6}
+              disabled={isReadOnly}
+              uppercase
+              stripDashes
+              placeholder="เช่น 0006"
+              wrapperClassName="flex-1 min-w-0"
+              buttonStyle={isReadOnly ? "none" : "inline-icon"}
+              buttonTitle="ค้นหาหน่วยงาน (F4)"
+              fetchOptions={(q) => fetchGlPrefixLiveOptions(companyCode, q)}
+              onOpenLookup={isReadOnly ? undefined : () => setPrefixModalTarget("gen")}
+              onChange={(next) => onChangeGen({ prefix_code: next })}
+              onSelect={(opt) => onChangeGen({ prefix_code: opt.raw.prefix_code })}
+              inputClassName="h-7 w-full text-xs font-mono uppercase"
+            />
           </div>
 
           <div className="md:col-span-6 flex items-center gap-2 min-w-0">
             <label className={LBL}>รหัสเจ้าหนี้ (ถ้ามี)</label>
-            <div className="relative flex-1 min-w-0 flex items-center">
-              <Input
-                value={genVendorCode}
-                maxLength={5}
-                disabled={isReadOnly}
-                onKeyDown={(e) => {
-                  if (!isReadOnly && e.key === "F4") {
-                    e.preventDefault()
-                    onOpenVendorLookup()
-                  }
-                }}
-                onChange={(e) => onChangeGen({ partner_code: e.target.value.toUpperCase() })}
-                className={cn("h-7 w-full text-xs font-mono uppercase", !isReadOnly && "pr-7")}
-              />
-              {!isReadOnly && (
-                <button
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={onOpenVendorLookup}
-                  className="absolute right-2 text-slate-400 hover:text-blue-600"
-                  title="ค้นหารหัสเจ้าหนี้ (F4)"
-                >
-                  <Search className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
+            <AS400LiveSearchInput
+              value={genVendorCode}
+              maxLength={5}
+              disabled={isReadOnly}
+              uppercase
+              wrapperClassName="flex-1 min-w-0"
+              buttonStyle={isReadOnly ? "none" : "inline-icon"}
+              buttonTitle="ค้นหารหัสเจ้าหนี้ (F4)"
+              fetchOptions={fetchGlVendorLiveOptions}
+              onOpenLookup={isReadOnly ? undefined : onOpenVendorLookup}
+              onChange={(next) => onChangeGen({ partner_code: next })}
+              onSelect={(opt) => onChangeGen({ partner_code: opt.raw.code })}
+              inputClassName="h-7 w-full text-xs font-mono uppercase"
+            />
           </div>
 
           <div className="md:col-span-12 flex items-center gap-2 min-w-0">
             <label className={LBL}>รหัสบัญชีค่าใช้จ่าย *</label>
-            <div className="relative w-32 shrink-0 flex items-center">
-              <Input
-                value={genAccount}
-                maxLength={7}
-                disabled={isReadOnly}
-                onKeyDown={(e) => {
-                  if (!isReadOnly && e.key === "F4") {
-                    e.preventDefault()
-                    setAccModalTarget("gen")
-                  }
-                }}
-                onChange={(e) => onChangeGen({ account_code: e.target.value })}
-                className={cn("h-7 w-full text-xs font-mono", !isReadOnly && "pr-7")}
-              />
-              {!isReadOnly && (
-                <button
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => setAccModalTarget("gen")}
-                  className="absolute right-2 text-slate-400 hover:text-blue-600"
-                  title="ค้นหารหัสบัญชีค่าใช้จ่าย (F4)"
-                >
-                  <Search className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
+            <AS400LiveSearchInput
+              value={genAccount}
+              maxLength={7}
+              disabled={isReadOnly}
+              uppercase
+              stripDashes
+              wrapperClassName="w-32 shrink-0"
+              buttonStyle={isReadOnly ? "none" : "inline-icon"}
+              buttonTitle="ค้นหารหัสบัญชีค่าใช้จ่าย (F4)"
+              fetchOptions={(q) => fetchGlAccountLiveOptions(companyCode, q, true)}
+              onOpenLookup={isReadOnly ? undefined : () => setAccModalTarget("gen")}
+              onChange={(next) => onChangeGen({ account_code: next, account_name: "" })}
+              onSelect={(opt) => {
+                const r = opt.raw
+                onChangeGen({
+                  account_code: r.account_code,
+                  account_name: r.display_name || r.thai_name,
+                })
+              }}
+              inputClassName="h-7 w-full text-xs font-mono"
+            />
             <Input
               disabled
               value={
@@ -461,21 +439,27 @@ export function Glm210PrepaidSection({
             </div>
             <div className="md:col-span-3 flex items-center gap-1.5">
               <label className={LBL}>รหัสบัญชี</label>
-              <div className="relative flex-1 flex items-center">
-                <Input
-                  value={rowDraft.account_code}
-                  maxLength={7}
-                  onChange={(e) => setRowDraft({ ...rowDraft, account_code: e.target.value })}
-                  className="h-7 w-full pr-6 text-xs font-mono"
-                />
-                <button
-                  type="button"
-                  onClick={() => setAccModalTarget("row")}
-                  className="absolute right-1.5 text-slate-400 hover:text-blue-600"
-                >
-                  <Search className="w-3 h-3" />
-                </button>
-              </div>
+              <AS400LiveSearchInput
+                value={rowDraft.account_code}
+                maxLength={7}
+                uppercase
+                stripDashes
+                wrapperClassName="flex-1 min-w-0"
+                buttonStyle="inline-icon"
+                buttonTitle="ค้นหารหัสบัญชี (F4)"
+                fetchOptions={(q) => fetchGlAccountLiveOptions(companyCode, q, true)}
+                onOpenLookup={() => setAccModalTarget("row")}
+                onChange={(next) => setRowDraft({ ...rowDraft, account_code: next })}
+                onSelect={(opt) => {
+                  const r = opt.raw
+                  setRowDraft({
+                    ...rowDraft,
+                    account_code: r.account_code,
+                    account_name: r.display_name || r.thai_name,
+                  })
+                }}
+                inputClassName="h-7 w-full text-xs font-mono"
+              />
             </div>
             <div className="md:col-span-3 flex items-center gap-1.5">
               <label className={LBL}>วันที่ตัดจ่าย</label>

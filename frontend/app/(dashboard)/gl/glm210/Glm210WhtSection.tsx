@@ -4,9 +4,14 @@ import React, { useEffect, useState } from "react"
 import { Input } from "@/components/ui/input"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 import { AS400AmountInput } from "@/components/ui/as400-amount-input"
-import { Search } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { formatGlAccountCode, GL_API_BASE } from "../_shared/glUtils"
+import { AS400LiveSearchInput } from "@/components/ui/as400-live-search-input"
+import {
+  fetchGlAccountLiveOptions,
+  fetchGlCustomerLiveOptions,
+  fetchGlVendorLiveOptions,
+} from "../_shared/glLiveSearchFetchers"
 import { Glm210SubLedgerMeta, Glm210SubLedgerPayload } from "./types"
 
 interface Glm210WhtSectionProps {
@@ -210,32 +215,27 @@ export function Glm210WhtSection({
           </div>
           <div className="md:col-span-8 flex items-center gap-2 min-w-0">
             <label className={LBL}>รหัสบัญชี</label>
-            <div className="relative w-32 shrink-0 flex items-center">
-              <Input
-                value={form.account_code || lineAccountCode}
-                maxLength={7}
-                disabled={isReadOnly}
-                onKeyDown={(e) => {
-                  if (!isReadOnly && e.key === "F4") {
-                    e.preventDefault()
-                    onOpenAccountLookup()
-                  }
-                }}
-                onChange={(e) => onChangeForm({ account_code: e.target.value })}
-                className={cn("h-7 w-full text-xs font-mono", !isReadOnly && "pr-7")}
-              />
-              {!isReadOnly && (
-                <button
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={onOpenAccountLookup}
-                  className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
-                  title="ค้นหารหัสบัญชี (F4)"
-                >
-                  <Search className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
+            <AS400LiveSearchInput
+              value={form.account_code || lineAccountCode}
+              maxLength={7}
+              disabled={isReadOnly}
+              uppercase
+              stripDashes
+              wrapperClassName="w-32 shrink-0"
+              buttonStyle={isReadOnly ? "none" : "inline-icon"}
+              buttonTitle="ค้นหารหัสบัญชี (F4)"
+              fetchOptions={(q) => fetchGlAccountLiveOptions(companyCode, q, true)}
+              onOpenLookup={isReadOnly ? undefined : onOpenAccountLookup}
+              onChange={(next) => onChangeForm({ account_code: next, account_name: "" })}
+              onSelect={(opt) => {
+                const r = opt.raw
+                onChangeForm({
+                  account_code: r.account_code,
+                  account_name: r.display_name || r.thai_name,
+                })
+              }}
+              inputClassName="h-7 w-full text-xs font-mono"
+            />
             <Input
               disabled
               value={
@@ -259,40 +259,30 @@ export function Glm210WhtSection({
             <label className={LBL}>
               {isPayable ? "รหัสเจ้าหนี้ (ค้นหา)" : "รหัสลูกหนี้ / พนักงาน"}
             </label>
-            <div className="relative flex-1 min-w-0 flex items-center">
-              <Input
-                value={form.partner_code || ""}
-                maxLength={7}
-                disabled={isReadOnly}
-                onKeyDown={(e) => {
-                  if (!isReadOnly && e.key === "F4") {
-                    e.preventDefault()
-                    onOpenPartnerLookup()
-                  } else if (!isReadOnly && e.key === "Enter") {
-                    e.preventDefault()
-                    onFetchPartnerInfo(form.partner_code || "")
-                  }
-                }}
-                onBlur={() => {
-                  if (!isReadOnly && (form.partner_code || "").trim()) {
-                    onFetchPartnerInfo(form.partner_code || "")
-                  }
-                }}
-                onChange={(e) => onChangeForm({ partner_code: e.target.value.toUpperCase() })}
-                className={cn("h-7 w-full text-xs font-mono uppercase", !isReadOnly && "pr-7")}
-              />
-              {!isReadOnly && (
-                <button
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={onOpenPartnerLookup}
-                  className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
-                  title={isPayable ? "ค้นหารหัสเจ้าหนี้ (F4)" : "ค้นหารหัสลูกหนี้ (F4)"}
-                >
-                  <Search className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
+            <AS400LiveSearchInput
+              value={form.partner_code || ""}
+              maxLength={7}
+              disabled={isReadOnly}
+              uppercase
+              wrapperClassName="flex-1 min-w-0"
+              buttonStyle={isReadOnly ? "none" : "inline-icon"}
+              buttonTitle={isPayable ? "ค้นหารหัสเจ้าหนี้ (F4)" : "ค้นหารหัสลูกหนี้ (F4)"}
+              fetchOptions={isPayable ? fetchGlVendorLiveOptions : fetchGlCustomerLiveOptions}
+              onOpenLookup={isReadOnly ? undefined : onOpenPartnerLookup}
+              onBlurCustom={() => {
+                if (!isReadOnly && (form.partner_code || "").trim()) {
+                  onFetchPartnerInfo(form.partner_code || "")
+                }
+              }}
+              onChange={(next) => onChangeForm({ partner_code: next })}
+              onSelect={(opt) => {
+                const r = opt.raw
+                const nm = r.display_name || r.thai_name
+                onChangeForm({ partner_code: r.code, partner_name: nm, payee_name: nm })
+                onFetchPartnerInfo(r.code)
+              }}
+              inputClassName="h-7 w-full text-xs font-mono uppercase"
+            />
           </div>
           <div className="md:col-span-8 flex items-center gap-2 min-w-0">
             <label className={LBL}>

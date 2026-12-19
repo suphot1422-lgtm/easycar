@@ -8,11 +8,16 @@ import {
   BookOpen,
   FileDown,
   Lock,
-  Search,
 } from "lucide-react"
 import { cn, formatDocNo } from "@/lib/utils"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 import { AS400AmountInput } from "@/components/ui/as400-amount-input"
+import { AS400LiveSearchInput } from "@/components/ui/as400-live-search-input"
+import {
+  fetchGlCustomerLiveOptions,
+  fetchGlDocCodeLiveOptions,
+  fetchGlVendorLiveOptions,
+} from "../_shared/glLiveSearchFetchers"
 import { CompanyOption, ERROR_INPUT_CLASS } from "../_shared/glUtils"
 import { GlStatusBadge } from "../_shared/GlStatusBadge"
 import {
@@ -292,24 +297,31 @@ export function Glm210HeaderCard({
             />
           ) : (
             <div className="flex flex-1 min-w-0 items-center gap-1">
-              <Input
+              <AS400LiveSearchInput
                 value={header.doc_code}
                 maxLength={3}
-                onKeyDown={(e) => {
-                  if (e.key === "F4") {
-                    e.preventDefault()
-                    onOpenDocLookup()
-                  }
+                uppercase
+                wrapperClassName="w-28 shrink-0"
+                buttonStyle="button"
+                buttonLabel="F4"
+                buttonClassName={F4_BTN}
+                buttonTitle="ค้นหารหัสเอกสาร (F4)"
+                fetchOptions={fetchGlDocCodeLiveOptions}
+                onOpenLookup={onOpenDocLookup}
+                onChange={(next) => {
+                  onChange({ doc_code: next, doc_name: "" })
+                  onClearError("doc_code")
                 }}
-                onChange={(e) => {
+                onSelect={(opt) => {
+                  const r = opt.raw
                   onChange({
-                    doc_code: e.target.value.toUpperCase(),
-                    doc_name: "",
+                    doc_code: r.code.slice(0, 3).toUpperCase(),
+                    doc_name: r.display_name || r.thai_name,
                   })
                   onClearError("doc_code")
                 }}
-                className={cn(
-                  "h-7 w-16 shrink-0 text-xs font-mono font-bold uppercase text-center bg-white dark:bg-background border-slate-300 dark:border-border",
+                inputClassName={cn(
+                  "h-7 w-full text-xs font-mono font-bold uppercase text-center bg-white dark:bg-background border-slate-300 dark:border-border",
                   errorField === "doc_code" && ERROR_INPUT_CLASS
                 )}
               />
@@ -318,16 +330,6 @@ export function Glm210HeaderCard({
                 value={header.doc_name || ""}
                 className="h-7 flex-1 min-w-0 text-xs bg-slate-50 dark:bg-slate-800/40"
               />
-              <Button
-                type="button"
-                size="sm"
-                onClick={onOpenDocLookup}
-                className={F4_BTN}
-                title="ค้นหารหัสเอกสาร (F4)"
-              >
-                <Search className="w-3 h-3 mr-1" />
-                F4
-              </Button>
             </div>
           )}
         </div>
@@ -374,25 +376,36 @@ export function Glm210HeaderCard({
               {cpMode === "customer" ? "คู่ค้า (ลูกหนี้)" : "คู่ค้า (เจ้าหนี้)"}
             </label>
             <div className="flex flex-1 min-w-0 items-center gap-1">
-              <Input
+              <AS400LiveSearchInput
                 value={header.ref_code}
                 maxLength={cpMode === "customer" ? 7 : 5}
                 disabled={isReadOnly}
-                onKeyDown={(e) => {
-                  if (e.key === "F4" && !isReadOnly) {
-                    e.preventDefault()
-                    onOpenCounterpartyLookup(cpMode)
-                  }
+                uppercase
+                wrapperClassName={isReadOnly ? "w-24 shrink-0" : "w-36 shrink-0"}
+                buttonStyle={isReadOnly ? "none" : "button"}
+                buttonLabel="F4"
+                buttonClassName={F4_BTN}
+                buttonTitle="ค้นหาคู่ค้า (F4)"
+                fetchOptions={
+                  cpMode === "customer" ? fetchGlCustomerLiveOptions : fetchGlVendorLiveOptions
+                }
+                onOpenLookup={
+                  isReadOnly ? undefined : () => onOpenCounterpartyLookup(cpMode)
+                }
+                onChange={(next) => {
+                  onChange({ ref_code: next, ref_name: "" })
+                  onClearError("ref_code")
                 }}
-                onChange={(e) => {
+                onSelect={(opt) => {
+                  const r = opt.raw
                   onChange({
-                    ref_code: e.target.value.toUpperCase(),
-                    ref_name: "",
+                    ref_code: r.code,
+                    ref_name: r.display_name || r.thai_name,
                   })
                   onClearError("ref_code")
                 }}
-                className={cn(
-                  "h-7 w-24 shrink-0 text-xs font-mono uppercase bg-white dark:bg-background border-slate-300 dark:border-border",
+                inputClassName={cn(
+                  "h-7 w-full text-xs font-mono uppercase bg-white dark:bg-background border-slate-300 dark:border-border",
                   errorField === "ref_code" && ERROR_INPUT_CLASS
                 )}
               />
@@ -401,18 +414,6 @@ export function Glm210HeaderCard({
                 value={header.ref_name || ""}
                 className="h-7 flex-1 min-w-0 text-xs bg-slate-50 dark:bg-slate-800/40"
               />
-              {!isReadOnly && (
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => onOpenCounterpartyLookup(cpMode)}
-                  className={F4_BTN}
-                  title="ค้นหาคู่ค้า (F4)"
-                >
-                  <Search className="w-3 h-3 mr-1" />
-                  F4
-                </Button>
-              )}
             </div>
           </div>
         ) : (

@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useCallback, useEffect, useState } from "react"
-import { AlertCircle, CheckCircle2, Loader2, Search, X } from "lucide-react"
+import { AlertCircle, CheckCircle2, Loader2, X } from "lucide-react"
 import {
   Dialog,
   DialogContent,
@@ -13,6 +13,11 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { AS400AmountInput } from "@/components/ui/as400-amount-input"
+import { AS400LiveSearchInput } from "@/components/ui/as400-live-search-input"
+import {
+  fetchGlAccountLiveOptions,
+  fetchGlPrefixLiveOptions,
+} from "../_shared/glLiveSearchFetchers"
 import { cn, formatCurrency } from "@/lib/utils"
 import {
   CompanyOption,
@@ -336,33 +341,37 @@ export function Glm150BfModal({
                   <label className={cn(LBL, "w-28")}>
                     แผนก/หน่วยงาน <span className="text-rose-600">*</span>
                   </label>
-                  <Input
+                  <AS400LiveSearchInput
                     value={prefixCode}
                     maxLength={8}
                     disabled={isEdit || saving}
-                    onChange={(e) => {
-                      setPrefixCode(e.target.value.toUpperCase().slice(0, 8))
+                    uppercase
+                    stripDashes
+                    wrapperClassName={isEdit ? "w-28 shrink-0" : "w-52 shrink-0"}
+                    buttonStyle={isEdit ? "none" : "button"}
+                    buttonLabel="ค้นหา (F4)"
+                    buttonTitle="ค้นหาแผนก/หน่วยงาน (F4)"
+                    buttonClassName="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                    fetchOptions={(q) => fetchGlPrefixLiveOptions(companyCode, q)}
+                    onOpenLookup={
+                      isEdit || saving || !companyCode ? undefined : () => setPrefixLookupOpen(true)
+                    }
+                    onChange={(next) => {
+                      setPrefixCode(next.slice(0, 8))
                       setPrefixName("")
                       clearErr("prefix")
                     }}
-                    className={cn(
-                      "h-7 w-28 shrink-0 text-xs font-mono",
+                    onSelect={(opt) => {
+                      setPrefixCode(opt.raw.prefix_code)
+                      setPrefixName(opt.raw.thai_name || opt.raw.display_name || "")
+                      clearErr("prefix")
+                    }}
+                    inputClassName={cn(
+                      "h-7 w-full text-xs font-mono",
                       isEdit && LOCKED_CLS,
                       invalidField === "prefix" && ERR_CLS
                     )}
                   />
-                  {!isEdit && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      disabled={saving || !companyCode}
-                      className="h-7 px-2.5 text-xs shrink-0 gap-1 bg-emerald-600 hover:bg-emerald-700 text-white"
-                      onClick={() => setPrefixLookupOpen(true)}
-                    >
-                      <Search className="w-3.5 h-3.5" />
-                      ค้นหา (F4)
-                    </Button>
-                  )}
                   <Input
                     value={
                       prefixName
@@ -381,33 +390,37 @@ export function Glm150BfModal({
                   <label className={cn(LBL, "w-28")}>
                     รหัสบัญชี <span className="text-rose-600">*</span>
                   </label>
-                  <Input
+                  <AS400LiveSearchInput
                     value={accountCode}
                     maxLength={10}
                     disabled={isEdit || saving}
-                    onChange={(e) => {
-                      setAccountCode(e.target.value.toUpperCase().slice(0, 10))
+                    uppercase
+                    stripDashes
+                    wrapperClassName={isEdit ? "w-28 shrink-0" : "w-52 shrink-0"}
+                    buttonStyle={isEdit ? "none" : "button"}
+                    buttonLabel="ค้นหา (F2)"
+                    buttonTitle="ค้นหารหัสบัญชี (F2/F4)"
+                    buttonClassName="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                    fetchOptions={(q) => fetchGlAccountLiveOptions(companyCode, q, true)}
+                    onOpenLookup={
+                      isEdit || saving || !companyCode ? undefined : () => setAccountLookupOpen(true)
+                    }
+                    onChange={(next) => {
+                      setAccountCode(next.slice(0, 10))
                       setAccountName("")
                       clearErr("account")
                     }}
-                    className={cn(
-                      "h-7 w-28 shrink-0 text-xs font-mono",
+                    onSelect={(opt) => {
+                      setAccountCode(opt.raw.account_code)
+                      setAccountName(opt.raw.thai_name || opt.raw.display_name || "")
+                      clearErr("account")
+                    }}
+                    inputClassName={cn(
+                      "h-7 w-full text-xs font-mono",
                       isEdit && LOCKED_CLS,
                       invalidField === "account" && ERR_CLS
                     )}
                   />
-                  {!isEdit && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      disabled={saving || !companyCode}
-                      className="h-7 px-2.5 text-xs shrink-0 gap-1 bg-emerald-600 hover:bg-emerald-700 text-white"
-                      onClick={() => setAccountLookupOpen(true)}
-                    >
-                      <Search className="w-3.5 h-3.5" />
-                      ค้นหา (F2)
-                    </Button>
-                  )}
                   <Input
                     value={
                       accountName

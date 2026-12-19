@@ -13,6 +13,10 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { as400SortCompare, cn } from "@/lib/utils"
+import {
+  AS400LiveSearchInput,
+  type AS400LiveSearchOption,
+} from "@/components/ui/as400-live-search-input"
 import { CompanyOption, extractApiError } from "../_shared/glUtils"
 import { GlLookupModalShell } from "../_shared/GlLookupModals"
 import {
@@ -263,17 +267,17 @@ export function Glm130FormModal({
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [open, lookupTarget, saving, onOpenChange])
 
-  const fetchAccountLookupItems = useCallback(
-    async (q: string): Promise<GlAccountItem[]> => {
+  const fetchAccountByTarget = useCallback(
+    async (target: Exclude<typeof lookupTarget, null>, q: string): Promise<GlAccountItem[]> => {
       const qs = new URLSearchParams({
         company_code: companyCode || "99",
         limit: "5000",
         offset: "0",
       })
-      if (lookupTarget === "grp") qs.set("level", "1")
-      else if (lookupTarget === "subgrp") qs.set("level", "2")
-      else if (lookupTarget === "type") qs.set("level", "3")
-      else if (lookupTarget === "running") qs.set("level", "4")
+      if (target === "grp") qs.set("level", "1")
+      else if (target === "subgrp") qs.set("level", "2")
+      else if (target === "type") qs.set("level", "3")
+      else if (target === "running") qs.set("level", "4")
       if (q) qs.set("search", q)
 
       const res = await fetch(`/api/v1/gl/accounts?${qs.toString()}`)
@@ -285,12 +289,12 @@ export function Glm130FormModal({
       const subFilter = accSubgrp.trim().toUpperCase()
       const typeFilter = accTypeCode.trim().toUpperCase()
 
-      if (lookupTarget === "subgrp" && grpFilter) {
+      if (target === "subgrp" && grpFilter) {
         rows = rows.filter((r) => (r.acc_grp || "").trim().toUpperCase() === grpFilter)
-      } else if (lookupTarget === "type") {
+      } else if (target === "type") {
         if (grpFilter) rows = rows.filter((r) => (r.acc_grp || "").trim().toUpperCase() === grpFilter)
         if (subFilter) rows = rows.filter((r) => (r.acc_subgrp || "").trim().toUpperCase() === subFilter)
-      } else if (lookupTarget === "running") {
+      } else if (target === "running") {
         if (grpFilter) rows = rows.filter((r) => (r.acc_grp || "").trim().toUpperCase() === grpFilter)
         if (subFilter) rows = rows.filter((r) => (r.acc_subgrp || "").trim().toUpperCase() === subFilter)
         if (typeFilter) rows = rows.filter((r) => (r.acc_type_code || "").trim().toUpperCase() === typeFilter)
@@ -306,7 +310,30 @@ export function Glm130FormModal({
         return as400SortCompare(a.acc_running, b.acc_running)
       })
     },
-    [companyCode, lookupTarget, accGrp, accSubgrp, accTypeCode]
+    [companyCode, accGrp, accSubgrp, accTypeCode]
+  )
+
+  const fetchAccountLookupItems = useCallback(
+    async (q: string): Promise<GlAccountItem[]> =>
+      lookupTarget ? fetchAccountByTarget(lookupTarget, q) : [],
+    [lookupTarget, fetchAccountByTarget]
+  )
+
+  const fetchAccountLiveOptions = useCallback(
+    async (
+      target: "grp" | "subgrp" | "type" | "running",
+      q: string
+    ): Promise<AS400LiveSearchOption<GlAccountItem>[]> => {
+      const rows = await fetchAccountByTarget(target, q)
+      return rows.slice(0, 20).map((r, i) => ({
+        key: `${r.full_account_code || r.account_code}-${i}`,
+        code: r.full_account_code || r.account_code || "-",
+        label: r.thai_name || r.display_name || "-",
+        sublabel: r.stt_code === "P" ? "กำไรขาดทุน" : r.stt_code === "B" ? "งบดุล" : undefined,
+        raw: r,
+      }))
+    },
+    [fetchAccountByTarget]
   )
 
   return (
@@ -403,151 +430,135 @@ export function Glm130FormModal({
                   <label className={LBL}>
                     หมวด <span className="text-rose-600">*</span>
                   </label>
-                  <div className="relative flex flex-1 min-w-0 items-center">
-                    <Input
-                      value={accGrp}
-                      maxLength={1}
-                      disabled={isEdit || saving}
-                      onKeyDown={(e) => {
-                        if (!isEdit && e.key === "F4") {
-                          e.preventDefault()
-                          setLookupTarget("grp")
-                        }
-                      }}
-                      onChange={(e) => {
-                        setAccGrp(e.target.value.toUpperCase().slice(0, 1))
-                        clearErr("acc_grp")
-                      }}
-                      className={cn(
-                        "h-7 flex-1 min-w-0 text-xs font-mono text-center",
-                        !isEdit && "px-6",
-                        isEdit && LOCKED_CLS,
-                        invalidField === "acc_grp" && ERR_CLS
-                      )}
-                    />
-                    {!isEdit && (
-                      <button
-                        type="button"
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => setLookupTarget("grp")}
-                        className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
-                        title="ค้นหาหมวดบัญชี (F4)"
-                      >
-                        <Search className="w-3.5 h-3.5" />
-                      </button>
+                  <AS400LiveSearchInput
+                    value={accGrp}
+                    maxLength={1}
+                    disabled={isEdit || saving}
+                    uppercase
+                    wrapperClassName="flex-1 min-w-0"
+                    buttonStyle={isEdit ? "none" : "inline-icon"}
+                    buttonTitle="ค้นหาหมวดบัญชี (F4)"
+                    fetchOptions={(q) => fetchAccountLiveOptions("grp", q)}
+                    onOpenLookup={isEdit ? undefined : () => setLookupTarget("grp")}
+                    onChange={(next) => {
+                      setAccGrp(next.slice(0, 1))
+                      clearErr("acc_grp")
+                    }}
+                    onSelect={(opt) => {
+                      const r = opt.raw
+                      const g = (r.acc_grp || "").trim().toUpperCase()
+                      const same = g === accGrp.trim().toUpperCase()
+                      setAccGrp(g)
+                      if (!same) { setAccSubgrp(""); setAccTypeCode(""); setAccRunning("") }
+                      if (r.stt_code === "B" || r.stt_code === "P") setSttCode(r.stt_code)
+                      clearErr("acc_grp")
+                    }}
+                    inputClassName={cn(
+                      "h-7 flex-1 min-w-0 text-xs font-mono text-center",
+                      isEdit && LOCKED_CLS,
+                      invalidField === "acc_grp" && ERR_CLS
                     )}
-                  </div>
+                  />
                 </div>
                 <div className="md:col-span-3 flex items-center gap-2 min-w-0">
                   <label className={LBL}>หมวดย่อย</label>
-                  <div className="relative flex flex-1 min-w-0 items-center">
-                    <Input
-                      value={accSubgrp}
-                      maxLength={1}
-                      disabled={isEdit || saving}
-                      onKeyDown={(e) => {
-                        if (!isEdit && e.key === "F4") {
-                          e.preventDefault()
-                          setLookupTarget("subgrp")
-                        }
-                      }}
-                      onChange={(e) => {
-                        setAccSubgrp(e.target.value.toUpperCase().slice(0, 1))
-                        clearErr("acc_subgrp")
-                      }}
-                      className={cn(
-                        "h-7 flex-1 min-w-0 text-xs font-mono text-center",
-                        !isEdit && "px-6",
-                        isEdit && LOCKED_CLS,
-                        invalidField === "acc_subgrp" && ERR_CLS
-                      )}
-                    />
-                    {!isEdit && (
-                      <button
-                        type="button"
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => setLookupTarget("subgrp")}
-                        className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
-                        title="ค้นหาหมวดย่อย (F4)"
-                      >
-                        <Search className="w-3.5 h-3.5" />
-                      </button>
+                  <AS400LiveSearchInput
+                    value={accSubgrp}
+                    maxLength={1}
+                    disabled={isEdit || saving}
+                    uppercase
+                    wrapperClassName="flex-1 min-w-0"
+                    buttonStyle={isEdit ? "none" : "inline-icon"}
+                    buttonTitle="ค้นหาหมวดย่อย (F4)"
+                    fetchOptions={(q) => fetchAccountLiveOptions("subgrp", q)}
+                    onOpenLookup={isEdit ? undefined : () => setLookupTarget("subgrp")}
+                    onChange={(next) => {
+                      setAccSubgrp(next.slice(0, 1))
+                      clearErr("acc_subgrp")
+                    }}
+                    onSelect={(opt) => {
+                      const r = opt.raw
+                      const g = (r.acc_grp || "").trim().toUpperCase()
+                      const s = (r.acc_subgrp || "").trim().toUpperCase()
+                      const same = g === accGrp.trim().toUpperCase() && s === accSubgrp.trim().toUpperCase()
+                      setAccGrp(g); setAccSubgrp(s)
+                      if (!same) { setAccTypeCode(""); setAccRunning("") }
+                      if (r.stt_code === "B" || r.stt_code === "P") setSttCode(r.stt_code)
+                      clearErr("acc_subgrp")
+                    }}
+                    inputClassName={cn(
+                      "h-7 flex-1 min-w-0 text-xs font-mono text-center",
+                      isEdit && LOCKED_CLS,
+                      invalidField === "acc_subgrp" && ERR_CLS
                     )}
-                  </div>
+                  />
                 </div>
                 <div className="md:col-span-3 flex items-center gap-2 min-w-0">
                   <label className={LBL}>ประเภท</label>
-                  <div className="relative flex flex-1 min-w-0 items-center">
-                    <Input
-                      value={accTypeCode}
-                      maxLength={2}
-                      disabled={isEdit || saving}
-                      onKeyDown={(e) => {
-                        if (!isEdit && e.key === "F4") {
-                          e.preventDefault()
-                          setLookupTarget("type")
-                        }
-                      }}
-                      onChange={(e) => {
-                        setAccTypeCode(e.target.value.toUpperCase().slice(0, 2))
-                        clearErr("acc_type_code")
-                      }}
-                      className={cn(
-                        "h-7 flex-1 min-w-0 text-xs font-mono text-center",
-                        !isEdit && "px-6",
-                        isEdit && LOCKED_CLS,
-                        invalidField === "acc_type_code" && ERR_CLS
-                      )}
-                    />
-                    {!isEdit && (
-                      <button
-                        type="button"
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => setLookupTarget("type")}
-                        className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
-                        title="ค้นหาประเภทบัญชี (F4)"
-                      >
-                        <Search className="w-3.5 h-3.5" />
-                      </button>
+                  <AS400LiveSearchInput
+                    value={accTypeCode}
+                    maxLength={2}
+                    disabled={isEdit || saving}
+                    uppercase
+                    wrapperClassName="flex-1 min-w-0"
+                    buttonStyle={isEdit ? "none" : "inline-icon"}
+                    buttonTitle="ค้นหาประเภทบัญชี (F4)"
+                    fetchOptions={(q) => fetchAccountLiveOptions("type", q)}
+                    onOpenLookup={isEdit ? undefined : () => setLookupTarget("type")}
+                    onChange={(next) => {
+                      setAccTypeCode(next.slice(0, 2))
+                      clearErr("acc_type_code")
+                    }}
+                    onSelect={(opt) => {
+                      const r = opt.raw
+                      const g = (r.acc_grp || "").trim().toUpperCase()
+                      const s = (r.acc_subgrp || "").trim().toUpperCase()
+                      const t = (r.acc_type_code || "").trim().toUpperCase()
+                      const same = g === accGrp.trim().toUpperCase() && s === accSubgrp.trim().toUpperCase() && t === accTypeCode.trim().toUpperCase()
+                      setAccGrp(g); setAccSubgrp(s); setAccTypeCode(t)
+                      if (!same) setAccRunning("")
+                      if (r.stt_code === "B" || r.stt_code === "P") setSttCode(r.stt_code)
+                      clearErr("acc_type_code")
+                    }}
+                    inputClassName={cn(
+                      "h-7 flex-1 min-w-0 text-xs font-mono text-center",
+                      isEdit && LOCKED_CLS,
+                      invalidField === "acc_type_code" && ERR_CLS
                     )}
-                  </div>
+                  />
                 </div>
                 <div className="md:col-span-3 flex items-center gap-2 min-w-0">
                   <label className={LBL}>ลำดับย่อย</label>
-                  <div className="relative flex flex-1 min-w-0 items-center">
-                    <Input
-                      value={accRunning}
-                      maxLength={3}
-                      disabled={isEdit || saving}
-                      onKeyDown={(e) => {
-                        if (!isEdit && e.key === "F4") {
-                          e.preventDefault()
-                          setLookupTarget("running")
-                        }
-                      }}
-                      onChange={(e) => {
-                        setAccRunning(e.target.value.toUpperCase().slice(0, 3))
-                        clearErr("acc_running")
-                      }}
-                      className={cn(
-                        "h-7 flex-1 min-w-0 text-xs font-mono text-center",
-                        !isEdit && "px-6",
-                        isEdit && LOCKED_CLS,
-                        invalidField === "acc_running" && ERR_CLS
-                      )}
-                    />
-                    {!isEdit && (
-                      <button
-                        type="button"
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => setLookupTarget("running")}
-                        className="absolute right-2 text-slate-400 hover:text-blue-600 transition-colors"
-                        title="ค้นหาลำดับย่อย (F4)"
-                      >
-                        <Search className="w-3.5 h-3.5" />
-                      </button>
+                  <AS400LiveSearchInput
+                    value={accRunning}
+                    maxLength={3}
+                    disabled={isEdit || saving}
+                    uppercase
+                    wrapperClassName="flex-1 min-w-0"
+                    buttonStyle={isEdit ? "none" : "inline-icon"}
+                    buttonTitle="ค้นหาลำดับย่อย (F4)"
+                    fetchOptions={(q) => fetchAccountLiveOptions("running", q)}
+                    onOpenLookup={isEdit ? undefined : () => setLookupTarget("running")}
+                    onChange={(next) => {
+                      setAccRunning(next.slice(0, 3))
+                      clearErr("acc_running")
+                    }}
+                    onSelect={(opt) => {
+                      const r = opt.raw
+                      setAccGrp((r.acc_grp || "").trim().toUpperCase())
+                      setAccSubgrp((r.acc_subgrp || "").trim().toUpperCase())
+                      setAccTypeCode((r.acc_type_code || "").trim().toUpperCase())
+                      setAccRunning((r.acc_running || "").trim().toUpperCase())
+                      if (r.stt_code === "B" || r.stt_code === "P") setSttCode(r.stt_code)
+                      if (r.act_code) setActCode(r.act_code)
+                      clearErr("acc_running")
+                    }}
+                    inputClassName={cn(
+                      "h-7 flex-1 min-w-0 text-xs font-mono text-center",
+                      isEdit && LOCKED_CLS,
+                      invalidField === "acc_running" && ERR_CLS
                     )}
-                  </div>
+                  />
                 </div>
               </div>
             </div>
