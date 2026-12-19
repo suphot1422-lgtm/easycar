@@ -48,6 +48,11 @@ interface Glm210PurchaseSalesSectionProps {
   onFetchPartnerInfo: (code: string) => void
   onClearError: () => void
   onLocalError: (msg: string) => void
+  onCheckDuplicate?: (
+    item: Glm210PurchaseSalesItem,
+    sameLineItems: Glm210PurchaseSalesItem[],
+    ignoreIndex: number | null
+  ) => Promise<string | null>
 }
 
 const LBL =
@@ -80,6 +85,7 @@ export function Glm210PurchaseSalesSection({
   onFetchPartnerInfo,
   onClearError,
   onLocalError,
+  onCheckDuplicate,
 }: Glm210PurchaseSalesSectionProps) {
   const isPurchase = linkType === "1"
   const partnerLabel = isPurchase ? "เจ้าหนี้" : "ลูกหนี้"
@@ -135,7 +141,7 @@ export function Glm210PurchaseSalesSection({
     return null
   })()
 
-  const handleAddOrUpdateSubItem = () => {
+  const handleAddOrUpdateSubItem = async () => {
     onClearError()
     if (!draft.tax_invoice_no.trim()) {
       onLocalError("กรุณาระบุเลขที่ใบกำกับภาษี / เอกสาร")
@@ -178,6 +184,13 @@ export function Glm210PurchaseSalesSection({
       doc_type: draft.doc_type,
       tax_invoice_no: draft.tax_invoice_no.trim().toUpperCase(),
       partner_code: draft.partner_code.trim().toUpperCase(),
+    }
+    if (onCheckDuplicate && cleanItem.status !== "I") {
+      const dupErr = await onCheckDuplicate(cleanItem, items, editingIndex)
+      if (dupErr) {
+        onLocalError(dupErr)
+        return
+      }
     }
     let nextItems: Glm210PurchaseSalesItem[]
     if (editingIndex !== null && editingIndex >= 0 && editingIndex < items.length) {
@@ -383,6 +396,12 @@ export function Glm210PurchaseSalesSection({
             onChange={(e) =>
               patchDraft({ tax_invoice_no: e.target.value.toUpperCase() })
             }
+            onBlur={async () => {
+              if (!onCheckDuplicate || draft.status === "I") return
+              if (!draft.tax_invoice_no.trim() || !draft.partner_code.trim()) return
+              const dupErr = await onCheckDuplicate(draft, items, editingIndex)
+              if (dupErr) onLocalError(dupErr)
+            }}
             className="h-7 flex-1 min-w-0 text-xs font-mono uppercase"
           />
         </div>

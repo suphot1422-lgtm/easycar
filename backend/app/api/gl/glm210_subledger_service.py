@@ -1485,3 +1485,206 @@ def write_purchase_sales_subledger(
                 detail=f"บรรทัดที่ {ln['seq_no']}: ยอดมูลค่ารวมภาษี ({active_apar_sum:,.2f}) น้อยกว่ายอดบรรทัดบัญชี ({line_amt:,.2f}) ขาดอีก {remain_amt:,.2f} บาท กรุณาเพิ่มใบตั้งหนี้ย่อยให้ครบ",
             )
     return created_refs, chgvat_ref
+
+
+def check_subledger_duplicate(
+    db: Session,
+    link_type: str,
+    doc_type: str,
+    vat_doc_type: str,
+    year: int,
+    company_code: str,
+    branch_code: str,
+    line_branch_code: str,
+    partner_code: str,
+    tax_invoice_no: str,
+    exclude_doc_code: str = "",
+    exclude_doc_no: int = 0,
+) -> Dict[str, Any]:
+    """Check if a Purchase/Sales tax invoice number already exists in DB (excluding current voucher in edit mode)."""
+    ltype = (link_type or "").strip()
+    inv_no = (tax_invoice_no or "").strip().upper()[:15]
+    pcode = (partner_code or "").strip().upper()
+    if ltype not in ("1", "2") or not inv_no or not pcode:
+        return {"duplicate": False, "message": ""}
+
+    dtype = (doc_type or "1").strip()
+    vdt = "2" if (vat_doc_type or "1").strip() == "2" else "1"
+    yar = int(year) % 100 if int(year) >= 100 else int(year)
+    cmp = (company_code or "99").strip() or "99"
+    hdr_brn = (branch_code or "00").strip()[:2] or "00"
+    item_brn = (line_branch_code or hdr_brn).strip()[:2] or hdr_brn
+    ex_dcd = (exclude_doc_code or "").strip().upper()
+    ex_dno = int(exclude_doc_no or 0)
+    has_ex = bool(ex_dcd and ex_dno > 0)
+
+    if ltype == "1":
+        wrcd, ym1_dcd, _ = _resolve_purchase_codes(dtype, vdt)
+        pv_params: Dict[str, Any] = {
+            "yr": yar, "cmp": cmp, "brn": item_brn,
+            "pcode": pcode[:5], "rcd": wrcd, "rno": inv_no,
+        }
+        ex_sql = ""
+        if has_ex:
+            ex_sql = 'AND NOT (TRIM(COALESCE("RDCPV1", \'\')) = :ex_dcd AND COALESCE("RDNPV1", 0) = :ex_dno)'
+            pv_params.update({"ex_dcd": ex_dcd, "ex_dno": ex_dno})
+        row = db.execute(
+            text(
+                f"""
+                SELECT TRIM(COALESCE("RDCPV1", '')) AS dcd, COALESCE("RDNPV1", 0) AS dno
+                FROM iszdta."BIKPV1"
+                WHERE "YARPV1" = :yr AND TRIM(COALESCE("CMPPV1", '')) = :cmp
+                  AND TRIM(COALESCE("BRNPV1", '')) = :brn AND TRIM(COALESCE("VNOPV1", '')) = :pcode
+                  AND TRIM(COALESCE("RCDPV1", '')) = :rcd AND TRIM(COALESCE("RNOPV1", '')) = :rno
+                  AND COALESCE(NULLIF(TRIM("STSPV1"), ''), 'A') != 'I'
+                  {ex_sql}
+                LIMIT 1
+                """
+            ),
+            pv_params,
+        ).mappings().first()
+        if row:
+            c_doc = f"{row['dcd']}-{int(row['dno']):06d}" if row["dcd"] else ""
+            msg = f"เลขที่ใบกำกับภาษีซื้อ {inv_no} ของเจ้าหนี้ {pcode[:5]} มีอยู่แล้ว"
+            if c_doc:
+                msg += f"ในใบสำคัญ {c_doc}"
+            return {"duplicate": True, "source": "BIKPV1", "conflict_doc": c_doc, "message": msg}
+
+        p600_params: Dict[str, Any] = {
+            "yr": yar, "cmp": cmp, "brn": item_brn, "pcode": pcode[:5], "rno": inv_no,
+        }
+        if has_ex:
+            p600_params.update({"ex_dcd": ex_dcd, "ex_dno": ex_dno})
+        row_600 = db.execute(
+            text(
+                f"""
+                SELECT 1 FROM iszdta."BIKPV1"
+                WHERE "YARPV1" = :yr AND TRIM(COALESCE("CMPPV1", '')) = :cmp
+                  AND TRIM(COALESCE("BRNPV1", '')) = :brn AND TRIM(COALESCE("VNOPV1", '')) = :pcode
+                  AND TRIM(COALESCE("RCDPV1", '')) = '600' AND TRIM(COALESCE("RNOPV1", '')) = :rno
+                  AND "RSQPV1" = 1 AND UPPER(TRIM(COALESCE("STSPV1", 'A'))) = 'I'
+                  {ex_sql}
+                LIMIT 1
+                """
+            ),
+            p600_params,
+        ).first()
+        if row_600:
+            return {
+                "duplicate": True,
+                "source": "BIKPV1_600_I",
+                "conflict_doc": "",
+                "message": f"เลขที่ใบกำกับภาษีซื้อ {inv_no} ของเจ้าหนี้ {pcode[:5]} เคยถูกยกเลิกไปแล้ว ไม่สามารถนำมาใช้ซ้ำได้",
+            }
+
+        if ym1_dcd:
+            ex_ym = db.execute(
+                text(
+                    """
+                    SELECT 1 FROM iszdta."BIKYM1"
+                    WHERE "YARYM1" = :yr AND TRIM(COALESCE("CMPYM1", '')) = :cmp
+                      AND TRIM(COALESCE("BRNYM1", '')) = :brn AND TRIM(COALESCE("VNOYM1", '')) = :pcode
+                      AND TRIM(COALESCE("DCDYM1", '')) = :rcd AND TRIM(COALESCE("DNOYM1", '')) = :rno
+                      AND "SEQYM1" = 0 AND COALESCE(NULLIF(TRIM("STSYM1"), ''), 'A') != 'I'
+                    LIMIT 1
+                    """
+                ),
+                {"yr": yar, "cmp": cmp, "brn": item_brn, "pcode": pcode[:5], "rcd": ym1_dcd, "rno": inv_no},
+            ).first()
+            if ex_ym:
+                owned = has_ex and db.execute(
+                    text(
+                        """
+                        SELECT 1 FROM iszdta."BIKPV1"
+                        WHERE "YARPV1" = :yr AND TRIM(COALESCE("CMPPV1", '')) = :cmp
+                          AND TRIM(COALESCE("SBNPV1", '')) = :brn AND TRIM(COALESCE("VNOPV1", '')) = :pcode
+                          AND TRIM(COALESCE("RCDPV1", '')) = :wrcd AND TRIM(COALESCE("RNOPV1", '')) = :rno
+                          AND TRIM(COALESCE("RDCPV1", '')) = :ex_dcd AND COALESCE("RDNPV1", 0) = :ex_dno
+                        LIMIT 1
+                        """
+                    ),
+                    {
+                        "yr": yar, "cmp": cmp, "brn": item_brn, "pcode": pcode[:5],
+                        "wrcd": wrcd, "rno": inv_no, "ex_dcd": ex_dcd, "ex_dno": ex_dno,
+                    },
+                ).first()
+                if not owned:
+                    return {
+                        "duplicate": True,
+                        "source": "BIKYM1",
+                        "conflict_doc": "",
+                        "message": f"เลขที่เอกสารเจ้าหนี้ {inv_no} ของเจ้าหนี้ {pcode[:5]} มีอยู่แล้วในระบบเจ้าหนี้",
+                    }
+        return {"duplicate": False, "message": ""}
+
+    # Sales (ltype == "2")
+    wrcd, am1_dcd, _ = _resolve_sales_codes(dtype, vdt)
+    sv_params: Dict[str, Any] = {
+        "yr": yar, "cmp": cmp, "brn": item_brn,
+        "pcode": pcode[:7], "rcd": wrcd, "rno": inv_no,
+    }
+    ex_sv_sql = ""
+    if has_ex:
+        ex_sv_sql = 'AND NOT (TRIM(COALESCE("RDCSV1", \'\')) = :ex_dcd AND COALESCE("RDNSV1", 0) = :ex_dno)'
+        sv_params.update({"ex_dcd": ex_dcd, "ex_dno": ex_dno})
+    sv_row = db.execute(
+        text(
+            f"""
+            SELECT TRIM(COALESCE("RDCSV1", '')) AS dcd, COALESCE("RDNSV1", 0) AS dno
+            FROM iszdta."BIKSV1"
+            WHERE "YARSV1" = :yr AND TRIM(COALESCE("CMPSV1", '')) = :cmp
+              AND TRIM(COALESCE("BRNSV1", '')) = :brn AND TRIM(COALESCE("CNOSV1", '')) = :pcode
+              AND TRIM(COALESCE("RCDSV1", '')) = :rcd AND TRIM(COALESCE("RNOSV1", '')) = :rno
+              AND COALESCE(NULLIF(TRIM("STSSV1"), ''), 'A') != 'I'
+              {ex_sv_sql}
+            LIMIT 1
+            """
+        ),
+        sv_params,
+    ).mappings().first()
+    if sv_row:
+        c_doc = f"{sv_row['dcd']}-{int(sv_row['dno']):06d}" if sv_row["dcd"] else ""
+        msg = f"เลขที่ใบกำกับภาษีขาย {inv_no} ของลูกหนี้ {pcode[:7]} มีอยู่แล้ว"
+        if c_doc:
+            msg += f"ในใบสำคัญ {c_doc}"
+        return {"duplicate": True, "source": "BIKSV1", "conflict_doc": c_doc, "message": msg}
+
+    if am1_dcd:
+        ex_am = db.execute(
+            text(
+                """
+                SELECT 1 FROM iszdta."BIKAM1"
+                WHERE "YARAM1" = :yr AND TRIM(COALESCE("CMPAM1", '')) = :cmp
+                  AND TRIM(COALESCE("BRNAM1", '')) = :brn
+                  AND TRIM(COALESCE("DCDAM1", '')) = :rcd AND TRIM(COALESCE("DNOAM1", '')) = :rno
+                  AND "SEQAM1" = 0 AND COALESCE(NULLIF(TRIM("STSAM1"), ''), 'A') != 'I'
+                LIMIT 1
+                """
+            ),
+            {"yr": yar, "cmp": cmp, "brn": item_brn, "rcd": am1_dcd, "rno": inv_no},
+        ).first()
+        if ex_am:
+            owned = has_ex and db.execute(
+                text(
+                    """
+                    SELECT 1 FROM iszdta."BIKSV1"
+                    WHERE "YARSV1" = :yr AND TRIM(COALESCE("CMPSV1", '')) = :cmp
+                      AND TRIM(COALESCE("SBNSV1", '')) = :brn
+                      AND TRIM(COALESCE("RCDSV1", '')) = :wrcd AND TRIM(COALESCE("RNOSV1", '')) = :rno
+                      AND TRIM(COALESCE("RDCSV1", '')) = :ex_dcd AND COALESCE("RDNSV1", 0) = :ex_dno
+                    LIMIT 1
+                    """
+                ),
+                {
+                    "yr": yar, "cmp": cmp, "brn": item_brn,
+                    "wrcd": wrcd, "rno": inv_no, "ex_dcd": ex_dcd, "ex_dno": ex_dno,
+                },
+            ).first()
+            if not owned:
+                return {
+                    "duplicate": True,
+                    "source": "BIKAM1",
+                    "conflict_doc": "",
+                    "message": f"เลขที่เอกสารลูกหนี้ {inv_no} ของลูกหนี้ {pcode[:7]} มีอยู่แล้วในระบบลูกหนี้",
+                }
+    return {"duplicate": False, "message": ""}

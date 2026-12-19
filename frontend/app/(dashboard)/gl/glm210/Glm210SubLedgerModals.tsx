@@ -40,6 +40,9 @@ interface Glm210SubLedgerModalsProps {
   branchCode: string
   year?: number
   period?: number
+  docCode?: string
+  docNo?: number
+  otherLines?: Glm210LineForm[]
   defaultDate: string
   defaultPartnerCode: string
   defaultPartnerName: string
@@ -67,6 +70,33 @@ function defaultWhtTypeFromAcc(acc: string): "A" | "B" | "C" {
   return "B"
 }
 
+function resolveSubLedgerRcd(lt: "1" | "2", docType: string, vatDocType: string): string {
+  const vdt = vatDocType === "2" ? "2" : "1"
+  if (lt === "1") {
+    if (docType === "1") return vdt === "1" ? "602" : "600"
+    if (docType === "2") return "231"
+    if (docType === "3") return "251"
+    return "601"
+  }
+  if (docType === "1") return vdt === "1" ? "112" : "111"
+  if (docType === "2") return "131"
+  if (docType === "3") return "151"
+  return "111"
+}
+
+function resolveApArDcd(lt: "1" | "2", docType: string): string {
+  if (lt === "1") {
+    if (docType === "2") return "231"
+    if (docType === "3") return "251"
+    if (docType === "4") return "602"
+    return ""
+  }
+  if (docType === "2") return "131"
+  if (docType === "3") return "151"
+  if (docType === "4") return "112"
+  return ""
+}
+
 export function Glm210SubLedgerModals({
   open,
   onOpenChange,
@@ -76,6 +106,9 @@ export function Glm210SubLedgerModals({
   branchCode,
   year = 26,
   period = 1,
+  docCode = "",
+  docNo = 0,
+  otherLines = [],
   defaultDate,
   defaultPartnerCode,
   defaultPartnerName,
@@ -87,6 +120,7 @@ export function Glm210SubLedgerModals({
   const [linkType, setLinkType] = useState<SubLedgerLinkType>("N")
   const [form, setForm] = useState<Glm210SubLedgerPayload>({ link_type: "N" })
   const [modalError, setModalError] = useState<string | null>(null)
+  const [checkingDup, setCheckingDup] = useState(false)
   const [vendorLookupOpen, setVendorLookupOpen] = useState(false)
   const [customerLookupOpen, setCustomerLookupOpen] = useState(false)
   const [accLookupOpen, setAccLookupOpen] = useState(false)
@@ -397,7 +431,96 @@ export function Glm210SubLedgerModals({
   const isDebitLine = line ? Number(line.debit || 0) > 0 : true
   const activeLinkLabel = LINK_OPTIONS.find((o) => o.value === linkType)?.label || "ระบบย่อย"
 
-  const handleConfirm = () => {
+  const checkPurchaseSalesDuplicate = useCallback(
+    async (
+      item: Glm210PurchaseSalesItem,
+      sameLineItems: Glm210PurchaseSalesItem[],
+      ignoreIndex: number | null
+    ): Promise<string | null> => {
+      if (linkType !== "1" && linkType !== "2") return null
+      if (item.status === "I") return null
+      const inv = (item.tax_invoice_no || "").trim().toUpperCase()
+      const pcode = (item.partner_code || "").trim().toUpperCase()
+      if (!inv || !pcode) return null
+
+      const curBrn =
+        line?.prefix_code && line.prefix_code.length >= 2
+          ? line.prefix_code.slice(0, 2)
+          : (item.branch_code || branchCode || "00").slice(0, 2)
+      const curRcd = resolveSubLedgerRcd(linkType, item.doc_type, item.vat_doc_type || "1")
+      const curApAr = resolveApArDcd(linkType, item.doc_type)
+
+      // Layer 1: Same-line duplicate check
+      for (let i = 0; i < sameLineItems.length; i++) {
+        if (ignoreIndex !== null && i === ignoreIndex) continue
+        const other = sameLineItems[i]
+        if (other.status === "I") continue
+        if (
+          (other.tax_invoice_no || "").trim().toUpperCase() === inv &&
+          (other.partner_code || "").trim().toUpperCase() === pcode &&
+          resolveSubLedgerRcd(linkType, other.doc_type, other.vat_doc_type || "1") === curRcd
+        ) {
+          return `เลขที่ใบกำกับภาษี ${inv} ซ้ำกับใบย่อย #${i + 1} ในบรรทัดเดียวกัน`
+        }
+      }
+
+      // Layer 2: Cross-line duplicate check within the same voucher
+      for (const ol of otherLines) {
+        if (ol.status === "I" || ol.link_type !== linkType || !ol.sub_ledger) continue
+        const olItems: Glm210PurchaseSalesItem[] =
+          Array.isArray(ol.sub_ledger.items) && ol.sub_ledger.items.length > 0
+            ? ol.sub_ledger.items
+            : [ol.sub_ledger as unknown as Glm210PurchaseSalesItem]
+        const olBrn =
+          ol.prefix_code && ol.prefix_code.length >= 2
+            ? ol.prefix_code.slice(0, 2)
+            : (branchCode || "00").slice(0, 2)
+        for (const oit of olItems) {
+          if (!oit || oit.status === "I") continue
+          const oInv = (oit.tax_invoice_no || "").trim().toUpperCase()
+          const oPcode = (oit.partner_code || "").trim().toUpperCase()
+          if (oInv !== inv || oPcode !== pcode) continue
+          const oRcd = resolveSubLedgerRcd(linkType, oit.doc_type || "1", oit.vat_doc_type || "1")
+          const oApAr = resolveApArDcd(linkType, oit.doc_type || "1")
+          const sameRcd = oRcd === curRcd && (linkType === "2" || olBrn === curBrn)
+          const sameApAr = Boolean(curApAr && oApAr && curApAr === oApAr)
+          if (sameRcd || sameApAr) {
+            return `เลขที่ใบกำกับภาษี ${inv} ซ้ำกับบรรทัดที่ ${ol.seq_no}`
+          }
+        }
+      }
+
+      // Layer 3: Real-time database duplicate check (excluding current voucher in edit mode)
+      try {
+        const qs = new URLSearchParams({
+          link_type: linkType,
+          doc_type: item.doc_type || "1",
+          vat_doc_type: item.vat_doc_type || "1",
+          year: String(year || 26),
+          company_code: companyCode || "99",
+          branch_code: branchCode || "00",
+          line_branch_code: curBrn,
+          partner_code: pcode,
+          tax_invoice_no: inv,
+          exclude_doc_code: docCode || "",
+          exclude_doc_no: String(docNo || 0),
+        })
+        const res = await fetch(`${GL_API_BASE}/glm210/subledger/check-duplicate?${qs.toString()}`)
+        if (res.ok) {
+          const data = await res.json().catch(() => ({}))
+          if (data?.duplicate) {
+            return data.message || `เลขที่ใบกำกับภาษี ${inv} มีอยู่แล้วในระบบ`
+          }
+        }
+      } catch {
+        // Ignore transient network errors; server PUT/POST still enforces duplicates
+      }
+      return null
+    },
+    [linkType, line, branchCode, otherLines, year, companyCode, docCode, docNo]
+  )
+
+  const handleConfirm = async () => {
     if (linkType === "N") {
       onSave("N", null)
       onOpenChange(false)
@@ -458,6 +581,20 @@ export function Glm210SubLedgerModals({
           setModalError(`${pfx}กรุณาเลือกประเภทเจ้าหนี้สำหรับการเชื่อมระบบเจ้าหนี้`)
           return
         }
+      }
+      setCheckingDup(true)
+      try {
+        for (let i = 0; i < finalItems.length; i++) {
+          if (finalItems[i].status === "I") continue
+          const dupMsg = await checkPurchaseSalesDuplicate(finalItems[i], finalItems, i)
+          if (dupMsg) {
+            const pfx = finalItems.length > 1 ? `ใบย่อย #${i + 1}: ` : ""
+            setModalError(`${pfx}${dupMsg}`)
+            return
+          }
+        }
+      } finally {
+        setCheckingDup(false)
       }
       const dType = finalItems[0].doc_type
       if (linkType === "1") {
@@ -749,6 +886,7 @@ export function Glm210SubLedgerModals({
                 onFetchPartnerInfo={(c) => fetchPartnerInfo(c)}
                 onClearError={() => setModalError(null)}
                 onLocalError={(msg) => setModalError(msg)}
+                onCheckDuplicate={checkPurchaseSalesDuplicate}
               />
             )}
 
@@ -842,11 +980,12 @@ export function Glm210SubLedgerModals({
               <Button
                 type="button"
                 size="sm"
+                disabled={checkingDup}
                 onClick={handleConfirm}
                 className="h-7 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1"
               >
                 <Check className="w-3.5 h-3.5" />
-                ตกลง
+                {checkingDup ? "กำลังตรวจสอบ..." : "ตกลง"}
               </Button>
             )}
             <Button

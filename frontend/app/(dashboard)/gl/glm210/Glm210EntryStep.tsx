@@ -724,6 +724,13 @@ export function Glm210EntryStep({
         branchCode={header.branch_code}
         year={header.year}
         period={header.period}
+        docCode={header.doc_code}
+        docNo={header.is_edit ? header.doc_no : 0}
+        otherLines={
+          subLedgerLineIdx !== null
+            ? lines.filter((_, idx) => idx !== subLedgerLineIdx)
+            : []
+        }
         defaultDate={header.doc_date}
         defaultPartnerCode={header.ref_code}
         defaultPartnerName={header.ref_name}

@@ -23,6 +23,7 @@ from app.api.gl.glm210_service import (
     update_glm210_voucher,
 )
 from app.api.gl.glm210_subledger_service import (
+    check_subledger_duplicate,
     get_subledger_meta,
     get_subledger_partner_info,
 )
@@ -123,6 +124,37 @@ def api_glm210_subledger_partner_info(
     db: Session = Depends(get_db),
 ):
     return get_subledger_partner_info(db, kind, code, company_code)
+
+
+@router.get("/glm210/subledger/check-duplicate")
+def api_glm210_subledger_check_duplicate(
+    link_type: str = Query(..., pattern="^[12]$"),
+    doc_type: str = Query("1"),
+    vat_doc_type: str = Query("1"),
+    year: int = Query(26),
+    company_code: str = Query("99"),
+    branch_code: str = Query("00"),
+    line_branch_code: str = Query(""),
+    partner_code: str = Query(""),
+    tax_invoice_no: str = Query(""),
+    exclude_doc_code: str = Query(""),
+    exclude_doc_no: int = Query(0),
+    db: Session = Depends(get_db),
+):
+    return check_subledger_duplicate(
+        db=db,
+        link_type=link_type,
+        doc_type=doc_type,
+        vat_doc_type=vat_doc_type,
+        year=year,
+        company_code=company_code,
+        branch_code=branch_code,
+        line_branch_code=line_branch_code,
+        partner_code=partner_code,
+        tax_invoice_no=tax_invoice_no,
+        exclude_doc_code=exclude_doc_code,
+        exclude_doc_no=exclude_doc_no,
+    )
 
 
 @router.get("/glm210/subledger/asset-subtypes")
