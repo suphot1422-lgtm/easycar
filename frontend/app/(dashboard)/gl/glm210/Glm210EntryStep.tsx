@@ -59,6 +59,157 @@ interface Glm210EntryStepProps {
   onCancelled: (message: string) => void
 }
 
+function syncSubLedgerStatus(
+  sl: Glm210SubLedgerPayload,
+  nextStatus: "A" | "I"
+): Glm210SubLedgerPayload {
+  return {
+    ...sl,
+    status: nextStatus,
+    ...(Array.isArray(sl.items)
+      ? { items: sl.items.map((it) => ({ ...it, status: nextStatus })) }
+      : {}),
+    ...(Array.isArray(sl.asset_items)
+      ? { asset_items: sl.asset_items.map((it) => ({ ...it, status: nextStatus })) }
+      : {}),
+    ...(Array.isArray(sl.prepaid_items)
+      ? { prepaid_items: sl.prepaid_items.map((it) => ({ ...it, status: nextStatus })) }
+      : {}),
+  }
+}
+
+function applyLineStatusAutoSync(
+  prev: Glm210LineForm[],
+  idx: number,
+  patch: Partial<Glm210LineForm>
+): Glm210LineForm[] {
+  const nextStatus = patch.status
+  if (!nextStatus) {
+    return prev.map((l, i) => (i === idx ? { ...l, ...patch } : l))
+  }
+  const target = prev[idx]
+  if (!target) return prev
+
+  const updatedTarget: Glm210LineForm = {
+    ...target,
+    ...patch,
+    ...(target.sub_ledger && !patch.sub_ledger
+      ? { sub_ledger: syncSubLedgerStatus(target.sub_ledger, nextStatus) }
+      : {}),
+  }
+
+  const next = prev.map((l, i) => (i === idx ? updatedTarget : l))
+  const tSl = updatedTarget.sub_ledger
+  const isVatLink =
+    (updatedTarget.link_type === "1" || updatedTarget.link_type === "2") &&
+    Boolean(tSl)
+  const tDocType = tSl?.items?.[0]?.doc_type || tSl?.doc_type
+  if (!isVatLink || tDocType !== "1" || !tSl) return next
+
+  const invNos = new Set<string>()
+  const rawList = Array.isArray(tSl.items) && tSl.items.length > 0 ? tSl.items : [tSl]
+  for (const it of rawList) {
+    const no = (it.tax_invoice_no || "").trim().toUpperCase()
+    if (no) invNos.add(no)
+  }
+  const vatRate = Number(tSl.items?.[0]?.vat_rate ?? tSl.vat_rate ?? 7) || 7
+  const lineVatAmt = Math.max(
+    Number(updatedTarget.debit || 0),
+    Number(updatedTarget.credit || 0)
+  )
+  const sumItemsVat = Array.isArray(tSl.items)
+    ? tSl.items.reduce((a, it) => a + Number(it.vat_amount || 0), 0)
+    : Number(tSl.vat_amount || 0)
+  const vatAmt = lineVatAmt > 0 ? lineVatAmt : sumItemsVat
+
+  const isType4Line = (l: Glm210LineForm) =>
+    l.status !== "I" &&
+    l.link_type === updatedTarget.link_type &&
+    Boolean(l.sub_ledger) &&
+    (l.sub_ledger?.items?.[0]?.doc_type || l.sub_ledger?.doc_type) === "4"
+
+  const type4Count = next.filter((l, i) => i !== idx && isType4Line(l)).length
+
+  return next.map((other, i) => {
+    if (i === idx || !isType4Line(other) || !other.sub_ledger) return other
+    const oSl = other.sub_ledger
+    const oInv = (
+      oSl.items?.[0]?.tax_invoice_no ||
+      oSl.tax_invoice_no ||
+      ""
+    )
+      .trim()
+      .toUpperCase()
+    if (!(oInv && invNos.has(oInv)) && type4Count !== 1) return other
+
+    const baseAmt = Number(oSl.items?.[0]?.base_amount ?? oSl.base_amount ?? 0)
+    const oldOtherVat = Number(oSl.items?.[0]?.vat_amount ?? oSl.vat_amount ?? 0)
+    const curOtherAmt = Math.max(Number(other.debit || 0), Number(other.credit || 0))
+    const isCredit = Number(other.credit || 0) > 0
+
+    if (nextStatus === "I") {
+      const patchedSl: Glm210SubLedgerPayload = {
+        ...oSl,
+        has_vat: "N",
+        vat_rate: 0,
+        vat_amount: 0,
+        ...(Array.isArray(oSl.items)
+          ? {
+              items: oSl.items.map((it) => ({
+                ...it,
+                has_vat: "N",
+                vat_rate: 0,
+                vat_amount: 0,
+              })),
+            }
+          : {}),
+      }
+      const shouldAdjustAmt =
+        baseAmt > 0 && Math.abs(curOtherAmt - (baseAmt + oldOtherVat)) < 0.02
+      return {
+        ...other,
+        sub_ledger: patchedSl,
+        ...(shouldAdjustAmt
+          ? isCredit
+            ? { credit: baseAmt, debit: 0 }
+            : { debit: baseAmt, credit: 0 }
+          : {}),
+      }
+    }
+
+    const restoredRate = vatRate > 0 ? vatRate : 7
+    const restoredVat =
+      vatAmt > 0 ? vatAmt : Math.round(baseAmt * restoredRate) / 100
+    const patchedSl: Glm210SubLedgerPayload = {
+      ...oSl,
+      has_vat: "Y",
+      vat_rate: restoredRate,
+      vat_amount: restoredVat,
+      ...(Array.isArray(oSl.items)
+        ? {
+            items: oSl.items.map((it) => ({
+              ...it,
+              has_vat: "Y",
+              vat_rate: restoredRate,
+              vat_amount: restoredVat,
+            })),
+          }
+        : {}),
+    }
+    const shouldAdjustAmt = baseAmt > 0 && Math.abs(curOtherAmt - baseAmt) < 0.02
+    const totalWithVat = Math.round((baseAmt + restoredVat) * 100) / 100
+    return {
+      ...other,
+      sub_ledger: patchedSl,
+      ...(shouldAdjustAmt
+        ? isCredit
+          ? { credit: totalWithVat, debit: 0 }
+          : { debit: totalWithVat, credit: 0 }
+        : {}),
+    }
+  })
+}
+
 export function Glm210EntryStep({
   initialHeader,
   initialLines,
@@ -126,9 +277,7 @@ export function Glm210EntryStep({
   }
 
   const handleUpdateLine = (idx: number, patch: Partial<Glm210LineForm>) => {
-    setLines((prev) =>
-      prev.map((l, i) => (i === idx ? { ...l, ...patch } : l))
-    )
+    setLines((prev) => applyLineStatusAutoSync(prev, idx, patch))
     if (errorLineIndex === idx) {
       setErrorLineIndex(null)
       setErrorField(null)
