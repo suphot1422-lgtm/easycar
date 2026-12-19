@@ -31,6 +31,7 @@ from app.api.gl.glm210_asset_service import (
     list_undisposed_assets,
 )
 from app.api.gl.glm210_wht_service import preview_next_wht_no
+from app.api.gl.glm210_prepaid_service import auto_post_due_prepaid_vouchers
 
 router = APIRouter()
 
@@ -157,6 +158,15 @@ def api_glm210_wht_next_no(
     db: Session = Depends(get_db),
 ):
     return preview_next_wht_no(db, year, company_code, branch_code, period, wht_type)
+
+
+@router.post("/glm210/auto-post-prepaid")
+def api_glm210_auto_post_prepaid(
+    company_code: str = Query("99"),
+    branch_code: str = Query(""),
+    db: Session = Depends(get_db),
+):
+    return auto_post_due_prepaid_vouchers(db, company_code=company_code, branch_code=branch_code)
 
 
 @router.get("/glm210/vouchers")

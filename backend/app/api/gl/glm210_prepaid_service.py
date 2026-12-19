@@ -7,7 +7,7 @@ Replicates AS/400 R021, R022, R023, R024, R025, EDIT05, R026, UP@GT3, UPDGT3, ED
   - LNKGT3='Y' rows are locked (already amortized/posted)
 """
 import math
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Dict, List
 from fastapi import HTTPException
 from sqlalchemy import text
@@ -429,3 +429,212 @@ def write_prepaid_subledger(
             detail=f"ยอดรวมตารางตัดจ่าย ({active_sum:,.2f}) ต้องเท่ากับยอดบรรทัดค่าใช้จ่ายจ่ายล่วงหน้า ({ln['amount']:,.2f})",
         )
     return [{"link_type": "7", "installments": len(items), "total_amortized": round(active_sum, 2)}]
+
+
+def auto_post_due_prepaid_vouchers(
+    db: Session,
+    company_code: str = "99",
+    branch_code: str = "",
+    user_id: str = "WEBUSER",
+) -> Dict[str, Any]:
+    """
+    AS/400 GLM210 R001 -> CHKDUP -> RTN090 -> RTN091/RTNGT4 -> RTN092/RTNGT1 -> RTN093/RTNGT2:
+    Automatically post due GSKGT3 prepaid amortization installments into GSKGT1/GSKGMM
+    as doc_code '435' when entering GLM210 for company '99'.
+    """
+    cmp = (company_code or "").strip()
+    if cmp != "99" or not _gskgt3_exists(db):
+        return {"posted_count": 0, "vouchers": []}
+
+    from app.api.gl.glm210_service import allocate_biknb1
+
+    now = datetime.now()
+    cur_yymmdd = int(now.strftime("%y%m%d"))
+    cur_yy = int(now.strftime("%y"))
+    cur_mm = int(now.strftime("%m"))
+    udt = cur_yymmdd
+    tim = int(now.strftime("%H%M%S"))
+    usr = (user_id or "WEBUSER").strip()[:10]
+
+    brn_filter = (branch_code or "").strip()
+    if brn_filter:
+        branches = [brn_filter]
+    else:
+        brn_rows = db.execute(
+            text(
+                """
+                SELECT DISTINCT TRIM(COALESCE("BRNGT3", '')) AS brn
+                FROM iszdta."GSKGT3"
+                WHERE TRIM(COALESCE("CMPGT3", '')) = '99'
+                  AND COALESCE(NULLIF(TRIM("STSGT3"), ''), 'A') = 'A'
+                  AND UPPER(TRIM(COALESCE("LNKGT3", 'N'))) != 'Y'
+                  AND "BNOGT3" > 0 AND "BNOGT3" <= :cur_dt
+                ORDER BY brn ASC
+                """
+            ),
+            {"cur_dt": cur_yymmdd},
+        ).fetchall()
+        branches = [str(r[0] or "").strip() for r in brn_rows if str(r[0] or "").strip()]
+
+    if not branches:
+        return {"posted_count": 0, "vouchers": []}
+
+    sql_gt1 = text(
+        """
+        INSERT INTO iszdta."GSKGT1" (
+            "STSGT1", "YARGT1", "CMPGT1", "BRNGT1", "PRDGT1", "DCDGT1", "DNOGT1", "SEQGT1",
+            "BATGT1", "DDTGT1", "NARGT1", "RVCGT1", "RCDGT1", "RNOGT1", "RSQGT1", "RDTGT1",
+            "PFXGT1", "AGPGT1", "ASGGT1", "ATPGT1", "ARNGT1", "DCRGT1", "AMTGT1", "CHQGT1",
+            "BNOGT1", "VATGT1", "LNKGT1", "USRGT1", "UDTGT1", "TIMGT1"
+        ) VALUES (
+            'A', :yar, '99', :brn, :prd, '435', :dno, :seq,
+            0, :ddt, :nar, :rvc, '602', '', 0, 0,
+            :pfx, :agp, :asg, :atp, :arn, :dcr, :amt, '',
+            0, 'N', 'N', :usr, :udt, :tim
+        )
+        """
+    )
+    sql_gmm = text(
+        """
+        INSERT INTO iszdta."GSKGMM" (
+            "STSGMM", "YARGMM", "CMPGMM", "BRNGMM", "PRDGMM", "DCDGMM", "DNOGMM", "SEQGMM",
+            "BATGMM", "NARGMM", "RVCGMM", "RCDGMM", "RNOGMM", "RSQGMM", "RDTGMM",
+            "AGPGMM", "ASGGMM", "ATPGMM", "ARNGMM", "DDTGMM", "PFXGMM", "DCRGMM", "AMTGMM",
+            "CHQGMM", "BNOGMM", "VATGMM", "LNKGMM", "USRGMM", "UDTGMM", "TIMGMM"
+        ) VALUES (
+            'A', :yar, '99', :brn, :prd, '435', :dno, :seq,
+            0, :nar, :rvc, '602', '', 0, 0,
+            :agp, :asg, :atp, :arn, :ddt, :pfx, :dcr, :amt,
+            '', 0, 'N', 'N', :usr, :udt, :tim
+        )
+        """
+    )
+
+    created: List[Dict[str, Any]] = []
+    try:
+        for brn in branches:
+            # CHKDUP (KGT103): skip branch if doc '435' already auto-posted today
+            dup_today = db.execute(
+                text(
+                    """
+                    SELECT 1 FROM iszdta."GSKGT1"
+                    WHERE "YARGT1" = :yar AND TRIM(COALESCE("CMPGT1", '')) = '99'
+                      AND TRIM(COALESCE("BRNGT1", '')) = :brn AND "PRDGT1" = :prd
+                      AND TRIM(COALESCE("DCDGT1", '')) = '435' AND "DDTGT1" = :ddt
+                      AND TRIM(COALESCE("VATGT1", 'N')) = 'N'
+                    LIMIT 1
+                    """
+                ),
+                {"yar": cur_yy, "brn": brn, "prd": cur_mm, "ddt": cur_yymmdd},
+            ).first()
+            if dup_today:
+                continue
+
+            due_rows = db.execute(
+                text(
+                    """
+                    SELECT
+                        "YARGT3" AS yar, TRIM(COALESCE("BRNGT3", '')) AS brn,
+                        "PRDGT3" AS prd, TRIM(COALESCE("DCDGT3", '')) AS dcd,
+                        "DNOGT3" AS dno, "SEQGT3" AS seq, "SSQGT3" AS ssq,
+                        "BNOGT3" AS bno, TRIM(COALESCE("NARGT3", '')) AS nar,
+                        TRIM(COALESCE("RVCGT3", '')) AS rvc, TRIM(COALESCE("PFXGT3", '')) AS pfx,
+                        TRIM(COALESCE("AGPGT3", '')) AS agp, TRIM(COALESCE("ASGGT3", '')) AS asg,
+                        TRIM(COALESCE("ATPGT3", '')) AS atp, TRIM(COALESCE("ARNGT3", '')) AS arn,
+                        COALESCE("AMTGT3", 0) AS amt
+                    FROM iszdta."GSKGT3"
+                    WHERE TRIM(COALESCE("CMPGT3", '')) = '99'
+                      AND TRIM(COALESCE("BRNGT3", '')) = :brn
+                      AND COALESCE(NULLIF(TRIM("STSGT3"), ''), 'A') = 'A'
+                      AND UPPER(TRIM(COALESCE("LNKGT3", 'N'))) != 'Y'
+                      AND "BNOGT3" > 0 AND "BNOGT3" <= :cur_dt
+                    ORDER BY "BNOGT3" ASC, "DCDGT3" ASC, "DNOGT3" ASC, "SEQGT3" ASC, "SSQGT3" ASC
+                    FOR UPDATE
+                    """
+                ),
+                {"brn": brn, "cur_dt": cur_yymmdd},
+            ).mappings().fetchall()
+            if not due_rows:
+                continue
+
+            groups: Dict[tuple, List[Dict[str, Any]]] = {}
+            for r in due_rows:
+                gkey = (int(r["bno"] or 0), str(r["dcd"] or ""), int(r["dno"] or 0))
+                groups.setdefault(gkey, []).append(dict(r))
+
+            for (bnogt3, _src_dcd, _src_dno), grp_rows in groups.items():
+                s_bno = str(bnogt3).zfill(6)
+                yy3 = int(s_bno[0:2])
+                mm3 = int(s_bno[2:4])
+                if mm3 < 1 or mm3 > 12:
+                    continue
+                doc_no = allocate_biknb1(db, yy3, "99", brn, "435", mm3)
+
+                for r in grp_rows:
+                    db.execute(
+                        text(
+                            """
+                            UPDATE iszdta."GSKGT3" SET "LNKGT3" = 'Y'
+                            WHERE "YARGT3" = :yar AND TRIM(COALESCE("CMPGT3", '')) = '99'
+                              AND TRIM(COALESCE("BRNGT3", '')) = :brn AND "PRDGT3" = :prd
+                              AND TRIM(COALESCE("DCDGT3", '')) = :dcd AND "DNOGT3" = :dno
+                              AND "SEQGT3" = :seq AND "SSQGT3" = :ssq
+                            """
+                        ),
+                        {
+                            "yar": int(r["yar"]), "brn": brn, "prd": int(r["prd"]),
+                            "dcd": str(r["dcd"]), "dno": int(r["dno"]),
+                            "seq": int(r["seq"]), "ssq": int(r["ssq"]),
+                        },
+                    )
+
+                agg: Dict[tuple, Dict[str, Any]] = {}
+                for r in grp_rows:
+                    akey = (str(r["pfx"]), str(r["agp"]), str(r["asg"]), str(r["atp"]), str(r["arn"]))
+                    if akey not in agg:
+                        agg[akey] = {"amt": 0.0, "nar": str(r["nar"])[:60], "rvc": str(r["rvc"])[:7]}
+                    agg[akey]["amt"] = round(agg[akey]["amt"] + float(r["amt"] or 0), 2)
+
+                sorted_keys = sorted(agg.keys())
+                total_grp = 0.0
+                dr_entries: List[Dict[str, Any]] = []
+                seq_out = 0
+                for pfx, agp, asg, atp, arn in sorted_keys:
+                    info = agg[(pfx, agp, asg, atp, arn)]
+                    amt = round(float(info["amt"]), 2)
+                    if amt <= 0:
+                        continue
+                    seq_out += 1
+                    total_grp = round(total_grp + amt, 2)
+                    dr_params = {
+                        "yar": yy3, "brn": brn, "prd": mm3, "dno": doc_no, "seq": seq_out,
+                        "ddt": bnogt3, "nar": info["nar"], "rvc": info["rvc"],
+                        "pfx": pfx, "agp": agp, "asg": asg, "atp": atp, "arn": arn,
+                        "dcr": "D", "amt": amt, "usr": usr, "udt": udt, "tim": tim,
+                    }
+                    db.execute(sql_gt1, dr_params)
+                    db.execute(sql_gmm, dr_params)
+                    dr_entries.append(dr_params)
+
+                for dr_p in dr_entries:
+                    seq_out += 1
+                    cr_params = {
+                        **dr_p, "seq": seq_out,
+                        "agp": "0", "asg": "9", "atp": "09", "arn": "00", "dcr": "C",
+                    }
+                    db.execute(sql_gt1, cr_params)
+                    db.execute(sql_gmm, cr_params)
+
+                if dr_entries:
+                    created.append({
+                        "doc_code": "435",
+                        "doc_no": doc_no,
+                        "branch_code": brn,
+                        "doc_date": bnogt3,
+                        "total_amount": total_grp,
+                    })
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return {"posted_count": len(created), "vouchers": created}

@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useCallback, useEffect, useMemo, useState } from "react"
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { BookOpen } from "lucide-react"
 import { as400SortCompare } from "@/lib/utils"
@@ -166,10 +166,29 @@ export default function Glm210Page() {
     search,
   ])
 
+  const autoPostRanRef = useRef<string | null>(null)
+
   useEffect(() => {
     const timer = setTimeout(fetchVouchers, 120)
     return () => clearTimeout(timer)
   }, [fetchVouchers])
+
+  useEffect(() => {
+    if (companyCode !== "99") return
+    if (autoPostRanRef.current === companyCode) return
+    autoPostRanRef.current = companyCode
+    fetch(`${GL_API_BASE}/glm210/auto-post-prepaid?company_code=99`, { method: "POST" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && Number(data.posted_count || 0) > 0) {
+          setPageMsg(
+            `ระบบตัดจ่ายค่าใช้จ่ายจ่ายล่วงหน้าอัตโนมัติ (เอกสาร 435) จำนวน ${data.posted_count} รายการเรียบร้อยแล้ว`
+          )
+          fetchVouchers()
+        }
+      })
+      .catch(() => {})
+  }, [companyCode, fetchVouchers])
 
   const sortedVouchers = useMemo(() => {
     return [...vouchers].sort((a, b) => {
