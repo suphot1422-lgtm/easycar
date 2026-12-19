@@ -140,15 +140,6 @@ export function Glm210EntryStep({
     setLines((prev) => [...prev, createBlankLine(prev.length + 1)])
   }
 
-  const handleRemoveLine = (idx: number) => {
-    setLines((prev) => {
-      if (prev.length <= 1) return prev
-      return prev
-        .filter((_, i) => i !== idx)
-        .map((l, i) => ({ ...l, seq_no: i + 1 }))
-    })
-  }
-
   const handleResequence = useCallback(() => {
     setLines((prev) => prev.map((l, i) => ({ ...l, seq_no: i + 1 })))
   }, [])
@@ -336,29 +327,29 @@ export function Glm210EntryStep({
         l.narration.trim()
       if (!hasContent) continue
 
-      if (!l.prefix_code.trim()) {
-        setErrorLineIndex(i)
-        setErrorField("prefix_code")
-        setFormError(`บรรทัดที่ ${i + 1}: กรุณาระบุรหัสหน่วยงาน`)
-        return
-      }
-      if (!l.account_code.trim()) {
-        setErrorLineIndex(i)
-        setErrorField("account_code")
-        setFormError(`บรรทัดที่ ${i + 1}: กรุณาระบุรหัสบัญชี`)
-        return
-      }
-      const dr = Number(l.debit || 0)
-      const cr = Number(l.credit || 0)
-      if ((dr <= 0 && cr <= 0) || (dr > 0 && cr > 0)) {
-        setErrorLineIndex(i)
-        setErrorField("amount")
-        setFormError(
-          `บรรทัดที่ ${i + 1}: กรุณาระบุยอดเงินด้านเดบิตหรือเครดิตเพียงด้านเดียวและต้องมากกว่า 0`
-        )
-        return
-      }
       if (l.status !== "I") {
+        if (!l.prefix_code.trim()) {
+          setErrorLineIndex(i)
+          setErrorField("prefix_code")
+          setFormError(`บรรทัดที่ ${i + 1}: กรุณาระบุรหัสหน่วยงาน`)
+          return
+        }
+        if (!l.account_code.trim()) {
+          setErrorLineIndex(i)
+          setErrorField("account_code")
+          setFormError(`บรรทัดที่ ${i + 1}: กรุณาระบุรหัสบัญชี`)
+          return
+        }
+        const dr = Number(l.debit || 0)
+        const cr = Number(l.credit || 0)
+        if ((dr <= 0 && cr <= 0) || (dr > 0 && cr > 0)) {
+          setErrorLineIndex(i)
+          setErrorField("amount")
+          setFormError(
+            `บรรทัดที่ ${i + 1}: กรุณาระบุยอดเงินด้านเดบิตหรือเครดิตเพียงด้านเดียวและต้องมากกว่า 0`
+          )
+          return
+        }
         totDr += dr
         totCr += cr
       }
@@ -521,7 +512,6 @@ export function Glm210EntryStep({
         errorField={errorField}
         onUpdateLine={handleUpdateLine}
         onAddLine={handleAddLine}
-        onRemoveLine={handleRemoveLine}
         onResequence={handleResequence}
         onOpenPrefixLookup={(idx) => setPrefixLineIdx(idx)}
         onOpenAccountLookup={(idx) => setAccountLineIdx(idx)}

@@ -1091,7 +1091,7 @@ def write_purchase_sales_subledger(
         vat_doc_type = "2" if str(it.get("vat_doc_type") or "1").strip() == "2" else "1"
         vat_rate = float(it.get("vat_rate") if it.get("vat_rate") is not None else 7.0) if has_vat == "Y" else 0.0
         vat_amt = round(float(it.get("vat_amount") or 0.0), 2) if has_vat == "Y" else 0.0
-        if has_vat == "Y" and vat_rate > 0:
+        if item_sts == "A" and has_vat == "Y" and vat_rate > 0:
             if base_amt <= 0:
                 raise HTTPException(
                     status_code=400,

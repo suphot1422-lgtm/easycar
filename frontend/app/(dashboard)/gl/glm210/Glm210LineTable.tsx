@@ -16,7 +16,6 @@ import {
   CheckCircle2,
   Link2,
   Plus,
-  Trash2,
   XCircle,
 } from "lucide-react"
 import { cn, formatCurrency } from "@/lib/utils"
@@ -53,7 +52,6 @@ interface Glm210LineTableProps {
   errorField: string | null
   onUpdateLine: (idx: number, patch: Partial<Glm210LineForm>) => void
   onAddLine: () => void
-  onRemoveLine: (idx: number) => void
   onResequence: () => void
   onOpenPrefixLookup: (idx: number) => void
   onOpenAccountLookup: (idx: number) => void
@@ -70,7 +68,6 @@ export function Glm210LineTable({
   errorField,
   onUpdateLine,
   onAddLine,
-  onRemoveLine,
   onResequence,
   onOpenPrefixLookup,
   onOpenAccountLookup,
@@ -150,16 +147,16 @@ export function Glm210LineTable({
               <TableHead className="w-48 text-center text-xs font-semibold">
                 เชื่อมระบบย่อย
               </TableHead>
-              {!isReadOnly && (
-                <TableHead className="w-12 text-center text-xs font-semibold">
-                  ลบ
-                </TableHead>
-              )}
+              <TableHead className="w-24 text-center text-xs font-semibold">
+                สถานะ
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {lines.map((line, idx) => {
               const isErrRow = errorLineIndex === idx
+              const isInactive = line.status === "I"
+              const rowDisabled = isReadOnly || isInactive
               const subLabel = getSubLedgerThaiLabel(line.link_type)
               const hasLink = line.link_type !== "N" && Boolean(subLabel)
               return (
@@ -167,7 +164,7 @@ export function Glm210LineTable({
                   key={line.id}
                   className={cn(
                     "border-b border-slate-100 dark:border-border/50 align-middle",
-                    line.status === "I" && "bg-rose-50/40 opacity-60"
+                    isInactive && "bg-rose-50/60 dark:bg-rose-950/25"
                   )}
                 >
                   <TableCell className="p-0.5 text-center font-mono text-[11px] text-slate-500 align-middle">
@@ -177,8 +174,8 @@ export function Glm210LineTable({
                   {/* หน่วยงาน (Prefix + F4 + Inline Name inside box) */}
                   <TableCell className="p-0.5">
                     {(() => {
-                      const isEditingPfx = focusedPrefixIdx === idx && !isReadOnly
-                      const rawPfx = isReadOnly
+                      const isEditingPfx = focusedPrefixIdx === idx && !rowDisabled
+                      const rawPfx = rowDisabled
                         ? formatGlPrefix(line.prefix_code) || line.prefix_code
                         : line.prefix_code
                       const displayPfx = isEditingPfx
@@ -191,7 +188,7 @@ export function Glm210LineTable({
                           value={line.prefix_code}
                           displayValue={displayPfx}
                           maxLength={isEditingPfx ? 6 : undefined}
-                          disabled={isReadOnly}
+                          disabled={rowDisabled}
                           uppercase
                           stripDashes
                           title={
@@ -200,9 +197,9 @@ export function Glm210LineTable({
                               : line.prefix_code
                           }
                           buttonTitle="ค้นหารหัสหน่วยงาน (F4)"
-                          buttonStyle={isReadOnly ? "none" : "inline-icon"}
+                          buttonStyle={rowDisabled ? "none" : "inline-icon"}
                           fetchOptions={(q) => fetchGlPrefixLiveOptions(companyCode, q)}
-                          onOpenLookup={isReadOnly ? undefined : () => onOpenPrefixLookup(idx)}
+                          onOpenLookup={rowDisabled ? undefined : () => onOpenPrefixLookup(idx)}
                           onFocusCustom={() => setFocusedPrefixIdx(idx)}
                           onBlurCustom={() =>
                             setFocusedPrefixIdx((cur) => (cur === idx ? null : cur))
@@ -235,20 +232,20 @@ export function Glm210LineTable({
                       <AS400LiveSearchInput
                         value={line.account_code}
                         displayValue={
-                          isReadOnly
+                          rowDisabled
                             ? line.full_account_code ||
                               formatGlAccountCode(line.account_code)
                             : line.account_code
                         }
                         maxLength={10}
-                        disabled={isReadOnly}
+                        disabled={rowDisabled}
                         uppercase
                         stripDashes
                         wrapperClassName="w-32 shrink-0"
                         buttonTitle="ค้นหารหัสบัญชี (F4)"
-                        buttonStyle={isReadOnly ? "none" : "inline-icon"}
+                        buttonStyle={rowDisabled ? "none" : "inline-icon"}
                         fetchOptions={(q) => fetchGlAccountLiveOptions(companyCode, q, true)}
-                        onOpenLookup={isReadOnly ? undefined : () => onOpenAccountLookup(idx)}
+                        onOpenLookup={rowDisabled ? undefined : () => onOpenAccountLookup(idx)}
                         onChange={(clean) =>
                           onUpdateLine(idx, {
                             account_code: clean,
@@ -284,7 +281,7 @@ export function Glm210LineTable({
                     <Input
                       value={line.cheque_no}
                       maxLength={12}
-                      disabled={isReadOnly}
+                      disabled={rowDisabled}
                       onChange={(e) =>
                         onUpdateLine(idx, {
                           cheque_no: e.target.value.toUpperCase(),
@@ -299,7 +296,7 @@ export function Glm210LineTable({
                     <AS400AmountInput
                       value={line.debit}
                       decimals={2}
-                      disabled={isReadOnly}
+                      disabled={rowDisabled}
                       onChange={(val) =>
                         onUpdateLine(idx, {
                           debit: Math.max(0, val),
@@ -308,6 +305,7 @@ export function Glm210LineTable({
                       }
                       className={cn(
                         "h-7 w-full px-1.5 text-xs font-mono font-semibold text-right",
+                        isInactive && "line-through text-slate-400",
                         isErrRow &&
                           errorField === "amount" &&
                           ERROR_INPUT_CLASS
@@ -320,7 +318,7 @@ export function Glm210LineTable({
                     <AS400AmountInput
                       value={line.credit}
                       decimals={2}
-                      disabled={isReadOnly}
+                      disabled={rowDisabled}
                       onChange={(val) =>
                         onUpdateLine(idx, {
                           credit: Math.max(0, val),
@@ -329,6 +327,7 @@ export function Glm210LineTable({
                       }
                       className={cn(
                         "h-7 w-full px-1.5 text-xs font-mono font-semibold text-right",
+                        isInactive && "line-through text-slate-400",
                         isErrRow &&
                           errorField === "amount" &&
                           ERROR_INPUT_CLASS
@@ -341,7 +340,7 @@ export function Glm210LineTable({
                     <div className="flex items-center gap-1">
                       <select
                         value={(line.link_type || "N") as SubLedgerLinkType}
-                        disabled={isReadOnly}
+                        disabled={rowDisabled}
                         onChange={(e) =>
                           onChangeSubLedgerType(idx, e.target.value as SubLedgerLinkType)
                         }
@@ -373,22 +372,38 @@ export function Glm210LineTable({
                     </div>
                   </TableCell>
 
-                  {/* ลบ */}
-                  {!isReadOnly && (
-                    <TableCell className="p-0.5 text-center">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        disabled={lines.length <= 1}
-                        onClick={() => onRemoveLine(idx)}
-                        className="h-7 w-7 p-0 text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                        title="ลบบรรทัดนี้"
+                  {/* สถานะ (ปกติ / ยกเลิก — เก็บร่องรอย GL ไม่ลบแถวทิ้ง) */}
+                  <TableCell className="p-0.5 text-center">
+                    {isReadOnly ? (
+                      <span
+                        className={cn(
+                          "inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[11px] font-semibold border",
+                          isInactive
+                            ? "bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
+                            : "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+                        )}
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </Button>
-                    </TableCell>
-                  )}
+                        {isInactive ? "ยกเลิก" : "ปกติ"}
+                      </span>
+                    ) : (
+                      <select
+                        value={line.status || "A"}
+                        onChange={(e) =>
+                          onUpdateLine(idx, { status: e.target.value as "A" | "I" })
+                        }
+                        title="เลือกสถานะบรรทัดบัญชี (ปกติ / ยกเลิก)"
+                        className={cn(
+                          "h-7 w-full px-1.5 rounded border text-xs font-semibold text-center cursor-pointer transition-colors",
+                          isInactive
+                            ? "border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300"
+                            : "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+                        )}
+                      >
+                        <option value="A">ปกติ</option>
+                        <option value="I">ยกเลิก</option>
+                      </select>
+                    )}
+                  </TableCell>
                 </TableRow>
               )
             })}

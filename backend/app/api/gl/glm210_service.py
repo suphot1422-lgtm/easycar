@@ -1285,24 +1285,35 @@ def _write_sub_ledger_links(
         if ltype == "N" or not ltype:
             continue
 
+        sl_eff = sl
+        if ln.get("status") == "I":
+            sl_eff = {**sl, "status": "I"}
+            for list_key in ("items", "asset_items", "prepaid_items"):
+                if isinstance(sl_eff.get(list_key), list):
+                    sl_eff[list_key] = [
+                        {**it, "status": "I"}
+                        for it in sl_eff[list_key]
+                        if isinstance(it, dict)
+                    ]
+
         if ltype in ("1", "2"):
             ps_refs, ref_info = write_purchase_sales_subledger(
-                db, v, doc_no, ln, sl, ltype, preserved_vat_filing=preserved_vat
+                db, v, doc_no, ln, sl_eff, ltype, preserved_vat_filing=preserved_vat
             )
             created_refs.extend(ps_refs)
             if ref_info:
                 last_chgvat_ref = ref_info
         elif ltype in ("3", "4"):
             created_refs.extend(
-                write_asset_subledger(db, v, doc_no, ln, sl, ltype, preserved_assets or {}, udt, tim)
+                write_asset_subledger(db, v, doc_no, ln, sl_eff, ltype, preserved_assets or {}, udt, tim)
             )
         elif ltype in ("5", "6"):
             created_refs.extend(
-                write_wht_subledger(db, v, doc_no, ln, sl, ltype, preserved_wht)
+                write_wht_subledger(db, v, doc_no, ln, sl_eff, ltype, preserved_wht)
             )
         elif ltype == "7":
             created_refs.extend(
-                write_prepaid_subledger(db, v, doc_no, ln, sl, locked_prepaid or {}, udt, tim)
+                write_prepaid_subledger(db, v, doc_no, ln, sl_eff, locked_prepaid or {}, udt, tim)
             )
 
     if last_chgvat_ref:
