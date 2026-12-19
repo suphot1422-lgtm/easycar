@@ -427,7 +427,7 @@ export function Glm210SubLedgerModals({
         if (!it.tax_invoice_no?.trim()) { setModalError(`${pfx}กรุณาระบุเลขที่ใบกำกับภาษี / เอกสาร`); return }
         if (!it.partner_code?.trim()) { setModalError(`${pfx}กรุณาระบุรหัส${pLabel}`); return }
         if (!it.partner_name?.trim()) { setModalError(`${pfx}กรุณาระบุชื่อ${pLabel}`); return }
-        if (Number(it.cur_amount || 0) <= 0 || Number(it.base_amount || 0) <= 0) {
+        if (Math.abs(Number(it.cur_amount || 0)) <= 0 || Math.abs(Number(it.base_amount || 0)) <= 0) {
           setModalError(`${pfx}กรุณาระบุมูลค่าฐานภาษีก่อนภาษีมูลค่าเพิ่มมากกว่า 0`)
           return
         }
@@ -435,10 +435,15 @@ export function Glm210SubLedgerModals({
           it.status !== "I" &&
           it.has_vat === "Y" &&
           Number(it.vat_rate || 0) > 0 &&
-          Number(it.vat_amount || 0) >= Number(it.base_amount || 0)
+          Math.abs(Number(it.vat_amount || 0)) >= Math.abs(Number(it.base_amount || 0))
         ) {
           setModalError(`${pfx}ยอดภาษีมูลค่าเพิ่มต้องน้อยกว่ามูลค่าฐานภาษี (กรุณาระบุมูลค่าฐานภาษีก่อน VAT)`)
           return
+        }
+        if (it.doc_type === "3") {
+          it.cur_amount = -Math.abs(Number(it.cur_amount || 0))
+          it.base_amount = -Math.abs(Number(it.base_amount || 0))
+          it.vat_amount = it.has_vat === "Y" ? -Math.abs(Number(it.vat_amount || 0)) : 0
         }
         if (linkType === "1" && it.doc_type === "4" && !it.vendor_type?.trim()) {
           setModalError(`${pfx}กรุณาเลือกประเภทเจ้าหนี้สำหรับการเชื่อมระบบเจ้าหนี้`)

@@ -526,12 +526,15 @@ def load_purchase_sales_subledgers(
                 "account_name": (acc_row or {}).get("thai_name") or (acc_row or {}).get("eng_name") or r["tnm"] or "",
                 "currency_code": r["cur_code"] or "BHT",
                 "exchange_rate": round(float(r["cur_rate"] or 1.0), 4),
-                "cur_amount": round(abs(float(r["cur_amt"] or 0)), 2),
-                "base_amount": round(abs(float(r["base_amt"] or 0)), 2),
+                "cur_amount": (-round(abs(float(r["cur_amt"] or 0)), 2) if dtype == "3" else round(abs(float(r["cur_amt"] or 0)), 2)),
+                "base_amount": (-round(abs(float(r["base_amt"] or 0)), 2) if dtype == "3" else round(abs(float(r["base_amt"] or 0)), 2)),
                 "has_vat": "N" if (r["has_vat"] or "Y") == "N" else "Y",
                 "vat_doc_type": "2" if (r["vte"] or "1") == "0" else "1",
                 "vat_rate": float(r["vat_rate"] or 0),
-                "vat_amount": round(abs(float(r["vat_amount"] or 0)), 2),
+                "vat_amount": (
+                    0.0 if (r["has_vat"] or "Y") == "N"
+                    else (-round(abs(float(r["vat_amount"] or 0)), 2) if dtype == "3" else round(abs(float(r["vat_amount"] or 0)), 2))
+                ),
             }
         )
 
@@ -612,12 +615,15 @@ def load_purchase_sales_subledgers(
                 "account_name": (acc_row or {}).get("thai_name") or (acc_row or {}).get("eng_name") or r["tnm"] or "",
                 "currency_code": r["cur_code"] or "BHT",
                 "exchange_rate": round(float(r["cur_rate"] or 1.0), 4),
-                "cur_amount": round(abs(float(r["cur_amt"] or 0)), 2),
-                "base_amount": round(abs(float(r["base_amt"] or 0)), 2),
+                "cur_amount": (-round(abs(float(r["cur_amt"] or 0)), 2) if dtype == "3" else round(abs(float(r["cur_amt"] or 0)), 2)),
+                "base_amount": (-round(abs(float(r["base_amt"] or 0)), 2) if dtype == "3" else round(abs(float(r["base_amt"] or 0)), 2)),
                 "has_vat": "N" if (r["has_vat"] or "Y") == "N" else "Y",
                 "vat_doc_type": "2" if (r["vte"] or "1") == "0" else "1",
                 "vat_rate": float(r["vat_rate"] or 0),
-                "vat_amount": round(abs(float(r["vat_amount"] or 0)), 2),
+                "vat_amount": (
+                    0.0 if (r["has_vat"] or "Y") == "N"
+                    else (-round(abs(float(r["vat_amount"] or 0)), 2) if dtype == "3" else round(abs(float(r["vat_amount"] or 0)), 2))
+                ),
             }
         )
 
@@ -1091,6 +1097,9 @@ def write_purchase_sales_subledger(
         cur_rate = round(float(it.get("exchange_rate") or 1.0), 4)
         cur_amt = round(float(it.get("cur_amount") if it.get("cur_amount") is not None else (it.get("base_amount") or line_amt)), 2)
         base_amt = round(float(it.get("base_amount") if it.get("base_amount") is not None else round(cur_amt * cur_rate, 2)), 2)
+        if dtype == "3":
+            cur_amt = abs(cur_amt)
+            base_amt = abs(base_amt)
         if base_amt <= 0 and cur_amt > 0:
             base_amt = round(cur_amt * cur_rate, 2)
         if cur_amt <= 0:
@@ -1100,6 +1109,8 @@ def write_purchase_sales_subledger(
         vat_doc_type = "2" if str(it.get("vat_doc_type") or "1").strip() == "2" else "1"
         vat_rate = float(it.get("vat_rate") if it.get("vat_rate") is not None else 7.0) if has_vat == "Y" else 0.0
         vat_amt = round(float(it.get("vat_amount") or 0.0), 2) if has_vat == "Y" else 0.0
+        if dtype == "3":
+            vat_amt = abs(vat_amt)
         if item_sts == "A" and has_vat == "Y" and vat_rate > 0:
             if base_amt <= 0:
                 raise HTTPException(
@@ -1189,6 +1200,7 @@ def write_purchase_sales_subledger(
 
             pv_ac1 = -cur_amt if wrcd == "251" else cur_amt
             pv_at1 = -base_amt if wrcd == "251" else base_amt
+            pv_vam = -vat_amt if wrcd == "251" else vat_amt
             pv_filing = (preserved_vat_filing or {}).get(("1", line_brn, pcode[:5], wrcd, inv_no, idx))
             db.execute(
                 text(
@@ -1226,7 +1238,7 @@ def write_purchase_sales_subledger(
                     "dcd": v["doc_code"], "dno": doc_no, "seq": ln["seq_no"], "ddt": v["doc_date"],
                     "sbn": item_brn, "cyt": cur_code, "cyr": cur_rate,
                     "ac1": pv_ac1, "at1": pv_at1, "vat": has_vat, "vte": vte,
-                    "vpct": vat_rate, "vamt": vat_amt,
+                    "vpct": vat_rate, "vamt": pv_vam,
                     "vdn": pv_filing["vdn"] if pv_filing else 0,
                     "vup": pv_filing["vup"] if pv_filing else "N",
                     "vtm": pv_filing["vtm"] if pv_filing else 0,
@@ -1326,6 +1338,7 @@ def write_purchase_sales_subledger(
 
             sv_ac1 = -cur_amt if wrcd == "151" else cur_amt
             sv_at1 = -base_amt if wrcd == "151" else base_amt
+            sv_vam = -vat_amt if wrcd == "151" else vat_amt
             sv_filing = (preserved_vat_filing or {}).get(("2", item_brn, pcode[:7], wrcd, inv_no, idx))
             db.execute(
                 text(
@@ -1363,7 +1376,7 @@ def write_purchase_sales_subledger(
                     "sdt": v["doc_date"], "dcd": v["doc_code"], "dno": doc_no, "seq": ln["seq_no"],
                     "ddt": v["doc_date"], "sbn": item_brn, "cyt": cur_code, "cyr": cur_rate,
                     "ac1": sv_ac1, "at1": sv_at1, "vat": has_vat, "vte": vte,
-                    "vpct": vat_rate, "vamt": vat_amt,
+                    "vpct": vat_rate, "vamt": sv_vam,
                     "vdn": sv_filing["vdn"] if sv_filing else 0,
                     "vup": sv_filing["vup"] if sv_filing else "N",
                     "vtm": sv_filing["vtm"] if sv_filing else 0,

@@ -85,6 +85,8 @@ export function Glm210PurchaseSalesSection({
   const partnerLabel = isPurchase ? "เจ้าหนี้" : "ลูกหนี้"
   const isTaxInvMulti = draft.doc_type === "1" || draft.doc_type === "4"
   const isLinkApAr = draft.doc_type === "4"
+  const isCreditNote = draft.doc_type === "3"
+  const signedAmt = (v: number, cn = isCreditNote) => (cn ? -Math.abs(v) : Math.abs(v))
 
   const patchDraft = (patch: Partial<Glm210PurchaseSalesItem>) => {
     onClearError()
@@ -213,7 +215,13 @@ export function Glm210PurchaseSalesSection({
       onLocalError("กรุณาลบรายการใบย่อยในตารางออกก่อนเปลี่ยนประเภทเอกสาร")
       return
     }
-    patchDraft({ doc_type: nextType })
+    const nextCn = nextType === "3"
+    patchDraft({
+      doc_type: nextType,
+      cur_amount: signedAmt(Number(draft.cur_amount || 0), nextCn),
+      base_amount: signedAmt(Number(draft.base_amount || 0), nextCn),
+      vat_amount: draft.has_vat === "Y" ? signedAmt(Number(draft.vat_amount || 0), nextCn) : 0,
+    })
   }
 
   return (
@@ -246,20 +254,24 @@ export function Glm210PurchaseSalesSection({
             {draft.doc_type === "1" ? "ยอดภาษีที่บันทึก:" : isLinkApAr ? "มูลค่ารวมภาษีที่บันทึก:" : "มูลค่ารวมภาษี:"}
           </span>
           <strong className="font-mono text-slate-800 dark:text-slate-200">{fmtAmt(usedTotal)}</strong>
-          <span className="text-slate-400">|</span>
-          <span className="text-slate-500">คงเหลือ:</span>
-          <strong
-            className={cn(
-              "font-mono",
-              Math.abs(remainBal) < 0.01
-                ? "text-emerald-700 dark:text-emerald-400"
-                : remainBal < 0
-                  ? "text-rose-600 dark:text-rose-400"
-                  : "text-amber-700 dark:text-amber-400"
-            )}
-          >
-            {fmtAmt(remainBal)}
-          </strong>
+          {isTaxInvMulti && (
+            <>
+              <span className="text-slate-400">|</span>
+              <span className="text-slate-500">คงเหลือ:</span>
+              <strong
+                className={cn(
+                  "font-mono",
+                  Math.abs(remainBal) < 0.01
+                    ? "text-emerald-700 dark:text-emerald-400"
+                    : remainBal < 0
+                      ? "text-rose-600 dark:text-rose-400"
+                      : "text-amber-700 dark:text-amber-400"
+                )}
+              >
+                {fmtAmt(remainBal)}
+              </strong>
+            </>
+          )}
         </div>
       </div>
 
@@ -570,12 +582,12 @@ export function Glm210PurchaseSalesSection({
             decimals={4}
             disabled={isReadOnly || draft.currency_code === "BHT"}
             onChange={(rate) => {
-              const base = Math.round(Number(draft.cur_amount || 0) * rate * 100) / 100
+              const base = signedAmt(Math.round(Math.abs(Number(draft.cur_amount || 0)) * rate * 100) / 100)
               const vRate = draft.has_vat === "Y" ? Number(draft.vat_rate || 7) : 0
               patchDraft({
                 exchange_rate: rate,
                 base_amount: base,
-                vat_amount: draft.has_vat === "Y" ? Math.round(base * vRate) / 100 : 0,
+                vat_amount: draft.has_vat === "Y" ? signedAmt(Math.round(Math.abs(base) * vRate) / 100) : 0,
               })
             }}
             className="h-7 flex-1 min-w-0 text-xs font-mono text-right"
@@ -588,13 +600,14 @@ export function Glm210PurchaseSalesSection({
             decimals={2}
             disabled={isReadOnly}
             onChange={(val) => {
+              const cur = signedAmt(val)
               const rate = Number(draft.exchange_rate || 1)
-              const base = Math.round(val * rate * 100) / 100
+              const base = signedAmt(Math.round(Math.abs(cur) * rate * 100) / 100)
               const vRate = draft.has_vat === "Y" ? Number(draft.vat_rate || 7) : 0
               patchDraft({
-                cur_amount: val,
+                cur_amount: cur,
                 base_amount: base,
-                vat_amount: draft.has_vat === "Y" ? Math.round(base * vRate) / 100 : 0,
+                vat_amount: draft.has_vat === "Y" ? signedAmt(Math.round(Math.abs(base) * vRate) / 100) : 0,
               })
             }}
             className="h-7 flex-1 min-w-0 text-xs font-mono text-right"
@@ -607,11 +620,12 @@ export function Glm210PurchaseSalesSection({
             decimals={2}
             disabled={isReadOnly}
             onChange={(val) => {
+              const base = signedAmt(val)
               const vRate = draft.has_vat === "Y" ? Number(draft.vat_rate || 7) : 0
               patchDraft({
-                base_amount: val,
-                cur_amount: draft.currency_code === "BHT" ? val : draft.cur_amount,
-                vat_amount: draft.has_vat === "Y" ? Math.round(val * vRate) / 100 : 0,
+                base_amount: base,
+                cur_amount: draft.currency_code === "BHT" ? base : draft.cur_amount,
+                vat_amount: draft.has_vat === "Y" ? signedAmt(Math.round(Math.abs(base) * vRate) / 100) : 0,
               })
             }}
             className="h-7 flex-1 min-w-0 text-xs font-mono text-right"
@@ -639,7 +653,7 @@ export function Glm210PurchaseSalesSection({
                 patchDraft({
                   has_vat: "Y",
                   vat_rate: r,
-                  vat_amount: Math.round(Number(draft.base_amount || 0) * r) / 100,
+                  vat_amount: signedAmt(Math.round(Math.abs(Number(draft.base_amount || 0)) * r) / 100),
                 })
               }
             }}
@@ -679,7 +693,7 @@ export function Glm210PurchaseSalesSection({
                 vat_rate: val,
                 vat_amount:
                   draft.has_vat === "Y"
-                    ? Math.round(Number(draft.base_amount || 0) * val) / 100
+                    ? signedAmt(Math.round(Math.abs(Number(draft.base_amount || 0)) * val) / 100)
                     : 0,
               })
             }
@@ -698,16 +712,17 @@ export function Glm210PurchaseSalesSection({
             decimals={2}
             disabled={isReadOnly || draft.has_vat === "N"}
             onChange={(val) => {
+              const svat = signedAmt(val)
               const curBase = Number(draft.base_amount || 0)
               const vRate = Number(draft.vat_rate || 0)
-              if (val > 0 && curBase === 0 && draft.has_vat === "Y" && vRate > 0) {
-                const base = Math.round(((val * 100) / vRate) * 100) / 100
+              if (Math.abs(svat) > 0 && Math.abs(curBase) === 0 && draft.has_vat === "Y" && vRate > 0) {
+                const base = signedAmt(Math.round(((Math.abs(svat) * 100) / vRate) * 100) / 100)
                 const exRate = Number(draft.exchange_rate || 1) || 1
-                const cur = Math.round((base / exRate) * 100) / 100
-                patchDraft({ vat_amount: val, base_amount: base, cur_amount: cur })
+                const cur = signedAmt(Math.round((Math.abs(base) / exRate) * 100) / 100)
+                patchDraft({ vat_amount: svat, base_amount: base, cur_amount: cur })
                 return
               }
-              patchDraft({ vat_amount: val })
+              patchDraft({ vat_amount: svat })
             }}
             className="h-7 flex-1 min-w-0 text-xs font-mono text-right font-semibold"
           />
