@@ -758,9 +758,50 @@ def _handle_existing_ap_ar_links(
 
 def check_and_delete_purchase_sales_links(
     db: Session, year: int, cmp: str, brn: str, dcd: str, doc_no: int
-) -> None:
+) -> Dict[Tuple[str, str, str, str, str, int], Dict[str, Any]]:
     _handle_existing_ap_ar_links(db, year, cmp, brn, dcd, doc_no, action="delete")
     params = {"yr": year, "cmp": cmp, "brn": brn, "dcd": dcd, "dno": doc_no}
+    preserved_vat_filing: Dict[Tuple[str, str, str, str, str, int], Dict[str, Any]] = {}
+    pv_filed = db.execute(
+        text(
+            """
+            SELECT TRIM(COALESCE("BRNPV1", '')) AS b, TRIM(COALESCE("VNOPV1", '')) AS vno,
+                   TRIM(COALESCE("RCDPV1", '')) AS rcd, TRIM(COALESCE("RNOPV1", '')) AS rno,
+                   COALESCE("RSQPV1", 1) AS rsq, TRIM(COALESCE("VUPPV1", 'N')) AS vup,
+                   COALESCE("VPRPV1", 0) AS vpr, COALESCE("VDNPV1", 0) AS vdn,
+                   COALESCE("VTMPV1", 0) AS vtm
+            FROM iszdta."BIKPV1"
+            WHERE "YARPV1" = :yr AND TRIM(COALESCE("CMPPV1", '')) = :cmp
+              AND (TRIM(COALESCE("BRNPV1", '')) = :brn OR TRIM(COALESCE("SBNPV1", '')) = :brn)
+              AND TRIM(COALESCE("RDCPV1", '')) = :dcd AND "RDNPV1" = :dno
+              AND TRIM(COALESCE("VUPPV1", 'N')) = 'Y'
+            """
+        ),
+        params,
+    ).mappings().all()
+    for r in pv_filed:
+        k = ("1", r["b"], r["vno"], r["rcd"], r["rno"], int(r["rsq"] or 1))
+        preserved_vat_filing[k] = {"vup": r["vup"] or "Y", "vpr": int(r["vpr"] or 0), "vdn": int(r["vdn"] or 0), "vtm": int(r["vtm"] or 0)}
+    sv_filed = db.execute(
+        text(
+            """
+            SELECT TRIM(COALESCE("BRNSV1", '')) AS b, TRIM(COALESCE("CNOSV1", '')) AS cno,
+                   TRIM(COALESCE("RCDSV1", '')) AS rcd, TRIM(COALESCE("RNOSV1", '')) AS rno,
+                   COALESCE("RSQSV1", 1) AS rsq, TRIM(COALESCE("VUPSV1", 'N')) AS vup,
+                   COALESCE("VPRSV1", 0) AS vpr, COALESCE("VDNSV1", 0) AS vdn,
+                   COALESCE("VTMSV1", 0) AS vtm
+            FROM iszdta."BIKSV1"
+            WHERE "YARSV1" = :yr AND TRIM(COALESCE("CMPSV1", '')) = :cmp
+              AND (TRIM(COALESCE("BRNSV1", '')) = :brn OR TRIM(COALESCE("SBNSV1", '')) = :brn)
+              AND TRIM(COALESCE("RDCSV1", '')) = :dcd AND "RDNSV1" = :dno
+              AND TRIM(COALESCE("VUPSV1", 'N')) = 'Y'
+            """
+        ),
+        params,
+    ).mappings().all()
+    for r in sv_filed:
+        k = ("2", r["b"], r["cno"], r["rcd"], r["rno"], int(r["rsq"] or 1))
+        preserved_vat_filing[k] = {"vup": r["vup"] or "Y", "vpr": int(r["vpr"] or 0), "vdn": int(r["vdn"] or 0), "vtm": int(r["vtm"] or 0)}
     db.execute(
         text(
             """
@@ -795,6 +836,7 @@ def check_and_delete_purchase_sales_links(
             ),
             params,
         )
+    return preserved_vat_filing
 
 
 def cancel_purchase_sales_links(
@@ -972,6 +1014,7 @@ def write_purchase_sales_subledger(
     ln: Dict[str, Any],
     sl: Dict[str, Any],
     ltype: str,
+    preserved_vat_filing: Optional[Dict[Tuple[str, str, str, str, str, int], Dict[str, Any]]] = None,
 ) -> Tuple[List[Dict[str, Any]], Optional[Dict[str, Any]]]:
     """Write Purchase (ltype='1') or Sales (ltype='2') sub-ledger entries for one GL line."""
     items = _normalize_ps_items(v, ln, sl)
@@ -1048,6 +1091,17 @@ def write_purchase_sales_subledger(
         vat_doc_type = "2" if str(it.get("vat_doc_type") or "1").strip() == "2" else "1"
         vat_rate = float(it.get("vat_rate") if it.get("vat_rate") is not None else 7.0) if has_vat == "Y" else 0.0
         vat_amt = round(float(it.get("vat_amount") or 0.0), 2) if has_vat == "Y" else 0.0
+        if has_vat == "Y" and vat_rate > 0:
+            if base_amt <= 0:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"บรรทัดที่ {ln['seq_no']} รายการย่อย {idx}: กรุณาระบุมูลค่าฐานภาษีก่อนภาษีมูลค่าเพิ่มมากกว่า 0",
+                )
+            if vat_amt >= base_amt:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"บรรทัดที่ {ln['seq_no']} รายการย่อย {idx}: ยอดภาษีมูลค่าเพิ่ม ({vat_amt:,.2f}) ต้องน้อยกว่ามูลค่าฐานภาษี ({base_amt:,.2f}) กรุณาระบุมูลค่าฐานภาษีก่อน VAT",
+                )
         if dtype == "4" and abs((base_amt + vat_amt) - line_amt) > 0.01:
             raise HTTPException(
                 status_code=400,
@@ -1057,7 +1111,9 @@ def write_purchase_sales_subledger(
             active_vat_sum += vat_amt
         if ltype == "1":
             wrcd, ym1_dcd, vte = _resolve_purchase_codes(dtype, vat_doc_type)
-            dup_k = (hdr_brn, pcode[:5], wrcd, inv_no)
+            pfx_clean = str(ln.get("prefix_code") or "").strip()
+            line_brn = pfx_clean[:2] if len(pfx_clean) >= 2 else hdr_brn
+            dup_k = (line_brn, pcode[:5], wrcd, inv_no)
             if item_sts == "A":
                 if dup_k in seen_keys:
                     raise HTTPException(status_code=409, detail=f"เลขที่ใบกำกับภาษี {inv_no} ซ้ำกันในบรรทัดเดียวกัน")
@@ -1073,7 +1129,7 @@ def write_purchase_sales_subledger(
                         LIMIT 1
                         """
                     ),
-                    {"yr": yar, "cmp": cmp, "brn": hdr_brn, "pcode": pcode[:5], "rcd": wrcd, "rno": inv_no},
+                    {"yr": yar, "cmp": cmp, "brn": line_brn, "pcode": pcode[:5], "rcd": wrcd, "rno": inv_no},
                 ).first()
                 if ex_pv:
                     raise HTTPException(status_code=409, detail=f"เลขที่ใบกำกับภาษีซื้อ {inv_no} ({wrcd}) ของเจ้าหนี้ {pcode} มีอยู่แล้วในระบบ")
@@ -1105,9 +1161,9 @@ def write_purchase_sales_subledger(
                 {"c": pcode[:5]},
             ).mappings().first()
 
-            sdt_num = int(branch_no) if branch_no.isdigit() else 0
             pv_ac1 = -cur_amt if wrcd == "251" else cur_amt
             pv_at1 = -base_amt if wrcd == "251" else base_amt
+            pv_filing = (preserved_vat_filing or {}).get(("1", line_brn, pcode[:5], wrcd, inv_no, idx))
             db.execute(
                 text(
                     """
@@ -1130,21 +1186,25 @@ def write_purchase_sales_subledger(
                         :dcd, :dno, :seq, :ddt, :ddt,
                         :cmp, :sbn, '',
                         :cyt, :cyr, :ac1, 0, :at1, 0,
-                        :vat, :vte, :vpct, :vamt, 0, 'N', 0, 'N', :vpr
+                        :vat, :vte, :vpct, :vamt, :vdn, :vup, :vtm, 'N', :vpr
                     )
                     """
                 ),
                 {
-                    "sts": item_sts, "yar": yar, "cmp": cmp, "brn": hdr_brn, "dep": item_dep,
+                    "sts": item_sts, "yar": yar, "cmp": cmp, "brn": line_brn, "dep": item_dep,
                     "rcd": wrcd, "rno": inv_no, "rsq": idx, "rdv": inv_date, "vno": pcode[:5],
                     "reg": (vm_row["reg"] if vm_row else ""), "are": (vm_row["are"] if vm_row else ""),
                     "sub": (vm_row["sub"] if vm_row else ""), "amp": est_type[:2], "vtp": vtp[:2],
                     "agp": agp, "asg": asg, "atp": atp, "arn": arn, "tnm": acc_tnm,
-                    "cps": (vm_row["cps"] if vm_row else ""), "sdt": sdt_num,
+                    "cps": (vm_row["cps"] if vm_row else ""), "sdt": v["doc_date"],
                     "dcd": v["doc_code"], "dno": doc_no, "seq": ln["seq_no"], "ddt": v["doc_date"],
                     "sbn": item_brn, "cyt": cur_code, "cyr": cur_rate,
                     "ac1": pv_ac1, "at1": pv_at1, "vat": has_vat, "vte": vte,
-                    "vpct": vat_rate, "vamt": vat_amt, "vpr": yar * 100 + v["period"],
+                    "vpct": vat_rate, "vamt": vat_amt,
+                    "vdn": pv_filing["vdn"] if pv_filing else 0,
+                    "vup": pv_filing["vup"] if pv_filing else "N",
+                    "vtm": pv_filing["vtm"] if pv_filing else 0,
+                    "vpr": pv_filing["vpr"] if pv_filing else 0,
                 },
             )
             if pinfo["is_walkin"]:
@@ -1238,9 +1298,9 @@ def write_purchase_sales_subledger(
                 {"c": pcode[:7]},
             ).mappings().first()
 
-            sdt_num = int(branch_no) if branch_no.isdigit() else 0
             sv_ac1 = -cur_amt if wrcd == "151" else cur_amt
             sv_at1 = -base_amt if wrcd == "151" else base_amt
+            sv_filing = (preserved_vat_filing or {}).get(("2", hdr_brn, pcode[:7], wrcd, inv_no, idx))
             db.execute(
                 text(
                     """
@@ -1263,7 +1323,7 @@ def write_purchase_sales_subledger(
                         :dcd, :dno, :seq, :ddt, :ddt,
                         :cmp, :sbn, '',
                         :cyt, :cyr, :ac1, 0, :at1, 0,
-                        :vat, :vte, :vpct, :vamt, 0, 'N', 0, 'N', :vpr
+                        :vat, :vte, :vpct, :vamt, :vdn, :vup, :vtm, 'N', :vpr
                     )
                     """
                 ),
@@ -1274,10 +1334,14 @@ def write_purchase_sales_subledger(
                     "sub": (cm_row["sub"] if cm_row else ""), "amp": est_type[:2],
                     "ctp": (cm_row["ctp"] if cm_row else ""),
                     "agp": agp, "asg": asg, "atp": atp, "arn": arn, "tnm": acc_tnm,
-                    "sdt": sdt_num, "dcd": v["doc_code"], "dno": doc_no, "seq": ln["seq_no"],
+                    "sdt": v["doc_date"], "dcd": v["doc_code"], "dno": doc_no, "seq": ln["seq_no"],
                     "ddt": v["doc_date"], "sbn": item_brn, "cyt": cur_code, "cyr": cur_rate,
                     "ac1": sv_ac1, "at1": sv_at1, "vat": has_vat, "vte": vte,
-                    "vpct": vat_rate, "vamt": vat_amt, "vpr": yar * 100 + v["period"],
+                    "vpct": vat_rate, "vamt": vat_amt,
+                    "vdn": sv_filing["vdn"] if sv_filing else 0,
+                    "vup": sv_filing["vup"] if sv_filing else "N",
+                    "vtm": sv_filing["vtm"] if sv_filing else 0,
+                    "vpr": sv_filing["vpr"] if sv_filing else 0,
                 },
             )
             if dtype == "1" and pinfo["is_walkin"]:

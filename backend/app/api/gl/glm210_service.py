@@ -1236,19 +1236,25 @@ def _delete_existing_sub_ledger_links(
     brn: str,
     dcd: str,
     doc_no: int,
-) -> Tuple[Dict[Tuple[int, str], int], Dict[Tuple[int, int, str, str], int], Dict[int, set]]:
-    """Delete prior sub-ledger rows on PUT and preserve WHT cert numbers, asset serials, and locked prepaid rows."""
-    check_and_delete_purchase_sales_links(db, year, cmp, brn, dcd, doc_no)
+) -> Tuple[
+    Dict[Tuple[str, str, str, str, str, int], Dict[str, Any]],
+    Dict[Tuple[int, str], int],
+    Dict[Tuple[int, int, str, str], int],
+    Dict[int, set],
+]:
+    """Delete prior sub-ledger rows on PUT and preserve VAT filing status, WHT cert numbers, asset serials, and locked prepaid rows."""
+    preserved_vat = check_and_delete_purchase_sales_links(db, year, cmp, brn, dcd, doc_no)
     preserved_wht = delete_existing_wht_links(db, year, cmp, brn, dcd, doc_no)
     preserved_assets = delete_or_restore_asset_links(db, cmp, brn, dcd, doc_no)
     locked_prepaid = delete_existing_prepaid_links(db, year, cmp, brn, dcd, doc_no)
-    return preserved_wht, preserved_assets, locked_prepaid
+    return preserved_vat, preserved_wht, preserved_assets, locked_prepaid
 
 
 def _write_sub_ledger_links(
     db: Session,
     v: Dict[str, Any],
     doc_no: int,
+    preserved_vat: Optional[Dict[Tuple[str, str, str, str, str, int], Dict[str, Any]]] = None,
     preserved_wht: Optional[Dict[Tuple[int, str], int]] = None,
     preserved_assets: Optional[Dict[Tuple[int, int, str, str], int]] = None,
     locked_prepaid: Optional[Dict[int, set]] = None,
@@ -1280,7 +1286,9 @@ def _write_sub_ledger_links(
             continue
 
         if ltype in ("1", "2"):
-            ps_refs, ref_info = write_purchase_sales_subledger(db, v, doc_no, ln, sl, ltype)
+            ps_refs, ref_info = write_purchase_sales_subledger(
+                db, v, doc_no, ln, sl, ltype, preserved_vat_filing=preserved_vat
+            )
             created_refs.extend(ps_refs)
             if ref_info:
                 last_chgvat_ref = ref_info
@@ -1340,12 +1348,12 @@ def create_glm210_voucher(db: Session, payload: Dict[str, Any]) -> Dict[str, Any
                     detail=f"เลขที่ใบสำคัญ {v['doc_code']}-{format_doc_no(doc_no)} มีอยู่แล้วในระบบ",
                 )
 
-        preserved_wht, preserved_assets, locked_prepaid = _delete_existing_sub_ledger_links(
+        preserved_vat, preserved_wht, preserved_assets, locked_prepaid = _delete_existing_sub_ledger_links(
             db, v["year"], v["company_code"], v["branch_code"], v["doc_code"], doc_no
         )
         _insert_gt1_and_gmm_lines(db, v, doc_no)
         sub_refs = _write_sub_ledger_links(
-            db, v, doc_no, preserved_wht=preserved_wht,
+            db, v, doc_no, preserved_vat=preserved_vat, preserved_wht=preserved_wht,
             preserved_assets=preserved_assets, locked_prepaid=locked_prepaid,
         )
         db.commit()
@@ -1429,12 +1437,12 @@ def update_glm210_voucher(
             ),
             key_params,
         )
-        preserved_wht, preserved_assets, locked_prepaid = _delete_existing_sub_ledger_links(
+        preserved_vat, preserved_wht, preserved_assets, locked_prepaid = _delete_existing_sub_ledger_links(
             db, v["year"], v["company_code"], v["branch_code"], v["doc_code"], doc_no
         )
         _insert_gt1_and_gmm_lines(db, v, doc_no)
         sub_refs = _write_sub_ledger_links(
-            db, v, doc_no, preserved_wht=preserved_wht,
+            db, v, doc_no, preserved_vat=preserved_vat, preserved_wht=preserved_wht,
             preserved_assets=preserved_assets, locked_prepaid=locked_prepaid,
         )
         db.commit()

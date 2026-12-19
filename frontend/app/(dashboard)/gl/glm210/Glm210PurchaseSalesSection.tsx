@@ -129,8 +129,16 @@ export function Glm210PurchaseSalesSection({
       onLocalError(`กรุณาระบุชื่อ${partnerLabel}`)
       return
     }
-    if (Number(draft.cur_amount || 0) <= 0) {
-      onLocalError("กรุณาระบุจำนวนเงินมากกว่า 0")
+    if (Number(draft.cur_amount || 0) <= 0 || Number(draft.base_amount || 0) <= 0) {
+      onLocalError("กรุณาระบุมูลค่าฐานภาษีก่อนภาษีมูลค่าเพิ่มมากกว่า 0")
+      return
+    }
+    if (
+      draft.has_vat === "Y" &&
+      Number(draft.vat_rate || 0) > 0 &&
+      Number(draft.vat_amount || 0) >= Number(draft.base_amount || 0)
+    ) {
+      onLocalError("ยอดภาษีมูลค่าเพิ่มต้องน้อยกว่ามูลค่าฐานภาษี (กรุณาระบุมูลค่าฐานภาษีก่อน VAT)")
       return
     }
     const cleanItem: Glm210PurchaseSalesItem = {
@@ -533,7 +541,7 @@ export function Glm210PurchaseSalesSection({
           />
         </div>
         <div className="md:col-span-4 flex items-center gap-2 min-w-0">
-          <label className={LBL}>มูลค่า (สกุล)</label>
+          <label className={LBL}>มูลค่าฐานภาษี (สกุล)</label>
           <AS400AmountInput
             value={Number(draft.cur_amount || 0)}
             decimals={2}
@@ -552,7 +560,7 @@ export function Glm210PurchaseSalesSection({
           />
         </div>
         <div className="md:col-span-4 flex items-center gap-2 min-w-0">
-          <label className={LBL}>มูลค่า (บาท)</label>
+          <label className={LBL}>มูลค่าฐานภาษี (บาท)</label>
           <AS400AmountInput
             value={Number(draft.base_amount || 0)}
             decimals={2}
@@ -648,7 +656,18 @@ export function Glm210PurchaseSalesSection({
             value={Number(draft.vat_amount || 0)}
             decimals={2}
             disabled={isReadOnly || draft.has_vat === "N"}
-            onChange={(val) => patchDraft({ vat_amount: val })}
+            onChange={(val) => {
+              const curBase = Number(draft.base_amount || 0)
+              const vRate = Number(draft.vat_rate || 0)
+              if (val > 0 && curBase === 0 && draft.has_vat === "Y" && vRate > 0) {
+                const base = Math.round(((val * 100) / vRate) * 100) / 100
+                const exRate = Number(draft.exchange_rate || 1) || 1
+                const cur = Math.round((base / exRate) * 100) / 100
+                patchDraft({ vat_amount: val, base_amount: base, cur_amount: cur })
+                return
+              }
+              patchDraft({ vat_amount: val })
+            }}
             className="h-7 flex-1 min-w-0 text-xs font-mono text-right font-semibold"
           />
         </div>

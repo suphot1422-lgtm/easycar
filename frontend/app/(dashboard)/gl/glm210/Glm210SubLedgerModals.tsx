@@ -235,7 +235,6 @@ export function Glm210SubLedgerModals({
     const lineAmt = Math.max(Number(line.debit || 0), Number(line.credit || 0))
     const defBrn = line.prefix_code && line.prefix_code.length >= 2 ? line.prefix_code.slice(0, 2) : (branchCode || "00")
     const defDep = line.prefix_code && line.prefix_code.length >= 4 ? line.prefix_code.slice(2, 4) : "00"
-    const isSpecialVatAcc = line.account_code === "093000" || line.account_code === "541000"
     const savedPs = Array.isArray(sl?.items) ? sl!.items! : []
 
     setLinkType(lt)
@@ -273,12 +272,12 @@ export function Glm210SubLedgerModals({
         account_name: sl?.account_name || line.account_name || "",
         currency_code: sl?.currency_code || "BHT",
         exchange_rate: sl?.exchange_rate ?? 1,
-        cur_amount: sl?.cur_amount ?? lineAmt,
-        base_amount: sl?.base_amount ?? lineAmt,
+        cur_amount: sl?.cur_amount ?? 0,
+        base_amount: sl?.base_amount ?? 0,
         has_vat: sl?.has_vat ?? "Y",
         vat_doc_type: sl?.vat_doc_type ?? "1",
         vat_rate: initRate,
-        vat_amount: sl?.vat_amount ?? (isSpecialVatAcc ? lineAmt : Math.round(lineAmt * initRate) / 100),
+        vat_amount: sl?.vat_amount ?? 0,
         status: sl?.status ?? "A",
       })
       if ((lt === "1" || lt === "2") && initCode.trim()) fetchPartnerInfo(initCode, lt)
@@ -413,7 +412,18 @@ export function Glm210SubLedgerModals({
         if (!it.tax_invoice_no?.trim()) { setModalError(`${pfx}กรุณาระบุเลขที่ใบกำกับภาษี / เอกสาร`); return }
         if (!it.partner_code?.trim()) { setModalError(`${pfx}กรุณาระบุรหัส${pLabel}`); return }
         if (!it.partner_name?.trim()) { setModalError(`${pfx}กรุณาระบุชื่อ${pLabel}`); return }
-        if (Number(it.cur_amount || 0) <= 0) { setModalError(`${pfx}กรุณาระบุมูลค่ามากกว่า 0`); return }
+        if (Number(it.cur_amount || 0) <= 0 || Number(it.base_amount || 0) <= 0) {
+          setModalError(`${pfx}กรุณาระบุมูลค่าฐานภาษีก่อนภาษีมูลค่าเพิ่มมากกว่า 0`)
+          return
+        }
+        if (
+          it.has_vat === "Y" &&
+          Number(it.vat_rate || 0) > 0 &&
+          Number(it.vat_amount || 0) >= Number(it.base_amount || 0)
+        ) {
+          setModalError(`${pfx}ยอดภาษีมูลค่าเพิ่มต้องน้อยกว่ามูลค่าฐานภาษี (กรุณาระบุมูลค่าฐานภาษีก่อน VAT)`)
+          return
+        }
         if (linkType === "1" && it.doc_type === "4" && !it.vendor_type?.trim()) {
           setModalError(`${pfx}กรุณาเลือกประเภทเจ้าหนี้สำหรับการเชื่อมระบบเจ้าหนี้`)
           return
