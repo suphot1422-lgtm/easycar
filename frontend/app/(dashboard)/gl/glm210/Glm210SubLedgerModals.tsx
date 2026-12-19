@@ -446,9 +446,44 @@ export function Glm210SubLedgerModals({
         }
       }
       if (dType === "1") {
-        const sumVat = finalItems.filter((it) => it.status !== "I" && it.has_vat === "Y").reduce((acc, it) => acc + Number(it.vat_amount || 0), 0)
+        const activeVatItems = finalItems.filter((it) => it.status !== "I" && it.has_vat === "Y")
+        const sumVat = Math.round(activeVatItems.reduce((acc, it) => acc + Number(it.vat_amount || 0), 0) * 100) / 100
         if (sumVat > lineAmount + 0.01) {
           setModalError(`ยอดภาษีรวม (${sumVat.toLocaleString("en-US", { minimumFractionDigits: 2 })}) เกินยอดบรรทัดบัญชี`)
+          return
+        }
+        if (activeVatItems.length > 0 && sumVat < lineAmount - 0.01) {
+          const remain = Math.round((lineAmount - sumVat) * 100) / 100
+          const hadDraftDoc = Boolean(psDraft.tax_invoice_no.trim())
+          const normalizedItems = finalItems.map((it, i) => ({
+            ...it,
+            tax_invoice_no: it.tax_invoice_no.trim().toUpperCase(),
+            partner_code: it.partner_code.trim().toUpperCase(),
+            sub_seq: i + 1,
+          }))
+          const baseItem = editingPsIdx !== null && editingPsIdx < normalizedItems.length
+            ? normalizedItems[editingPsIdx]
+            : normalizedItems[normalizedItems.length - 1]
+          setPsItems(normalizedItems)
+          setEditingPsIdx(null)
+          setPsDraft({
+            ...baseItem,
+            tax_invoice_no: "",
+            cur_amount: 0,
+            base_amount: 0,
+            vat_rate: baseItem.has_vat === "Y" ? (psMeta?.default_vat_rate ?? 7) : 0,
+            vat_amount: 0,
+            status: "A",
+          })
+          const sumStr = sumVat.toLocaleString("en-US", { minimumFractionDigits: 2 })
+          const remStr = remain.toLocaleString("en-US", { minimumFractionDigits: 2 })
+          const lineStr = lineAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })
+          const nextSeq = normalizedItems.length + 1
+          setModalError(
+            hadDraftDoc
+              ? `บันทึกใบย่อยแล้ว (รวมภาษี ${sumStr} บาท) — กรุณากรอกใบกำกับภาษีใบที่ #${nextSeq} อีก ${remStr} บาท ให้ครบยอดบรรทัดบัญชี ${lineStr} บาท`
+              : `ยอดภาษีรวม (${sumStr}) ยังไม่ครบยอดบรรทัดบัญชี (${lineStr}) — กรุณากรอกใบกำกับภาษีใบที่ #${nextSeq} อีก ${remStr} บาท`
+          )
           return
         }
       }

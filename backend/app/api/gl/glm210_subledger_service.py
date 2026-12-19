@@ -1043,6 +1043,7 @@ def write_purchase_sales_subledger(
 
     seen_keys = set()
     active_vat_sum = 0.0
+    has_active_vat_item = False
     for idx, it in enumerate(items, start=1):
         dtype = str(it.get("doc_type") or first_dtype).strip()
         item_sts = "I" if str(it.get("status") or "A").strip().upper() == "I" else "A"
@@ -1107,8 +1108,9 @@ def write_purchase_sales_subledger(
                 status_code=400,
                 detail=f"บรรทัดที่ {ln['seq_no']}: ยอดมูลค่า ({base_amt:,.2f}) + ภาษี ({vat_amt:,.2f}) ต้องเท่ากับยอดบรรทัดบัญชี ({line_amt:,.2f})",
             )
-        if item_sts == "A":
+        if item_sts == "A" and has_vat == "Y":
             active_vat_sum += vat_amt
+            has_active_vat_item = True
         if ltype == "1":
             wrcd, ym1_dcd, vte = _resolve_purchase_codes(dtype, vat_doc_type)
             pfx_clean = str(ln.get("prefix_code") or "").strip()
@@ -1399,5 +1401,11 @@ def write_purchase_sales_subledger(
         raise HTTPException(
             status_code=400,
             detail=f"บรรทัดที่ {ln['seq_no']}: ยอดภาษีรวม ({active_vat_sum:,.2f}) เกินยอดเงินในบรรทัดบัญชี ({line_amt:,.2f})",
+        )
+    if first_dtype == "1" and has_active_vat_item and active_vat_sum < line_amt - 0.01:
+        remain_amt = round(line_amt - active_vat_sum, 2)
+        raise HTTPException(
+            status_code=400,
+            detail=f"บรรทัดที่ {ln['seq_no']}: ยอดภาษีรวม ({active_vat_sum:,.2f}) น้อยกว่ายอดเงินในบรรทัดบัญชี ({line_amt:,.2f}) ขาดอีก {remain_amt:,.2f} บาท กรุณาเพิ่มใบกำกับภาษีย่อยให้ครบ",
         )
     return created_refs, chgvat_ref

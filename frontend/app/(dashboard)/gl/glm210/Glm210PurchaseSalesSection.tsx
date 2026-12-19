@@ -153,6 +153,12 @@ export function Glm210PurchaseSalesSection({
     } else {
       nextItems = [...items, { ...cleanItem, sub_seq: items.length + 1 }]
     }
+    const nextActiveVatItems = nextItems.filter((it) => it.status !== "I" && it.has_vat === "Y")
+    const nextSumVat = Math.round(nextActiveVatItems.reduce((acc, it) => acc + Number(it.vat_amount || 0), 0) * 100) / 100
+    if (nextSumVat > lineAmount + 0.01) {
+      onLocalError(`ยอดภาษีรวม (${nextSumVat.toLocaleString("en-US", { minimumFractionDigits: 2 })}) เกินยอดบรรทัดบัญชี (${lineAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })})`)
+      return
+    }
     onChangeItems(nextItems.map((it, i) => ({ ...it, sub_seq: i + 1 })))
     onChangeEditingIndex(null)
     const defaultRate = meta?.default_vat_rate ?? 7
@@ -165,6 +171,12 @@ export function Glm210PurchaseSalesSection({
       vat_amount: 0,
       status: "A",
     })
+    const nextRemain = Math.round((lineAmount - nextSumVat) * 100) / 100
+    if (nextActiveVatItems.length > 0 && nextRemain > 0.01) {
+      onLocalError(
+        `บันทึกใบย่อยแล้ว (รวมภาษี ${nextSumVat.toLocaleString("en-US", { minimumFractionDigits: 2 })} บาท) — กรุณากรอกใบกำกับภาษีใบที่ #${nextItems.length + 1} อีก ${nextRemain.toLocaleString("en-US", { minimumFractionDigits: 2 })} บาท ให้ครบยอดบรรทัดบัญชี ${lineAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })} บาท`
+      )
+    }
   }
 
   const handleDocTypeChange = (nextType: PurchaseSalesDocType) => {
@@ -680,7 +692,7 @@ export function Glm210PurchaseSalesSection({
           {!isReadOnly && (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] text-slate-500">
-                * หากมีหลายใบกำกับภาษีในบรรทัดนี้ กด &ldquo;เพิ่มเข้าตารางใบย่อย&rdquo; ทีละใบ (หากมี 1 ใบ กด ตกลง ด้านล่างได้ทันที)
+                * ระบบจะบันทึกและเปิดใบกำกับภาษีย่อยถัดไปให้อัตโนมัติจนยอดภาษีรวมครบยอดบรรทัดบัญชี (หากมีใบเดียวเต็มยอด กด ตกลง ด้านล่างได้ทันที)
               </span>
               <div className="flex items-center gap-1.5">
                 {editingIndex !== null && (
