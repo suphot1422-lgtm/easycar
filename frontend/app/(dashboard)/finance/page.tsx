@@ -76,7 +76,7 @@ export default function FinanceHubPage() {
       setBalanceSheet(await bsRes.json())
       setIncomeStatement(await isRes.json())
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการโหลดข้อมูลระบบการเงิน")
+      setError(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการโหลดข้อมูลระบบรายงานการเงิน")
     } finally {
       setLoading(false)
     }
@@ -99,7 +99,7 @@ export default function FinanceHubPage() {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100 leading-tight">
-                {system?.name || "ระบบการเงินและรายงานงบการเงิน"}
+                {system?.name || "ระบบรายงานการเงิน"}
               </h1>
               {kpis?.is_balanced && (
                 <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 text-[11px] flex items-center gap-1 font-semibold">
@@ -252,7 +252,7 @@ export default function FinanceHubPage() {
       <Tabs defaultValue="programs" className="space-y-4">
         <TabsList className="bg-slate-100 p-1 border border-slate-200">
           <TabsTrigger value="programs" className="text-xs font-semibold">
-            รายการโปรแกรมระบบการเงิน ({totalPrograms} โปรแกรม)
+            รายการโปรแกรมระบบรายงานการเงิน ({totalPrograms} โปรแกรม)
           </TabsTrigger>
           <TabsTrigger value="balance-sheet" className="text-xs font-semibold">
             งบแสดงฐานะการเงิน

@@ -2166,7 +2166,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
   {
     "number": 15,
     "id": "finance",
-    "name": "ระบบการเงิน",
+    "name": "ระบบรายงานการเงิน",
     "key": "finance",
     "iconName": "Landmark",
     "href": "/finance",
