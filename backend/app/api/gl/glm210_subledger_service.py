@@ -1102,7 +1102,7 @@ def write_purchase_sales_subledger(
                     status_code=400,
                     detail=f"บรรทัดที่ {ln['seq_no']} รายการย่อย {idx}: ยอดภาษีมูลค่าเพิ่ม ({vat_amt:,.2f}) ต้องน้อยกว่ามูลค่าฐานภาษี ({base_amt:,.2f}) กรุณาระบุมูลค่าฐานภาษีก่อน VAT",
                 )
-        if dtype == "4" and abs((base_amt + vat_amt) - line_amt) > 0.01:
+        if item_sts == "A" and dtype == "4" and abs((base_amt + vat_amt) - line_amt) > 0.01:
             raise HTTPException(
                 status_code=400,
                 detail=f"บรรทัดที่ {ln['seq_no']}: ยอดมูลค่า ({base_amt:,.2f}) + ภาษี ({vat_amt:,.2f}) ต้องเท่ากับยอดบรรทัดบัญชี ({line_amt:,.2f})",

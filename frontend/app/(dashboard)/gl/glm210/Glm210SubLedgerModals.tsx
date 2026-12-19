@@ -417,6 +417,7 @@ export function Glm210SubLedgerModals({
           return
         }
         if (
+          it.status !== "I" &&
           it.has_vat === "Y" &&
           Number(it.vat_rate || 0) > 0 &&
           Number(it.vat_amount || 0) >= Number(it.base_amount || 0)
@@ -437,7 +438,7 @@ export function Glm210SubLedgerModals({
         if (dType === "2" && isDebitLine) { setModalError("ใบเพิ่มหนี้ระบบขาย (ประเภท 2) ใช้ได้เฉพาะบรรทัดด้านเครดิตเท่านั้น"); return }
         if (dType === "3" && !isDebitLine) { setModalError("ใบลดหนี้ระบบขาย (ประเภท 3) ใช้ได้เฉพาะบรรทัดด้านเดบิตเท่านั้น"); return }
       }
-      if (dType === "4") {
+      if (dType === "4" && finalItems[0].status !== "I") {
         const totalWithVat = Number(finalItems[0].base_amount || 0) + (finalItems[0].has_vat === "Y" ? Number(finalItems[0].vat_amount || 0) : 0)
         if (Math.abs(totalWithVat - lineAmount) > 0.01) {
           setModalError(`ยอดมูลค่า + ภาษี (${totalWithVat.toLocaleString("en-US", { minimumFractionDigits: 2 })}) ต้องเท่ากับยอดบรรทัดบัญชี`)
