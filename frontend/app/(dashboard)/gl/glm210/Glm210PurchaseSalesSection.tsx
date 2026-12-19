@@ -173,7 +173,19 @@ export function Glm210PurchaseSalesSection({
     const sumLabel = isLinkApAr ? "ยอดมูลค่ารวมภาษี" : "ยอดภาษีรวม"
     const docLabel = isLinkApAr ? "ใบตั้งหนี้" : "ใบกำกับภาษี"
     if (nextSum > lineAmount + 0.01) {
-      onLocalError(`${sumLabel} (${nextSum.toLocaleString("en-US", { minimumFractionDigits: 2 })}) เกินยอดบรรทัดบัญชี (${lineAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })})`)
+      if (editingIndex === null) {
+        onLocalError(`${sumLabel} (${nextSum.toLocaleString("en-US", { minimumFractionDigits: 2 })}) เกินยอดบรรทัดบัญชี (${lineAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })})`)
+        return
+      }
+      const normalized = nextItems.map((it, i) => ({ ...it, sub_seq: i + 1 }))
+      onChangeItems(normalized)
+      const overAmt = Math.round((nextSum - lineAmount) * 100) / 100
+      const nextIdx = editingIndex + 1 < normalized.length ? editingIndex + 1 : editingIndex
+      onChangeEditingIndex(nextIdx)
+      onChangeDraft({ ...normalized[nextIdx] })
+      onLocalError(
+        `อัปเดตใบย่อย #${editingIndex + 1} แล้ว (รวม ${nextSum.toLocaleString("en-US", { minimumFractionDigits: 2 })} บาท) — ยังเกินยอดบรรทัดบัญชี (${lineAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })}) อยู่ ${overAmt.toLocaleString("en-US", { minimumFractionDigits: 2 })} บาท กรุณาแก้ไขใบย่อยถัดไปให้ยอดรวมเท่ากับยอดบรรทัดบัญชี`
+      )
       return
     }
     onChangeItems(nextItems.map((it, i) => ({ ...it, sub_seq: i + 1 })))

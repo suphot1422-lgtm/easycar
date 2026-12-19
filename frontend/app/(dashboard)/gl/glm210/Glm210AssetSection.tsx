@@ -183,7 +183,21 @@ export function Glm210AssetSection({
         return
       }
       if (totalRecorded > lineAmount + 0.01) {
-        onLocalError("ยอดรวมราคาทุนทรัพย์สินเกินยอดบรรทัดบัญชี")
+        if (editingIndex === null) {
+          onLocalError("ยอดรวมราคาทุนทรัพย์สินเกินยอดบรรทัดบัญชี")
+          return
+        }
+        const next = items.map((it, idx) =>
+          idx === editingIndex ? { ...draft, sub_seq: idx + 1 } : it
+        )
+        onChangeItems(next)
+        const overAmt = Math.round((totalRecorded - lineAmount) * 100) / 100
+        const nextIdx = editingIndex + 1 < next.length ? editingIndex + 1 : editingIndex
+        onChangeEditingIndex(nextIdx)
+        onChangeDraft({ ...next[nextIdx] })
+        onLocalError(
+          `อัปเดตทรัพย์สิน #${editingIndex + 1} แล้ว (รวม ${totalRecorded.toLocaleString("en-US", { minimumFractionDigits: 2 })} บาท) — ยังเกินยอดบรรทัดบัญชี (${lineAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })}) อยู่ ${overAmt.toLocaleString("en-US", { minimumFractionDigits: 2 })} บาท กรุณาแก้ไขรายการถัดไปให้ยอดรวมเท่ากับยอดบรรทัดบัญชี`
+        )
         return
       }
     } else {
