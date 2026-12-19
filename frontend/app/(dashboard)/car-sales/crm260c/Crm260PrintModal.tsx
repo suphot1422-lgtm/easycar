@@ -35,7 +35,7 @@ export function Crm260PrintModal({ open, detail, onClose }: Crm260PrintModalProp
           <div className="flex justify-between items-start border-b border-slate-300 pb-3">
             <div>
               <div className="text-base font-bold">
-                {detail.company_name || "บริษัท ระยองอีซูซุเซลส์ จำกัด"}
+                {detail.company_name || "—"}
               </div>
               <div className="text-slate-600">
                 สาขา: {detail.branch_code} {detail.branch_name}
@@ -136,14 +136,14 @@ export function Crm260PrintModal({ open, detail, onClose }: Crm260PrintModalProp
         </div>
 
         <DialogFooter className="print:hidden gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={onClose} className="h-8 text-xs">
+          <Button type="button" variant="outline" size="sm" onClick={onClose} className="h-7 text-xs">
             ปิด
           </Button>
           <Button
             type="button"
             size="sm"
             onClick={() => window.print()}
-            className="h-8 text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+            className="h-7 text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
           >
             <Printer className="w-3.5 h-3.5" />
             สั่งพิมพ์เอกสาร

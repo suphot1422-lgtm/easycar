@@ -2,7 +2,7 @@
 CRM260C Router — บันทึก/แก้ไข อนุมัติติดตั้งอุปกรณ์ตกแต่ง
 """
 from typing import List, Optional
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -10,6 +10,16 @@ from app.database import get_db
 from app.api.car_sales import crm260c_service as svc
 
 router = APIRouter(prefix="/crm260c", tags=["CRM260C"])
+
+
+def _extract_user_id(request: Request) -> str:
+    raw = (
+        getattr(request.state, "user_id", None)
+        or request.headers.get("x-user-id")
+        or request.headers.get("x-auth-user")
+        or ""
+    ).strip()
+    return (raw or "WEBSYS")[:10]
 
 
 class ApproveOrderRequest(BaseModel):
@@ -27,8 +37,16 @@ class CancelApprovalRequest(BaseModel):
     branch_code: Optional[str] = None
 
 
+class BatchApproveItem(BaseModel):
+    year: int
+    company_code: str
+    branch_code: str
+    order_no: int
+
+
 class BatchApproveRequest(BaseModel):
-    order_nos: List[int]
+    items: Optional[List[BatchApproveItem]] = None
+    order_nos: Optional[List[int]] = None
     approve_code: str = "Y"
     reject_reason: Optional[str] = None
 
@@ -89,6 +107,7 @@ def crm260c_order_detail(
 def crm260c_approve_order(
     order_no: int,
     req: ApproveOrderRequest,
+    request: Request,
     db: Session = Depends(get_db),
 ):
     return svc.approve_order(
@@ -100,6 +119,7 @@ def crm260c_approve_order(
         year=req.year,
         company_code=req.company_code,
         branch_code=req.branch_code,
+        user_id=_extract_user_id(request),
     )
 
 
@@ -107,6 +127,7 @@ def crm260c_approve_order(
 def crm260c_cancel_approval(
     order_no: int,
     req: CancelApprovalRequest,
+    request: Request,
     db: Session = Depends(get_db),
 ):
     return svc.cancel_approval(
@@ -115,6 +136,7 @@ def crm260c_cancel_approval(
         year=req.year,
         company_code=req.company_code,
         branch_code=req.branch_code,
+        user_id=_extract_user_id(request),
     )
 
 
@@ -122,6 +144,7 @@ def crm260c_cancel_approval(
 def crm260c_reset_print(
     order_no: int,
     req: CancelApprovalRequest,
+    request: Request,
     db: Session = Depends(get_db),
 ):
     return svc.reset_print_flag(
@@ -130,17 +153,21 @@ def crm260c_reset_print(
         year=req.year,
         company_code=req.company_code,
         branch_code=req.branch_code,
+        user_id=_extract_user_id(request),
     )
 
 
 @router.post("/orders/batch-approve")
 def crm260c_batch_approve(
     req: BatchApproveRequest,
+    request: Request,
     db: Session = Depends(get_db),
 ):
     return svc.batch_approve_orders(
         db=db,
+        items=[it.model_dump() for it in req.items] if req.items else None,
         order_nos=req.order_nos,
         approve_code=req.approve_code,
         reject_reason=req.reject_reason,
+        user_id=_extract_user_id(request),
     )

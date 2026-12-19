@@ -70,8 +70,11 @@ export default function CarReleaseApprovalPage() {
   const [orders, setOrders] = useState<CarOrder[]>([])
   const [loading, setLoading] = useState(true)
   const [page, setPage] = useState(1)
-  const [selectedOrderNo, setSelectedOrderNo] = useState<number | null>(null)
-  const [selectedMulti, setSelectedMulti] = useState<Set<number>>(new Set())
+  const orderKey = (o: { order_year: number; company_code: string; branch_code: string; order_no: number }) =>
+    `${o.order_year}-${o.company_code}-${o.branch_code}-${o.order_no}`
+
+  const [selectedOrderKey, setSelectedOrderKey] = useState<string | null>(null)
+  const [selectedMulti, setSelectedMulti] = useState<Set<string>>(new Set())
 
   const [bannerError, setBannerError] = useState<string | null>(null)
   const [bannerSuccess, setBannerSuccess] = useState<string | null>(null)
@@ -165,9 +168,14 @@ export default function CarReleaseApprovalPage() {
     return { totalCount, totalAmount }
   }, [orders])
 
-  const loadOrderDetail = async (orderNo: number): Promise<OrderDetail | null> => {
+  const loadOrderDetail = async (order: CarOrder): Promise<OrderDetail | null> => {
     try {
-      const res = await fetch(`/api/car/crm290c/orders/${orderNo}`)
+      const q = new URLSearchParams({
+        order_year: String(order.order_year),
+        company_code: order.company_code,
+        branch_code: order.branch_code,
+      })
+      const res = await fetch(`/api/car/crm290c/orders/${order.order_no}?${q.toString()}`)
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))
         throw new Error(err.detail || "ไม่สามารถโหลดรายละเอียดใบสั่งจองได้")
@@ -180,8 +188,8 @@ export default function CarReleaseApprovalPage() {
   }
 
   const handleOpenDetail = async (order: CarOrder) => {
-    setSelectedOrderNo(order.order_no)
-    const d = await loadOrderDetail(order.order_no)
+    setSelectedOrderKey(orderKey(order))
+    const d = await loadOrderDetail(order)
     if (d) {
       setDetailOrder(d)
       setActiveTab("general")
@@ -190,7 +198,7 @@ export default function CarReleaseApprovalPage() {
   }
 
   const handleOpenPrint = async (order: CarOrder) => {
-    const d = await loadOrderDetail(order.order_no)
+    const d = await loadOrderDetail(order)
     if (d) {
       setPrintDetail(d)
       setPrintOpen(true)
@@ -199,9 +207,9 @@ export default function CarReleaseApprovalPage() {
 
   const resolveTargets = (single?: CarOrder): CarOrder[] => {
     if (single) return [single]
-    if (selectedMulti.size > 0) return orders.filter((o) => selectedMulti.has(o.order_no))
-    if (selectedOrderNo) {
-      const f = orders.find((o) => o.order_no === selectedOrderNo)
+    if (selectedMulti.size > 0) return orders.filter((o) => selectedMulti.has(orderKey(o)))
+    if (selectedOrderKey) {
+      const f = orders.find((o) => orderKey(o) === selectedOrderKey)
       return f ? [f] : []
     }
     return []
@@ -252,8 +260,30 @@ export default function CarReleaseApprovalPage() {
           : `/api/car/crm290c/orders/batch-release`
       const body =
         releaseTargets.length === 1
-          ? { release_date: releaseDate, note1: releaseNote1, note2: releaseNote2, note3: releaseNote3, released_by: "Admin" }
-          : { order_nos: releaseTargets.map((o) => o.order_no), release_date: releaseDate, note1: releaseNote1, note2: releaseNote2, note3: releaseNote3, released_by: "Admin" }
+          ? {
+              order_year: releaseTargets[0].order_year,
+              company_code: releaseTargets[0].company_code,
+              branch_code: releaseTargets[0].branch_code,
+              release_date: releaseDate,
+              note1: releaseNote1,
+              note2: releaseNote2,
+              note3: releaseNote3,
+              released_by: "Admin",
+            }
+          : {
+              order_nos: releaseTargets.map((o) => o.order_no),
+              items: releaseTargets.map((o) => ({
+                order_year: o.order_year,
+                company_code: o.company_code,
+                branch_code: o.branch_code,
+                order_no: o.order_no,
+              })),
+              release_date: releaseDate,
+              note1: releaseNote1,
+              note2: releaseNote2,
+              note3: releaseNote3,
+              released_by: "Admin",
+            }
 
       const res = await fetch(url, {
         method: "POST",
@@ -290,8 +320,34 @@ export default function CarReleaseApprovalPage() {
           : `/api/car/crm290c/orders/batch-approve`
       const body =
         approveTargets.length === 1
-          ? { approved: approveDecision, reject_code: rejectCode, approve_date: approveDate, note1: approveNote1, note2: approveNote2, note3: approveNote3, approved_by: "Admin" }
-          : { order_nos: approveTargets.map((o) => o.order_no), approved: approveDecision, reject_code: rejectCode, approve_date: approveDate, note1: approveNote1, note2: approveNote2, note3: approveNote3, approved_by: "Admin" }
+          ? {
+              order_year: approveTargets[0].order_year,
+              company_code: approveTargets[0].company_code,
+              branch_code: approveTargets[0].branch_code,
+              approved: approveDecision,
+              reject_code: rejectCode,
+              approve_date: approveDate,
+              note1: approveNote1,
+              note2: approveNote2,
+              note3: approveNote3,
+              approved_by: "Admin",
+            }
+          : {
+              order_nos: approveTargets.map((o) => o.order_no),
+              items: approveTargets.map((o) => ({
+                order_year: o.order_year,
+                company_code: o.company_code,
+                branch_code: o.branch_code,
+                order_no: o.order_no,
+              })),
+              approved: approveDecision,
+              reject_code: rejectCode,
+              approve_date: approveDate,
+              note1: approveNote1,
+              note2: approveNote2,
+              note3: approveNote3,
+              approved_by: "Admin",
+            }
 
       const res = await fetch(url, {
         method: "POST",
@@ -365,7 +421,7 @@ export default function CarReleaseApprovalPage() {
         handleOpenApprove()
       } else if (e.key === "F2" || e.key === "F8") {
         e.preventDefault()
-        const target = orders.find((o) => o.order_no === selectedOrderNo) || paginatedOrders[0]
+        const target = orders.find((o) => orderKey(o) === selectedOrderKey) || paginatedOrders[0]
         if (target) handleOpenPrint(target)
       } else if (e.key === "F3") {
         e.preventDefault()
@@ -388,15 +444,16 @@ export default function CarReleaseApprovalPage() {
   })
 
   const toggleAllPage = (checked: boolean) => {
-    setSelectedMulti(checked ? new Set(paginatedOrders.map((o) => o.order_no)) : new Set())
+    setSelectedMulti(checked ? new Set(paginatedOrders.map((o) => orderKey(o))) : new Set())
   }
 
-  const toggleRow = (orderNo: number) => {
-    setSelectedOrderNo(orderNo)
+  const toggleRow = (order: CarOrder) => {
+    const key = orderKey(order)
+    setSelectedOrderKey(key)
     setSelectedMulti((prev) => {
       const next = new Set(prev)
-      if (next.has(orderNo)) next.delete(orderNo)
-      else next.add(orderNo)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
       return next
     })
   }
@@ -434,7 +491,7 @@ export default function CarReleaseApprovalPage() {
               <TableHead className="w-10 text-center">
                 <input
                   type="checkbox"
-                  checked={paginatedOrders.length > 0 && paginatedOrders.every((o) => selectedMulti.has(o.order_no))}
+                  checked={paginatedOrders.length > 0 && paginatedOrders.every((o) => selectedMulti.has(orderKey(o)))}
                   onChange={(e) => toggleAllPage(e.target.checked)}
                   className="rounded border-slate-300 text-rose-600 w-3.5 h-3.5 cursor-pointer"
                 />
@@ -469,12 +526,13 @@ export default function CarReleaseApprovalPage() {
               </TableRow>
             ) : (
               paginatedOrders.map((order, idx) => {
-                const isSelected = selectedOrderNo === order.order_no
+                const rKey = orderKey(order)
+                const isSelected = selectedOrderKey === rKey
                 const isCancelled = order.status === "C" || order.status === "I"
                 return (
                   <TableRow
-                    key={order.order_no}
-                    onClick={() => setSelectedOrderNo(order.order_no)}
+                    key={rKey}
+                    onClick={() => setSelectedOrderKey(rKey)}
                     onDoubleClick={() => handleOpenDetail(order)}
                     className={cn(
                       "cursor-pointer text-xs transition-colors",
@@ -484,8 +542,8 @@ export default function CarReleaseApprovalPage() {
                     <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
-                        checked={selectedMulti.has(order.order_no)}
-                        onChange={() => toggleRow(order.order_no)}
+                        checked={selectedMulti.has(rKey)}
+                        onChange={() => toggleRow(order)}
                         className="rounded border-slate-300 text-rose-600 w-3.5 h-3.5 cursor-pointer"
                       />
                     </TableCell>
@@ -584,7 +642,7 @@ export default function CarReleaseApprovalPage() {
             size="sm"
             className="h-7 text-xs"
             onClick={() => {
-              const target = orders.find((o) => o.order_no === selectedOrderNo) || paginatedOrders[0]
+              const target = orders.find((o) => orderKey(o) === selectedOrderKey) || paginatedOrders[0]
               if (target) handleOpenPrint(target)
             }}
           >

@@ -1,12 +1,17 @@
 "use client"
 
-import React from "react"
+import React, { useMemo } from "react"
 import { Printer } from "lucide-react"
-import { CarReportConfig, fmtMoney } from "./types"
+import { CarReportConfig, GroupByConfig, ReportColumnDef, SummaryCardDef, fmtMoney } from "./types"
+import { buildDetailPrintHtml, computeGroupMeta, findSubtotalColIndex, getDetailRows } from "./grouping"
 
 interface Props {
   open: boolean
   config: CarReportConfig
+  columns?: ReportColumnDef[]
+  summaryCards?: SummaryCardDef[]
+  detailType?: "freebies" | "payments" | "gl_lines"
+  groupBy?: GroupByConfig
   companyLabel: string
   branchLabel: string
   periodLabel: string
@@ -34,6 +39,10 @@ function renderCellText(val: unknown, format?: string): string {
 export function CarSalesReportPrintModal({
   open,
   config,
+  columns: columnsProp,
+  summaryCards: summaryCardsProp,
+  detailType: detailTypeProp,
+  groupBy,
   companyLabel,
   branchLabel,
   periodLabel,
@@ -41,6 +50,13 @@ export function CarSalesReportPrintModal({
   summary,
   onClose,
 }: Props) {
+  const columns = columnsProp ?? config.columns
+  const summaryCards = summaryCardsProp ?? config.summaryCards
+  const detailType = detailTypeProp ?? config.detailType
+  const groupMeta = useMemo(() => (groupBy ? computeGroupMeta(items, groupBy) : []), [items, groupBy])
+  const subtotalColIdx = groupBy ? findSubtotalColIndex(columns, groupBy.subtotalKey) : -1
+  const hideSet = useMemo(() => new Set(groupBy?.hideRepeatKeys || (groupBy ? [groupBy.key] : [])), [groupBy])
+
   if (!open) return null
 
   const nowStr = new Date().toLocaleString("th-TH", {
@@ -54,18 +70,31 @@ export function CarSalesReportPrintModal({
   const handleDirectPrint = () => {
     const theadCols = [
       `<th style="width:28px;" class="center">#</th>`,
-      ...config.columns.map(
+      ...columns.map(
         (c) => `<th class="${c.align === "right" ? "right" : c.align === "center" ? "center" : ""}">${escapeHtml(c.header)}</th>`
       ),
     ].join("")
 
+    const subtotalMode = groupBy?.subtotalMode || "row"
     const tbodyRows =
       items.length === 0
-        ? `<tr><td colspan="${config.columns.length + 1}" class="center" style="padding:12px;">ไม่พบข้อมูลตามเงื่อนไขที่กำหนด</td></tr>`
+        ? `<tr><td colspan="${columns.length + 1}" class="center" style="padding:12px;">ไม่พบข้อมูลตามเงื่อนไขที่กำหนด</td></tr>`
         : items
             .map((row, idx) => {
-              const cells = config.columns
+              const gm = groupBy ? groupMeta[idx] : undefined
+              const rowCls = [
+                gm && gm.groupIndex % 2 === 1 ? "grp-alt" : "",
+                gm && gm.isFirstInGroup && idx > 0 ? "grp-start" : "",
+              ]
+                .filter(Boolean)
+                .join(" ")
+              const cells = columns
                 .map((c) => {
+                  const hideThis = Boolean(gm && !gm.isFirstInGroup && hideSet.has(c.key))
+                  if (hideThis) return `<td></td>`
+                  if (gm && groupBy?.subtotalKey === c.key && subtotalMode === "replace") {
+                    return `<td class="right mono">${gm.isLastInGroup ? `<strong>${fmtMoney(gm.groupSubtotal)}</strong>` : ""}</td>`
+                  }
                   const main = escapeHtml(renderCellText(row[c.key], c.format))
                   const sub = c.subKey && row[c.subKey] ? `<div class="sub">${escapeHtml(String(row[c.subKey]))}</div>` : ""
                   const cls = [
@@ -77,11 +106,20 @@ export function CarSalesReportPrintModal({
                   return `<td class="${cls}">${main}${sub}</td>`
                 })
                 .join("")
-              return `<tr><td class="center mono">${idx + 1}</td>${cells}</tr>`
+              const mainTr = `<tr${rowCls ? ` class="${rowCls}"` : ""}><td class="center mono">${idx + 1}</td>${cells}</tr>`
+              const detailHtml = detailType ? buildDetailPrintHtml(detailType, row) : ""
+              const detailTr = detailHtml
+                ? `<tr${rowCls ? ` class="${rowCls}"` : ""}><td colspan="${columns.length + 1}" class="detail-cell">${detailHtml}</td></tr>`
+                : ""
+              const subTr =
+                gm && gm.isLastInGroup && groupBy?.subtotalKey && subtotalMode === "row" && subtotalColIdx >= 0
+                  ? `<tr class="grp-sub${gm.groupIndex % 2 === 1 ? " grp-alt" : ""}"><td colspan="${subtotalColIdx + 1}" class="right">${escapeHtml(groupBy.subtotalLabel || "รวมกลุ่ม")} ${escapeHtml(gm.groupLabel)} (${gm.groupCount.toLocaleString("th-TH")} รายการ):</td><td class="right mono">${fmtMoney(gm.groupSubtotal)}</td>${columns.length - subtotalColIdx - 1 > 0 ? `<td colspan="${columns.length - subtotalColIdx - 1}"></td>` : ""}</tr>`
+                  : ""
+              return mainTr + detailTr + subTr
             })
             .join("")
 
-    const summaryHtml = config.summaryCards
+    const summaryHtml = summaryCards
       .map((sc) => {
         const val =
           sc.format === "money"
@@ -112,6 +150,15 @@ export function CarSalesReportPrintModal({
   .center { text-align: center; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   .footer { margin-top: 8px; padding-top: 6px; border-top: 1.5px solid #334155; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 10px; }
+  .grp-alt td { background: #fff1f2; }
+  .grp-start td { border-top: 1.5px solid #94a3b8; }
+  .grp-sub td { border-top: 1px solid #94a3b8; font-weight: 700; color: #0f172a; }
+  .detail-cell { padding: 3px 8px 5px 28px; background: #f8fafc; }
+  .detail-box { font-size: 8.5px; color: #334155; display: flex; flex-wrap: wrap; gap: 4px 8px; }
+  .detail-chip { border: 0.5px solid #cbd5e1; background: #fff; padding: 1px 4px; border-radius: 2px; }
+  .sub-table { width: 100%; border-collapse: collapse; font-size: 8.5px; background: #fff; }
+  .sub-table th { background: #e2e8f0; border: 0.5px solid #cbd5e1; padding: 2px 4px; }
+  .sub-table td { border: 0.5px solid #e2e8f0; padding: 2px 4px; }
 </style>
 </head>
 <body>
@@ -198,7 +245,7 @@ export function CarSalesReportPrintModal({
               <thead>
                 <tr className="bg-slate-50 border-y border-slate-700">
                   <th className="py-1.5 px-1.5 text-center w-8">#</th>
-                  {config.columns.map((c) => (
+                  {columns.map((c) => (
                     <th
                       key={c.key}
                       className={`py-1.5 px-1.5 ${
@@ -211,26 +258,107 @@ export function CarSalesReportPrintModal({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                {items.slice(0, 200).map((row, idx) => (
-                  <tr key={idx} className="align-top">
-                    <td className="py-1 px-1.5 text-center font-mono text-slate-400">{idx + 1}</td>
-                    {config.columns.map((c) => (
-                      <td
-                        key={c.key}
-                        className={`py-1 px-1.5 ${
-                          c.align === "right" ? "text-right" : c.align === "center" ? "text-center" : "text-left"
-                        } ${c.format === "mono" || c.format === "money" || c.format === "number" ? "font-mono" : ""}`}
-                      >
-                        <div>{renderCellText(row[c.key], c.format)}</div>
-                        {c.subKey && Boolean(row[c.subKey]) && (
-                          <div className="text-[9.5px] text-slate-500">{String(row[c.subKey])}</div>
-                        )}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
+                {items.slice(0, 200).map((row, idx) => {
+                  const gm = groupBy ? groupMeta[idx] : undefined
+                  const rowBg = gm && gm.groupIndex % 2 === 1 ? "bg-rose-50/70" : "bg-white"
+                  const dividerCls = gm && gm.isFirstInGroup && idx > 0 ? "border-t-2 border-slate-300" : ""
+                  const subtotalMode = groupBy?.subtotalMode || "row"
+                  const dRows = detailType ? getDetailRows(detailType, row) : []
+                  return (
+                    <React.Fragment key={idx}>
+                      <tr className={`${rowBg} ${dividerCls} align-top`}>
+                        <td className="py-1 px-1.5 text-center font-mono text-slate-400">{idx + 1}</td>
+                        {columns.map((c) => {
+                          const hideThis = Boolean(gm && !gm.isFirstInGroup && hideSet.has(c.key))
+                          const isReplaceSub = Boolean(gm && groupBy?.subtotalKey === c.key && subtotalMode === "replace")
+                          return (
+                            <td
+                              key={c.key}
+                              className={`py-1 px-1.5 ${
+                                c.align === "right" ? "text-right" : c.align === "center" ? "text-center" : "text-left"
+                              } ${c.format === "mono" || c.format === "money" || c.format === "number" ? "font-mono" : ""}`}
+                            >
+                              {hideThis ? null : isReplaceSub ? (
+                                gm?.isLastInGroup ? <strong>{fmtMoney(gm.groupSubtotal)}</strong> : null
+                              ) : (
+                                <>
+                                  <div>{renderCellText(row[c.key], c.format)}</div>
+                                  {c.subKey && Boolean(row[c.subKey]) && (
+                                    <div className="text-[9.5px] text-slate-500">{String(row[c.subKey])}</div>
+                                  )}
+                                </>
+                              )}
+                            </td>
+                          )
+                        })}
+                      </tr>
+                      {dRows.length > 0 && (
+                        <tr className={`${rowBg}`}>
+                          <td colSpan={columns.length + 1} className="px-4 py-1 bg-slate-50/80 text-[9.5px]">
+                            {detailType === "freebies" && (
+                              <div className="flex flex-wrap gap-1">
+                                <span className="font-semibold text-slate-700">ของแถม ({dRows.length}):</span>
+                                {dRows.map((it, i) => (
+                                  <span key={i} className="px-1.5 py-0.5 bg-white border border-slate-200 rounded">
+                                    {String(it.code || "")} — {String(it.name || "")} (x{Number(it.qty) || 0}) <strong className="font-mono">{fmtMoney(it.amount)}</strong>
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                            {detailType === "payments" && (
+                              <div className="space-y-0.5">
+                                {dRows.map((p, i) => (
+                                  <div key={i} className="flex justify-between gap-2 font-mono text-slate-700">
+                                    <span>{String(p.stage || "-")} • {String(p.doc_no || "-")} ({String(p.doc_date || "-")}) • {String(p.receive_type || "-")}</span>
+                                    <span>เดบิต {fmtMoney(p.dr_amt)} / เครดิต {fmtMoney(p.cr_amt)}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                            {detailType === "gl_lines" && (
+                              <div className="space-y-0.5">
+                                {dRows.map((ln, i) => (
+                                  <div key={i} className="flex justify-between gap-2 font-mono text-slate-700">
+                                    <span>{String(ln.account_code || "-")} {String(ln.account_name || "-")} ({String(ln.prefix || "-")})</span>
+                                    <span>ก่อน {fmtMoney(ln.bef_dr)}/{fmtMoney(ln.bef_cr)} • อนุมัติ {fmtMoney(ln.app_dr)}/{fmtMoney(ln.app_cr)} • หลัง {fmtMoney(ln.aft_dr)}/{fmtMoney(ln.aft_cr)} • คงเหลือ <strong>{fmtMoney(ln.balance)}</strong></span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      )}
+                      {gm && gm.isLastInGroup && groupBy?.subtotalKey && subtotalMode === "row" && subtotalColIdx >= 0 && (
+                        <tr className={`${rowBg} border-t border-slate-300 font-bold text-slate-800 text-[10px]`}>
+                          <td colSpan={subtotalColIdx + 1} className="py-1 px-1.5 text-right">
+                            {groupBy.subtotalLabel || "รวมกลุ่ม"} {gm.groupLabel} ({gm.groupCount.toLocaleString("th-TH")} รายการ):
+                          </td>
+                          <td className="py-1 px-1.5 text-right font-mono text-red-700">{fmtMoney(gm.groupSubtotal)}</td>
+                          {columns.length - subtotalColIdx - 1 > 0 && <td colSpan={columns.length - subtotalColIdx - 1} />}
+                        </tr>
+                      )}
+                    </React.Fragment>
+                  )
+                })}
               </tbody>
             </table>
+            {summaryCards.length > 0 && (
+              <div className="mt-3 pt-2 border-t-2 border-slate-700 flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
+                <span className="text-slate-500 font-semibold">*** จบรายงาน ***</span>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  {summaryCards.map((sc) => (
+                    <span key={sc.key}>
+                      <strong>{sc.label}:</strong>{" "}
+                      <span className="font-mono">
+                        {sc.format === "money"
+                          ? `${fmtMoney(summary[sc.key])} บาท`
+                          : `${(Number(summary[sc.key]) || 0).toLocaleString("th-TH")}${sc.unit ? ` ${sc.unit}` : ""}`}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
             {items.length > 200 && (
               <div className="mt-2 text-center text-[10px] text-slate-500">
                 (แสดงตัวอย่าง 200 รายการแรก — เมื่อกด &ldquo;พิมพ์รายงาน&rdquo; จะพิมพ์ครบทั้ง {items.length.toLocaleString()} รายการ)

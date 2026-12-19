@@ -42,6 +42,8 @@ def api_crr210c(
     product_to: Optional[str] = Query(None),
     chassis_from: Optional[str] = Query(None),
     chassis_to: Optional[str] = Query(None),
+    freebie_from: Optional[str] = Query(None),
+    freebie_to: Optional[str] = Query(None),
     option: str = Query("1"),
     select: str = Query("1"),
     search: Optional[str] = Query(None),
@@ -51,7 +53,8 @@ def api_crr210c(
     return list_crr210_daily_orders(
         db, company_code=company_code, branch_code=branch_code,
         date_from=date_from, date_to=date_to, product_from=product_from, product_to=product_to,
-        chassis_from=chassis_from, chassis_to=chassis_to, option=option, select=select,
+        chassis_from=chassis_from, chassis_to=chassis_to,
+        freebie_from=freebie_from, freebie_to=freebie_to, option=option, select=select,
         search=search, limit=limit,
     )
 
@@ -88,6 +91,8 @@ def api_crr240c(
     product_to: Optional[str] = Query(None),
     chassis_from: Optional[str] = Query(None),
     chassis_to: Optional[str] = Query(None),
+    freebie_from: Optional[str] = Query(None),
+    freebie_to: Optional[str] = Query(None),
     select: str = Query("1"),
     search: Optional[str] = Query(None),
     limit: int = Query(2000, ge=1, le=5000),
@@ -96,7 +101,8 @@ def api_crr240c(
     return list_crr240_daily_approvals(
         db, company_code=company_code, branch_code=branch_code, department_code=department_code,
         date_from=date_from, date_to=date_to, product_from=product_from, product_to=product_to,
-        chassis_from=chassis_from, chassis_to=chassis_to, select=select, search=search, limit=limit,
+        chassis_from=chassis_from, chassis_to=chassis_to,
+        freebie_from=freebie_from, freebie_to=freebie_to, select=select, search=search, limit=limit,
     )
 
 
@@ -165,6 +171,7 @@ def api_crr270c(
     date_from: Optional[str] = Query(None),
     date_to: Optional[str] = Query(None),
     option: str = Query("1"),
+    select: str = Query("1"),
     search: Optional[str] = Query(None),
     limit: int = Query(2000, ge=1, le=5000),
     db: Session = Depends(get_db),
@@ -172,7 +179,7 @@ def api_crr270c(
     return list_crr270_commission(
         db, company_code=company_code, branch_code=branch_code, department_code=department_code,
         salesman_from=salesman_from, salesman_to=salesman_to,
-        date_from=date_from, date_to=date_to, option=option, search=search, limit=limit,
+        date_from=date_from, date_to=date_to, option=option, select=select, search=search, limit=limit,
     )
 
 

@@ -71,7 +71,20 @@ export default function CRM230CPage() {
   const [loading, setLoading] = useState(true)
   const [total, setTotal] = useState(0)
   const [totalNet, setTotalNet] = useState(0)
+  const orderKey = (o: { order_year: number; company_code: string; branch_code: string; order_no: number }) =>
+    `${o.order_year}-${o.company_code}-${o.branch_code}-${o.order_no}`
+
+  const buildOrderQs = (o?: { order_year?: number; company_code?: string; branch_code?: string }) => {
+    const q = new URLSearchParams()
+    if (o?.order_year) q.set("order_year", String(o.order_year))
+    if (o?.company_code) q.set("company_code", o.company_code)
+    if (o?.branch_code) q.set("branch_code", o.branch_code)
+    const s = q.toString()
+    return s ? `?${s}` : ""
+  }
+
   const [selectedOrderNo, setSelectedOrderNo] = useState<number | null>(null)
+  const [selectedRowKey, setSelectedRowKey] = useState<string | null>(null)
   const [listBanner, setListBanner] = useState<{ type: "success" | "error"; text: string } | null>(null)
 
   // Screen 2 Detail & Form state
@@ -156,14 +169,21 @@ export default function CRM230CPage() {
   }, [companyCode, branchCode, docStatus, actionMode, dateFrom, dateTo, debouncedSearch])
 
 
-  const openOrderDetail = useCallback(async (orderNo: number, openPrintAfter = false) => {
+  const openOrderDetail = useCallback(async (
+    orderNo: number,
+    openPrintAfter = false,
+    ref?: { order_year?: number; company_code?: string; branch_code?: string }
+  ) => {
     setSelectedOrderNo(orderNo)
+    if (ref?.order_year !== undefined && ref?.company_code && ref?.branch_code) {
+      setSelectedRowKey(`${ref.order_year}-${ref.company_code}-${ref.branch_code}-${orderNo}`)
+    }
     setDetailLoading(true)
     setFormError(null)
     setErrorField(null)
     setScreen("detail")
     try {
-      const res = await fetch(`/api/car/crm230c/orders/${orderNo}`)
+      const res = await fetch(`/api/car/crm230c/orders/${orderNo}${buildOrderQs(ref)}`)
       if (!res.ok) throw new Error("ไม่พบข้อมูลใบสั่งจอง")
       const d: CarOrderDetail = await res.json()
       setDetail(d)
@@ -205,7 +225,14 @@ export default function CRM230CPage() {
         const valRes = await fetch(`/api/car/crm230c/orders/${detail.order_no}/validate`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ app_flag: appFlag, rej_code: rejCode.trim(), approval_date: approvalDate }),
+          body: JSON.stringify({
+            order_year: detail.order_year,
+            company_code: detail.company_code,
+            branch_code: detail.branch_code,
+            app_flag: appFlag,
+            rej_code: rejCode.trim(),
+            approval_date: approvalDate,
+          }),
         })
         const valData = await valRes.json()
         if (!valData.valid) {
@@ -225,6 +252,9 @@ export default function CRM230CPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          order_year: detail.order_year,
+          company_code: detail.company_code,
+          branch_code: detail.branch_code,
           app_flag: appFlag,
           rej_code: rejCode.trim(),
           approval_date: approvalDate,
@@ -258,7 +288,15 @@ export default function CRM230CPage() {
       const res = await fetch(`/api/car/crm230c/orders/${detail.order_no}/cancel-approval`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cancelled_by: "Admin", note1: n1, note2: n2, note3: n3 }),
+        body: JSON.stringify({
+          order_year: detail.order_year,
+          company_code: detail.company_code,
+          branch_code: detail.branch_code,
+          cancelled_by: "Admin",
+          note1: n1,
+          note2: n2,
+          note3: n3,
+        }),
       })
       const data = await res.json()
       if (!res.ok) {
@@ -280,7 +318,10 @@ export default function CRM230CPage() {
 
   const handleMarkPrinted = async (orderNo: number) => {
     try {
-      await fetch(`/api/car/crm230c/orders/${orderNo}/mark-printed`, { method: "POST" })
+      const ref = detail && detail.order_no === orderNo
+        ? { order_year: detail.order_year, company_code: detail.company_code, branch_code: detail.branch_code }
+        : undefined
+      await fetch(`/api/car/crm230c/orders/${orderNo}/mark-printed${buildOrderQs(ref)}`, { method: "POST" })
       fetchOrders()
     } catch {}
   }
@@ -524,12 +565,13 @@ export default function CRM230CPage() {
             ) : orders.map((row, idx) => {
               const rowNum = (page - 1) * PAGE_SIZE + idx + 1
               const isCancelled = row.status === "C" || row.status === "I"
-              const isSelected = selectedOrderNo === row.order_no
+              const rKey = orderKey(row)
+              const isSelected = selectedRowKey ? selectedRowKey === rKey : selectedOrderNo === row.order_no
               return (
                 <TableRow
-                  key={row.order_no}
-                  onClick={() => setSelectedOrderNo(row.order_no)}
-                  onDoubleClick={() => openOrderDetail(row.order_no)}
+                  key={rKey}
+                  onClick={() => { setSelectedOrderNo(row.order_no); setSelectedRowKey(rKey) }}
+                  onDoubleClick={() => openOrderDetail(row.order_no, false, row)}
                   className={cn(
                     "cursor-pointer hover:bg-blue-50/70 dark:hover:bg-slate-800/70",
                     isSelected && "!bg-amber-100/80 dark:!bg-amber-950/30"
@@ -572,7 +614,7 @@ export default function CRM230CPage() {
                       <Button
                         type="button"
                         size="sm"
-                        onClick={() => openOrderDetail(row.order_no)}
+                        onClick={() => openOrderDetail(row.order_no, false, row)}
                         className={cn(
                           "h-6 px-2 text-[11px] text-white",
                           row.is_approved ? "bg-blue-600 hover:bg-blue-700" : "bg-emerald-600 hover:bg-emerald-700"
@@ -584,7 +626,7 @@ export default function CRM230CPage() {
                         type="button"
                         size="sm"
                         variant="outline"
-                        onClick={() => openOrderDetail(row.order_no, true)}
+                        onClick={() => openOrderDetail(row.order_no, true, row)}
                         className="h-6 px-2 text-[11px]"
                       >
                         พิมพ์

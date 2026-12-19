@@ -613,7 +613,7 @@ def get_next_epn_gpn_from_biknb1(
             SELECT "{col_name}"
             FROM iszdta."BIKNB1"
             WHERE TRIM("CMPNB1") = :cmp
-              AND TRIM("BRNNB1") = ''
+              AND COALESCE(TRIM("BRNNB1"), '') = ''
               AND TRIM("DCDNB1") = :dcd
               AND "YARNB1" = 0
         """),
@@ -634,18 +634,18 @@ def get_next_epn_gpn_from_biknb1(
             break
 
     if commit_update and row:
+        # Caller is responsible for committing atomically with INSERT into BIKMAS/BIKMS1
         db.execute(
             text(f"""
                 UPDATE iszdta."BIKNB1"
                 SET "{col_name}" = :wempno
                 WHERE TRIM("CMPNB1") = :cmp
-                  AND TRIM("BRNNB1") = ''
+                  AND COALESCE(TRIM("BRNNB1"), '') = ''
                   AND TRIM("DCDNB1") = :dcd
                   AND "YARNB1" = 0
             """),
             {"wempno": wempno, "cmp": cmp_val, "dcd": dcd},
         )
-        db.commit()
 
     return wempno
 
@@ -3019,7 +3019,10 @@ def list_deposit_types(db: Session = Depends(get_db)):
 
 
 @router.get("/master-lookups")
-def get_car_master_lookups(db: Session = Depends(get_db)):
+def get_car_master_lookups(
+    company_code: Optional[str] = Query("99", description="Company code for BN branch filtering"),
+    db: Session = Depends(get_db),
+):
     """
     Fetch all BIKCDE lookup categories required by CRM110 (BIKMAS/BIKECI) and CRM120 (BIKMS1/BIKEC1):
     CM (บริษัท), BN (สาขา), PE (คำนำหน้า), NA (สัญชาติ), NT (เชื้อชาติ), RL (ศาสนา),
@@ -3036,21 +3039,23 @@ def get_car_master_lookups(db: Session = Depends(get_db)):
             COALESCE("VA1CDE", 0) AS val1,
             COALESCE("VA2CDE", 0) AS val2
         FROM iszdta."BIKCDE"
-        WHERE TRIM("CIDCDE") IN ('CM', 'BN', 'PE', 'NA', 'NT', 'RL', 'ST', 'OC', 'PS', 'BU', 'CR', 'OB', 'BD', 'BK', 'RT')
+        WHERE TRIM("FMTCDE") = '1'
+          AND TRIM("CIDCDE") IN ('CM', 'BN', 'PE', 'NA', 'NT', 'RL', 'ST', 'OC', 'PS', 'BU', 'CR', 'OB', 'BD', 'BK', 'RT')
           AND ("STSCDE" IS NULL OR TRIM("STSCDE") != 'I')
         ORDER BY "CIDCDE" ASC, "CNOCDE" ASC
     """)
     rows = db.execute(sql).mappings().fetchall()
     grouped: Dict[str, List[Dict[str, Any]]] = {cid: [] for cid in cids}
     seen_bn = set()
+    eff_cmp = (company_code or "99").strip()
     for r in rows:
         cid = r["cid"]
         code = r["code"]
         if cid in grouped and code:
             if cid == "BN":
-                # BIKCDE stores 4-char CNOCDE = CMP(2) + BRN(2), e.g. '9900', '9901', '1100'
+                # BIKCDE stores 4-char CNOCDE = CMP(2) + BRN(2), e.g. '9900', '9901', '8800'
                 if len(code) == 4:
-                    if not code.startswith("99"):
+                    if eff_cmp and eff_cmp.upper() != "ALL" and not code.startswith(eff_cmp):
                         continue
                     code = code[2:]
                 if code in seen_bn:
@@ -3129,17 +3134,22 @@ def list_car_customers(
 
     if status and status != "ALL":
         if status == "A":
-            conditions.append("(m.\"STSMAS\" = 'A' OR m.\"STSMAS\" IS NULL OR m.\"STSMAS\" = ' ')")
+            conditions.append("COALESCE(NULLIF(TRIM(m.\"STSMAS\"), ''), 'A') = 'A'")
         else:
-            conditions.append("m.\"STSMAS\" = :st")
-            params["st"] = status
+            conditions.append("COALESCE(NULLIF(TRIM(m.\"STSMAS\"), ''), 'A') = :st")
+            params["st"] = status.strip().upper()
 
     where_clause = " AND ".join(conditions)
 
     sql_count = text(f"""
         SELECT COUNT(*) 
         FROM iszdta."BIKMAS" m
-        LEFT JOIN iszdta."BIKECI" e ON e."EPNECI" = m."EPNMAS" AND (e."CDCECI" = '001' OR e."CDCECI" IS NULL)
+        LEFT JOIN iszdta."BIKECI" e
+          ON TRIM(COALESCE(e."CMPECI", '')) = TRIM(COALESCE(m."CMPMAS", ''))
+         AND TRIM(COALESCE(e."DIVECI", '')) = TRIM(COALESCE(m."DIVMAS", ''))
+         AND TRIM(COALESCE(e."ETYECI", '')) = TRIM(COALESCE(m."ETYMAS", ''))
+         AND e."EPNECI" = m."EPNMAS"
+         AND (TRIM(COALESCE(e."CDCECI", '')) = '001' OR e."CDCECI" IS NULL)
         WHERE {where_clause}
     """)
     total = db.execute(sql_count, params).scalar() or 0
@@ -3170,7 +3180,12 @@ def list_car_customers(
             COALESCE(m."SALMAS", 0) AS salary,
             TRIM(COALESCE(e."CDNECI", '')) AS id_card
         FROM iszdta."BIKMAS" m
-        LEFT JOIN iszdta."BIKECI" e ON e."EPNECI" = m."EPNMAS" AND (e."CDCECI" = '001' OR e."CDCECI" IS NULL)
+        LEFT JOIN iszdta."BIKECI" e
+          ON TRIM(COALESCE(e."CMPECI", '')) = TRIM(COALESCE(m."CMPMAS", ''))
+         AND TRIM(COALESCE(e."DIVECI", '')) = TRIM(COALESCE(m."DIVMAS", ''))
+         AND TRIM(COALESCE(e."ETYECI", '')) = TRIM(COALESCE(m."ETYMAS", ''))
+         AND e."EPNECI" = m."EPNMAS"
+         AND (TRIM(COALESCE(e."CDCECI", '')) = '001' OR e."CDCECI" IS NULL)
         WHERE {where_clause}
         ORDER BY m."EPNMAS" ASC
         LIMIT :limit OFFSET :offset
@@ -3204,9 +3219,15 @@ def list_car_customers(
 @router.get("/customers/{customer_no}")
 def get_car_customer_detail(
     customer_no: int,
+    company_code: str = Query("99", description="Company code (CMPMAS)"),
+    branch_code: str = Query("00", description="Branch code (DIVMAS)"),
+    entity_type: str = Query("1", description="Entity type (ETYMAS)"),
     db: Session = Depends(get_db),
 ):
     """Retrieve Complete Customer Profile for Car Sales (CRM110 - All 6 Screens of BIKMAS + BIKECI)"""
+    cmp_val = (company_code or "99").strip()
+    div_val = (branch_code or "00").strip()
+    ety_val = (entity_type or "1").strip()
     sql = text("""
         SELECT 
             COALESCE(NULLIF(TRIM(m."STSMAS"), ''), 'A') AS status,
@@ -3285,10 +3306,18 @@ def get_car_customer_detail(
 
             TRIM(COALESCE(e."CDNECI", '')) AS id_card
         FROM iszdta."BIKMAS" m
-        LEFT JOIN iszdta."BIKECI" e ON e."EPNECI" = m."EPNMAS" AND (e."CDCECI" = '001' OR e."CDCECI" IS NULL)
-        WHERE m."EPNMAS" = :cno
+        LEFT JOIN iszdta."BIKECI" e
+          ON TRIM(COALESCE(e."CMPECI", '')) = TRIM(COALESCE(m."CMPMAS", ''))
+         AND TRIM(COALESCE(e."DIVECI", '')) = TRIM(COALESCE(m."DIVMAS", ''))
+         AND TRIM(COALESCE(e."ETYECI", '')) = TRIM(COALESCE(m."ETYMAS", ''))
+         AND e."EPNECI" = m."EPNMAS"
+         AND (TRIM(COALESCE(e."CDCECI", '')) = '001' OR e."CDCECI" IS NULL)
+        WHERE TRIM(COALESCE(m."CMPMAS", '')) = :cmp
+          AND TRIM(COALESCE(m."DIVMAS", '')) = :div
+          AND TRIM(COALESCE(m."ETYMAS", '')) = :ety
+          AND m."EPNMAS" = :cno
     """)
-    row = db.execute(sql, {"cno": customer_no}).mappings().first()
+    row = db.execute(sql, {"cno": customer_no, "cmp": cmp_val, "div": div_val, "ety": ety_val}).mappings().first()
     if not row:
         raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลลูกค้ารหัส {customer_no}")
 
@@ -3315,11 +3344,17 @@ def get_car_customer_detail(
             e."EPDECI" AS expire_date_raw,
             TRIM(COALESCE(e."ISWECI", '')) AS issue_place
         FROM iszdta."BIKECI" e
-        LEFT JOIN iszdta."BIKCDE" c ON c."CIDCDE" = 'CR' AND TRIM(c."CNOCDE") = TRIM(e."CDCECI")
-        WHERE e."EPNECI" = :cno
+        LEFT JOIN iszdta."BIKCDE" c
+          ON TRIM(c."FMTCDE") = '1'
+         AND TRIM(c."CIDCDE") = 'CR'
+         AND TRIM(c."CNOCDE") = TRIM(e."CDCECI")
+        WHERE TRIM(COALESCE(e."CMPECI", '')) = :cmp
+          AND TRIM(COALESCE(e."DIVECI", '')) = :div
+          AND TRIM(COALESCE(e."ETYECI", '')) = :ety
+          AND e."EPNECI" = :cno
         ORDER BY e."CDCECI" ASC
     """)
-    card_rows = db.execute(cards_sql, {"cno": customer_no}).mappings().fetchall()
+    card_rows = db.execute(cards_sql, {"cno": customer_no, "cmp": cmp_val, "div": div_val, "ety": ety_val}).mappings().fetchall()
     data["id_cards"] = [
         {
             "seq": idx + 1,
@@ -3394,7 +3429,19 @@ def _save_customer_id_cards(
                     c.card_no = primary_id_card.strip()
 
     if id_cards is not None and len(cards_to_save) > 0:
-        db.execute(text('DELETE FROM iszdta."BIKECI" WHERE "EPNECI" = :cno'), {"cno": cno})
+        cmp_val = (company_code or "99").strip()[:2]
+        div_val = (branch_code or "00").strip()[:2]
+        ety_val = (entity_type or "1").strip()[:1]
+        db.execute(
+            text("""
+                DELETE FROM iszdta."BIKECI"
+                WHERE TRIM(COALESCE("CMPECI", '')) = :cmp
+                  AND TRIM(COALESCE("DIVECI", '')) = :div
+                  AND TRIM(COALESCE("ETYECI", '')) = :ety
+                  AND "EPNECI" = :cno
+            """),
+            {"cmp": cmp_val, "div": div_val, "ety": ety_val, "cno": cno},
+        )
         for c in cards_to_save:
             if not c.card_no or not c.card_no.strip():
                 continue
@@ -3409,16 +3456,16 @@ def _save_customer_id_cards(
                     :cmp, :div, :upd_date, :upd_time, 'WEBUSER'
                 )
             """), {
-                "status": (c.status or "A")[:1],
-                "ety": (entity_type or "1")[:1],
+                "status": (c.status or "A").strip()[:1] or "A",
+                "ety": ety_val,
                 "cno": cno,
-                "cdc": (c.card_code or "001")[:3],
+                "cdc": (c.card_code or "001").strip()[:3],
                 "cdn": c.card_no.strip()[:15],
                 "isd": parse_birth_date_to_as400(c.issue_date),
                 "epd": parse_birth_date_to_as400(c.expire_date),
                 "isw": (c.issue_place or "")[:40],
-                "cmp": (company_code or "99")[:2],
-                "div": (branch_code or "00")[:2],
+                "cmp": cmp_val,
+                "div": div_val,
                 "upd_date": upd_date,
                 "upd_time": upd_time,
             })
@@ -3430,9 +3477,21 @@ def create_car_customer(
     db: Session = Depends(get_db),
 ):
     """Create Customer Profile for Car Sales (CRM110 - All 6 Screens of BIKMAS + BIKECI)"""
+    cmp_val = (req.company_code or "99").strip()[:2]
+    div_val = (req.branch_code or "00").strip()[:2]
+    ety_val = (req.entity_type or "1").strip()[:1]
     if req.customer_no and req.customer_no > 0:
         cno = req.customer_no
-        chk = db.execute(text('SELECT 1 FROM iszdta."BIKMAS" WHERE "EPNMAS" = :cno'), {"cno": cno}).scalar()
+        chk = db.execute(
+            text("""
+                SELECT 1 FROM iszdta."BIKMAS"
+                WHERE TRIM(COALESCE("CMPMAS", '')) = :cmp
+                  AND TRIM(COALESCE("DIVMAS", '')) = :div
+                  AND TRIM(COALESCE("ETYMAS", '')) = :ety
+                  AND "EPNMAS" = :cno
+            """),
+            {"cmp": cmp_val, "div": div_val, "ety": ety_val, "cno": cno},
+        ).scalar()
         if chk:
             raise HTTPException(status_code=400, detail=f"รหัสลูกค้า {cno} มีอยู่แล้วในระบบ")
     else:
@@ -3583,7 +3642,19 @@ def update_car_customer(
     db: Session = Depends(get_db),
 ):
     """Update Customer Profile for Car Sales (CRM110 - All 6 Screens of BIKMAS + BIKECI)"""
-    chk = db.execute(text('SELECT 1 FROM iszdta."BIKMAS" WHERE "EPNMAS" = :cno'), {"cno": customer_no}).scalar()
+    cmp_val = (req.company_code or "99").strip()[:2]
+    div_val = (req.branch_code or "00").strip()[:2]
+    ety_val = (req.entity_type or "1").strip()[:1]
+    chk = db.execute(
+        text("""
+            SELECT 1 FROM iszdta."BIKMAS"
+            WHERE TRIM(COALESCE("CMPMAS", '')) = :cmp
+              AND TRIM(COALESCE("DIVMAS", '')) = :div
+              AND TRIM(COALESCE("ETYMAS", '')) = :ety
+              AND "EPNMAS" = :cno
+        """),
+        {"cmp": cmp_val, "div": div_val, "ety": ety_val, "cno": customer_no},
+    ).scalar()
     if not chk:
         raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลลูกค้ารหัส {customer_no}")
 
@@ -3665,11 +3736,14 @@ def update_car_customer(
             "UPDMAS" = :upd_date,
             "UPTMAS" = :upd_time,
             "USRMAS" = 'WEBUSER'
-        WHERE "EPNMAS" = :cno
+        WHERE TRIM(COALESCE("CMPMAS", '')) = :cmp
+          AND TRIM(COALESCE("DIVMAS", '')) = :div
+          AND TRIM(COALESCE("ETYMAS", '')) = :ety
+          AND "EPNMAS" = :cno
     """)
     db.execute(update_mas_sql, {
-        "status": (req.status or "A")[:1],
-        "entity_type": (req.entity_type or "1")[:1],
+        "status": (req.status or "A").strip()[:1] or "A",
+        "entity_type": ety_val,
         "prefix": (req.prefix or "1")[:3],
         "first_name": (req.first_name or "")[:15],
         "last_name": (req.last_name or "")[:25],
@@ -3730,6 +3804,9 @@ def update_car_customer(
         "reference_phone": (req.reference_phone or "")[:15],
         "upd_date": upd_date,
         "upd_time": upd_time,
+        "cmp": cmp_val,
+        "div": div_val,
+        "ety": ety_val,
         "cno": customer_no,
     })
 
@@ -3756,15 +3833,42 @@ def update_car_customer(
 @router.delete("/customers/{customer_no}")
 def delete_car_customer(
     customer_no: int,
+    company_code: str = Query("99", description="Company code (CMPMAS)"),
+    branch_code: str = Query("00", description="Branch code (DIVMAS)"),
+    entity_type: str = Query("1", description="Entity type (ETYMAS)"),
     db: Session = Depends(get_db),
 ):
     """Toggle status or soft-delete Customer (CRM110 - BIKMAS)"""
-    chk = db.execute(text('SELECT "STSMAS" FROM iszdta."BIKMAS" WHERE "EPNMAS" = :cno'), {"cno": customer_no}).scalar()
-    if not chk:
+    cmp_val = (company_code or "99").strip()[:2]
+    div_val = (branch_code or "00").strip()[:2]
+    ety_val = (entity_type or "1").strip()[:1]
+    row = db.execute(
+        text("""
+            SELECT COALESCE(NULLIF(TRIM("STSMAS"), ''), 'A')
+            FROM iszdta."BIKMAS"
+            WHERE TRIM(COALESCE("CMPMAS", '')) = :cmp
+              AND TRIM(COALESCE("DIVMAS", '')) = :div
+              AND TRIM(COALESCE("ETYMAS", '')) = :ety
+              AND "EPNMAS" = :cno
+        """),
+        {"cmp": cmp_val, "div": div_val, "ety": ety_val, "cno": customer_no},
+    ).fetchone()
+    if not row:
         raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลลูกค้ารหัส {customer_no}")
 
-    new_st = "I" if chk == "A" else "A"
-    db.execute(text('UPDATE iszdta."BIKMAS" SET "STSMAS" = :st WHERE "EPNMAS" = :cno'), {"st": new_st, "cno": customer_no})
+    cur_st = (row[0] or "A").strip().upper() or "A"
+    new_st = "I" if cur_st == "A" else "A"
+    db.execute(
+        text("""
+            UPDATE iszdta."BIKMAS"
+            SET "STSMAS" = :st
+            WHERE TRIM(COALESCE("CMPMAS", '')) = :cmp
+              AND TRIM(COALESCE("DIVMAS", '')) = :div
+              AND TRIM(COALESCE("ETYMAS", '')) = :ety
+              AND "EPNMAS" = :cno
+        """),
+        {"st": new_st, "cmp": cmp_val, "div": div_val, "ety": ety_val, "cno": customer_no},
+    )
     db.commit()
     msg = "ยกเลิกการใช้งานลูกค้าแล้ว" if new_st == "I" else "เปิดใช้งานลูกค้าแล้ว"
     return {"success": True, "message": msg, "new_status": new_st}
@@ -3792,9 +3896,15 @@ def get_car_guarantor_detail(
     code: Optional[str] = Query(None, description="Guarantor Code (EPNMS1)"),
     name: Optional[str] = Query(None, description="Corporate Guarantor Name (TNMCM3)"),
     guarantor_type: str = Query("1", description="1=Individual (BIKMS1), 2=Corporate (BIKCM3)"),
+    company_code: str = Query("99", description="Company code (CMPMS1 / CMPCM3)"),
+    branch_code: str = Query("00", description="Branch code (DIVMS1 / BRNCM3)"),
+    entity_type: Optional[str] = Query(None, description="Entity type (ETYMS1); defaults to guarantor_type"),
     db: Session = Depends(get_db),
 ):
     """Retrieve Complete Guarantor Profile for Car Sales (CRM120 - All 6 Screens of BIKMS1 + BIKEC1 or BIKCM3)"""
+    cmp_val = (company_code or "99").strip()[:2]
+    div_val = (branch_code or "00").strip()[:2]
+    ety_val = (entity_type or guarantor_type or "1").strip()[:1]
     if guarantor_type == "1" and code and code.strip().isdigit():
         epn = int(code.strip())
         sql = text("""
@@ -3873,10 +3983,18 @@ def get_car_guarantor_detail(
 
                 TRIM(COALESCE(e."CDNEC1", '')) AS id_card_tax_no
             FROM iszdta."BIKMS1" m
-            LEFT JOIN iszdta."BIKEC1" e ON e."EPNEC1" = m."EPNMS1" AND (e."CDCEC1" = '001' OR e."CDCEC1" IS NULL)
-            WHERE m."EPNMS1" = :epn
+            LEFT JOIN iszdta."BIKEC1" e
+              ON TRIM(COALESCE(e."CMPEC1", '')) = TRIM(COALESCE(m."CMPMS1", ''))
+             AND TRIM(COALESCE(e."DIVEC1", '')) = TRIM(COALESCE(m."DIVMS1", ''))
+             AND TRIM(COALESCE(e."ETYEC1", '')) = TRIM(COALESCE(m."ETYMS1", ''))
+             AND e."EPNEC1" = m."EPNMS1"
+             AND (TRIM(COALESCE(e."CDCEC1", '')) = '001' OR e."CDCEC1" IS NULL)
+            WHERE TRIM(COALESCE(m."CMPMS1", '')) = :cmp
+              AND TRIM(COALESCE(m."DIVMS1", '')) = :div
+              AND TRIM(COALESCE(m."ETYMS1", '')) = :ety
+              AND m."EPNMS1" = :epn
         """)
-        row = db.execute(sql, {"epn": epn}).mappings().first()
+        row = db.execute(sql, {"epn": epn, "cmp": cmp_val, "div": div_val, "ety": ety_val}).mappings().first()
         if row:
             data = dict(row)
             prefix_map = {"1": "นาย", "2": "นาง", "3": "น.ส.", "4": "บจก.", "5": "หจก."}
@@ -3900,11 +4018,17 @@ def get_car_guarantor_detail(
                     e."EPDEC1" AS expire_date_raw,
                     TRIM(COALESCE(e."ISWEC1", '')) AS issue_place
                 FROM iszdta."BIKEC1" e
-                LEFT JOIN iszdta."BIKCDE" c ON c."CIDCDE" = 'CR' AND TRIM(c."CNOCDE") = TRIM(e."CDCEC1")
-                WHERE e."EPNEC1" = :epn
+                LEFT JOIN iszdta."BIKCDE" c
+                  ON TRIM(c."FMTCDE") = '1'
+                 AND TRIM(c."CIDCDE") = 'CR'
+                 AND TRIM(c."CNOCDE") = TRIM(e."CDCEC1")
+                WHERE TRIM(COALESCE(e."CMPEC1", '')) = :cmp
+                  AND TRIM(COALESCE(e."DIVEC1", '')) = :div
+                  AND TRIM(COALESCE(e."ETYEC1", '')) = :ety
+                  AND e."EPNEC1" = :epn
                 ORDER BY e."CDCEC1" ASC
             """)
-            card_rows = db.execute(cards_sql, {"epn": epn}).mappings().fetchall()
+            card_rows = db.execute(cards_sql, {"epn": epn, "cmp": cmp_val, "div": div_val, "ety": ety_val}).mappings().fetchall()
             data["id_cards"] = [
                 {
                     "seq": idx + 1,
@@ -3940,10 +4064,12 @@ def get_car_guarantor_detail(
                 '' AS telephone,
                 '' AS occupation
             FROM iszdta."BIKCM3" g
-            WHERE TRIM(g."TNMCM3") = :name
+            WHERE TRIM(COALESCE(g."CMPCM3", '')) = :cmp
+              AND TRIM(COALESCE(g."BRNCM3", '')) = :div
+              AND TRIM(g."TNMCM3") = :name
             LIMIT 1
         """)
-        row_cm3 = db.execute(sql_cm3, {"name": name.strip()}).mappings().first()
+        row_cm3 = db.execute(sql_cm3, {"cmp": cmp_val, "div": div_val, "name": name.strip()}).mappings().first()
         if row_cm3:
             d = dict(row_cm3)
             d["id_cards"] = []
@@ -4022,7 +4148,12 @@ def list_car_guarantors(
                 TRIM(COALESCE(m."PHNMS1", '')) AS telephone,
                 TRIM(COALESCE(m."BUSMS1", '')) AS occupation
             FROM iszdta."BIKMS1" m
-            LEFT JOIN iszdta."BIKEC1" e ON e."EPNEC1" = m."EPNMS1" AND (e."CDCEC1" = '001' OR e."CDCEC1" IS NULL)
+            LEFT JOIN iszdta."BIKEC1" e
+              ON TRIM(COALESCE(e."CMPEC1", '')) = TRIM(COALESCE(m."CMPMS1", ''))
+             AND TRIM(COALESCE(e."DIVEC1", '')) = TRIM(COALESCE(m."DIVMS1", ''))
+             AND TRIM(COALESCE(e."ETYEC1", '')) = TRIM(COALESCE(m."ETYMS1", ''))
+             AND e."EPNEC1" = m."EPNMS1"
+             AND (TRIM(COALESCE(e."CDCEC1", '')) = '001' OR e."CDCEC1" IS NULL)
             WHERE m."FNMMS1" IS NOT NULL
 
             UNION ALL
@@ -4101,7 +4232,19 @@ def _save_guarantor_id_cards(
                     c.card_no = primary_id_card.strip()
 
     if id_cards is not None and len(cards_to_save) > 0:
-        db.execute(text('DELETE FROM iszdta."BIKEC1" WHERE "EPNEC1" = :epn'), {"epn": epn})
+        cmp_val = (company_code or "99").strip()[:2]
+        div_val = (branch_code or "00").strip()[:2]
+        ety_val = (entity_type or "1").strip()[:1]
+        db.execute(
+            text("""
+                DELETE FROM iszdta."BIKEC1"
+                WHERE TRIM(COALESCE("CMPEC1", '')) = :cmp
+                  AND TRIM(COALESCE("DIVEC1", '')) = :div
+                  AND TRIM(COALESCE("ETYEC1", '')) = :ety
+                  AND "EPNEC1" = :epn
+            """),
+            {"cmp": cmp_val, "div": div_val, "ety": ety_val, "epn": epn},
+        )
         for c in cards_to_save:
             if not c.card_no or not c.card_no.strip():
                 continue
@@ -4116,16 +4259,16 @@ def _save_guarantor_id_cards(
                     :cmp, :div, :upd_date, :upd_time, 'WEBUSER'
                 )
             """), {
-                "status": (c.status or "A")[:1],
-                "ety": (entity_type or "1")[:1],
+                "status": (c.status or "A").strip()[:1] or "A",
+                "ety": ety_val,
                 "epn": epn,
-                "cdc": (c.card_code or "001")[:3],
+                "cdc": (c.card_code or "001").strip()[:3],
                 "cdn": c.card_no.strip()[:15],
                 "isd": parse_birth_date_to_as400(c.issue_date),
                 "epd": parse_birth_date_to_as400(c.expire_date),
                 "isw": (c.issue_place or "")[:40],
-                "cmp": (company_code or "99")[:2],
-                "div": (branch_code or "00")[:2],
+                "cmp": cmp_val,
+                "div": div_val,
                 "upd_date": upd_date,
                 "upd_time": upd_time,
             })
@@ -4151,8 +4294,21 @@ def create_car_guarantor(
         and not (req.guarantor_code and req.guarantor_code.strip().isdigit() and len(req.guarantor_code.strip()) <= 6)
     )
 
+    cmp_val = (req.company_code or "99").strip()[:2]
+    div_val = (req.branch_code or "00").strip()[:2]
+    ety_val = (req.guarantor_type or "1").strip()[:1]
+    norm_status = (req.status or "A").strip()[:1].upper() or "A"
+
     if is_cm3_only:
-        chk = db.execute(text('SELECT 1 FROM iszdta."BIKCM3" WHERE TRIM("TNMCM3") = :name'), {"name": target_name}).scalar()
+        chk = db.execute(
+            text("""
+                SELECT 1 FROM iszdta."BIKCM3"
+                WHERE TRIM(COALESCE("CMPCM3", '')) = :cmp
+                  AND TRIM(COALESCE("BRNCM3", '')) = :brn
+                  AND TRIM("TNMCM3") = :name
+            """),
+            {"cmp": cmp_val, "brn": div_val, "name": target_name},
+        ).fetchone()
         if chk:
             db.execute(text("""
                 UPDATE iszdta."BIKCM3" SET
@@ -4164,11 +4320,13 @@ def create_car_guarantor(
                     "TA1CM3" = :addr1,
                     "TA2CM3" = :addr2,
                     "TIDCM3" = :tid
-                WHERE TRIM("TNMCM3") = :target_name
+                WHERE TRIM(COALESCE("CMPCM3", '')) = :cmp
+                  AND TRIM(COALESCE("BRNCM3", '')) = :brn
+                  AND TRIM("TNMCM3") = :target_name
             """), {
-                "status": req.status,
-                "cmp": req.company_code or "99",
-                "brn": req.branch_code or "00",
+                "status": norm_status,
+                "cmp": cmp_val,
+                "brn": div_val,
                 "name": full_gname,
                 "eng": req.guarantor_name_eng or "",
                 "addr1": req.address_line1 or "",
@@ -4186,9 +4344,9 @@ def create_car_guarantor(
                     :addr1, :addr2, :tid
                 )
             """), {
-                "status": req.status,
-                "cmp": req.company_code or "99",
-                "brn": req.branch_code or "00",
+                "status": norm_status,
+                "cmp": cmp_val,
+                "brn": div_val,
                 "name": full_gname,
                 "eng": req.guarantor_name_eng or "",
                 "addr1": req.address_line1 or "",
@@ -4220,8 +4378,14 @@ def create_car_guarantor(
         existing_epn = None
         if req.guarantor_code and req.guarantor_code.strip().isdigit():
             chk_ms1 = db.execute(
-                text('SELECT "EPNMS1" FROM iszdta."BIKMS1" WHERE "EPNMS1" = :epn'),
-                {"epn": int(req.guarantor_code.strip())},
+                text("""
+                    SELECT "EPNMS1" FROM iszdta."BIKMS1"
+                    WHERE TRIM(COALESCE("CMPMS1", '')) = :cmp
+                      AND TRIM(COALESCE("DIVMS1", '')) = :div
+                      AND TRIM(COALESCE("ETYMS1", '')) = :ety
+                      AND "EPNMS1" = :epn
+                """),
+                {"cmp": cmp_val, "div": div_val, "ety": ety_val, "epn": int(req.guarantor_code.strip())},
             ).scalar()
             if chk_ms1 is not None:
                 existing_epn = int(chk_ms1)
@@ -4291,10 +4455,13 @@ def create_car_guarantor(
                     "UPDMS1" = :upd_date,
                     "UPTMS1" = :upd_time,
                     "USRMS1" = 'WEBUSER'
-                WHERE "EPNMS1" = :epn
+                WHERE TRIM(COALESCE("CMPMS1", '')) = :cmp
+                  AND TRIM(COALESCE("DIVMS1", '')) = :div
+                  AND TRIM(COALESCE("ETYMS1", '')) = :ety
+                  AND "EPNMS1" = :epn
             """), {
-                "status": (req.status or "A")[:1],
-                "guarantor_type": (req.guarantor_type or "1")[:1],
+                "status": norm_status,
+                "guarantor_type": ety_val,
                 "prefix": (req.prefix or "1")[:3],
                 "fname": fname[:15],
                 "lname": lname[:25],
@@ -4353,6 +4520,9 @@ def create_car_guarantor(
                 "reference_phone": (req.reference_phone or "")[:15],
                 "upd_date": upd_date,
                 "upd_time": upd_time,
+                "cmp": cmp_val,
+                "div": div_val,
+                "ety": ety_val,
                 "epn": epn,
             })
         else:
@@ -4489,26 +4659,73 @@ def update_car_guarantor(
 def delete_car_guarantor(
     name: str = Query(..., description="Guarantor Name or Code to toggle status"),
     code: Optional[str] = Query(None, description="Guarantor Code (EPNMS1)"),
+    guarantor_type: Optional[str] = Query(None, description="1=Individual (BIKMS1), 2=Corporate (BIKCM3)"),
+    company_code: str = Query("99", description="Company code (CMPMS1 / CMPCM3)"),
+    branch_code: str = Query("00", description="Branch code (DIVMS1 / BRNCM3)"),
     db: Session = Depends(get_db),
 ):
     """Toggle status of Guarantor (CRM120)"""
-    chk_cm3 = db.execute(text('SELECT "STSCM3" FROM iszdta."BIKCM3" WHERE TRIM("TNMCM3") = :name'), {"name": name.strip()}).scalar()
-    if chk_cm3 is not None:
-        new_st = "I" if chk_cm3 == "A" else "A"
-        db.execute(text('UPDATE iszdta."BIKCM3" SET "STSCM3" = :st WHERE TRIM("TNMCM3") = :name'), {"st": new_st, "name": name.strip()})
-        db.commit()
-        return {"success": True, "message": "ปรับปรุงสถานะผู้ค้ำประกันเรียบร้อยแล้ว", "new_status": new_st}
-
-    if code and code.strip().isdigit():
-        epn = int(code.strip())
-        chk_ms1 = db.execute(text('SELECT "STSMS1" FROM iszdta."BIKMS1" WHERE "EPNMS1" = :epn'), {"epn": epn}).scalar()
-        if chk_ms1 is not None:
-            new_st = "I" if (chk_ms1 or "A").strip() == "A" else "A"
-            db.execute(text('UPDATE iszdta."BIKMS1" SET "STSMS1" = :st WHERE "EPNMS1" = :epn'), {"st": new_st, "epn": epn})
+    cmp_val = (company_code or "99").strip()[:2]
+    div_val = (branch_code or "00").strip()[:2]
+    if guarantor_type in (None, "", "2"):
+        row_cm3 = db.execute(
+            text("""
+                SELECT COALESCE(NULLIF(TRIM("STSCM3"), ''), 'A')
+                FROM iszdta."BIKCM3"
+                WHERE TRIM(COALESCE("CMPCM3", '')) = :cmp
+                  AND TRIM(COALESCE("BRNCM3", '')) = :brn
+                  AND TRIM("TNMCM3") = :name
+            """),
+            {"cmp": cmp_val, "brn": div_val, "name": name.strip()},
+        ).fetchone()
+        if row_cm3 is not None:
+            cur_st = (row_cm3[0] or "A").strip().upper() or "A"
+            new_st = "I" if cur_st == "A" else "A"
+            db.execute(
+                text("""
+                    UPDATE iszdta."BIKCM3"
+                    SET "STSCM3" = :st
+                    WHERE TRIM(COALESCE("CMPCM3", '')) = :cmp
+                      AND TRIM(COALESCE("BRNCM3", '')) = :brn
+                      AND TRIM("TNMCM3") = :name
+                """),
+                {"st": new_st, "cmp": cmp_val, "brn": div_val, "name": name.strip()},
+            )
             db.commit()
             return {"success": True, "message": "ปรับปรุงสถานะผู้ค้ำประกันเรียบร้อยแล้ว", "new_status": new_st}
 
-    return {"success": True, "message": "ปรับปรุงสถานะเรียบร้อยแล้ว"}
+    if code and code.strip().isdigit() and guarantor_type in (None, "", "1"):
+        epn = int(code.strip())
+        ety_val = (guarantor_type or "1").strip()[:1]
+        row_ms1 = db.execute(
+            text("""
+                SELECT COALESCE(NULLIF(TRIM("STSMS1"), ''), 'A')
+                FROM iszdta."BIKMS1"
+                WHERE TRIM(COALESCE("CMPMS1", '')) = :cmp
+                  AND TRIM(COALESCE("DIVMS1", '')) = :div
+                  AND TRIM(COALESCE("ETYMS1", '')) = :ety
+                  AND "EPNMS1" = :epn
+            """),
+            {"cmp": cmp_val, "div": div_val, "ety": ety_val, "epn": epn},
+        ).fetchone()
+        if row_ms1 is not None:
+            cur_st = (row_ms1[0] or "A").strip().upper() or "A"
+            new_st = "I" if cur_st == "A" else "A"
+            db.execute(
+                text("""
+                    UPDATE iszdta."BIKMS1"
+                    SET "STSMS1" = :st
+                    WHERE TRIM(COALESCE("CMPMS1", '')) = :cmp
+                      AND TRIM(COALESCE("DIVMS1", '')) = :div
+                      AND TRIM(COALESCE("ETYMS1", '')) = :ety
+                      AND "EPNMS1" = :epn
+                """),
+                {"st": new_st, "cmp": cmp_val, "div": div_val, "ety": ety_val, "epn": epn},
+            )
+            db.commit()
+            return {"success": True, "message": "ปรับปรุงสถานะผู้ค้ำประกันเรียบร้อยแล้ว", "new_status": new_st}
+
+    raise HTTPException(status_code=404, detail="ไม่พบข้อมูลผู้ค้ำประกัน")
 
 
 
@@ -6903,6 +7120,7 @@ def list_free_gifts_models(db: Session = Depends(get_db)):
             MAX(TRIM(p."EN1PM1")) AS model_name_eng
         FROM iszdta."BIKFQT" f
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(p."ITNPM1") = TRIM(f."PRDFQT")
+        WHERE TRIM(f."FMTFQT") = '1'
         GROUP BY f."PRDFQT"
         ORDER BY f."PRDFQT" ASC
     """)
@@ -6923,7 +7141,7 @@ def get_free_gifts_by_model(
     db: Session = Depends(get_db),
 ):
     """List free gifts / accessories standards for a car model (CRM130 - BIKFQT + BIKPM1)"""
-    conditions = ['TRIM(f."PRDFQT") = :model']
+    conditions = ['TRIM(f."FMTFQT") = \'1\'', 'TRIM(f."PRDFQT") = :model']
     params: Dict[str, Any] = {"model": model_code.strip()}
 
     if search:
@@ -6997,7 +7215,7 @@ def save_free_gift_item(
                 "FU1FQT" = :price1,
                 "FU2FQT" = :price2,
                 "STSFQT" = :status
-            WHERE TRIM("PRDFQT") = :model AND "SEQFQT" = :seq
+            WHERE TRIM("FMTFQT") = '1' AND TRIM("PRDFQT") = :model AND "SEQFQT" = :seq
         """), {
             "item": item,
             "qty1": req.qty1,
@@ -7011,7 +7229,7 @@ def save_free_gift_item(
     else:
         # Insert new
         last_seq = db.execute(text("""
-            SELECT COALESCE("SEQFQT", 0) FROM iszdta."BIKFQT" WHERE TRIM("PRDFQT") = :model ORDER BY "SEQFQT" DESC LIMIT 1
+            SELECT COALESCE("SEQFQT", 0) FROM iszdta."BIKFQT" WHERE TRIM("FMTFQT") = '1' AND TRIM("PRDFQT") = :model ORDER BY "SEQFQT" DESC LIMIT 1
         """), {"model": model}).scalar() or 0
         next_seq = int(last_seq) + 1
 
@@ -7047,7 +7265,7 @@ def delete_free_gift_item(
     """Delete a free gift line (CRM130 - BIKFQT)"""
     db.execute(text("""
         DELETE FROM iszdta."BIKFQT"
-        WHERE TRIM("PRDFQT") = :model AND "SEQFQT" = :seq
+        WHERE TRIM("FMTFQT") = '1' AND TRIM("PRDFQT") = :model AND "SEQFQT" = :seq
     """), {"model": model_code.strip(), "seq": seq_no})
     db.commit()
     return {"success": True, "message": "ลบรายการเรียบร้อยแล้ว"}
@@ -7070,7 +7288,7 @@ def copy_free_gifts(
     src_rows = db.execute(text("""
         SELECT "STSFQT", "FMTFQT", "SEQFQT", "FPDFQT", "FQ1FQT", "FQ2FQT", "FU1FQT", "FU2FQT"
         FROM iszdta."BIKFQT"
-        WHERE TRIM("PRDFQT") = :src
+        WHERE TRIM("FMTFQT") = '1' AND TRIM("PRDFQT") = :src
         ORDER BY "SEQFQT" ASC
     """), {"src": src}).mappings().fetchall()
 
@@ -7078,11 +7296,11 @@ def copy_free_gifts(
         raise HTTPException(status_code=404, detail=f"ไม่พบรายการของแถมในรุ่นต้นทาง {src}")
 
     if req.overwrite:
-        db.execute(text('DELETE FROM iszdta."BIKFQT" WHERE TRIM("PRDFQT") = :tgt'), {"tgt": tgt})
+        db.execute(text('DELETE FROM iszdta."BIKFQT" WHERE TRIM("FMTFQT") = \'1\' AND TRIM("PRDFQT") = :tgt'), {"tgt": tgt})
 
     last_seq = 0
     if not req.overwrite:
-        last_seq = db.execute(text('SELECT COALESCE("SEQFQT", 0) FROM iszdta."BIKFQT" WHERE TRIM("PRDFQT") = :tgt ORDER BY "SEQFQT" DESC LIMIT 1'), {"tgt": tgt}).scalar() or 0
+        last_seq = db.execute(text('SELECT COALESCE("SEQFQT", 0) FROM iszdta."BIKFQT" WHERE TRIM("FMTFQT") = \'1\' AND TRIM("PRDFQT") = :tgt ORDER BY "SEQFQT" DESC LIMIT 1'), {"tgt": tgt}).scalar() or 0
 
     cur_seq = int(last_seq)
     for r in src_rows:

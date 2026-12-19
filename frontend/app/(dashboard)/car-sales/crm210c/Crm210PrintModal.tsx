@@ -22,7 +22,7 @@ interface Crm210PrintModalProps {
 export function Crm210PrintModal({
   open,
   data,
-  companyName = "บริษัท ชลบุรีอีซูซุเซลส์ จำกัด",
+  companyName = "—",
   onClose,
 }: Crm210PrintModalProps) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null)

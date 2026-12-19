@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import {
   Table,
   TableBody,
@@ -213,13 +214,11 @@ export function Crm220DetailTabs({
                     )}
                   </TableCell>
                   <TableCell className="p-0.5">
-                    <Input
-                      type="number"
-                      step="0.01"
-                      readOnly={isReadOnly}
-                      value={it.amount || ""}
-                      onChange={(e) => updateItem(idx, { amount: parseFloat(e.target.value) || 0 })}
-                      className="h-7 text-xs text-right font-mono"
+                    <AS400AmountInput
+                      value={it.amount || 0}
+                      disabled={isReadOnly}
+                      onChange={(v) => updateItem(idx, { amount: v })}
+                      className="h-7 text-xs text-right font-mono w-full px-1.5 border border-slate-200 dark:border-slate-700 rounded"
                     />
                   </TableCell>
                   {!isReadOnly && (
@@ -298,31 +297,27 @@ export function Crm220DetailTabs({
                       />
                     </TableCell>
                     <TableCell className="p-0.5">
-                      <Input
-                        type="number"
-                        step="0.01"
-                        readOnly={isReadOnly}
-                        value={g.debit_amount || ""}
-                        onChange={(e) => {
+                      <AS400AmountInput
+                        value={g.debit_amount || 0}
+                        disabled={isReadOnly}
+                        onChange={(v) => {
                           const next = [...glEntries]
-                          next[idx] = { ...g, debit_amount: parseFloat(e.target.value) || 0 }
+                          next[idx] = { ...g, debit_amount: v }
                           setGlEntries(next)
                         }}
-                        className="h-7 text-xs text-right font-mono"
+                        className="h-7 text-xs text-right font-mono w-full px-1.5 border border-slate-200 dark:border-slate-700 rounded"
                       />
                     </TableCell>
                     <TableCell className="p-0.5">
-                      <Input
-                        type="number"
-                        step="0.01"
-                        readOnly={isReadOnly}
-                        value={g.credit_amount || ""}
-                        onChange={(e) => {
+                      <AS400AmountInput
+                        value={g.credit_amount || 0}
+                        disabled={isReadOnly}
+                        onChange={(v) => {
                           const next = [...glEntries]
-                          next[idx] = { ...g, credit_amount: parseFloat(e.target.value) || 0 }
+                          next[idx] = { ...g, credit_amount: v }
                           setGlEntries(next)
                         }}
-                        className="h-7 text-xs text-right font-mono"
+                        className="h-7 text-xs text-right font-mono w-full px-1.5 border border-slate-200 dark:border-slate-700 rounded"
                       />
                     </TableCell>
                   </TableRow>

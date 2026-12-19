@@ -12,6 +12,7 @@ router = APIRouter(prefix="/crm280c", tags=["CRM280C"])
 class OtherReceiptPayload(BaseModel):
     company_code: Optional[str] = "99"
     branch_code: Optional[str] = "00"
+    doc_year: Optional[int] = None
     receipt_date: str
     pay_category: Optional[str] = "1"  # 1=ทั่วไป, 2=ค่าจอง/อ้างใบสั่งจอง, 3=ลูกค้า/พนักงาน
     order_year: Optional[int] = None
@@ -25,6 +26,7 @@ class OtherReceiptPayload(BaseModel):
     bank_code: Optional[str] = ""
     cheque_no: Optional[str] = ""
     cheque_date: Optional[str] = ""
+    credit_account_code: Optional[str] = ""
     narration: Optional[str] = ""
     user_id: Optional[str] = "WEBUSER"
 
@@ -113,8 +115,16 @@ def create_receipt(req: OtherReceiptPayload, db: Session = Depends(get_db)):
 
 
 @router.put("/receipts/{doc_no}")
-def update_receipt(doc_no: int, req: OtherReceiptPayload, db: Session = Depends(get_db)):
-    return svc.update_other_receipt(db, doc_no, req.model_dump())
+def update_receipt(
+    doc_no: int,
+    req: OtherReceiptPayload,
+    doc_year: Optional[int] = Query(None),
+    db: Session = Depends(get_db),
+):
+    payload = req.model_dump()
+    if doc_year is not None and not payload.get("doc_year"):
+        payload["doc_year"] = doc_year
+    return svc.update_other_receipt(db, doc_no, payload)
 
 
 @router.post("/receipts/{doc_no}/cancel")

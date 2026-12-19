@@ -28,7 +28,7 @@ export default function CarSalesHubPage() {
               {system.name}
             </h1>
             <p className="text-xs text-slate-500 mt-0.5">
-              โครงสร้างระบบงาน AS/400 (รวม {system.categories.length} หมวดหมู่, {system.categories.reduce((acc, c) => acc + c.items.filter(i => !i.hidden).length, 0)} รายการ)
+              รวม {system.categories.length} หมวดหมู่, {system.categories.reduce((acc, c) => acc + c.items.filter(i => !i.hidden).length, 0)} รายการ
             </p>
           </div>
         </div>
@@ -58,11 +58,6 @@ export default function CarSalesHubPage() {
                     <span className="truncate">{item.label}</span>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    {item.code && (
-                      <span className="font-mono text-[10px] text-slate-500 bg-slate-100 px-1 rounded">
-                        {item.code}
-                      </span>
-                    )}
                     <ArrowRight className="h-3 w-3 text-slate-300 group-hover:text-rose-500 group-hover:translate-x-0.5 transition-all" />
                   </div>
                 </Link>

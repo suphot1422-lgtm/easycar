@@ -27,17 +27,42 @@ def fmt_date(num_date: Optional[Any]) -> str:
 
 def parse_date_yymmdd(d_str: Optional[Any]) -> int:
     """Parse DD/MM/YY, DD/MM/YYYY, or YYYY-MM-DD to AS/400 numeric YYMMDD."""
-    if not d_str:
-        return int(datetime.datetime.now().strftime("%y%m%d"))
+    if d_str is None or str(d_str).strip() == "":
+        raise HTTPException(status_code=400, detail="กรุณาระบุวันที่เอกสาร")
     if isinstance(d_str, (int, float, Decimal)):
-        return int(d_str)
+        n = int(d_str)
+        s_n = str(n).zfill(6)
+        if len(s_n) != 6:
+            raise HTTPException(status_code=400, detail=f"รูปแบบวันที่ไม่ถูกต้อง: {d_str}")
+        yy, mm, dd = int(s_n[0:2]), int(s_n[2:4]), int(s_n[4:6])
+        try:
+            datetime.date(2000 + yy, mm, dd)
+        except ValueError:
+            raise HTTPException(status_code=400, detail=f"วันที่ไม่ถูกต้อง: {d_str}")
+        return n
     s = str(d_str).strip().replace("-", "/").replace(".", "/")
+    if s.isdigit() and len(s) == 6:
+        yy, mm, dd = int(s[0:2]), int(s[2:4]), int(s[4:6])
+        try:
+            datetime.date(2000 + yy, mm, dd)
+        except ValueError:
+            raise HTTPException(status_code=400, detail=f"วันที่ไม่ถูกต้อง: {d_str}")
+        return int(s)
     parts = s.split("/")
-    if len(parts) == 3:
+    if len(parts) == 3 and all(p.isdigit() for p in parts):
         if len(parts[0]) == 4:
-            return int(f"{parts[0][2:4]}{parts[1].zfill(2)}{parts[2].zfill(2)}")
-        return int(f"{parts[2][-2:].zfill(2)}{parts[1].zfill(2)}{parts[0].zfill(2)}")
-    return int(datetime.datetime.now().strftime("%y%m%d"))
+            yr, mm, dd = int(parts[0]), int(parts[1]), int(parts[2])
+        else:
+            dd, mm, yr = int(parts[0]), int(parts[1]), int(parts[2])
+        if yr > 2400:
+            yr -= 543
+        full_yr = yr if yr >= 100 else 2000 + yr
+        try:
+            datetime.date(full_yr, mm, dd)
+        except ValueError:
+            raise HTTPException(status_code=400, detail=f"วันที่ไม่ถูกต้อง: {d_str}")
+        return (full_yr % 100) * 10000 + mm * 100 + dd
+    raise HTTPException(status_code=400, detail=f"รูปแบบวันที่ไม่ถูกต้อง: {d_str}")
 
 
 def issue_type_to_dcd(issue_type: str) -> str:
@@ -116,7 +141,7 @@ def next_biknb1_doc_no(db: Session, company: str, branch: str, doc_code: str, do
     yar = int(s[0:2])
     mm = int(s[2:4])
     if mm < 1 or mm > 12:
-        raise HTTPException(status_code=400, detail="เดือนของวันที่เอกสารไม่ถูกต้อง (0099)")
+        raise HTTPException(status_code=400, detail="เดือนของวันที่เอกสารไม่ถูกต้อง")
     col = f"N{mm:02d}NB1"
 
     row = db.execute(text(f"""
@@ -411,11 +436,11 @@ def get_booking_pending_items(
     """), {"yar": booking_year, "cmp": company_code.strip(), "brn": branch_code.strip(), "ord": booking_order_no}).mappings().first()
 
     if not hdr:
-        raise HTTPException(status_code=404, detail=f"ไม่พบใบสั่งจองเลขที่ {booking_order_no} (0142)")
+        raise HTTPException(status_code=404, detail=f"ไม่พบใบสั่งจองเลขที่ {booking_order_no}")
 
     header = dict(hdr)
     if not header["chassis_no"]:
-        raise HTTPException(status_code=400, detail=f"ใบสั่งจองเลขที่ {booking_order_no} ยังไม่มีเลขตัวถัง/คัสซี (0327)")
+        raise HTTPException(status_code=400, detail=f"ใบสั่งจองเลขที่ {booking_order_no} ยังไม่มีเลขตัวถัง/คัสซี")
 
     cust = resolve_customer_info(db, company_code, branch_code, header["customer_code"])
     header["customer_name"] = cust["name"]
@@ -680,9 +705,9 @@ def get_crm250_order_detail(
                    COALESCE(TRIM(m."LNMMAS"), '') AS lnm
             FROM iszdta."BIKMAS" m
             LEFT JOIN iszdta."BIKCDE" p ON p."CIDCDE" = 'PE' AND TRIM(p."CNOCDE") = TRIM(m."PREMAS")
-            WHERE TRIM(m."CMPMAS") = :cmp AND m."EPNMAS" = :epn
+            WHERE TRIM(m."CMPMAS") = :cmp AND TRIM(m."DIVMAS") = :brn AND TRIM(m."ETYMAS") = '1' AND m."EPNMAS" = :epn
             LIMIT 1
-        """), {"cmp": company_code.strip(), "epn": int(car_info["salesman_code"])}).mappings().first()
+        """), {"cmp": company_code.strip(), "brn": branch_code.strip(), "epn": int(car_info["salesman_code"])}).mappings().first()
         if sm:
             salesman_name = f"{sm['pre']}{sm['fnm']} {sm['lnm']}".strip()
 
@@ -800,6 +825,7 @@ def _insert_om3_and_ot3_rows(
     cust_addr1: str,
     cust_addr2: str,
     items: List[Crm250LineInput],
+    user_id: str = "WEBSYS",
 ) -> None:
     """Write identical lines to BIKOM3 and BIKOT3 and mark BIKOM5.PRTOM5 = 'N' (CRM250 UPDOM3/UPDOT3/UPDOM5)."""
     max_seq_row = db.execute(text("""
@@ -828,7 +854,7 @@ def _insert_om3_and_ot3_rows(
             "cyt": "BHT", "cyr": 1, "uc1": it.unit_cost1, "uc2": it.unit_cost2,
             "twh": twh[:3], "ds1": cust_name[:30], "ds2": cust_addr1[:30], "ds3": cust_addr2[:30],
             "app": "N", "ort": "P", "prt": "Y", "fre": issue_type[:1], "apr": "Y",
-            "inv": booking_order_no, "rec": row_vat[:1], "rdt": it.booking_date, "usr": "WEBSYS",
+            "inv": booking_order_no, "rec": row_vat[:1], "rdt": it.booking_date, "usr": (user_id or "WEBSYS")[:10],
         }
         for tbl, pfx in [("BIKOM3", "OM3"), ("BIKOT3", "OT3")]:
             cols = [
@@ -859,10 +885,10 @@ def _insert_om3_and_ot3_rows(
         seq += 1
 
 
-def create_crm250_order(db: Session, payload: Crm250OrderPayload) -> Dict[str, Any]:
+def create_crm250_order(db: Session, payload: Crm250OrderPayload, user_id: str = "WEBSYS") -> Dict[str, Any]:
     """Create new CRM250 order: validate, BIKNB1 monthly numbering, write BIKOM3+BIKOT3, update BIKOM5."""
     if not payload.items:
-        raise HTTPException(status_code=400, detail="กรุณาเลือกรายการอุปกรณ์อย่างน้อย 1 รายการ (0260)")
+        raise HTTPException(status_code=400, detail="กรุณาเลือกรายการอุปกรณ์อย่างน้อย 1 รายการ")
     doc_yymmdd = parse_date_yymmdd(payload.doc_date)
     validate_doc_date_rules(db, doc_yymmdd)
 
@@ -897,6 +923,7 @@ def create_crm250_order(db: Session, payload: Crm250OrderPayload) -> Dict[str, A
         cust_addr1=bk["customer_addr1"],
         cust_addr2=bk["customer_addr2"],
         items=payload.items,
+        user_id=user_id,
     )
     db.commit()
     return {
@@ -909,14 +936,15 @@ def create_crm250_order(db: Session, payload: Crm250OrderPayload) -> Dict[str, A
 
 
 def _restore_and_inactivate_existing(
-    db: Session, year: int, company_code: str, branch_code: str, doc_code: str, doc_no: int
+    db: Session, year: int, company_code: str, branch_code: str, doc_code: str, doc_no: int, user_id: str = "WEBSYS"
 ) -> List[Dict[str, Any]]:
     """CRM250 RETOM3 + RETOT3: restore BIKOM5.PRTOM5='Y' and set BIKOM3/BIKOT3 STS='I'."""
+    usr = (user_id or "WEBSYS")[:10]
     old_rows = db.execute(text("""
         SELECT "INVOM3", "RDTOM3", "ROROM3", "STSOM3", "APPOM3", "QO1OM3", "QR1OM3", "QO2OM3", "QR2OM3"
         FROM iszdta."BIKOM3"
         WHERE "YAROM3" = :yar AND TRIM("CMPOM3") = :cmp AND TRIM("BRNOM3") = :brn
-          AND TRIM("DCDOM3") = :dcd AND "ORDOM3" = :ord AND COALESCE("STSOM3", 'A') = 'A'
+          AND TRIM("DCDOM3") = :dcd AND "ORDOM3" = :ord AND COALESCE(NULLIF(TRIM("STSOM3"), ''), 'A') = 'A'
     """), {"yar": year, "cmp": company_code, "brn": branch_code, "dcd": doc_code, "ord": doc_no}).mappings().fetchall()
 
     if not old_rows:
@@ -939,25 +967,26 @@ def _restore_and_inactivate_existing(
         """), {"byar": byar, "cmp": company_code, "brn": branch_code, "bord": int(r["INVOM3"] or 0), "bseq": int(r["ROROM3"] or 0)})
 
     db.execute(text("""
-        UPDATE iszdta."BIKOM3" SET "STSOM3" = 'I', "USROM3" = 'WEBSYS'
+        UPDATE iszdta."BIKOM3" SET "STSOM3" = 'I', "USROM3" = :usr
         WHERE "YAROM3" = :yar AND TRIM("CMPOM3") = :cmp AND TRIM("BRNOM3") = :brn
-          AND TRIM("DCDOM3") = :dcd AND "ORDOM3" = :ord AND COALESCE("STSOM3", 'A') = 'A'
-    """), {"yar": year, "cmp": company_code, "brn": branch_code, "dcd": doc_code, "ord": doc_no})
+          AND TRIM("DCDOM3") = :dcd AND "ORDOM3" = :ord AND COALESCE(NULLIF(TRIM("STSOM3"), ''), 'A') = 'A'
+    """), {"yar": year, "cmp": company_code, "brn": branch_code, "dcd": doc_code, "ord": doc_no, "usr": usr})
 
     db.execute(text("""
-        UPDATE iszdta."BIKOT3" SET "STSOT3" = 'I', "USROT3" = 'WEBSYS'
+        UPDATE iszdta."BIKOT3" SET "STSOT3" = 'I', "USROT3" = :usr
         WHERE "YAROT3" = :yar AND TRIM("CMPOT3") = :cmp AND TRIM("BRNOT3") = :brn
-          AND TRIM("DCDOT3") = :dcd AND "ORDOT3" = :ord AND COALESCE("STSOT3", 'A') = 'A'
-    """), {"yar": year, "cmp": company_code, "brn": branch_code, "dcd": doc_code, "ord": doc_no})
+          AND TRIM("DCDOT3") = :dcd AND "ORDOT3" = :ord AND COALESCE(NULLIF(TRIM("STSOT3"), ''), 'A') = 'A'
+    """), {"yar": year, "cmp": company_code, "brn": branch_code, "dcd": doc_code, "ord": doc_no, "usr": usr})
     return [dict(r) for r in old_rows]
 
 
 def update_crm250_order(
-    db: Session, year: int, company_code: str, branch_code: str, doc_code: str, doc_no: int, payload: Crm250OrderPayload
+    db: Session, year: int, company_code: str, branch_code: str, doc_code: str, doc_no: int,
+    payload: Crm250OrderPayload, user_id: str = "WEBSYS",
 ) -> Dict[str, Any]:
     """Update existing CRM250 order per RTN003 (RETOM3/RETOT3 -> UPDOM3/UPDOT3/UPDOM5)."""
     if not payload.items:
-        raise HTTPException(status_code=400, detail="กรุณาเลือกรายการอุปกรณ์อย่างน้อย 1 รายการ (0260)")
+        raise HTTPException(status_code=400, detail="กรุณาเลือกรายการอุปกรณ์อย่างน้อย 1 รายการ")
     doc_yymmdd = parse_date_yymmdd(payload.doc_date)
     validate_doc_date_rules(db, doc_yymmdd)
 
@@ -966,7 +995,9 @@ def update_crm250_order(
     if not vnd:
         raise HTTPException(status_code=400, detail="ไม่พบรหัสผู้จำหน่าย/ร้านค้าในระบบ กรุณาตรวจสอบ")
 
-    _restore_and_inactivate_existing(db, year, company_code.strip(), branch_code.strip(), doc_code.strip(), doc_no)
+    _restore_and_inactivate_existing(
+        db, year, company_code.strip(), branch_code.strip(), doc_code.strip(), doc_no, user_id=user_id,
+    )
     bk = get_booking_pending_items(
         db, payload.booking_year, company_code.strip(), branch_code.strip(), payload.booking_order_no, payload.issue_type
     )["header"]
@@ -989,6 +1020,7 @@ def update_crm250_order(
         cust_addr1=bk["customer_addr1"],
         cust_addr2=bk["customer_addr2"],
         items=payload.items,
+        user_id=user_id,
     )
     db.commit()
     return {
@@ -1001,10 +1033,13 @@ def update_crm250_order(
 
 
 def cancel_crm250_order(
-    db: Session, year: int, company_code: str, branch_code: str, doc_code: str, doc_no: int
+    db: Session, year: int, company_code: str, branch_code: str, doc_code: str, doc_no: int,
+    user_id: str = "WEBSYS",
 ) -> Dict[str, Any]:
     """Cancel CRM250 order (RETOM3/RETOT3 -> STS='I' & restore BIKOM5.PRTOM5='Y')."""
-    _restore_and_inactivate_existing(db, year, company_code.strip(), branch_code.strip(), doc_code.strip(), doc_no)
+    _restore_and_inactivate_existing(
+        db, year, company_code.strip(), branch_code.strip(), doc_code.strip(), doc_no, user_id=user_id,
+    )
     db.commit()
     return {
         "success": True,

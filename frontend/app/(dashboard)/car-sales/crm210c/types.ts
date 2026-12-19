@@ -1,5 +1,6 @@
 export interface CarOrderListItem {
   status: string;
+  order_year?: number;
   order_no: number;
   order_date: number;
   order_date_formatted: string;
@@ -41,6 +42,7 @@ export interface AccessoryItem {
 }
 
 export interface Crm210FormState {
+  order_year?: number;
   company_code: string;
   branch_code: string;
   department_code: string;

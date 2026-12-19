@@ -352,7 +352,7 @@ export default function CRM130CPage() {
   // Export to Excel
   const handleExportExcel = () => {
     exportReportToExcel({
-      reportCode: "CRM130C",
+      reportCode: "การจัดของแถมตามสินค้ารถยนต์",
       reportTitle: `การจัดของแถมตามสินค้ารถยนต์ รุ่น ${selectedModel}`,
       params: { "รุ่นรถยนต์": selectedModel },
       headers: [
@@ -487,26 +487,6 @@ export default function CRM130CPage() {
 
       {/* 2. Filter & Model Selector Bar (All inputs/selects strictly h-7 / 28px) */}
       <div className="shrink-0 px-4 py-2 bg-white border-b border-slate-200 flex flex-wrap items-center gap-2.5">
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs font-medium text-slate-600 whitespace-nowrap">บริษัท:</span>
-          <select
-            defaultValue="99"
-            className="h-7 px-2 text-xs font-semibold border border-slate-300 rounded bg-slate-50 text-slate-800 focus:outline-none"
-          >
-            <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก.</option>
-          </select>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs font-medium text-slate-600 whitespace-nowrap">สาขา:</span>
-          <select
-            defaultValue="00"
-            className="h-7 px-2 text-xs font-semibold border border-slate-300 rounded bg-slate-50 text-slate-800 focus:outline-none"
-          >
-            <option value="00">00 — สำนักงานใหญ่</option>
-          </select>
-        </div>
-
         <div className="flex items-center gap-1.5">
           <Car className="w-3.5 h-3.5 text-red-600 shrink-0" />
           <span className="text-slate-600 font-semibold whitespace-nowrap">รุ่นรถยนต์:</span>
@@ -733,44 +713,44 @@ export default function CRM130CPage() {
               </div>
             </div>
 
-            <div className="p-4 space-y-2.5 text-xs bg-slate-50/50">
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
-                    รหัสรุ่นรถยนต์
+            <div className="p-4 space-y-2 text-xs bg-slate-50/50">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-2 items-center">
+                <div className="flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-20">
+                    รหัสรุ่นรถ:
                   </label>
                   <input
                     type="text"
                     value={editForm.model_code}
                     disabled
-                    className="h-7 w-full bg-slate-100 border border-slate-300 rounded px-2 font-mono font-bold text-red-700 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    className="h-7 flex-1 min-w-0 bg-slate-100 border border-slate-300 rounded px-2 font-mono font-bold text-red-700 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
-                    ลำดับรายการ
+                <div className="flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-20">
+                    ลำดับรายการ:
                   </label>
                   <input
                     type="text"
-                    value={editForm.seq_no !== null ? String(editForm.seq_no) : "อัตโนมัติ (ถัดไป)"}
+                    value={editForm.seq_no !== null ? String(editForm.seq_no) : "อัตโนมัติ"}
                     disabled
-                    className="h-7 w-full bg-slate-100 border border-slate-300 rounded px-2 font-mono font-bold text-red-700 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    className="h-7 flex-1 min-w-0 bg-slate-100 border border-slate-300 rounded px-2 font-mono font-bold text-red-700 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
-                  รหัสของแถม / อุปกรณ์ตกแต่ง <span className="text-red-500">*</span>
+              <div className="flex items-center gap-2 min-w-0">
+                <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-24">
+                  รหัสของแถม: <span className="text-red-500">*</span>
                 </label>
-                <div className="flex gap-1.5">
+                <div className="flex items-center gap-1.5 flex-1 min-w-0">
                   <input
                     type="text"
                     value={editForm.item_code}
                     onChange={(e) => setEditForm({ ...editForm, item_code: e.target.value })}
                     maxLength={20}
                     autoFocus
-                    className="h-7 flex-1 bg-white border border-slate-300 rounded px-2 font-mono font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-red-500"
+                    className="h-7 flex-1 min-w-0 bg-white border border-slate-300 rounded px-2 font-mono font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-red-500"
                   />
                   <button
                     type="button"
@@ -778,7 +758,7 @@ export default function CRM130CPage() {
                       setIsLookupOpen(true)
                       handleSearchLookup("")
                     }}
-                    className="h-7 flex items-center gap-1 px-2.5 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded text-[11px] font-semibold cursor-pointer"
+                    className="h-7 flex items-center gap-1 px-2.5 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded text-[11px] font-semibold cursor-pointer shrink-0"
                   >
                     <Search className="w-3.5 h-3.5" />
                     <span>ค้นหา (F4)</span>
@@ -786,33 +766,33 @@ export default function CRM130CPage() {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
-                  ชื่อรายการของแถม / อุปกรณ์
+              <div className="flex items-center gap-2 min-w-0">
+                <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-24">
+                  ชื่อรายการ:
                 </label>
                 <input
                   type="text"
                   value={editForm.item_name_thai}
                   onChange={(e) => setEditForm({ ...editForm, item_name_thai: e.target.value })}
                   maxLength={40}
-                  className="h-7 w-full bg-white border border-slate-300 rounded px-2 text-slate-900 focus:outline-none focus:ring-1 focus:ring-red-500"
+                  className="h-7 flex-1 min-w-0 bg-white border border-slate-300 rounded px-2 text-slate-900 focus:outline-none focus:ring-1 focus:ring-red-500"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-0.5">จำนวน 1</label>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-2 items-center">
+                <div className="flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-16">จำนวน 1:</label>
                   <input
                     type="number"
                     value={editForm.qty1}
                     onChange={(e) => setEditForm({ ...editForm, qty1: Number(e.target.value) })}
                     onFocus={(e) => e.target.select()}
-                    className="h-7 w-full bg-white border border-slate-300 rounded px-2 font-mono text-right text-slate-900 focus:outline-none focus:ring-1 focus:ring-red-500"
+                    className="h-7 flex-1 min-w-0 bg-white border border-slate-300 rounded px-2 font-mono text-right text-slate-900 focus:outline-none focus:ring-1 focus:ring-red-500"
                   />
                 </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
-                    ราคาต่อหน่วย 1 (บาท)
+                <div className="flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-24">
+                    ราคา/หน่วย 1:
                   </label>
                   <input
                     type="number"
@@ -820,25 +800,25 @@ export default function CRM130CPage() {
                     value={editForm.unit_price1}
                     onChange={(e) => setEditForm({ ...editForm, unit_price1: Number(e.target.value) })}
                     onFocus={(e) => e.target.select()}
-                    className="h-7 w-full bg-white border border-slate-300 rounded px-2 font-mono text-right text-slate-900 focus:outline-none focus:ring-1 focus:ring-red-500"
+                    className="h-7 flex-1 min-w-0 bg-white border border-slate-300 rounded px-2 font-mono text-right text-slate-900 focus:outline-none focus:ring-1 focus:ring-red-500"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-0.5">จำนวน 2</label>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-2 items-center">
+                <div className="flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-16">จำนวน 2:</label>
                   <input
                     type="number"
                     value={editForm.qty2}
                     onChange={(e) => setEditForm({ ...editForm, qty2: Number(e.target.value) })}
                     onFocus={(e) => e.target.select()}
-                    className="h-7 w-full bg-white border border-slate-300 rounded px-2 font-mono text-right text-slate-900 focus:outline-none focus:ring-1 focus:ring-red-500"
+                    className="h-7 flex-1 min-w-0 bg-white border border-slate-300 rounded px-2 font-mono text-right text-slate-900 focus:outline-none focus:ring-1 focus:ring-red-500"
                   />
                 </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
-                    ราคาต่อหน่วย 2 (บาท)
+                <div className="flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-24">
+                    ราคา/หน่วย 2:
                   </label>
                   <input
                     type="number"
@@ -846,7 +826,7 @@ export default function CRM130CPage() {
                     value={editForm.unit_price2}
                     onChange={(e) => setEditForm({ ...editForm, unit_price2: Number(e.target.value) })}
                     onFocus={(e) => e.target.select()}
-                    className="h-7 w-full bg-white border border-slate-300 rounded px-2 font-mono text-right text-slate-900 focus:outline-none focus:ring-1 focus:ring-red-500"
+                    className="h-7 flex-1 min-w-0 bg-white border border-slate-300 rounded px-2 font-mono text-right text-slate-900 focus:outline-none focus:ring-1 focus:ring-red-500"
                   />
                 </div>
               </div>
@@ -914,27 +894,27 @@ export default function CRM130CPage() {
               </div>
             </div>
 
-            <div className="p-4 space-y-3 text-xs bg-slate-50/50">
-              <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
-                  รุ่นปลายทางที่จะรับข้อมูล
+            <div className="p-4 space-y-2.5 text-xs bg-slate-50/50">
+              <div className="flex items-center gap-2 min-w-0">
+                <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-24">
+                  รุ่นปลายทาง:
                 </label>
                 <input
                   type="text"
                   value={`${selectedModel} — ${currentModelInfo.model_name_thai}`}
                   disabled
-                  className="h-7 w-full bg-slate-100 border border-slate-300 rounded px-2 font-mono font-bold text-red-700 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  className="h-7 flex-1 min-w-0 bg-slate-100 border border-slate-300 rounded px-2 font-mono font-bold text-red-700 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                 />
               </div>
 
-              <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
-                  เลือกรุ่นต้นทางที่ต้องการคัดลอก <span className="text-red-500">*</span>
+              <div className="flex items-center gap-2 min-w-0">
+                <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-24">
+                  รุ่นต้นทาง: <span className="text-red-500">*</span>
                 </label>
                 <select
                   value={copySourceModel}
                   onChange={(e) => setCopySourceModel(e.target.value)}
-                  className="h-7 w-full bg-white border border-slate-300 rounded px-2 text-slate-900 focus:outline-none focus:ring-1 focus:ring-red-500"
+                  className="h-7 flex-1 min-w-0 bg-white border border-slate-300 rounded px-2 text-slate-900 focus:outline-none focus:ring-1 focus:ring-red-500"
                 >
                   <option value="">— เลือกรุ่นต้นทาง —</option>
                   {models

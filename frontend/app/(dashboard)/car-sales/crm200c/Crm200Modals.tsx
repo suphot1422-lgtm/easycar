@@ -79,7 +79,7 @@ export function OrderSearchModal({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="พิมพ์เลขที่ใบขอซื้อ, ชื่อลูกค้า, เลขคัสซี, รหัสคูปอง เพื่อกรองทันที..."
-              className="h-8 pl-8 text-xs bg-background"
+              className="h-7 pl-8 text-xs bg-background"
             />
           </div>
         </div>

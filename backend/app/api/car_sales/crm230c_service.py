@@ -12,6 +12,13 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 
+from app.api.car_sales.crm_approval_posting import (
+    active_sql,
+    cancel_car_sale_approval,
+    get_lock_date_yymmdd,
+    post_car_sale_approval,
+)
+
 
 def format_as400_date(val: Any) -> str:
     if not val:
@@ -332,6 +339,9 @@ def validate_chk04(
     app_flag: str = "Y",
     rej_code: str = "",
     approval_date_int: Optional[int] = None,
+    order_year: Optional[int] = None,
+    company_code: Optional[str] = None,
+    branch_code: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     AS/400 CRM230 CHK04: Pre-approval validation checks.
@@ -374,7 +384,19 @@ def validate_chk04(
             if not cde:
                 errors.append(f"ไม่พบรหัสเหตุผลที่ไม่อนุมัติ '{rej}' ในระบบ")
 
-    ord_row = db.execute(text("""
+    key_conds = ['o."ORDOT5" = :ord', 'o."SEQOT5" = 0', 'TRIM(o."DCDOT5") = \'102\'']
+    key_params: Dict[str, Any] = {"ord": order_no}
+    if order_year is not None:
+        key_conds.append('o."YAROT5" = :yar')
+        key_params["yar"] = int(order_year)
+    if company_code:
+        key_conds.append('TRIM(o."CMPOT5") = :cmp')
+        key_params["cmp"] = company_code.strip()
+    if branch_code:
+        key_conds.append('TRIM(o."BRNOT5") = :brn')
+        key_params["brn"] = branch_code.strip()
+
+    ord_row = db.execute(text(f"""
         SELECT
             COALESCE(NULLIF(TRIM(om."CMPOM5"), ''), TRIM(o."CMPOT5")) AS cmp,
             COALESCE(NULLIF(TRIM(om."BRNOM5"), ''), TRIM(o."BRNOT5")) AS brn,
@@ -395,10 +417,12 @@ def validate_chk04(
             COALESCE(om."ODTOM5", o."ODTOT5", 0) AS odt
         FROM iszdta."BIKOT5" o
         LEFT JOIN iszdta."BIKOM5" om ON om."ORDOM5" = o."ORDOT5" AND om."SEQOM5" = 0
+            AND om."YAROM5" = o."YAROT5" AND TRIM(om."DCDOM5") = TRIM(o."DCDOT5")
             AND TRIM(om."CMPOM5") = TRIM(o."CMPOT5") AND TRIM(om."BRNOM5") = TRIM(o."BRNOT5")
-        WHERE o."ORDOT5" = :ord AND o."SEQOT5" = 0
+        WHERE {' AND '.join(key_conds)}
+        ORDER BY o."YAROT5" DESC
         LIMIT 1
-    """), {"ord": order_no}).mappings().fetchone()
+    """), key_params).mappings().fetchone()
 
     if not ord_row:
         errors.append(f"ไม่พบข้อมูลใบสั่งจองรถยนต์เลขที่ {order_no}")
@@ -459,7 +483,7 @@ def validate_chk04(
             warnings.append(f"ราคาขาย ({ord_up1:,.2f}) ต่ำกว่าราคามาตรฐาน ({std_up1:,.2f})")
 
         # Check advance receipts (BIKAM5) & down payment / AR balance (BIKAM4)
-        am5 = db.execute(text("""
+        am5 = db.execute(text(f"""
             SELECT
                 COALESCE(SUM(CASE WHEN TRIM("TYPAM5") IN ('01', '02') THEN "AMTAM5" ELSE 0 END), 0) AS dwn_paid,
                 COALESCE(SUM(CASE WHEN TRIM("TYPAM5") = 'A5' THEN "AMTAM5" ELSE 0 END), 0) AS a5_amt,
@@ -471,6 +495,7 @@ def validate_chk04(
               AND TRIM("RDNAM5") = :ord_str
               AND "RDTAM5" = :odt
               AND TRIM("DCDAM5") IN ('171', '172')
+              AND {active_sql('"STSAM5"')}
         """), {
             "cmp": (ord_row["cmp"] or "").strip(),
             "brn": (ord_row["brn"] or "").strip(),
@@ -502,6 +527,12 @@ def validate_chk04(
             checks["ar_balance_ok"] = False
             warnings.append(f"มียอดค้างชำระในใบสั่งจองคงเหลือ {total_bal:,.2f} บาท")
 
+    # Check lock date (BIKCDE DA/102)
+    lock_dt = get_lock_date_yymmdd(db)
+    if flag == "Y" and approval_date_int and lock_dt and approval_date_int < lock_dt:
+        checks["date_ok"] = False
+        errors.append("วันที่อนุมัติน้อยกว่าวันที่ปิดงวดระบบ")
+
     return {
         "valid": len(errors) == 0,
         "errors": errors,
@@ -510,8 +541,25 @@ def validate_chk04(
     }
 
 
-def get_order_detail(db: Session, order_no: int) -> Dict[str, Any]:
+def get_order_detail(
+    db: Session,
+    order_no: int,
+    order_year: Optional[int] = None,
+    company_code: Optional[str] = None,
+    branch_code: Optional[str] = None,
+) -> Dict[str, Any]:
     cust_name_expr = _customer_name_sql("o")
+    key_conds = ['o."ORDOT5" = :ord', 'o."SEQOT5" = 0', 'TRIM(o."DCDOT5") = \'102\'']
+    key_params: Dict[str, Any] = {"ord": order_no}
+    if order_year is not None:
+        key_conds.append('o."YAROT5" = :yar')
+        key_params["yar"] = int(order_year)
+    if company_code:
+        key_conds.append('TRIM(o."CMPOT5") = :cmp')
+        key_params["cmp"] = company_code.strip()
+    if branch_code:
+        key_conds.append('TRIM(o."BRNOT5") = :brn')
+        key_params["brn"] = branch_code.strip()
     row = db.execute(text(f"""
         SELECT
             COALESCE(NULLIF(TRIM(o."STSOT5"), ''), 'A') AS status,
@@ -568,6 +616,7 @@ def get_order_detail(db: Session, order_no: int) -> Dict[str, Any]:
             COALESCE(NULLIF(TRIM(om."NT3OM5"), ''), TRIM(o."NT3OT5"), '') AS note3
         FROM iszdta."BIKOT5" o
         LEFT JOIN iszdta."BIKOM5" om ON om."ORDOM5" = o."ORDOT5" AND om."SEQOM5" = 0
+            AND om."YAROM5" = o."YAROT5" AND TRIM(om."DCDOM5") = TRIM(o."DCDOT5")
             AND TRIM(om."CMPOM5") = TRIM(o."CMPOT5") AND TRIM(om."BRNOM5") = TRIM(o."BRNOT5")
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOT5") = TRIM(c."CNOCM1")
         LEFT JOIN iszdta."BIKMAS" m ON m."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(o."CNOOT5"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
@@ -577,9 +626,10 @@ def get_order_detail(db: Session, order_no: int) -> Dict[str, Any]:
         LEFT JOIN iszdta."BIKCDE" wh ON wh."CIDCDE" = 'WH' AND TRIM(wh."CNOCDE") = TRIM(o."WHSOT5")
         LEFT JOIN iszdta."BIKCM1" fc ON TRIM(o."FCDOT5") = TRIM(fc."CNOCM1")
         LEFT JOIN iszdta."PAYMAS" sm ON o."SMNOT5" = sm."MASEPN"
-        WHERE o."ORDOT5" = :ord AND o."SEQOT5" = 0
+        WHERE {' AND '.join(key_conds)}
+        ORDER BY o."YAROT5" DESC
         LIMIT 1
-    """), {"ord": order_no}).mappings().fetchone()
+    """), key_params).mappings().fetchone()
 
     if not row:
         raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลใบสั่งจองรถยนต์เลขที่ {order_no}")
@@ -610,9 +660,10 @@ def get_order_detail(db: Session, order_no: int) -> Dict[str, Any]:
                TRIM("FWHOT5") AS warehouse, COALESCE(TRIM("STSOT5"), 'A') AS status
         FROM iszdta."BIKOT5" a
         LEFT JOIN iszdta."BIKPM1" pm ON TRIM(a."FPDOT5") = TRIM(pm."ITNPM1")
-        WHERE a."ORDOT5" = :ord AND a."SEQOT5" > 0
+        WHERE a."YAROT5" = :yar AND TRIM(a."CMPOT5") = :cmp AND TRIM(a."BRNOT5") = :brn
+          AND TRIM(a."DCDOT5") = '102' AND a."ORDOT5" = :ord AND a."SEQOT5" > 0
         ORDER BY a."SEQOT5" ASC
-    """), {"ord": order_no}).mappings().fetchall()
+    """), {"yar": data["order_year"], "cmp": data["company_code"], "brn": data["branch_code"], "ord": order_no}).mappings().fetchall()
     data["accessories"] = [{
         "seq_no": int(a["seq_no"] or 0),
         "item_code": a["item_code"] or "",
@@ -647,7 +698,7 @@ def get_order_detail(db: Session, order_no: int) -> Dict[str, Any]:
     } for r in exp_rows]
 
     # Deposits / Advance Receipts (BIKAM5 DCDAM5 IN ('171','172'))
-    dep_rows = db.execute(text("""
+    dep_rows = db.execute(text(f"""
         SELECT "DNOAM5" AS doc_no, "IDTAM5" AS doc_date, COALESCE("AMTAM5", 0) AS amount,
                TRIM("TYPAM5") AS pay_type, TRIM("BNKAM5") AS bank_code,
                '' AS cheque_no, TRIM("NTEAM5") AS narration
@@ -655,6 +706,7 @@ def get_order_detail(db: Session, order_no: int) -> Dict[str, Any]:
         WHERE TRIM("CMPAM5") = :cmp AND TRIM("BRNAM5") = :brn
           AND TRIM("CNOAM5") = :cno AND TRIM("RDNAM5") = :ord_str
           AND TRIM("DCDAM5") IN ('171', '172')
+          AND {active_sql('"STSAM5"')}
         ORDER BY "IDTAM5" ASC, "DNOAM5" ASC
     """), {
         "cmp": data["company_code"],
@@ -675,8 +727,10 @@ def get_order_detail(db: Session, order_no: int) -> Dict[str, Any]:
     # Linked GL & Accounting Docs when approved
     gl_rows = []
     if data["approval_no"] > 0:
-        gl_rows = db.execute(text("""
-            SELECT g."SEQGT1" AS seq_no, TRIM(g."STSGT1") AS status,
+        app_dt_int = int(data.get("approved_date") or 0)
+        app_yar = int(str(app_dt_int).zfill(6)[:2]) if app_dt_int > 0 else data["order_year"]
+        gl_rows = db.execute(text(f"""
+            SELECT g."SEQGT1" AS seq_no, COALESCE(NULLIF(TRIM(g."STSGT1"), ''), 'A') AS status,
                    CONCAT(TRIM(g."AGPGT1"), TRIM(g."ASGGT1"), TRIM(g."ATPGT1"), TRIM(g."ARNGT1")) AS account_code,
                    COALESCE(TRIM(ac."TNMAC1"), '') AS account_name,
                    TRIM(g."DCRGT1") AS dc_flag,
@@ -689,11 +743,12 @@ def get_order_detail(db: Session, order_no: int) -> Dict[str, Any]:
              AND TRIM(ac."ASGAC1") = TRIM(g."ASGGT1")
              AND TRIM(ac."ATPAC1") = TRIM(g."ATPGT1")
              AND TRIM(ac."ARNAC1") = TRIM(g."ARNGT1")
-            WHERE TRIM(g."CMPGT1") = :cmp AND TRIM(g."BRNGT1") = :brn
+            WHERE g."YARGT1" = :yar AND TRIM(g."CMPGT1") = :cmp AND TRIM(g."BRNGT1") = :brn
               AND TRIM(g."DCDGT1") = '416' AND g."DNOGT1" = :app_no
-              AND TRIM(g."STSGT1") = 'A'
+              AND {active_sql('g."STSGT1"')}
             ORDER BY g."SEQGT1" ASC
         """), {
+            "yar": app_yar,
             "cmp": data["company_code"],
             "brn": data["branch_code"],
             "app_no": data["approval_no"],
@@ -707,7 +762,10 @@ def get_order_detail(db: Session, order_no: int) -> Dict[str, Any]:
         "narration": r["narration"] or "",
     } for r in gl_rows]
 
-    data["chk04"] = validate_chk04(db, order_no, "Y", "", get_today_yymmdd())
+    data["chk04"] = validate_chk04(
+        db, order_no, "Y", "", get_today_yymmdd(),
+        order_year=data["order_year"], company_code=data["company_code"], branch_code=data["branch_code"],
+    )
     return data
 
 
@@ -765,191 +823,40 @@ def approve_order(
     note2: str = "",
     note3: str = "",
     allow_override: bool = False,
+    order_year: Optional[int] = None,
+    company_code: Optional[str] = None,
+    branch_code: Optional[str] = None,
 ) -> Dict[str, Any]:
     date_int = parse_date_to_as400(approval_date) if approval_date else get_today_yymmdd()
     if not date_int:
         raise HTTPException(status_code=400, detail="รูปแบบวันที่อนุมัติไม่ถูกต้อง")
 
-    val = validate_chk04(db, order_no, app_flag, rej_code, date_int)
+    val = validate_chk04(
+        db, order_no, app_flag, rej_code, date_int,
+        order_year=order_year, company_code=company_code, branch_code=branch_code,
+    )
     if not val["valid"]:
         raise HTTPException(status_code=400, detail=" / ".join(val["errors"]))
     if val["warnings"] and not allow_override and app_flag.upper() == "Y":
         raise HTTPException(status_code=400, detail=" / ".join(val["warnings"]))
 
-    ord_row = db.execute(text("""
-        SELECT o.*, COALESCE(NULLIF(TRIM(om."APPOM5"), ''), TRIM(o."APPOT5"), 'N') AS cur_app,
-               COALESCE(om."APNOM5", o."APNOT5", 0) AS cur_apn
-        FROM iszdta."BIKOT5" o
-        LEFT JOIN iszdta."BIKOM5" om ON om."ORDOM5" = o."ORDOT5" AND om."SEQOM5" = 0
-            AND TRIM(om."CMPOM5") = TRIM(o."CMPOT5") AND TRIM(om."BRNOM5") = TRIM(o."BRNOT5")
-        WHERE o."ORDOT5" = :ord AND o."SEQOT5" = 0
-        LIMIT 1
-    """), {"ord": order_no}).mappings().fetchone()
-
-    if not ord_row:
-        raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลใบสั่งจองรถยนต์เลขที่ {order_no}")
-
-    flag = app_flag.strip().upper()
-    nt1, nt2, nt3 = (note1 or "")[:30], (note2 or "")[:30], (note3 or "")[:30]
-    usr = (approved_by or "Admin")[:10]
-
-    if flag == "N":
-        db.execute(text("""
-            UPDATE iszdta."BIKOT5"
-            SET "APPOT5" = 'N', "APDOT5" = :dt, "REJOT5" = :rej, "USROT5" = :usr,
-                "NT1OT5" = :nt1, "NT2OT5" = :nt2, "NT3OT5" = :nt3
-            WHERE "ORDOT5" = :ord
-        """), {"ord": order_no, "dt": date_int, "rej": rej_code.strip(), "usr": usr, "nt1": nt1, "nt2": nt2, "nt3": nt3})
-        db.execute(text("""
-            UPDATE iszdta."BIKOM5"
-            SET "APPOM5" = 'N', "APDOM5" = :dt, "REJOM5" = :rej, "USROM5" = :usr,
-                "NT1OM5" = :nt1, "NT2OM5" = :nt2, "NT3OM5" = :nt3
-            WHERE "ORDOM5" = :ord
-        """), {"ord": order_no, "dt": date_int, "rej": rej_code.strip(), "usr": usr, "nt1": nt1, "nt2": nt2, "nt3": nt3})
-        db.commit()
-        return {
-            "success": True,
-            "message": f"บันทึกผลการไม่อนุมัติใบสั่งจองเลขที่ {order_no} เรียบร้อยแล้ว",
-            "order_no": order_no,
-            "app_flag": "N",
-            "approval_no": 0,
-            "approval_date": format_as400_date(date_int),
-        }
-
-    if (ord_row["cur_app"] or "").strip() == "Y" and int(ord_row["cur_apn"] or 0) > 0:
-        raise HTTPException(status_code=400, detail=f"ใบสั่งจองเลขที่ {order_no} ได้รับการอนุมัติแล้ว (เลขที่อนุมัติ {int(ord_row['cur_apn'])})")
-
-    cmp_c = (ord_row["CMPOT5"] or "99").strip()
-    brn_c = (ord_row["BRNOT5"] or "00").strip()
-    dep_c = (ord_row["DEPOT5"] or "00").strip()
-    cno_c = (ord_row["CNOOT5"] or "").strip()
-    fcd_c = (ord_row["FCDOT5"] or "").strip()
-    stp_c = (ord_row["STPOT5"] or "S").strip()
-    prd_c = (ord_row["PRDOT5"] or "").strip()
-    col_c = (ord_row["COLOT5"] or "").strip()
-    ser_c = (ord_row["SEROT5"] or "").strip()
-    whs_c = (ord_row["WHSOT5"] or "").strip()
-    net_amt = float(ord_row["NETOT5"] or 0)
-    tax_amt = float(ord_row["TAXOT5"] or 0)
-    dwt_amt = float(ord_row["DWTOT5"] or 0)
-
-    # 1. ADDVOU: Run monthly approval number from BIKNB1 (DCDNB1 = '115')
-    app_no = generate_next_doc_no_from_biknb1(db, cmp_c, brn_c, "115", date_int)
-    s_dt = str(int(date_int)).zfill(6)
-    yar = int(s_dt[0:2])
-    prd = int(s_dt[2:4])
-
-    # 2. Update BIKOT5 & BIKOM5
-    db.execute(text("""
-        UPDATE iszdta."BIKOT5"
-        SET "APPOT5" = 'Y', "APNOT5" = :apn, "APDOT5" = :dt, "REJOT5" = '', "USROT5" = :usr,
-            "NT1OT5" = :nt1, "NT2OT5" = :nt2, "NT3OT5" = :nt3
-        WHERE "ORDOT5" = :ord
-    """), {"ord": order_no, "apn": app_no, "dt": date_int, "usr": usr, "nt1": nt1, "nt2": nt2, "nt3": nt3})
-    db.execute(text("""
-        UPDATE iszdta."BIKOM5"
-        SET "APPOM5" = 'Y', "APNOM5" = :apn, "APDOM5" = :dt, "REJOM5" = '', "USROM5" = :usr,
-            "NT1OM5" = :nt1, "NT2OM5" = :nt2, "NT3OM5" = :nt3
-        WHERE "ORDOM5" = :ord
-    """), {"ord": order_no, "apn": app_no, "dt": date_int, "usr": usr, "nt1": nt1, "nt2": nt2, "nt3": nt3})
-
-    # 3. UPDINV: Deduct BIKIM1 if exists & write BIKIM2/BIKIT1/BIKST3
-    im1 = db.execute(text("""
-        SELECT "QT1IM1", "QT2IM1", "CT1IM1", "CT2IM1"
-        FROM iszdta."BIKIM1"
-        WHERE TRIM("CMPIM1") = :cmp AND TRIM("ITNIM1") = :prd
-          AND TRIM("COLIM1") = :col AND TRIM("SERIM1") = :ser AND TRIM("WHSIM1") = :whs
-        LIMIT 1
-    """), {"cmp": cmp_c, "prd": prd_c, "col": col_c, "ser": ser_c, "whs": whs_c}).mappings().fetchone()
-
-    cost_amt = 0.0
-    if im1 and float(im1["QT1IM1"] or 0) > 0:
-        qt1 = float(im1["QT1IM1"] or 0)
-        ct1 = float(im1["CT1IM1"] or 0)
-        cost_amt = round(ct1 / qt1, 2) if qt1 > 0 else 0.0
-        db.execute(text("""
-            UPDATE iszdta."BIKIM1"
-            SET "QT1IM1" = GREATEST(0, "QT1IM1" - 1),
-                "CT1IM1" = GREATEST(0, "CT1IM1" - :cost)
-            WHERE TRIM("CMPIM1") = :cmp AND TRIM("ITNIM1") = :prd
-              AND TRIM("COLIM1") = :col AND TRIM("SERIM1") = :ser AND TRIM("WHSIM1") = :whs
-        """), {"cost": cost_amt, "cmp": cmp_c, "prd": prd_c, "col": col_c, "ser": ser_c, "whs": whs_c})
-
-    db.execute(text("""
-        INSERT INTO iszdta."BIKIM2" (
-            "STSIM2", "CMPIM2", "BRNIM2", "ITNIM2", "COLIM2", "SERIM2", "IDTIM2",
-            "MOVIM2", "DCDIM2", "DNOIM2", "SEQIM2", "DEPIM2", "FWHIM2", "TWHIM2",
-            "QT1IM2", "QT2IM2", "CT1IM2", "CT2IM2", "UC1IM2", "UC2IM2",
-            "UP1IM2", "AT1IM2", "CNOIM2"
-        ) VALUES (
-            'A', :cmp, :brn, :prd, :col, :ser, :dt,
-            '21', '115', :dno, 1, :dep, :whs, '',
-            1, 0, :cost, 0, :cost, 0,
-            :up1, :net, :cno
-        )
-    """), {
-        "cmp": cmp_c, "brn": brn_c, "prd": prd_c, "col": col_c, "ser": ser_c, "dt": date_int,
-        "dno": app_no, "dep": dep_c, "whs": whs_c, "cost": cost_amt,
-        "up1": float(ord_row["UP1OT5"] or 0), "net": net_amt, "cno": cno_c,
-    })
-
-    # 4. UPDAM1: Write BIKAM1 (AR Invoice DCDAM1='115')
-    ar_cno = cno_c if stp_c == "S" else (fcd_c or cno_c)
-    ar_amt = max(0.0, net_amt - dwt_amt)
-    db.execute(text("""
-        INSERT INTO iszdta."BIKAM1" (
-            "STSAM1", "YARAM1", "CNOAM1", "CMPAM1", "IDTAM1", "DCDAM1", "DNOAM1", "SEQAM1",
-            "BRNAM1", "DEPAM1", "PRTAM1", "PRCAM1", "ATPAM1", "CYTAM1", "CYRAM1",
-            "ACYAM1", "BCYAM1", "AMTAM1", "BALAM1", "FLGAM1", "ORDAM1", "SERAM1", "CPDAM1", "DDTAM1"
-        ) VALUES (
-            'A', :yar, :cno, :cmp, :dt, '115', :dno_str, 0,
-            :brn, :dep, CASE WHEN :bal > 0 THEN 'Y' ELSE 'N' END,
-            CASE WHEN :bal > 0 THEN 'U' ELSE 'P' END, 'D', 'BHT', 1,
-            :amt, :bal, :amt, :bal, 'Y', :ord, :ser, :dt, :dt
-        )
-    """), {
-        "yar": yar, "cno": ar_cno, "cmp": cmp_c, "dt": date_int, "dno_str": str(app_no),
-        "brn": brn_c, "dep": dep_c, "amt": ar_amt, "bal": ar_amt, "ord": order_no, "ser": ser_c,
-    })
-
-    # 5. UPDSV1: Write BIKSV1 (Sales VAT)
-    sv1_rno = f"416/{app_no}"
-    bef_vat = round(net_amt - tax_amt, 2)
-    db.execute(text("""
-        INSERT INTO iszdta."BIKSV1" (
-            "STSSV1", "YARSV1", "CMPSV1", "BRNSV1", "DEPSV1", "RCDSV1", "RNOSV1", "RSQSV1",
-            "RDVSV1", "SERSV1", "CNOSV1", "TTPSV1", "RDCSV1", "RDNSV1", "RDTSV1", "DDTSV1",
-            "CYTSV1", "CYRSV1", "AC1SV1", "AT1SV1", "VATSV1", "VTESV1", "VPCSV1", "VAMSV1",
-            "PRDSV1", "VUPSV1", "PRTSV1"
-        ) VALUES (
-            'A', :yar, :cmp, :brn, :dep, '115', :rno, 1,
-            :dt, :ser, :cno, 'C', '102', :ord, :odt, :dt,
-            'BHT', 1, :bef, :bef, 'Y', '5', 7, :tax,
-            :prd, 'N', 'N'
-        )
-    """), {
-        "yar": yar, "cmp": cmp_c, "brn": brn_c, "dep": dep_c, "rno": sv1_rno,
-        "dt": date_int, "ser": ser_c, "cno": cno_c, "ord": order_no,
-        "odt": int(ord_row["ODTOT5"] or date_int), "bef": bef_vat, "tax": tax_amt, "prd": prd_c,
-    })
-
-    # 6. UPDGT1..3: Write GSKGT1 & GSKGMM (DCDGT1='416')
-    nar_gl = nt1 or f"อนุมัติขายรถยนต์ เลขที่จอง {order_no}"
-    pfx = f"{brn_c}{dep_c}"
-    _insert_gl_line(db, yar, prd, cmp_c, brn_c, "416", app_no, 1, date_int, nar_gl, ar_cno, "115", str(app_no), 1, pfx, "1", "13", "10", "0", "D", net_amt, cno_c, usr)
-    _insert_gl_line(db, yar, prd, cmp_c, brn_c, "416", app_no, 2, date_int, nar_gl, ar_cno, "115", str(app_no), 2, pfx, "4", "11", "10", "0", "C", bef_vat, cno_c, usr)
-    if tax_amt > 0:
-        _insert_gl_line(db, yar, prd, cmp_c, brn_c, "416", app_no, 3, date_int, nar_gl, ar_cno, "115", str(app_no), 3, pfx, "2", "15", "10", "0", "C", tax_amt, cno_c, usr)
-
-    db.commit()
-    return {
-        "success": True,
-        "message": f"อนุมัติขายรถยนต์ใบสั่งจองเลขที่ {order_no} เรียบร้อยแล้ว (เลขที่อนุมัติ {app_no})",
-        "order_no": order_no,
-        "app_flag": "Y",
-        "approval_no": app_no,
-        "approval_date": format_as400_date(date_int),
-    }
+    return post_car_sale_approval(
+        db=db,
+        order_no=order_no,
+        app_flag=app_flag,
+        rej_code=rej_code,
+        approval_date=date_int,
+        approved_by=approved_by,
+        note1=note1,
+        note2=note2,
+        note3=note3,
+        order_year=order_year,
+        company_code=company_code,
+        branch_code=branch_code,
+        check_min_price=False,
+        queue_print=False,
+        commit=True,
+    )
 
 
 def cancel_approval(
@@ -959,146 +866,50 @@ def cancel_approval(
     note1: str = "",
     note2: str = "",
     note3: str = "",
+    order_year: Optional[int] = None,
+    company_code: Optional[str] = None,
+    branch_code: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """
-    AS/400 CRM230 FLGOM5 / RETSTK / RETAM1 / RETYM1 / RETGT1 / RETGMM:
-    Release approval, restore BIKIM1 stock, void BIKIM2/BIKIT1/BIKST3/BIKAM1/BIKYM1/BIKSV1/BIKPV1/GSKGT1/GSKGMM.
-    """
-    ord_row = db.execute(text("""
-        SELECT
-            COALESCE(NULLIF(TRIM(om."CMPOM5"), ''), TRIM(o."CMPOT5")) AS cmp,
-            COALESCE(NULLIF(TRIM(om."BRNOM5"), ''), TRIM(o."BRNOT5")) AS brn,
-            COALESCE(NULLIF(TRIM(om."APPOM5"), ''), TRIM(o."APPOT5"), 'N') AS app_flag,
-            COALESCE(om."APNOM5", o."APNOT5", 0) AS app_no,
-            COALESCE(om."APDOM5", o."APDOT5", 0) AS app_dt
-        FROM iszdta."BIKOT5" o
-        LEFT JOIN iszdta."BIKOM5" om ON om."ORDOM5" = o."ORDOT5" AND om."SEQOM5" = 0
-            AND TRIM(om."CMPOM5") = TRIM(o."CMPOT5") AND TRIM(om."BRNOM5") = TRIM(o."BRNOT5")
-        WHERE o."ORDOT5" = :ord AND o."SEQOT5" = 0
-        LIMIT 1
-    """), {"ord": order_no}).mappings().fetchone()
-
-    if not ord_row:
-        raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลใบสั่งจองรถยนต์เลขที่ {order_no}")
-
-    cmp_c = (ord_row["cmp"] or "99").strip()
-    brn_c = (ord_row["brn"] or "00").strip()
-    app_no = int(ord_row["app_no"] or 0)
-    nt1, nt2, nt3 = (note1 or "")[:30], (note2 or "")[:30], (note3 or "")[:30]
-    usr = (cancelled_by or "Admin")[:10]
-
-    if app_no > 0:
-        # 1. RETSTK: Restore BIKIM1 from active BIKIM2
-        im2_rows = db.execute(text("""
-            SELECT TRIM("ITNIM2") AS itm, TRIM("COLIM2") AS col, TRIM("SERIM2") AS ser,
-                   TRIM("FWHIM2") AS whs, COALESCE("QT1IM2", 0) AS qt1, COALESCE("QT2IM2", 0) AS qt2,
-                   COALESCE("CT1IM2", 0) AS ct1, COALESCE("CT2IM2", 0) AS ct2
-            FROM iszdta."BIKIM2"
-            WHERE TRIM("CMPIM2") = :cmp AND TRIM("BRNIM2") = :brn
-              AND TRIM("DCDIM2") = '115' AND "DNOIM2" = :dno AND TRIM("STSIM2") = 'A'
-        """), {"cmp": cmp_c, "brn": brn_c, "dno": app_no}).mappings().fetchall()
-
-        for r in im2_rows:
-            db.execute(text("""
-                UPDATE iszdta."BIKIM1"
-                SET "QT1IM1" = COALESCE("QT1IM1", 0) + :qt1,
-                    "QT2IM1" = COALESCE("QT2IM1", 0) + :qt2,
-                    "CT1IM1" = COALESCE("CT1IM1", 0) + :ct1,
-                    "CT2IM1" = COALESCE("CT2IM1", 0) + :ct2
-                WHERE TRIM("CMPIM1") = :cmp AND TRIM("ITNIM1") = :itm
-                  AND TRIM("COLIM1") = :col AND TRIM("SERIM1") = :ser AND TRIM("WHSIM1") = :whs
-            """), {
-                "qt1": float(r["qt1"]), "qt2": float(r["qt2"]),
-                "ct1": float(r["ct1"]), "ct2": float(r["ct2"]),
-                "cmp": cmp_c, "itm": r["itm"], "col": r["col"], "ser": r["ser"], "whs": r["whs"],
-            })
-
-        db.execute(text("""
-            UPDATE iszdta."BIKIM2" SET "STSIM2" = 'I'
-            WHERE TRIM("CMPIM2") = :cmp AND TRIM("BRNIM2") = :brn
-              AND TRIM("DCDIM2") = '115' AND "DNOIM2" = :dno AND TRIM("STSIM2") = 'A'
-        """), {"cmp": cmp_c, "brn": brn_c, "dno": app_no})
-
-        db.execute(text("""
-            UPDATE iszdta."BIKIT1" SET "STSIT1" = 'I'
-            WHERE TRIM("CMPIT1") = :cmp AND TRIM("BRNIT1") = :brn
-              AND TRIM("DCDIT1") = '115' AND "DNOIT1" = :dno AND TRIM("STSIT1") = 'A'
-        """), {"cmp": cmp_c, "brn": brn_c, "dno": app_no})
-
-        db.execute(text("""
-            UPDATE iszdta."BIKST3" SET "STSST3" = 'I'
-            WHERE TRIM("CMPST3") = :cmp AND TRIM("BRNST3") = :brn
-              AND TRIM("DCDST3") = '115' AND "DNOST3" = :dno AND TRIM("STSST3") = 'A'
-        """), {"cmp": cmp_c, "brn": brn_c, "dno": app_no})
-
-        # 2. RETAM1: Void BIKAM1
-        db.execute(text("""
-            UPDATE iszdta."BIKAM1" SET "STSAM1" = 'I'
-            WHERE TRIM("CMPAM1") = :cmp AND TRIM("BRNAM1") = :brn
-              AND TRIM("DCDAM1") = '115' AND TRIM("DNOAM1") = :dno_str AND TRIM("STSAM1") = 'A'
-        """), {"cmp": cmp_c, "brn": brn_c, "dno_str": str(app_no)})
-
-        # 3. RETYM1: Void BIKYM1, BIKSV1, BIKPV1
-        sv1_rno = f"416/{app_no}"
-        db.execute(text("""
-            UPDATE iszdta."BIKYM1" SET "STSYM1" = 'I'
-            WHERE TRIM("CMPYM1") = :cmp AND TRIM("BRNYM1") = :brn
-              AND ((TRIM("DCDYM1") = '115' AND TRIM("DNOYM1") = :dno_str)
-                OR (TRIM("DCDYM1") = '602' AND TRIM("DNOYM1") = :sv1_rno))
-              AND TRIM("STSYM1") = 'A'
-        """), {"cmp": cmp_c, "brn": brn_c, "dno_str": str(app_no), "sv1_rno": sv1_rno})
-
-        db.execute(text("""
-            UPDATE iszdta."BIKSV1" SET "STSSV1" = 'I'
-            WHERE TRIM("CMPSV1") = :cmp AND TRIM("BRNSV1") = :brn
-              AND TRIM("RNOSV1") IN (:sv1_rno, :rno_151) AND TRIM("STSSV1") = 'A'
-        """), {"cmp": cmp_c, "brn": brn_c, "sv1_rno": sv1_rno, "rno_151": f"151/{app_no}"})
-
-        db.execute(text("""
-            UPDATE iszdta."BIKPV1" SET "STSPV1" = 'I'
-            WHERE TRIM("CMPPV1") = :cmp AND TRIM("BRNPV1") = :brn
-              AND TRIM("RCDPV1") = '600' AND TRIM("RNOPV1") = :sv1_rno AND TRIM("STSPV1") = 'A'
-        """), {"cmp": cmp_c, "brn": brn_c, "sv1_rno": sv1_rno})
-
-        # 4. RETGT1 & RETGMM: Void GL entries
-        db.execute(text("""
-            UPDATE iszdta."GSKGT1" SET "STSGT1" = 'I'
-            WHERE TRIM("CMPGT1") = :cmp AND TRIM("BRNGT1") = :brn
-              AND TRIM("DCDGT1") = '416' AND "DNOGT1" = :dno AND TRIM("STSGT1") = 'A'
-        """), {"cmp": cmp_c, "brn": brn_c, "dno": app_no})
-
-        db.execute(text("""
-            UPDATE iszdta."GSKGMM" SET "STSGMM" = 'I'
-            WHERE TRIM("CMPGMM") = :cmp AND TRIM("BRNGMM") = :brn
-              AND TRIM("DCDGMM") = '416' AND "DNOGMM" = :dno AND TRIM("STSGMM") = 'A'
-        """), {"cmp": cmp_c, "brn": brn_c, "dno": app_no})
-
-    # 5. Reset BIKOT5 & BIKOM5
-    db.execute(text("""
-        UPDATE iszdta."BIKOT5"
-        SET "APPOT5" = 'N', "APNOT5" = 0, "APDOT5" = 0, "REJOT5" = '', "USROT5" = :usr,
-            "NT1OT5" = :nt1, "NT2OT5" = :nt2, "NT3OT5" = :nt3
-        WHERE "ORDOT5" = :ord
-    """), {"ord": order_no, "usr": usr, "nt1": nt1, "nt2": nt2, "nt3": nt3})
-
-    db.execute(text("""
-        UPDATE iszdta."BIKOM5"
-        SET "APPOM5" = 'N', "APNOM5" = 0, "APDOM5" = 0, "REJOM5" = '', "USROM5" = :usr,
-            "NT1OM5" = :nt1, "NT2OM5" = :nt2, "NT3OM5" = :nt3
-        WHERE "ORDOM5" = :ord
-    """), {"ord": order_no, "usr": usr, "nt1": nt1, "nt2": nt2, "nt3": nt3})
-
-    db.commit()
-    return {
-        "success": True,
-        "message": f"ปล่อยการอนุมัติใบสั่งจองรถยนต์เลขที่ {order_no} เรียบร้อยแล้ว",
-        "order_no": order_no,
-        "cancelled_by": usr,
-    }
+    return cancel_car_sale_approval(
+        db=db,
+        order_no=order_no,
+        release_date=get_today_yymmdd(),
+        cancelled_by=cancelled_by,
+        note1=note1,
+        note2=note2,
+        note3=note3,
+        order_year=order_year,
+        company_code=company_code,
+        branch_code=branch_code,
+        require_approved=True,
+        require_after_app_date=False,
+        commit=True,
+    )
 
 
-def mark_printed(db: Session, order_no: int) -> Dict[str, Any]:
-    db.execute(text('UPDATE iszdta."BIKOT5" SET "PRTOT5" = \'Y\' WHERE "ORDOT5" = :ord'), {"ord": order_no})
-    db.execute(text('UPDATE iszdta."BIKOM5" SET "PRTOM5" = \'Y\' WHERE "ORDOM5" = :ord'), {"ord": order_no})
+def mark_printed(
+    db: Session,
+    order_no: int,
+    order_year: Optional[int] = None,
+    company_code: Optional[str] = None,
+    branch_code: Optional[str] = None,
+) -> Dict[str, Any]:
+    conds_ot = ['"ORDOT5" = :ord', 'TRIM("DCDOT5") = \'102\'']
+    conds_om = ['"ORDOM5" = :ord', 'TRIM("DCDOM5") = \'102\'']
+    params: Dict[str, Any] = {"ord": order_no}
+    if order_year is not None:
+        conds_ot.append('"YAROT5" = :yar')
+        conds_om.append('"YAROM5" = :yar')
+        params["yar"] = int(order_year)
+    if company_code:
+        conds_ot.append('TRIM("CMPOT5") = :cmp')
+        conds_om.append('TRIM("CMPOM5") = :cmp')
+        params["cmp"] = company_code.strip()
+    if branch_code:
+        conds_ot.append('TRIM("BRNOT5") = :brn')
+        conds_om.append('TRIM("BRNOM5") = :brn')
+        params["brn"] = branch_code.strip()
+    db.execute(text(f'UPDATE iszdta."BIKOT5" SET "PRTOT5" = \'Y\' WHERE {" AND ".join(conds_ot)}'), params)
+    db.execute(text(f'UPDATE iszdta."BIKOM5" SET "PRTOM5" = \'Y\' WHERE {" AND ".join(conds_om)}'), params)
     db.commit()
     return {"success": True, "order_no": order_no, "is_printed": True}

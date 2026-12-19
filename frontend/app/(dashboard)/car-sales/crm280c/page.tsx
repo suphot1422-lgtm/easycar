@@ -269,10 +269,21 @@ export default function OtherReceiptsPage() {
         ? `/api/car/crm280c/receipts/${formData.doc_no}`
         : "/api/car/crm280c/receipts"
       const method = isEditMode && formData.doc_no ? "PUT" : "POST"
+      const parsedYear = formData.receipt_date
+        ? parseInt(formData.receipt_date.split("/")[2] || "", 10)
+        : NaN
+      const payload = isEditMode
+        ? {
+            ...formData,
+            doc_year:
+              formData.doc_year ||
+              (Number.isFinite(parsedYear) ? parsedYear : undefined),
+          }
+        : formData
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(payload),
       })
       const data = await res.json()
       if (!res.ok) {
@@ -596,7 +607,7 @@ export default function OtherReceiptsPage() {
                 type="button"
                 size="sm"
                 onClick={handleOpenNew}
-                className="h-8 px-4 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                className="h-7 px-4 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
               >
                 <Plus className="w-4 h-4 mr-1" />
                 เพิ่มใบรับเงินอื่นๆ (F1)
@@ -606,7 +617,7 @@ export default function OtherReceiptsPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => router.push("/car-sales")}
-                className="h-8 px-4 text-xs"
+                className="h-7 px-4 text-xs"
               >
                 ออก (F3)
               </Button>
@@ -659,7 +670,7 @@ export default function OtherReceiptsPage() {
                   size="sm"
                   disabled={submitting}
                   onClick={handleSave}
-                  className="h-8 px-4 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                  className="h-7 px-4 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
                 >
                   <Save className="w-3.5 h-3.5 mr-1" />
                   {submitting ? "กำลังบันทึก..." : "บันทึกข้อมูล"}
@@ -671,7 +682,7 @@ export default function OtherReceiptsPage() {
                   variant="outline"
                   size="sm"
                   onClick={() => handleOpenPrint(formData)}
-                  className="h-8 px-3 text-xs"
+                  className="h-7 px-3 text-xs"
                 >
                   <Printer className="w-3.5 h-3.5 mr-1" />
                   พิมพ์ใบรับเงิน (F8)
@@ -702,7 +713,7 @@ export default function OtherReceiptsPage() {
                     })
                     setCancelOpen(true)
                   }}
-                  className="h-8 px-3 text-xs text-rose-600 hover:text-rose-700"
+                  className="h-7 px-3 text-xs text-rose-600 hover:text-rose-700"
                 >
                   <XCircle className="w-3.5 h-3.5 mr-1" />
                   ยกเลิกเอกสาร
@@ -713,7 +724,7 @@ export default function OtherReceiptsPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => setScreen("list")}
-                className="h-8 px-4 text-xs"
+                className="h-7 px-4 text-xs"
               >
                 กลับหน้ารายการ (F12)
               </Button>

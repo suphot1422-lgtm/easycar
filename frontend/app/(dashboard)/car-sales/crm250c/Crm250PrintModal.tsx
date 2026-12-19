@@ -15,14 +15,8 @@ interface Crm250PrintModalProps {
 export function Crm250PrintModal({ open, onClose, doc }: Crm250PrintModalProps) {
   if (!doc) return null
 
-  const isBranch01 = doc.branch_code === "01"
-  const companyTitle = doc.company_name || "บริษัท ระยองอีซูซุเซลส์ จำกัด"
-  const branchText = isBranch01 ? "สาขาที่ 00001" : "สำนักงานใหญ่"
-  const addrText = isBranch01
-    ? "เลขที่ 988 หมู่ 6 ต.ปลวกแดง อ.ปลวกแดง จ.ระยอง 21140"
-    : "54/3 ม.3 ต.บ้านแลง อ.เมือง จ.ระยอง 21000"
-
-  const prefixLabel = doc.doc_code === "501" ? "Y-" : "N-"
+  const companyTitle = doc.company_name || "—"
+  const branchText = doc.branch_name ? `สาขา ${doc.branch_code} ${doc.branch_name}` : `สาขา ${doc.branch_code}`
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
@@ -34,22 +28,21 @@ export function Crm250PrintModal({ open, onClose, doc }: Crm250PrintModalProps) 
         </DialogHeader>
 
         <div className="flex-1 min-h-0 overflow-auto bg-white text-black p-6 border rounded text-xs font-sans">
-          {/* Header */}
+          {/* ส่วนหัวเอกสาร */}
           <div className="flex justify-between items-start mb-3">
             <div>
               <div className="text-sm font-bold">{companyTitle}</div>
               <div>
                 {branchText} {doc.department_name ? `แผนก ${doc.department_name}` : ""}
               </div>
-              <div className="text-[11px] text-slate-700">{addrText}</div>
             </div>
             <div className="text-right">
-              <div className="text-base font-bold tracking-wide">{doc.doc_type_eng}</div>
-              <div className="text-xs font-semibold">{doc.doc_type_name}</div>
+              <div className="text-base font-bold tracking-wide">{doc.doc_type_name}</div>
+              <div className="text-xs text-slate-700">เอกสารประกอบการสั่งซื้อและติดตั้งอุปกรณ์ตกแต่ง</div>
             </div>
           </div>
 
-          {/* Info Grid */}
+          {/* ข้อมูลผู้จำหน่ายและเอกสาร */}
           <div className="grid grid-cols-12 border border-black text-[11px] mb-2">
             <div className="col-span-5 border-r border-black p-2 space-y-0.5">
               <div className="font-bold">ผู้จำหน่าย / ร้านค้า ({doc.vendor_code})</div>
@@ -64,7 +57,7 @@ export function Crm250PrintModal({ open, onClose, doc }: Crm250PrintModalProps) 
               </div>
               <div className="flex justify-between">
                 <span className="font-semibold">เงื่อนไขชำระ:</span>
-                <span>{doc.credit_days} DAYS</span>
+                <span>{doc.credit_days} วัน</span>
               </div>
               <div className="flex justify-between">
                 <span className="font-semibold">ที่ปรึกษาการขาย:</span>
@@ -73,18 +66,17 @@ export function Crm250PrintModal({ open, onClose, doc }: Crm250PrintModalProps) 
             </div>
             <div className="col-span-3 p-2 space-y-1">
               <div className="flex justify-between">
-                <span className="font-semibold">No.:</span>
+                <span className="font-semibold">เลขที่:</span>
                 <span className="font-mono font-bold">
-                  {doc.doc_code}-{prefixLabel}
-                  {doc.doc_no}
+                  {doc.doc_code}-{doc.doc_no}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="font-semibold">Date:</span>
+                <span className="font-semibold">วันที่:</span>
                 <span className="font-mono">{doc.doc_date_formatted}</span>
               </div>
               <div className="flex justify-between">
-                <span className="font-semibold">Warehouse:</span>
+                <span className="font-semibold">คลังสินค้า:</span>
                 <span className="font-mono">
                   {doc.warehouse_code} ({doc.company_code}-{doc.department_code})
                 </span>
@@ -92,7 +84,7 @@ export function Crm250PrintModal({ open, onClose, doc }: Crm250PrintModalProps) 
             </div>
           </div>
 
-          {/* Vehicle & Customer Box */}
+          {/* ข้อมูลรถยนต์และลูกค้า */}
           <div className="grid grid-cols-12 border border-black text-[11px] mb-2">
             <div className="col-span-4 border-r border-black p-1.5">
               <div className="font-bold">ชื่อลูกค้า</div>
@@ -117,16 +109,16 @@ export function Crm250PrintModal({ open, onClose, doc }: Crm250PrintModalProps) 
             </div>
           </div>
 
-          {/* Items Table */}
+          {/* ตารางรายการอุปกรณ์ตกแต่ง */}
           <table className="w-full border-collapse border border-black text-[11px] mb-2">
             <thead>
               <tr className="bg-slate-100 border-b border-black">
-                <th className="border-r border-black py-1 px-1.5 w-8 text-center">No.</th>
-                <th className="border-r border-black py-1 px-1.5 w-28 text-left">Item Code</th>
-                <th className="border-r border-black py-1 px-1.5 text-left">Description</th>
-                <th className="border-r border-black py-1 px-1.5 w-24 text-right">Quantity</th>
-                <th className="border-r border-black py-1 px-1.5 w-24 text-right">Unit Cost</th>
-                <th className="py-1 px-1.5 w-24 text-right">Amount</th>
+                <th className="border-r border-black py-1 px-1.5 w-10 text-center">ลำดับ</th>
+                <th className="border-r border-black py-1 px-1.5 w-28 text-left">รหัสอุปกรณ์</th>
+                <th className="border-r border-black py-1 px-1.5 text-left">รายการอุปกรณ์ตกแต่ง</th>
+                <th className="border-r border-black py-1 px-1.5 w-24 text-right">จำนวน</th>
+                <th className="border-r border-black py-1 px-1.5 w-24 text-right">ราคาต่อหน่วย</th>
+                <th className="py-1 px-1.5 w-24 text-right">จำนวนเงิน</th>
               </tr>
             </thead>
             <tbody>
@@ -150,7 +142,7 @@ export function Crm250PrintModal({ open, onClose, doc }: Crm250PrintModalProps) 
             </tbody>
           </table>
 
-          {/* Totals */}
+          {/* สรุปยอดเงิน */}
           <div className="border border-black text-[11px] mb-8">
             {doc.vat_flag === "Y" && (
               <>
@@ -159,42 +151,42 @@ export function Crm250PrintModal({ open, onClose, doc }: Crm250PrintModalProps) 
                   <span className="font-mono">{formatCurrency(doc.subtotal)}</span>
                 </div>
                 <div className="flex justify-between px-3 py-1 border-b border-black">
-                  <span>ภาษีมูลค่าเพิ่ม (VAT 7%)</span>
+                  <span>ภาษีมูลค่าเพิ่ม (ร้อยละ 7)</span>
                   <span className="font-mono">{formatCurrency(doc.vat_amount)}</span>
                 </div>
               </>
             )}
             <div className="flex justify-between items-center px-3 py-1.5 font-bold bg-slate-50">
               <span>({thaiBahtText(doc.grand_total)})</span>
-              <span className="font-mono text-sm">Total {formatCurrency(doc.grand_total)}</span>
+              <span className="font-mono text-sm">รวมสุทธิ {formatCurrency(doc.grand_total)} บาท</span>
             </div>
           </div>
 
-          {/* Signatures */}
+          {/* ลายเซ็นผู้อนุมัติ */}
           <div className="grid grid-cols-3 gap-8 pt-6 text-center text-[11px]">
             <div>
               <div className="border-b border-black h-6 mb-1" />
-              <div>Purchasing Manager</div>
+              <div>ผู้จัดการฝ่ายจัดซื้อ</div>
             </div>
             <div>
               <div className="border-b border-black h-6 mb-1" />
-              <div>Controller</div>
+              <div>ผู้ควบคุมบัญชี</div>
             </div>
             <div>
               <div className="border-b border-black h-6 mb-1" />
-              <div>General Manager</div>
+              <div>ผู้จัดการทั่วไป</div>
             </div>
           </div>
         </div>
 
         <DialogFooter className="print:hidden gap-2">
-          <Button variant="outline" size="sm" onClick={onClose} className="h-8 text-xs">
+          <Button variant="outline" size="sm" onClick={onClose} className="h-7 text-xs">
             ปิดหน้าต่าง
           </Button>
           <Button
             size="sm"
             onClick={() => window.print()}
-            className="h-8 text-xs bg-blue-600 hover:bg-blue-700 text-white"
+            className="h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white"
           >
             <Printer className="w-3.5 h-3.5 mr-1.5" />
             พิมพ์เอกสาร

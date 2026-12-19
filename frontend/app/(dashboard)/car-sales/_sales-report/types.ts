@@ -36,6 +36,23 @@ export interface SelectOptionDef {
   label: string
 }
 
+export interface GroupByConfig {
+  key: string
+  label?: string
+  hideRepeatKeys?: string[]
+  subtotalKey?: string
+  subtotalLabel?: string
+  subtotalMode?: "replace" | "row"
+  whenOption?: string
+  whenSelect?: string
+}
+
+export interface SelectOverrideDef {
+  columns?: ReportColumnDef[]
+  summaryCards?: SummaryCardDef[]
+  detailType?: "freebies" | "payments" | "gl_lines" | null
+}
+
 export interface CarReportConfig {
   id: string
   title: string
@@ -50,6 +67,8 @@ export interface CarReportConfig {
   useReceiveType?: boolean
   useCustomerRange?: boolean
   useProductRange?: boolean
+  useFreebieRange?: boolean
+  freebieRangeWhenSelect?: string
   useChassisRange?: boolean
   useSalesmanRange?: boolean
   useEngineNo?: boolean
@@ -63,6 +82,8 @@ export interface CarReportConfig {
   columns: ReportColumnDef[]
   summaryCards: SummaryCardDef[]
   detailType?: "freebies" | "payments" | "gl_lines"
+  groupBy?: GroupByConfig
+  selectOverrides?: Record<string, SelectOverrideDef>
 }
 
 export function getMonthStartDmy(): string {

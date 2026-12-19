@@ -164,6 +164,8 @@ class Crm210OrderPayload(BaseModel):
     receive_person: Optional[str] = ""
     payment_method: Optional[str] = ""
 
+    # Optional order_year for composite-key updates (ignored on create)
+    order_year: Optional[int] = None
     # Notes & Narration (SCRN11 / NT1..NT6)
     notes: Optional[str] = ""
     narration_lines: List[str] = []
@@ -349,8 +351,8 @@ def list_crm210_orders(
     page: int = 1,
     limit: int = 10,
 ) -> Dict[str, Any]:
-    """List Car Booking Orders (BIKOT5 SEQOT5=0) with Dual Filter & Lock Checks."""
-    conditions = ['o."SEQOT5" = 0']
+    """List Car Booking Orders (BIKOT5 SEQOT5=0, DCDOT5='102') with Dual Filter & Lock Checks."""
+    conditions = ['TRIM(o."DCDOT5") = \'102\'', 'o."SEQOT5" = 0']
     params: Dict[str, Any] = {}
 
     if company_code and company_code != "ALL":
@@ -440,7 +442,11 @@ def list_crm210_orders(
             COALESCE(SUM(CASE WHEN COALESCE(NULLIF(TRIM(o."STSOT5"), ''), 'A') = 'A' THEN o."NETOT5" ELSE 0 END), 0) AS total_net
         FROM iszdta."BIKOT5" o
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOT5") = TRIM(c."CNOCM1")
-        LEFT JOIN iszdta."BIKMAS" m ON m."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(o."CNOOT5"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
+        LEFT JOIN iszdta."BIKMAS" m
+          ON TRIM(m."CMPMAS") = TRIM(o."CMPOT5")
+         AND TRIM(m."DIVMAS") = TRIM(o."BRNOT5")
+         AND TRIM(m."ETYMAS") = '1'
+         AND m."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(o."CNOOT5"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOT5") = TRIM(p."ITNPM1")
         LEFT JOIN iszdta."PAYMAS" sm ON o."SMNOT5" = sm."MASEPN"
         WHERE {where_clause}
@@ -452,6 +458,7 @@ def list_crm210_orders(
     sql_rows = text(f"""
         SELECT
             COALESCE(NULLIF(TRIM(o."STSOT5"), ''), 'A') AS status,
+            o."YAROT5" AS order_year,
             o."ORDOT5" AS order_no,
             o."ODTOT5" AS order_date,
             TRIM(o."CMPOT5") AS company_code,
@@ -486,7 +493,11 @@ def list_crm210_orders(
             {editable_expr} AS is_editable
         FROM iszdta."BIKOT5" o
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOT5") = TRIM(c."CNOCM1")
-        LEFT JOIN iszdta."BIKMAS" m ON m."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(o."CNOOT5"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
+        LEFT JOIN iszdta."BIKMAS" m
+          ON TRIM(m."CMPMAS") = TRIM(o."CMPOT5")
+         AND TRIM(m."DIVMAS") = TRIM(o."BRNOT5")
+         AND TRIM(m."ETYMAS") = '1'
+         AND m."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(o."CNOOT5"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOT5") = TRIM(p."ITNPM1")
         LEFT JOIN iszdta."BIKCDE" col ON col."CIDCDE" = 'IC' AND TRIM(col."CNOCDE") = TRIM(o."COLOT5")
         LEFT JOIN iszdta."BIKCDE" dep ON dep."CIDCDE" = 'DP' AND TRIM(dep."CNOCDE") = TRIM(o."DEPOT5")
@@ -503,6 +514,7 @@ def list_crm210_orders(
         is_editable = bool(r["is_editable"])
         items.append({
             "status": "I" if is_cancelled else "A",
+            "order_year": int(r["order_year"] or 0),
             "order_no": int(r["order_no"] or 0),
             "order_date": int(r["order_date"] or 0),
             "order_date_formatted": format_yymmdd_date(r["order_date"]),
@@ -540,9 +552,27 @@ def list_crm210_orders(
 
 # ─── 2. Get Order Detail ────────────────────────────────────────────────────
 
-def get_crm210_order_detail(db: Session, order_no: int) -> Dict[str, Any]:
+def get_crm210_order_detail(
+    db: Session,
+    order_no: int,
+    year: Optional[int] = None,
+    company_code: Optional[str] = None,
+    branch_code: Optional[str] = None,
+) -> Dict[str, Any]:
     """Get full car booking order detail from BIKOT5, BIKOM5, BIKNAR, BIKRT4."""
-    sql = text("""
+    key_conds = ['TRIM(o."DCDOT5") = \'102\'', 'o."ORDOT5" = :ord', 'o."SEQOT5" = 0']
+    key_params: Dict[str, Any] = {"ord": order_no}
+    if year is not None:
+        key_conds.append('o."YAROT5" = :yar')
+        key_params["yar"] = year
+    if company_code:
+        key_conds.append('TRIM(o."CMPOT5") = :cmp')
+        key_params["cmp"] = company_code.strip()
+    if branch_code:
+        key_conds.append('TRIM(o."BRNOT5") = :brn')
+        key_params["brn"] = branch_code.strip()
+    where_key = " AND ".join(key_conds)
+    sql = text(f"""
         SELECT
             COALESCE(NULLIF(TRIM(o."STSOT5"), ''), 'A') AS status,
             o."YAROT5" AS order_year,
@@ -628,9 +658,19 @@ def get_crm210_order_detail(db: Session, order_no: int) -> Dict[str, Any]:
             TRIM(o."NT6OT5") AS note6,
             TRIM(o."USROT5") AS user_code
         FROM iszdta."BIKOT5" o
-        LEFT JOIN iszdta."BIKOM5" om ON om."ORDOM5" = o."ORDOT5" AND om."SEQOM5" = 0
+        LEFT JOIN iszdta."BIKOM5" om
+          ON om."YAROM5" = o."YAROT5"
+         AND TRIM(om."CMPOM5") = TRIM(o."CMPOT5")
+         AND TRIM(om."BRNOM5") = TRIM(o."BRNOT5")
+         AND TRIM(om."DCDOM5") = '102'
+         AND om."ORDOM5" = o."ORDOT5"
+         AND om."SEQOM5" = 0
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOT5") = TRIM(c."CNOCM1")
-        LEFT JOIN iszdta."BIKMAS" m ON m."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(o."CNOOT5"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
+        LEFT JOIN iszdta."BIKMAS" m
+          ON TRIM(m."CMPMAS") = TRIM(o."CMPOT5")
+         AND TRIM(m."DIVMAS") = TRIM(o."BRNOT5")
+         AND TRIM(m."ETYMAS") = '1'
+         AND m."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(o."CNOOT5"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
         LEFT JOIN iszdta."BIKECI" e ON e."EPNECI" = m."EPNMAS" AND (e."CDCECI" = '001' OR e."CDCECI" IS NULL)
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOT5") = TRIM(p."ITNPM1")
         LEFT JOIN iszdta."BIKCDE" col ON col."CIDCDE" = 'IC' AND TRIM(col."CNOCDE") = TRIM(o."COLOT5")
@@ -641,10 +681,11 @@ def get_crm210_order_detail(db: Session, order_no: int) -> Dict[str, Any]:
         LEFT JOIN iszdta."BIKCM1" ic ON TRIM(o."ICDOT5") = TRIM(ic."CNOCM1")
         LEFT JOIN iszdta."BIKCM1" vc ON TRIM(o."ISDOT5") = TRIM(vc."CNOCM1")
         LEFT JOIN iszdta."PAYMAS" sm ON o."SMNOT5" = sm."MASEPN"
-        WHERE o."ORDOT5" = :ord AND o."SEQOT5" = 0
+        WHERE {where_key}
+        ORDER BY o."YAROT5" DESC
         LIMIT 1
     """)
-    row = db.execute(sql, {"ord": order_no}).mappings().fetchone()
+    row = db.execute(sql, key_params).mappings().fetchone()
     if not row:
         raise HTTPException(status_code=404, detail=f"ไม่พบใบขอซื้อรถยนต์เลขที่ {order_no}")
 
@@ -668,14 +709,18 @@ def get_crm210_order_detail(db: Session, order_no: int) -> Dict[str, Any]:
     customer_type = "2" if cno.startswith("2") else "1"
 
     # Narration from BIKNAR (fallback to NT1OT5..NT6OT5)
+    ord_yar = int(d["order_year"] or 0)
+    ord_cmp = (d["company_code"] or "99").strip()
+    ord_brn = (d["branch_code"] or "00").strip()
     nar_row = db.execute(
         text("""
             SELECT "NA1NAR", "NA2NAR", "NA3NAR", "NA4NAR", "NA5NAR", "NA6NAR"
             FROM iszdta."BIKNAR"
-            WHERE "ORDNAR" = :ord AND TRIM("DCDNAR") = '102' AND "SEQNAR" = 0
+            WHERE "YARNAR" = :yar AND TRIM("CMPNAR") = :cmp AND TRIM("BRNNAR") = :brn
+              AND TRIM("DCDNAR") = '102' AND "ORDNAR" = :ord AND "SEQNAR" = 0
             LIMIT 1
         """),
-        {"ord": order_no},
+        {"yar": ord_yar, "cmp": ord_cmp, "brn": ord_brn, "ord": order_no},
     ).mappings().fetchone()
     if nar_row:
         narration_lines = [
@@ -713,10 +758,11 @@ def get_crm210_order_detail(db: Session, order_no: int) -> Dict[str, Any]:
                 TRIM(a."FWHOT5") AS warehouse
             FROM iszdta."BIKOT5" a
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(a."FPDOT5") = TRIM(p."ITNPM1")
-            WHERE a."ORDOT5" = :ord AND a."SEQOT5" > 0
+            WHERE a."YAROT5" = :yar AND TRIM(a."CMPOT5") = :cmp AND TRIM(a."BRNOT5") = :brn
+              AND TRIM(a."DCDOT5") = '102' AND a."ORDOT5" = :ord AND a."SEQOT5" > 0
             ORDER BY a."SEQOT5" ASC
         """),
-        {"ord": order_no},
+        {"yar": ord_yar, "cmp": ord_cmp, "brn": ord_brn, "ord": order_no},
     ).mappings().fetchall()
 
     accessories = [
@@ -738,6 +784,7 @@ def get_crm210_order_detail(db: Session, order_no: int) -> Dict[str, Any]:
 
     return {
         "status": "I" if is_cancelled else "A",
+        "order_year": ord_yar,
         "order_no": int(d["order_no"]),
         "order_date": format_yymmdd_date(d["order_date"]),
         "order_date_num": int(d["order_date"] or 0),
@@ -830,16 +877,62 @@ def _validate_order_payload(req: Crm210OrderPayload) -> tuple[int, int, int, int
     return year_2d, month, order_date_num, delivery_date_num
 
 
+def _reserve_chassis_with_lock(
+    db: Session,
+    chassis_no: str,
+    customer_code: str,
+    current_order_key: Optional[tuple[int, str, str, int]] = None,
+) -> None:
+    """Lock BIKSTY row FOR UPDATE and reserve chassis; raise 400 if already reserved by another active order."""
+    ser = (chassis_no or "").strip()
+    if not ser:
+        return
+    sty = db.execute(
+        text('SELECT TRIM(COALESCE("STSSTY", \'\')) AS sts, TRIM(COALESCE("CNOSTY", \'\')) AS cno FROM iszdta."BIKSTY" WHERE TRIM("SERSTY") = :ser FOR UPDATE'),
+        {"ser": ser},
+    ).mappings().first()
+    if sty and sty["sts"] == "A":
+        other_cond = ""
+        params: Dict[str, Any] = {"ser": ser}
+        if current_order_key:
+            other_cond = 'AND NOT ("YAROT5" = :yar AND TRIM("CMPOT5") = :cmp AND TRIM("BRNOT5") = :brn AND "ORDOT5" = :ord)'
+            params.update({"yar": current_order_key[0], "cmp": current_order_key[1], "brn": current_order_key[2], "ord": current_order_key[3]})
+        other = db.execute(
+            text(f"""
+                SELECT "ORDOT5", "YAROT5" FROM iszdta."BIKOT5"
+                WHERE TRIM("DCDOT5") = '102' AND "SEQOT5" = 0
+                  AND TRIM("SEROT5") = :ser
+                  AND COALESCE(NULLIF(TRIM("STSOT5"), ''), 'A') = 'A'
+                  {other_cond}
+                LIMIT 1
+            """),
+            params,
+        ).mappings().first()
+        if other:
+            raise HTTPException(
+                status_code=400,
+                detail=f"เลขตัวถัง {ser} ถูกจองในใบขอซื้อรถยนต์เลขที่ {int(other['ORDOT5']):06d} (ปี {int(other['YAROT5'])}) แล้ว",
+            )
+    db.execute(
+        text('UPDATE iszdta."BIKSTY" SET "STSSTY" = \'A\', "CNOSTY" = :cno WHERE TRIM("SERSTY") = :ser'),
+        {"cno": customer_code, "ser": ser},
+    )
+
+
 def _sync_biknar_and_accessories(
     db: Session,
     req: Crm210OrderPayload,
     order_no: int,
     year_2d: int,
     order_date_num: int,
+    company_code: Optional[str] = None,
+    branch_code: Optional[str] = None,
+    user_id: str = "WEBSYS",
 ) -> None:
     """Sync BIKNAR (6 narration lines) and accessory lines (SEQ > 0) in BIKOT5 & BIKOM5."""
-    company = req.company_code.strip() or "99"
-    branch = req.branch_code.strip() or "00"
+    company = (company_code or req.company_code or "99").strip() or "99"
+    branch = (branch_code or req.branch_code or "00").strip() or "00"
+    usr = (user_id or "WEBSYS").strip()[:10]
     dept = req.department_code.strip() or "00"
     cno = req.customer_code.strip()
     ser = (req.chassis_no or "").strip()
@@ -851,9 +944,14 @@ def _sync_biknar_and_accessories(
     if not lines[0] and req.notes:
         lines[0] = req.notes[:75]
 
+    key_params = {"yar": year_2d, "cmp": company, "brn": branch, "ord": order_no}
     db.execute(
-        text('DELETE FROM iszdta."BIKNAR" WHERE "ORDNAR" = :ord AND TRIM("DCDNAR") = \'102\' AND "SEQNAR" = 0'),
-        {"ord": order_no},
+        text("""
+            DELETE FROM iszdta."BIKNAR"
+            WHERE "YARNAR" = :yar AND TRIM("CMPNAR") = :cmp AND TRIM("BRNNAR") = :brn
+              AND TRIM("DCDNAR") = '102' AND "ORDNAR" = :ord AND "SEQNAR" = 0
+        """),
+        key_params,
     )
     if any(lines):
         db.execute(
@@ -874,8 +972,22 @@ def _sync_biknar_and_accessories(
         )
 
     # Replace Accessories (SEQ > 0)
-    db.execute(text('DELETE FROM iszdta."BIKOT5" WHERE "ORDOT5" = :ord AND "SEQOT5" > 0'), {"ord": order_no})
-    db.execute(text('DELETE FROM iszdta."BIKOM5" WHERE "ORDOM5" = :ord AND "SEQOM5" > 0'), {"ord": order_no})
+    db.execute(
+        text("""
+            DELETE FROM iszdta."BIKOT5"
+            WHERE "YAROT5" = :yar AND TRIM("CMPOT5") = :cmp AND TRIM("BRNOT5") = :brn
+              AND TRIM("DCDOT5") = '102' AND "ORDOT5" = :ord AND "SEQOT5" > 0
+        """),
+        key_params,
+    )
+    db.execute(
+        text("""
+            DELETE FROM iszdta."BIKOM5"
+            WHERE "YAROM5" = :yar AND TRIM("CMPOM5") = :cmp AND TRIM("BRNOM5") = :brn
+              AND TRIM("DCDOM5") = '102' AND "ORDOM5" = :ord AND "SEQOM5" > 0
+        """),
+        key_params,
+    )
 
     for idx, acc in enumerate(req.accessories, start=1):
         is_free_val = "1" if acc.is_free else "0"
@@ -893,7 +1005,7 @@ def _sync_biknar_and_accessories(
                     'A', :yar, :cmp, :brn, '102', :ord, :seq,
                     :odte, :dep, :cno, :ser,
                     :fpd, :fcl, :fsr, :fqty, :funt, :fdct, :fpa,
-                    :fgd, :fwh, 'WEB'
+                    :fgd, :fwh, :usr
                 )
             """),
             {
@@ -902,6 +1014,7 @@ def _sync_biknar_and_accessories(
                 "fpd": fpd, "fcl": (acc.color_code or "")[:4], "fsr": (acc.serial_no or "")[:20],
                 "fqty": acc.quantity, "funt": acc.unit_price, "fdct": acc.discount_pct,
                 "fpa": acc.total_amount, "fgd": is_free_val, "fwh": (acc.warehouse or "GD1")[:3],
+                "usr": usr,
             },
         )
         db.execute(
@@ -915,7 +1028,7 @@ def _sync_biknar_and_accessories(
                     'A', :yar, :cmp, :brn, '102', :ord, :seq,
                     :odte, :dep, :cno, :ser,
                     :fpd, :fcl, :fsr, :fqty, :funt, :fdct, :fpa,
-                    :fgd, :fwh, 'WEB'
+                    :fgd, :fwh, :usr
                 )
             """),
             {
@@ -924,13 +1037,19 @@ def _sync_biknar_and_accessories(
                 "fpd": fpd, "fcl": (acc.color_code or "")[:4], "fsr": (acc.serial_no or "")[:20],
                 "fqty": acc.quantity, "funt": acc.unit_price, "fdct": acc.discount_pct,
                 "fpa": acc.total_amount, "fgd": is_free_val, "fwh": (acc.warehouse or "GD1")[:3],
+                "usr": usr,
             },
         )
 
 
-def create_crm210_order(db: Session, req: Crm210OrderPayload) -> Dict[str, Any]:
+def create_crm210_order(
+    db: Session,
+    req: Crm210OrderPayload,
+    user_id: str = "WEBSYS",
+) -> Dict[str, Any]:
     """Create new Car Booking Order (BIKOT5, BIKOM5, BIKNAR, BIKSTY, BIKNB1)."""
     year_2d, month, order_date_num, delivery_date_num = _validate_order_payload(req)
+    usr = (user_id or "WEBSYS").strip()[:10]
     company = req.company_code.strip() or "99"
     branch = req.branch_code.strip() or "00"
     dept = req.department_code.strip() or "00"
@@ -940,9 +1059,7 @@ def create_crm210_order(db: Session, req: Crm210OrderPayload) -> Dict[str, Any]:
     prd = req.model_code.strip()
     col = (req.color_code or "").strip()
 
-    order_no = req.order_no if (req.order_no and req.order_no > 0) else allocate_next_order_no(
-        db, company, branch, year_2d, month
-    )
+    order_no = allocate_next_order_no(db, company, branch, year_2d, month)
 
     lines = [(x or "")[:30] for x in (req.narration_lines or [])]
     while len(lines) < 6:
@@ -976,6 +1093,7 @@ def create_crm210_order(db: Session, req: Crm210OrderPayload) -> Dict[str, Any]:
         "pay": (req.payment_method or "")[:30],
         "nt1": lines[0], "nt2": lines[1], "nt3": lines[2],
         "nt4": lines[3], "nt5": lines[4], "nt6": lines[5],
+        "usr": usr,
     }
 
     db.execute(
@@ -1005,7 +1123,7 @@ def create_crm210_order(db: Session, req: Crm210OrderPayload) -> Dict[str, Any]:
                 :isd, :ivs, :int_p, :bdt, :fdt,
                 :dno, :psr, :pay,
                 :nt1, :nt2, :nt3, :nt4, :nt5, :nt6,
-                'N', 'WEB'
+                'N', :usr
             )
         """),
         common_params,
@@ -1040,45 +1158,75 @@ def create_crm210_order(db: Session, req: Crm210OrderPayload) -> Dict[str, Any]:
                 :isd, :ivs, :int_p, :bdt, :fdt,
                 :dno, :psr, :pay,
                 :nt1, :nt2, :nt3, :nt4, :nt5, :nt6,
-                'N', 'WEB'
+                'N', :usr
             )
         """),
         common_params,
     )
 
-    _sync_biknar_and_accessories(db, req, order_no, year_2d, order_date_num)
+    _sync_biknar_and_accessories(
+        db, req, order_no, year_2d, order_date_num,
+        company_code=company, branch_code=branch, user_id=usr,
+    )
 
     if ser:
-        db.execute(
-            text('UPDATE iszdta."BIKSTY" SET "STSSTY" = \'A\', "CNOSTY" = :cno WHERE TRIM("SERSTY") = :ser'),
-            {"cno": cno, "ser": ser},
-        )
+        _reserve_chassis_with_lock(db, ser, cno)
 
     db.commit()
     return {
         "success": True,
         "message": f"บันทึกใบขอซื้อรถยนต์เลขที่ {order_no:06d} เรียบร้อยแล้ว",
+        "order_year": year_2d,
         "order_no": order_no,
+        "company_code": company,
+        "branch_code": branch,
         "order_date_formatted": format_yymmdd_date(order_date_num),
     }
 
 
 # ─── 4. Update & Cancel Order ───────────────────────────────────────────────
 
-def update_crm210_order(db: Session, order_no: int, req: Crm210OrderPayload) -> Dict[str, Any]:
+def update_crm210_order(
+    db: Session,
+    order_no: int,
+    req: Crm210OrderPayload,
+    year: Optional[int] = None,
+    company_code: Optional[str] = None,
+    branch_code: Optional[str] = None,
+    user_id: str = "WEBSYS",
+) -> Dict[str, Any]:
     """Update Car Booking Order (BIKOT5, BIKOM5, BIKNAR, BIKSTY) with AS/400 lock checks."""
+    usr = (user_id or "WEBSYS").strip()[:10]
+    eff_yar = year if year is not None else req.order_year
+    eff_cmp = (company_code or req.company_code or "").strip() or None
+    eff_brn = (branch_code or req.branch_code or "").strip() or None
+    key_conds = ['TRIM("DCDOT5") = \'102\'', '"ORDOT5" = :ord', '"SEQOT5" = 0']
+    key_params: Dict[str, Any] = {"ord": order_no}
+    if eff_yar is not None:
+        key_conds.append('"YAROT5" = :yar')
+        key_params["yar"] = eff_yar
+    if eff_cmp:
+        key_conds.append('TRIM("CMPOT5") = :cmp')
+        key_params["cmp"] = eff_cmp
+    if eff_brn:
+        key_conds.append('TRIM("BRNOT5") = :brn')
+        key_params["brn"] = eff_brn
     existing = db.execute(
-        text("""
-            SELECT "STSOT5", "CMPOT5", "BRNOT5", "DEPOT5", "SEROT5", "PRDOT5", "APPOT5"
+        text(f"""
+            SELECT "YAROT5", "STSOT5", "CMPOT5", "BRNOT5", "DEPOT5", "SEROT5", "PRDOT5", "APPOT5"
             FROM iszdta."BIKOT5"
-            WHERE "ORDOT5" = :ord AND "SEQOT5" = 0
+            WHERE {" AND ".join(key_conds)}
+            ORDER BY "YAROT5" DESC
             LIMIT 1
         """),
-        {"ord": order_no},
+        key_params,
     ).mappings().fetchone()
     if not existing:
         raise HTTPException(status_code=404, detail=f"ไม่พบใบขอซื้อรถยนต์เลขที่ {order_no}")
 
+    ord_yar = int(existing["YAROT5"])
+    ord_cmp = (existing["CMPOT5"] or "99").strip()
+    ord_brn = (existing["BRNOT5"] or "00").strip()
     st = (existing["STSOT5"] or "A").strip().upper()
     is_approved = (existing["APPOT5"] or "").strip() == "Y"
     old_ser = (existing["SEROT5"] or "").strip()
@@ -1112,6 +1260,7 @@ def update_crm210_order(db: Session, order_no: int, req: Crm210OrderPayload) -> 
         lines[0] = req.notes[:30]
 
     params = {
+        "yar": ord_yar, "cmp": ord_cmp, "brn": ord_brn,
         "ord": order_no, "odte": order_date_num, "dep": dept, "cno": cno, "ety": (cno[:1] or req.customer_type[:1] or "1"),
         "smn": req.salesman_code or 0, "brk": (req.broker_code or "")[:7],
         "ser": ser, "eng": eng, "whs": (req.warehouse or "W00")[:3], "pty": (req.product_type or "N")[:1],
@@ -1136,6 +1285,7 @@ def update_crm210_order(db: Session, order_no: int, req: Crm210OrderPayload) -> 
         "pay": (req.payment_method or "")[:30],
         "nt1": lines[0], "nt2": lines[1], "nt3": lines[2],
         "nt4": lines[3], "nt5": lines[4], "nt6": lines[5],
+        "usr": usr,
     }
 
     db.execute(
@@ -1155,8 +1305,9 @@ def update_crm210_order(db: Session, order_no: int, req: Crm210OrderPayload) -> 
                 "DNOOT5" = :dno, "PSROT5" = :psr, "PAYOT5" = :pay,
                 "NT1OT5" = :nt1, "NT2OT5" = :nt2, "NT3OT5" = :nt3,
                 "NT4OT5" = :nt4, "NT5OT5" = :nt5, "NT6OT5" = :nt6,
-                "USROT5" = 'WEB'
-            WHERE "ORDOT5" = :ord AND "SEQOT5" = 0
+                "USROT5" = :usr
+            WHERE "YAROT5" = :yar AND TRIM("CMPOT5") = :cmp AND TRIM("BRNOT5") = :brn
+              AND TRIM("DCDOT5") = '102' AND "ORDOT5" = :ord AND "SEQOT5" = 0
         """),
         params,
     )
@@ -1179,13 +1330,17 @@ def update_crm210_order(db: Session, order_no: int, req: Crm210OrderPayload) -> 
                 "DNOOM5" = :dno, "PSROM5" = :psr, "PAYOM5" = :pay,
                 "NT1OM5" = :nt1, "NT2OM5" = :nt2, "NT3OM5" = :nt3,
                 "NT4OM5" = :nt4, "NT5OM5" = :nt5, "NT6OM5" = :nt6,
-                "USROM5" = 'WEB'
-            WHERE "ORDOM5" = :ord AND "SEQOM5" = 0
+                "USROM5" = :usr
+            WHERE "YAROM5" = :yar AND TRIM("CMPOM5") = :cmp AND TRIM("BRNOM5") = :brn
+              AND TRIM("DCDOM5") = '102' AND "ORDOM5" = :ord AND "SEQOM5" = 0
         """),
         params,
     )
 
-    _sync_biknar_and_accessories(db, req, order_no, year_2d, order_date_num)
+    _sync_biknar_and_accessories(
+        db, req, order_no, ord_yar, order_date_num,
+        company_code=ord_cmp, branch_code=ord_brn, user_id=usr,
+    )
 
     if old_ser and old_ser != ser:
         db.execute(
@@ -1193,33 +1348,56 @@ def update_crm210_order(db: Session, order_no: int, req: Crm210OrderPayload) -> 
             {"ser": old_ser},
         )
     if ser:
-        db.execute(
-            text('UPDATE iszdta."BIKSTY" SET "STSSTY" = \'A\', "CNOSTY" = :cno WHERE TRIM("SERSTY") = :ser'),
-            {"cno": cno, "ser": ser},
-        )
+        _reserve_chassis_with_lock(db, ser, cno, current_order_key=(ord_yar, ord_cmp, ord_brn, order_no))
 
     db.commit()
     return {
         "success": True,
         "message": f"แก้ไขใบขอซื้อรถยนต์เลขที่ {order_no:06d} เรียบร้อยแล้ว",
+        "order_year": ord_yar,
         "order_no": order_no,
+        "company_code": ord_cmp,
+        "branch_code": ord_brn,
     }
 
 
-def cancel_crm210_order(db: Session, order_no: int) -> Dict[str, Any]:
+def cancel_crm210_order(
+    db: Session,
+    order_no: int,
+    year: Optional[int] = None,
+    company_code: Optional[str] = None,
+    branch_code: Optional[str] = None,
+    user_id: str = "WEBSYS",
+) -> Dict[str, Any]:
     """Cancel Car Booking Order (AS/400 CANCEL SR: STS='I', release BIKSTY)."""
+    usr = (user_id or "WEBSYS").strip()[:10]
+    key_conds = ['TRIM("DCDOT5") = \'102\'', '"ORDOT5" = :ord', '"SEQOT5" = 0']
+    key_params: Dict[str, Any] = {"ord": order_no}
+    if year is not None:
+        key_conds.append('"YAROT5" = :yar')
+        key_params["yar"] = year
+    if company_code:
+        key_conds.append('TRIM("CMPOT5") = :cmp')
+        key_params["cmp"] = company_code.strip()
+    if branch_code:
+        key_conds.append('TRIM("BRNOT5") = :brn')
+        key_params["brn"] = branch_code.strip()
     existing = db.execute(
-        text("""
-            SELECT "STSOT5", "CMPOT5", "BRNOT5", "DEPOT5", "SEROT5", "PRDOT5", "APPOT5"
+        text(f"""
+            SELECT "YAROT5", "STSOT5", "CMPOT5", "BRNOT5", "DEPOT5", "SEROT5", "PRDOT5", "APPOT5"
             FROM iszdta."BIKOT5"
-            WHERE "ORDOT5" = :ord AND "SEQOT5" = 0
+            WHERE {" AND ".join(key_conds)}
+            ORDER BY "YAROT5" DESC
             LIMIT 1
         """),
-        {"ord": order_no},
+        key_params,
     ).mappings().fetchone()
     if not existing:
         raise HTTPException(status_code=404, detail=f"ไม่พบใบขอซื้อรถยนต์เลขที่ {order_no}")
 
+    ord_yar = int(existing["YAROT5"])
+    ord_cmp = (existing["CMPOT5"] or "99").strip()
+    ord_brn = (existing["BRNOT5"] or "00").strip()
     st = (existing["STSOT5"] or "A").strip().upper()
     is_approved = (existing["APPOT5"] or "").strip() == "Y"
     chassis_no = (existing["SEROT5"] or "").strip()
@@ -1238,10 +1416,23 @@ def cancel_crm210_order(db: Session, order_no: int) -> Dict[str, Any]:
     if not is_cancellable:
         raise HTTPException(status_code=400, detail=lock_reason or "เอกสารนี้ไม่สามารถยกเลิกได้")
 
-    db.execute(text('UPDATE iszdta."BIKOT5" SET "STSOT5" = \'I\' WHERE "ORDOT5" = :ord'), {"ord": order_no})
-    db.execute(text('UPDATE iszdta."BIKOM5" SET "STSOM5" = \'I\' WHERE "ORDOM5" = :ord'), {"ord": order_no})
-    db.execute(text('UPDATE iszdta."BIKEXP" SET "STSEXP" = \'I\' WHERE "ORDEXP" = :ord AND TRIM("DCDEXP") = \'102\''), {"ord": order_no})
-    db.execute(text('UPDATE iszdta."BIKNAR" SET "STSNAR" = \'I\' WHERE "ORDNAR" = :ord AND TRIM("DCDNAR") = \'102\''), {"ord": order_no})
+    ck = {"yar": ord_yar, "cmp": ord_cmp, "brn": ord_brn, "ord": order_no, "usr": usr}
+    db.execute(
+        text('UPDATE iszdta."BIKOT5" SET "STSOT5" = \'I\', "USROT5" = :usr WHERE "YAROT5" = :yar AND TRIM("CMPOT5") = :cmp AND TRIM("BRNOT5") = :brn AND TRIM("DCDOT5") = \'102\' AND "ORDOT5" = :ord'),
+        ck,
+    )
+    db.execute(
+        text('UPDATE iszdta."BIKOM5" SET "STSOM5" = \'I\', "USROM5" = :usr WHERE "YAROM5" = :yar AND TRIM("CMPOM5") = :cmp AND TRIM("BRNOM5") = :brn AND TRIM("DCDOM5") = \'102\' AND "ORDOM5" = :ord'),
+        ck,
+    )
+    db.execute(
+        text('UPDATE iszdta."BIKEXP" SET "STSEXP" = \'I\' WHERE "YAREXP" = :yar AND TRIM("CMPEXP") = :cmp AND TRIM("BRNEXP") = :brn AND TRIM("DCDEXP") = \'102\' AND "ORDEXP" = :ord'),
+        ck,
+    )
+    db.execute(
+        text('UPDATE iszdta."BIKNAR" SET "STSNAR" = \'I\' WHERE "YARNAR" = :yar AND TRIM("CMPNAR") = :cmp AND TRIM("BRNNAR") = :brn AND TRIM("DCDNAR") = \'102\' AND "ORDNAR" = :ord'),
+        ck,
+    )
 
     if chassis_no:
         db.execute(
@@ -1253,5 +1444,8 @@ def cancel_crm210_order(db: Session, order_no: int) -> Dict[str, Any]:
     return {
         "success": True,
         "message": f"ยกเลิกใบขอซื้อรถยนต์เลขที่ {order_no:06d} เรียบร้อยแล้ว",
+        "order_year": ord_yar,
         "order_no": order_no,
+        "company_code": ord_cmp,
+        "branch_code": ord_brn,
     }

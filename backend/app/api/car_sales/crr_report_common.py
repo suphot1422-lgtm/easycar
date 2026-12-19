@@ -202,3 +202,60 @@ class CarLookupCache:
                 id_no = self.eci.get((cmp_code, brn_code, epn)) or self.eci.get(("99", brn_code, epn), "")
                 return (name, rec[3], id_no)
         return (self.cm1.get(c, ""), "", "")
+
+
+def sql_doc6(col_expr: str) -> str:
+    """Return SQL expression formatting numeric doc column as 6-digit padded text."""
+    return f"LPAD(CAST(COALESCE({col_expr}, 0) AS TEXT), 6, '0')"
+
+
+def sql_cust_search(cmp_expr: str, brn_expr: str, cno_expr: str, p: str = "q_like") -> List[str]:
+    """SQL predicates matching customer code or Thai/Eng name (BIKMAS if CNO='1*', else BIKCM1)."""
+    cno_t = f"TRIM(COALESCE({cno_expr}, ''))"
+    cmp_t = f"TRIM(COALESCE({cmp_expr}, ''))"
+    brn_t = f"TRIM(COALESCE({brn_expr}, ''))"
+    return [
+        f"LOWER({cno_t}) LIKE :{p}",
+        f"""({cno_t} LIKE '1%' AND EXISTS (
+            SELECT 1 FROM iszdta."BIKMAS" ms
+            WHERE TRIM(COALESCE(ms."CMPMAS",'')) IN ({cmp_t}, '99')
+              AND TRIM(COALESCE(ms."DIVMAS",'')) = {brn_t}
+              AND COALESCE(ms."EPNMAS", 0) = CASE WHEN SUBSTRING({cno_t}, 2, 6) ~ '^[0-9]+$' THEN CAST(SUBSTRING({cno_t}, 2, 6) AS INTEGER) ELSE -1 END
+              AND LOWER(TRIM(COALESCE(ms."FNMMAS",'')) || ' ' || TRIM(COALESCE(ms."LNMMAS",''))) LIKE :{p}
+        ))""",
+        f"""({cno_t} NOT LIKE '1%' AND EXISTS (
+            SELECT 1 FROM iszdta."BIKCM1" cm
+            WHERE TRIM(COALESCE(cm."CNOCM1",'')) = {cno_t}
+              AND LOWER(TRIM(COALESCE(cm."TNMCM1",'')) || ' ' || TRIM(COALESCE(cm."ENMCM1",''))) LIKE :{p}
+        ))""",
+    ]
+
+
+def sql_salesman_search(smn_expr: str, p: str = "q_like") -> List[str]:
+    """SQL predicates matching salesman code or name in PAYMAS."""
+    return [
+        f"LOWER(CAST(COALESCE({smn_expr}, 0) AS TEXT)) LIKE :{p}",
+        f"""EXISTS (
+            SELECT 1 FROM iszdta."PAYMAS" pm
+            WHERE COALESCE(pm."MASEPN", 0) = COALESCE({smn_expr}, 0)
+              AND LOWER(TRIM(COALESCE(pm."MASFNM",'')) || ' ' || TRIM(COALESCE(pm."MASLNM",''))) LIKE :{p}
+        )""",
+    ]
+
+
+def sql_tr_name_search(typ_expr: str, p: str = "q_like") -> str:
+    """SQL predicate matching BIKCDE TR receive type name."""
+    return (
+        f"EXISTS (SELECT 1 FROM iszdta.\"BIKCDE\" tr "
+        f"WHERE TRIM(tr.\"FMTCDE\")='1' AND TRIM(tr.\"CIDCDE\")='TR' "
+        f"AND TRIM(tr.\"CNOCDE\")=TRIM(COALESCE({typ_expr},'')) "
+        f"AND LOWER(TRIM(COALESCE(tr.\"TNMCDE\",''))) LIKE :{p})"
+    )
+
+
+def apply_sql_search(where: List[str], params: Dict[str, Any], search: Optional[str], preds: List[str], p: str = "q_like") -> None:
+    """Append OR-combined search predicates into SQL WHERE before LIMIT."""
+    q_low = s(search).lower()
+    if q_low and preds:
+        params[p] = f"%{q_low}%"
+        where.append("(" + " OR ".join(preds) + ")")

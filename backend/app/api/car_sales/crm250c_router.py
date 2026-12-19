@@ -3,7 +3,7 @@ CRM250C Router — FastAPI routes for บันทึก/แก้ไข ใบ�
 Mounted under /api/car (and /api/v1/car) -> /api/car/crm250c/...
 """
 from typing import Optional
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.api.car_sales.crm250c_service import (
@@ -22,6 +22,16 @@ from app.api.car_sales.crm250c_service import (
 )
 
 router = APIRouter(prefix="/crm250c", tags=["CRM250C"])
+
+
+def _extract_user_id(request: Request) -> str:
+    raw = (
+        getattr(request.state, "user_id", None)
+        or request.headers.get("x-user-id")
+        or request.headers.get("x-auth-user")
+        or ""
+    ).strip()
+    return (raw or "WEBSYS")[:10]
 
 
 @router.get("/lookups/companies")
@@ -106,8 +116,8 @@ def api_get_order_detail(
 
 
 @router.post("/orders")
-def api_create_order(payload: Crm250OrderPayload, db: Session = Depends(get_db)):
-    return create_crm250_order(db, payload)
+def api_create_order(payload: Crm250OrderPayload, request: Request, db: Session = Depends(get_db)):
+    return create_crm250_order(db, payload, user_id=_extract_user_id(request))
 
 
 @router.put("/orders/{year}/{company_code}/{branch_code}/{doc_code}/{doc_no}")
@@ -118,9 +128,13 @@ def api_update_order(
     doc_code: str,
     doc_no: int,
     payload: Crm250OrderPayload,
+    request: Request,
     db: Session = Depends(get_db),
 ):
-    return update_crm250_order(db, year, company_code, branch_code, doc_code, doc_no, payload)
+    return update_crm250_order(
+        db, year, company_code, branch_code, doc_code, doc_no, payload,
+        user_id=_extract_user_id(request),
+    )
 
 
 @router.post("/orders/{year}/{company_code}/{branch_code}/{doc_code}/{doc_no}/cancel")
@@ -130,6 +144,10 @@ def api_cancel_order(
     branch_code: str,
     doc_code: str,
     doc_no: int,
+    request: Request,
     db: Session = Depends(get_db),
 ):
-    return cancel_crm250_order(db, year, company_code, branch_code, doc_code, doc_no)
+    return cancel_crm250_order(
+        db, year, company_code, branch_code, doc_code, doc_no,
+        user_id=_extract_user_id(request),
+    )

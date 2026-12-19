@@ -56,9 +56,8 @@ def format_as400_date(num_date: Optional[Any]) -> str:
 
 def parse_date_to_as400_yymmdd(d_str: Optional[Any]) -> int:
     """แปลงวันที่ DD/MM/YY, DD/MM/YYYY, YYYY-MM-DD เป็นตัวเลข YYMMDD (เช่น 261203)"""
-    if not d_str:
-        now = datetime.now()
-        return int(now.strftime("%y%m%d"))
+    if not d_str or not str(d_str).strip():
+        raise ValueError("กรุณาระบุวันที่ให้ถูกต้อง")
     s = str(d_str).strip()
     if s.isdigit():
         if len(s) == 6:
@@ -71,28 +70,38 @@ def parse_date_to_as400_yymmdd(d_str: Optional[Any]) -> int:
             yr = int(parts[0])
             if yr > 2400:
                 yr -= 543
-            return int(f"{str(yr)[-2:]}{parts[1].zfill(2)}{parts[2][:2].zfill(2)}")
+            mm, dd = int(parts[1]), int(parts[2][:2])
+            if 1 <= mm <= 12 and 1 <= dd <= 31:
+                return int(f"{str(yr)[-2:]}{mm:02d}{dd:02d}")
     if "/" in s:
         parts = s.split("/")
         if len(parts) == 3:
-            dd = parts[0].zfill(2)
-            mm = parts[1].zfill(2)
+            dd, mm = int(parts[0]), int(parts[1])
             yy_raw = parts[2].strip()
             if len(yy_raw) == 4:
                 yr = int(yy_raw)
                 if yr > 2400:
                     yr -= 543
                 yy = str(yr)[-2:]
+            elif len(yy_raw) == 2 and yy_raw.isdigit():
+                yy = yy_raw
             else:
-                yy = yy_raw.zfill(2)
-            return int(f"{yy}{mm}{dd}")
-    now = datetime.now()
-    return int(now.strftime("%y%m%d"))
+                raise ValueError(f"รูปแบบวันที่ไม่ถูกต้อง: {s}")
+            if 1 <= mm <= 12 and 1 <= dd <= 31:
+                return int(f"{yy}{mm:02d}{dd:02d}")
+    raise ValueError(f"รูปแบบวันที่ไม่ถูกต้อง: {s}")
 
 
-def get_coupon_title(code: str) -> str:
-    """แปลงรหัสคูปอง (FPDOM5/FPDCPN) เป็นชื่อภาษาไทย"""
+def get_coupon_title(code: str, db: Optional[Session] = None) -> str:
+    """แปลงรหัสคูปอง (FPDOM5/FPDCPN) เป็นชื่อภาษาไทย โดยอ่านจาก BIKPM1.TN1PM1 ก่อน"""
     c = (code or "").strip().upper()
+    if db is not None and c:
+        row = db.execute(text("""
+            SELECT TRIM(COALESCE("TN1PM1", '')) FROM iszdta."BIKPM1"
+            WHERE TRIM("ITNPM1") = :code LIMIT 1
+        """), {"code": c}).fetchone()
+        if row and row[0]:
+            return row[0]
     mapping = {
         "CP101175": "คูปองน้ำมัน (200.-)",
         "CP101176": "คูปองน้ำมัน (400.-)",
@@ -345,7 +354,7 @@ def _serialize_coupon_row(r: Any) -> Dict[str, Any]:
         "chassis_no": r["chassis_no"] or "",
         "engine_no": r["engine_no"] or "",
         "coupon_code": r["coupon_code"] or "",
-        "coupon_name": get_coupon_title(r["coupon_code"]),
+        "coupon_name": get_coupon_title(r["coupon_code"], db),
         "qty": float(r["qty"] or 1),
         "unit_price": float(r["unit_price"] or 0),
         "amount": float(r["amount"] or 0),
@@ -578,12 +587,33 @@ def cut_coupon_service(db: Session, req: CouponCutRequest) -> Dict[str, Any]:
     first_om5 = db.execute(text(f"""
         SELECT * FROM iszdta."BIKOM5"
         WHERE {' AND '.join(where_om5)}
+          AND ("STSOM5" IS NULL OR TRIM("STSOM5") IN ('', 'A'))
         ORDER BY "SEQOM5" ASC
         LIMIT 1
     """), params_om5).mappings().fetchone()
 
-    actual_yar = int(first_om5["YAROM5"]) if first_om5 and first_om5["YAROM5"] else (req.order_year or 26)
-    actual_coupon_code = coupon_code_trim or (first_om5["FPDOM5"].strip() if first_om5 and first_om5["FPDOM5"] else "")
+    if not first_om5:
+        raise ValueError(f"ไม่พบรายการคูปองที่ใช้งานได้ในใบขอซื้อเลขที่ {req.order_no}")
+
+    actual_yar = int(first_om5["YAROM5"])
+    actual_coupon_code = coupon_code_trim or (first_om5["FPDOM5"].strip() if first_om5["FPDOM5"] else "")
+
+    # ตรวจสอบเลขที่คูปองซ้ำกับใบขอซื้ออื่นที่ยังใช้งานอยู่
+    dup_cpn = db.execute(text("""
+        SELECT "ORDCPN" FROM iszdta."BIKCPN"
+        WHERE TRIM("DNOCPN") = :coupon_no
+          AND ("STSCPN" IS NULL OR TRIM("STSCPN") IN ('', 'A'))
+          AND NOT (
+              "YARCPN" = :yar AND TRIM("CMPCPN") = :cmp
+              AND TRIM("BRNCPN") = :brn AND TRIM("DCDCPN") = :dcd AND "ORDCPN" = :ord
+          )
+        LIMIT 1
+    """), {
+        "coupon_no": coupon_no[:13], "yar": actual_yar, "cmp": cmp_code,
+        "brn": brn_code, "dcd": dcd_code, "ord": req.order_no,
+    }).fetchone()
+    if dup_cpn:
+        raise ValueError(f"เลขที่คูปอง {coupon_no} ถูกใช้งานแล้วในใบขอซื้อเลขที่ {int(dup_cpn[0])}")
 
     # 2. ตรวจสอบว่ามีใน BIKCPN แล้วหรือไม่ (KCPN: YARCPN, CMPCPN, BRNCPN, DCDCPN, ORDCPN [+ FPDCPN])
     check_cpn_sql = """
@@ -602,7 +632,7 @@ def cut_coupon_service(db: Session, req: CouponCutRequest) -> Dict[str, Any]:
         "ord": req.order_no,
     }
     if actual_coupon_code:
-        check_cpn_sql += ' AND TRIM("FPDCPN") = :fpd'
+        check_cpn_sql += ' AND TRIM(COALESCE("FPDCPN", \'\')) IN (\'\', :fpd)'
         check_params["fpd"] = actual_coupon_code
 
     existing_cpn = db.execute(text(check_cpn_sql), check_params).mappings().fetchone()
@@ -636,7 +666,7 @@ def cut_coupon_service(db: Session, req: CouponCutRequest) -> Dict[str, Any]:
               AND "ORDCPN" = :ord
         """
         if actual_coupon_code:
-            upd_cpn_sql += ' AND TRIM("FPDCPN") = :fpd'
+            upd_cpn_sql += ' AND TRIM(COALESCE("FPDCPN", \'\')) IN (\'\', :fpd)'
             upd_params["fpd"] = actual_coupon_code
 
         db.execute(text(upd_cpn_sql), upd_params)
@@ -687,32 +717,50 @@ def cut_coupon_service(db: Session, req: CouponCutRequest) -> Dict[str, Any]:
 
 def cancel_coupon_service(db: Session, req: CouponCancelRequest) -> Dict[str, Any]:
     """
-    ยกเลิกการตัดคูปองน้ำมัน (CRM200 UP@CPN เมื่อเคลียร์เลขที่คูปอง -> ลบ BIKCPN และคืน FRDOM5 = 'N')
+    ยกเลิกการตัดคูปองน้ำมัน (Soft-void STSCPN='I' และคืน FRDOM5 = 'N')
+    ต้องระบุรหัสคูปอง (coupon_code) หรือลำดับรายการ (seq_no) เพื่อป้องกันการยกเลิกทั้งใบโดยไม่ตั้งใจ
     """
     cmp_code = (req.company_code or "99").strip()
     brn_code = (req.branch_code or "00").strip()
     dcd_code = (req.doc_code or "102").strip()
     coupon_code_trim = (req.coupon_code or "").strip()
+    has_seq = bool(req.seq_no and req.seq_no > 0)
+
+    if not coupon_code_trim and not has_seq:
+        raise ValueError("กรุณาระบุรหัสคูปองหรือลำดับรายการที่ต้องการยกเลิก")
+
+    if has_seq and not coupon_code_trim:
+        om5_row = db.execute(text("""
+            SELECT "YAROM5", TRIM(COALESCE("FPDOM5", '')) AS fpd
+            FROM iszdta."BIKOM5"
+            WHERE TRIM("CMPOM5") = :cmp AND TRIM("BRNOM5") = :brn
+              AND TRIM("DCDOM5") = :dcd AND "ORDOM5" = :ord AND "SEQOM5" = :seq
+            LIMIT 1
+        """), {"cmp": cmp_code, "brn": brn_code, "dcd": dcd_code, "ord": req.order_no, "seq": req.seq_no}).mappings().fetchone()
+        if om5_row and om5_row["fpd"]:
+            coupon_code_trim = om5_row["fpd"]
+        if not coupon_code_trim:
+            raise ValueError(f"ไม่พบรหัสคูปองสำหรับลำดับรายการที่ {req.seq_no} ของใบขอซื้อเลขที่ {req.order_no}")
 
     del_sql = """
-        DELETE FROM iszdta."BIKCPN"
+        UPDATE iszdta."BIKCPN" SET "STSCPN" = 'I'
         WHERE TRIM("CMPCPN") = :cmp
           AND TRIM("BRNCPN") = :brn
           AND TRIM("DCDCPN") = :dcd
           AND "ORDCPN" = :ord
+          AND TRIM(COALESCE("FPDCPN", '')) IN ('', :fpd)
+          AND ("STSCPN" IS NULL OR TRIM("STSCPN") IN ('', 'A'))
     """
     del_params: Dict[str, Any] = {
         "cmp": cmp_code,
         "brn": brn_code,
         "dcd": dcd_code,
         "ord": req.order_no,
+        "fpd": coupon_code_trim,
     }
     if req.order_year:
         del_sql += ' AND "YARCPN" = :yar'
         del_params["yar"] = req.order_year
-    if coupon_code_trim:
-        del_sql += ' AND TRIM("FPDCPN") = :fpd'
-        del_params["fpd"] = coupon_code_trim
 
     db.execute(text(del_sql), del_params)
 

@@ -420,6 +420,7 @@ def approve_order(
     year: Optional[int] = None,
     company_code: Optional[str] = None,
     branch_code: Optional[str] = None,
+    user_id: str = "WEBSYS",
 ) -> Dict[str, Any]:
     app = (approve_code or "").strip().upper()
     if app not in ("Y", "N"):
@@ -445,7 +446,7 @@ def approve_order(
     rows = db.execute(
         text(f"""
             SELECT "YAROM3", TRIM("CMPOM3") AS cmp, TRIM("BRNOM3") AS brn,
-                   TRIM(COALESCE("STSOM3", 'A')) AS sts,
+                   COALESCE(NULLIF(TRIM("STSOM3"), ''), 'A') AS sts,
                    TRIM(COALESCE("APPOM3", 'N')) AS app
             FROM iszdta."BIKOM3"
             WHERE {where_sql}
@@ -471,6 +472,7 @@ def approve_order(
         "brn": first["brn"],
         "app": app,
         "rej": rej,
+        "usr": (user_id or "WEBSYS").strip()[:10],
     }
     nte_clause = ""
     if note1 is not None:
@@ -482,13 +484,14 @@ def approve_order(
             UPDATE iszdta."BIKOM3"
             SET "APPOM3" = :app,
                 "REJOM3" = :rej,
-                "USROM3" = 'WEBSYS'
+                "USROM3" = :usr
                 {nte_clause}
             WHERE TRIM("DCDOM3") = :dcd
               AND "ORDOM3" = :ord
               AND "YAROM3" = :yar
               AND TRIM("CMPOM3") = :cmp
               AND TRIM("BRNOM3") = :brn
+              AND COALESCE(NULLIF(TRIM("STSOM3"), ''), 'A') = 'A'
         """),
         upd_params,
     )
@@ -508,6 +511,7 @@ def cancel_approval(
     year: Optional[int] = None,
     company_code: Optional[str] = None,
     branch_code: Optional[str] = None,
+    user_id: str = "WEBSYS",
 ) -> Dict[str, Any]:
     key_conds = ['TRIM("DCDOM3") = :dcd', '"ORDOM3" = :ord']
     params: Dict[str, Any] = {"dcd": DOC_CODE_INSTALL, "ord": order_no}
@@ -525,7 +529,7 @@ def cancel_approval(
     rows = db.execute(
         text(f"""
             SELECT "YAROM3", TRIM("CMPOM3") AS cmp, TRIM("BRNOM3") AS brn,
-                   TRIM(COALESCE("STSOM3", 'A')) AS sts,
+                   COALESCE(NULLIF(TRIM("STSOM3"), ''), 'A') AS sts,
                    TRIM(COALESCE("APPOM3", 'N')) AS app
             FROM iszdta."BIKOM3"
             WHERE {where_sql}
@@ -548,13 +552,13 @@ def cancel_approval(
             UPDATE iszdta."BIKOM3"
             SET "APPOM3" = 'N',
                 "REJOM3" = '',
-                "USROM3" = 'WEBSYS'
+                "USROM3" = :usr
             WHERE TRIM("DCDOM3") = :dcd
               AND "ORDOM3" = :ord
               AND "YAROM3" = :yar
               AND TRIM("CMPOM3") = :cmp
               AND TRIM("BRNOM3") = :brn
-              AND TRIM(COALESCE("STSOM3", 'A')) = 'A'
+              AND COALESCE(NULLIF(TRIM("STSOM3"), ''), 'A') = 'A'
         """),
         {
             "dcd": DOC_CODE_INSTALL,
@@ -562,6 +566,7 @@ def cancel_approval(
             "yar": int(first["YAROM3"]),
             "cmp": first["cmp"],
             "brn": first["brn"],
+            "usr": (user_id or "WEBSYS").strip()[:10],
         },
     )
     db.commit()
@@ -579,9 +584,14 @@ def reset_print_flag(
     year: Optional[int] = None,
     company_code: Optional[str] = None,
     branch_code: Optional[str] = None,
+    user_id: str = "WEBSYS",
 ) -> Dict[str, Any]:
-    key_conds = ['TRIM("DCDOM3") = :dcd', '"ORDOM3" = :ord', 'TRIM(COALESCE("STSOM3", \'A\')) = \'A\'']
-    params: Dict[str, Any] = {"dcd": DOC_CODE_INSTALL, "ord": order_no}
+    key_conds = ['TRIM("DCDOM3") = :dcd', '"ORDOM3" = :ord', 'COALESCE(NULLIF(TRIM("STSOM3"), \'\'), \'A\') = \'A\'']
+    params: Dict[str, Any] = {
+        "dcd": DOC_CODE_INSTALL,
+        "ord": order_no,
+        "usr": (user_id or "WEBSYS").strip()[:10],
+    }
     if year is not None:
         key_conds.append('"YAROM3" = :yar')
         params["yar"] = year
@@ -593,7 +603,7 @@ def reset_print_flag(
         params["brn"] = branch_code.strip()
 
     res = db.execute(
-        text(f'UPDATE iszdta."BIKOM3" SET "PRTOM3" = \'N\', "USROM3" = \'WEBSYS\' WHERE {" AND ".join(key_conds)}'),
+        text(f'UPDATE iszdta."BIKOM3" SET "PRTOM3" = \'N\', "USROM3" = :usr WHERE {" AND ".join(key_conds)}'),
         params,
     )
     db.commit()
@@ -604,20 +614,36 @@ def reset_print_flag(
 
 def batch_approve_orders(
     db: Session,
-    order_nos: List[int],
+    items: Optional[List[Dict[str, Any]]] = None,
+    order_nos: Optional[List[int]] = None,
     approve_code: str = "Y",
     reject_reason: Optional[str] = None,
+    user_id: str = "WEBSYS",
 ) -> Dict[str, Any]:
-    if not order_nos:
+    targets: List[Dict[str, Any]] = []
+    if items:
+        targets = items
+    elif order_nos:
+        targets = [{"order_no": n, "year": None, "company_code": None, "branch_code": None} for n in order_nos]
+    if not targets:
         raise HTTPException(status_code=400, detail="กรุณาเลือกรายการที่ต้องการดำเนินการ")
     app = (approve_code or "").strip().upper()
     if app not in ("Y", "N"):
         raise HTTPException(status_code=400, detail="รหัสอนุมัติไม่ถูกต้อง")
 
     processed = 0
-    for ord_no in order_nos:
+    for t in targets:
         try:
-            approve_order(db, order_no=ord_no, approve_code=app, reject_reason=reject_reason)
+            approve_order(
+                db,
+                order_no=int(t["order_no"]),
+                approve_code=app,
+                reject_reason=reject_reason,
+                year=t.get("year"),
+                company_code=t.get("company_code"),
+                branch_code=t.get("branch_code"),
+                user_id=user_id,
+            )
             processed += 1
         except HTTPException:
             continue

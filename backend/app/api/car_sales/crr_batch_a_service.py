@@ -12,7 +12,8 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.api.car_sales.crr_report_common import (
-    CarLookupCache, f, fmt_doc, fmt_ymd, i, parse_dmy_to_ymd, s,
+    CarLookupCache, apply_sql_search, f, fmt_doc, fmt_ymd, i, parse_dmy_to_ymd, s,
+    sql_cust_search, sql_doc6, sql_salesman_search, sql_tr_name_search,
 )
 
 PAY_METHOD_MAP = {"1": "เงินสด", "2": "เงินโอน", "3": "เช็ค", "4": "บัตรเครดิต"}
@@ -29,6 +30,8 @@ def list_crr210_daily_orders(
     product_to: Optional[str] = None,
     chassis_from: Optional[str] = None,
     chassis_to: Optional[str] = None,
+    freebie_from: Optional[str] = None,
+    freebie_to: Optional[str] = None,
     option: str = "1",   # 1=ทั้งหมด, 2=ยังไม่อนุมัติขาย, 3=อนุมัติขายแล้ว
     select: str = "1",   # 1=ไม่แสดงของแถม, 2=แสดงของแถม
     search: Optional[str] = None,
@@ -72,6 +75,32 @@ def list_crr210_daily_orders(
     elif option == "3":
         where.append("TRIM(COALESCE(\"APPOM5\", '')) = 'Y'")
 
+    fp_from, fp_to = s(freebie_from), s(freebie_to)
+    if select == "2" and (fp_from or fp_to):
+        fb_conds = [
+            'ot."YAROT5" = "YAROM5"', 'TRIM(ot."CMPOT5") = TRIM("CMPOM5")',
+            'TRIM(ot."BRNOT5") = TRIM("BRNOM5")', 'TRIM(ot."DCDOT5") = TRIM("DCDOM5")',
+            'ot."ORDOT5" = "ORDOM5"', 'COALESCE(ot."SEQOT5", 0) <> 0',
+            "TRIM(COALESCE(ot.\"STSOT5\",'A')) = 'A'",
+        ]
+        if fp_from:
+            fb_conds.append('TRIM(COALESCE(ot."FPDOT5",\'\')) >= :fp_from')
+            params["fp_from"] = fp_from
+        if fp_to:
+            fb_conds.append('TRIM(COALESCE(ot."FPDOT5",\'\')) <= :fp_to')
+            params["fp_to"] = fp_to
+        where.append(f'EXISTS (SELECT 1 FROM iszdta."BIKOT5" ot WHERE {" AND ".join(fb_conds)})')
+
+    ord_doc6 = sql_doc6('"ORDOM5"')
+    apply_sql_search(where, params, search, [
+        f"LOWER({ord_doc6}) LIKE :q_like",
+        *sql_cust_search('"CMPOM5"', '"BRNOM5"', '"CNOOM5"'),
+        *sql_salesman_search('"SMNOM5"'),
+        'LOWER(TRIM(COALESCE("SEROM5",\'\'))) LIKE :q_like',
+        'LOWER(TRIM(COALESCE("STYOM5",\'\'))) LIKE :q_like',
+        'LOWER(TRIM(COALESCE("PRDOM5",\'\'))) LIKE :q_like',
+    ])
+
     rows = db.execute(
         text(f"""
             SELECT "YAROM5","CMPOM5","BRNOM5","DCDOM5","ORDOM5","ODTOM5",
@@ -87,14 +116,32 @@ def list_crr210_daily_orders(
     ).mappings().all()
 
     freebie_map: Dict[tuple, List[Dict[str, Any]]] = {}
-    if select == "2":
+    if select == "2" and rows:
+        fb_where = ['COALESCE("SEQOT5", 0) <> 0', "TRIM(COALESCE(\"STSOT5\",'A')) = 'A'"]
+        fb_params: Dict[str, Any] = {}
+        ord_vals = sorted({i(r["ORDOM5"]) for r in rows})
+        fb_where.append('"ORDOT5" = ANY(:fb_ords)')
+        fb_params["fb_ords"] = ord_vals
+        if cmp_c and cmp_c.upper() != "ALL":
+            fb_where.append('TRIM(COALESCE("CMPOT5",\'\')) = :fb_cmp')
+            fb_params["fb_cmp"] = cmp_c
+        if brn_c and brn_c.upper() != "ALL":
+            fb_where.append('TRIM(COALESCE("BRNOT5",\'\')) = :fb_brn')
+            fb_params["fb_brn"] = brn_c
+        if fp_from:
+            fb_where.append('TRIM(COALESCE("FPDOT5",\'\')) >= :fp_from')
+            fb_params["fp_from"] = fp_from
+        if fp_to:
+            fb_where.append('TRIM(COALESCE("FPDOT5",\'\')) <= :fp_to')
+            fb_params["fp_to"] = fp_to
         for fr in db.execute(
-            text("""
+            text(f"""
                 SELECT "YAROT5","CMPOT5","BRNOT5","DCDOT5","ORDOT5",
                        "FPDOT5","FQ1OT5","FU1OT5","FQ2OT5","FU2OT5"
                 FROM iszdta."BIKOT5"
-                WHERE COALESCE("SEQOT5", 0) <> 0 AND TRIM(COALESCE("STSOT5",'A')) = 'A'
-            """)
+                WHERE {' AND '.join(fb_where)}
+            """),
+            fb_params,
         ).mappings().all():
             key = (i(fr["YAROT5"]), s(fr["CMPOT5"]), s(fr["BRNOT5"]), s(fr["DCDOT5"]), i(fr["ORDOT5"]))
             amt = f(fr["FQ1OT5"]) * f(fr["FU1OT5"]) + f(fr["FQ2OT5"]) * f(fr["FU2OT5"])
@@ -105,7 +152,6 @@ def list_crr210_daily_orders(
                 "amount": round(amt, 2),
             })
 
-    q_low = s(search).lower()
     items: List[Dict[str, Any]] = []
     for r in rows:
         cmp_v, brn_v, cno_v = s(r["CMPOM5"]), s(r["BRNOM5"]), s(r["CNOOM5"])
@@ -147,11 +193,6 @@ def list_crr210_daily_orders(
             "status": s(r["STSOM5"]) or "A",
             "freebies": freebie_map.get(key, []) if select == "2" else [],
         }
-        if q_low and q_low not in " ".join([
-            item["order_no"], item["customer_code"], item["customer_name"],
-            item["salesman_name"], item["chassis_no"], item["engine_no"], item["product_code"],
-        ]).lower():
-            continue
         items.append(item)
 
     return {
@@ -211,12 +252,35 @@ def list_crr220_daily_receipts(
         where.append('TRIM(COALESCE("TYPRT4", \'\')) = :rt')
         params["rt"] = rt
 
-    if select == "2":
+    if select == "1":
+        where.append("TRIM(COALESCE(\"STSRT4\", '')) <> 'S'")
+        where.append("""(TRIM(COALESCE("STSRT4", '')) <> 'I' OR EXISTS (
+            SELECT 1 FROM iszdta."BIKAM5" a5
+            WHERE COALESCE(a5."YARAM5", 0) = COALESCE("YARRT4", 0)
+              AND TRIM(COALESCE(a5."CMPAM5", '')) = TRIM(COALESCE("CMPRT4", ''))
+              AND TRIM(COALESCE(a5."BRNAM5", '')) = TRIM(COALESCE("BRNRT4", ''))
+              AND TRIM(COALESCE(a5."DCDAM5", '')) = TRIM(COALESCE("DCDRT4", ''))
+              AND COALESCE(a5."DNOAM5", 0) = COALESCE("DNORT4", 0)
+              AND COALESCE(a5."SEQAM5", 0) = COALESCE("SEQRT4", 0)
+              AND TRIM(COALESCE(a5."STSAM5", '')) = 'A'
+        ))""")
+    elif select == "2":
         where.append("TRIM(COALESCE(\"STSRT4\", '')) = 'I'")
     elif select == "3":
         where.append("TRIM(COALESCE(\"RDCRT4\", '')) = '999'")
     elif select == "4":
         where.append("TRIM(COALESCE(\"DCDRT4\", '')) = '171'")
+
+    dno_doc6 = sql_doc6('"DNORT4"')
+    rdn_doc6 = sql_doc6('"RDNRT4"')
+    apply_sql_search(where, params, search, [
+        f"LOWER({dno_doc6}) LIKE :q_like",
+        f"LOWER({rdn_doc6}) LIKE :q_like",
+        *sql_cust_search('"CMPRT4"', '"BRNRT4"', '"CNORT4"'),
+        'LOWER(TRIM(COALESCE("NOTRT4",\'\'))) LIKE :q_like',
+        'LOWER(TRIM(COALESCE(CASE WHEN TRIM(COALESCE("TYPRT4",\'\'))=\'27\' THEN "REFRT4" ELSE "NARRT4" END,\'\'))) LIKE :q_like',
+        sql_tr_name_search('"TYPRT4"'),
+    ])
 
     rows = db.execute(
         text(f"""
@@ -232,31 +296,29 @@ def list_crr220_daily_receipts(
         params,
     ).mappings().all()
 
-    # Load active BIKOM5 header map for model/color/engine/salesman lookup
+    # Load active BIKOM5 header map scoped to referenced orders
     om5_map: Dict[tuple, Dict[str, Any]] = {}
-    for om in db.execute(
-        text("""
-            SELECT "YAROM5","CMPOM5","BRNOM5","DCDOM5","ORDOM5",
-                   "PRDOM5","COLOM5","SEROM5","STYOM5","SMNOM5"
-            FROM iszdta."BIKOM5"
-            WHERE COALESCE("SEQOM5", 0) = 0
-        """)
-    ).mappings().all():
-        om5_map[(i(om["YAROM5"]), s(om["CMPOM5"]), s(om["BRNOM5"]), s(om["DCDOM5"]), i(om["ORDOM5"]))] = dict(om)
+    rdn_vals = sorted({i(r["RDNRT4"]) for r in rows if i(r["RDNRT4"]) > 0})
+    if rdn_vals:
+        om_where = ['COALESCE("SEQOM5", 0) = 0', '"ORDOM5" = ANY(:rdns)']
+        om_params: Dict[str, Any] = {"rdns": rdn_vals}
+        if cmp_c and cmp_c.upper() != "ALL":
+            om_where.append('TRIM(COALESCE("CMPOM5",\'\')) = :om_cmp')
+            om_params["om_cmp"] = cmp_c
+        if brn_c and brn_c.upper() != "ALL":
+            om_where.append('TRIM(COALESCE("BRNOM5",\'\')) = :om_brn')
+            om_params["om_brn"] = brn_c
+        for om in db.execute(
+            text(f"""
+                SELECT "YAROM5","CMPOM5","BRNOM5","DCDOM5","ORDOM5",
+                       "PRDOM5","COLOM5","SEROM5","STYOM5","SMNOM5"
+                FROM iszdta."BIKOM5"
+                WHERE {' AND '.join(om_where)}
+            """),
+            om_params,
+        ).mappings().all():
+            om5_map[(i(om["YAROM5"]), s(om["CMPOM5"]), s(om["BRNOM5"]), s(om["DCDOM5"]), i(om["ORDOM5"]))] = dict(om)
 
-    # Load active BIKAM5 keys for cancelled STSRT4='I' verification
-    am5_active = {
-        (i(a[0]), s(a[1]), s(a[2]), s(a[3]), i(a[4]), i(a[5]))
-        for a in db.execute(
-            text("""
-                SELECT "YARAM5","CMPAM5","BRNAM5","DCDAM5","DNOAM5","SEQAM5"
-                FROM iszdta."BIKAM5"
-                WHERE TRIM(COALESCE("STSAM5", '')) = 'A'
-            """)
-        ).fetchall()
-    }
-
-    q_low = s(search).lower()
     items: List[Dict[str, Any]] = []
     pay_summary = {"1": 0.0, "2": 0.0, "3": 0.0, "4": 0.0}
     type_summary: Dict[str, Dict[str, Any]] = {}
@@ -264,12 +326,8 @@ def list_crr220_daily_receipts(
 
     for r in rows:
         sts = s(r["STSRT4"]) or "A"
-        is_refund = False
-        if sts == "I" and select == "1":
-            key_am5 = (i(r["YARRT4"]), s(r["CMPRT4"]), s(r["BRNRT4"]), s(r["DCDRT4"]), i(r["DNORT4"]), i(r["SEQRT4"]))
-            if key_am5 not in am5_active:
-                continue
-            is_refund = True
+        is_refund = sts == "I" and select == "1"
+        if is_refund:
             cancel_count += 1
 
         cmp_v, brn_v, cno_v = s(r["CMPRT4"]), s(r["BRNRT4"]), s(r["CNORT4"])
@@ -318,11 +376,6 @@ def list_crr220_daily_receipts(
             "amount": round(amt, 2),
             "status": sts,
         }
-        if q_low and q_low not in " ".join([
-            item["receipt_no"], item["customer_code"], item["customer_name"],
-            item["ref_order_no"], item["cheque_no"], item["narration"], item["receive_type_name"],
-        ]).lower():
-            continue
         items.append(item)
         if nty in pay_summary:
             pay_summary[nty] = round(pay_summary[nty] + amt, 2)
@@ -358,7 +411,9 @@ def list_crr240_daily_approvals(
     product_to: Optional[str] = None,
     chassis_from: Optional[str] = None,
     chassis_to: Optional[str] = None,
-    select: str = "1",   # 1=เรียงตามเลขที่อนุมัติ, 3=เรียงตามไฟแนนซ์, 4=เรียงตามลูกค้า
+    freebie_from: Optional[str] = None,
+    freebie_to: Optional[str] = None,
+    select: str = "1",   # 1=เลขที่อนุมัติ, 2=แสดงของแถม, 3=ไฟแนนซ์, 4=ลูกค้า, 5=กำไร/ขาดทุน
     search: Optional[str] = None,
     limit: int = 2000,
 ) -> Dict[str, Any]:
@@ -396,6 +451,34 @@ def list_crr240_daily_approvals(
         where.append('TRIM(COALESCE("SEROM5", \'\')) <= :s_to')
         params["s_to"] = s(chassis_to)
 
+    fp_from, fp_to = s(freebie_from), s(freebie_to)
+    if select == "2" and (fp_from or fp_to):
+        fb_conds = [
+            'ot."YAROT5" = "YAROM5"', 'TRIM(ot."CMPOT5") = TRIM("CMPOM5")',
+            'TRIM(ot."BRNOT5") = TRIM("BRNOM5")', 'TRIM(ot."DCDOT5") = TRIM("DCDOM5")',
+            'ot."ORDOT5" = "ORDOM5"', 'COALESCE(ot."SEQOT5", 0) <> 0',
+        ]
+        if fp_from:
+            fb_conds.append('TRIM(COALESCE(ot."FPDOT5",\'\')) >= :fp_from')
+            params["fp_from"] = fp_from
+        if fp_to:
+            fb_conds.append('TRIM(COALESCE(ot."FPDOT5",\'\')) <= :fp_to')
+            params["fp_to"] = fp_to
+        where.append(f'EXISTS (SELECT 1 FROM iszdta."BIKOT5" ot WHERE {" AND ".join(fb_conds)})')
+
+    apn_doc6 = sql_doc6('"APNOM5"')
+    ord_doc6 = sql_doc6('"ORDOM5"')
+    apply_sql_search(where, params, search, [
+        f"LOWER({apn_doc6}) LIKE :q_like",
+        f"LOWER({ord_doc6}) LIKE :q_like",
+        *sql_cust_search('"CMPOM5"', '"BRNOM5"', '"CNOOM5"'),
+        'LOWER(TRIM(COALESCE("SEROM5",\'\'))) LIKE :q_like',
+        'LOWER(TRIM(COALESCE("STYOM5",\'\'))) LIKE :q_like',
+        """EXISTS (SELECT 1 FROM iszdta."BIKCM1" fc
+            WHERE TRIM(COALESCE(fc."CNOCM1",'')) = TRIM(COALESCE("FCDOM5",''))
+              AND LOWER(TRIM(COALESCE(fc."TNMCM1",'')) || ' ' || TRIM(COALESCE(fc."ENMCM1",''))) LIKE :q_like)""",
+    ])
+
     order_by = '"CMPOM5","BRNOM5","APDOM5","DCDOM5","APNOM5"'
     if select == "3":
         order_by = '"CMPOM5","BRNOM5","FCDOM5","APDOM5","APNOM5"'
@@ -416,27 +499,73 @@ def list_crr240_daily_approvals(
         params,
     ).mappings().all()
 
-    # Sum freebie amount from BIKOT5 per order
+    # Purchase Tax Inv & unit cost from BIKPT1 by (CMP, PRD, COL, SER)
+    pt1_map: Dict[tuple, tuple] = {}
+    ser_vals = sorted({s(r["SEROM5"]) for r in rows if s(r["SEROM5"])})
+    if ser_vals:
+        for pt in db.execute(
+            text("""
+                SELECT "CMPPT1","PRDPT1","COLPT1","SERPT1","RNOPT1","UC1PT1","UC2PT1","VATPT1"
+                FROM iszdta."BIKPT1"
+                WHERE TRIM(COALESCE("SERPT1",'')) = ANY(:sers)
+            """),
+            {"sers": ser_vals},
+        ).fetchall():
+            pt1_map[(s(pt[0]), s(pt[1]), s(pt[2]), s(pt[3]))] = (s(pt[4]), f(pt[5]), f(pt[6]), s(pt[7]))
+
+    pm1_cost: Dict[str, tuple] = {}
+    if select == "5":
+        for pm in db.execute(
+            text('SELECT TRIM("ITNPM1"), COALESCE("UC1PM1",0), COALESCE("UC2PM1",0), COALESCE("UP1PM1",0), COALESCE("UP2PM1",0) FROM iszdta."BIKPM1"')
+        ).fetchall():
+            pm1_cost[s(pm[0])] = (f(pm[1]), f(pm[2]), f(pm[3]), f(pm[4]))
+
+    # Freebies & totals from BIKOT5 scoped to selected orders
     freamt_map: Dict[tuple, float] = {}
-    for fr in db.execute(
-        text("""
-            SELECT "YAROT5","CMPOT5","BRNOT5","DCDOT5","ORDOT5",
-                   SUM(COALESCE("FQ1OT5",0)*COALESCE("FU1OT5",0) + COALESCE("FQ2OT5",0)*COALESCE("FU2OT5",0)) AS amt
-            FROM iszdta."BIKOT5"
-            WHERE COALESCE("SEQOT5", 0) <> 0
-            GROUP BY 1,2,3,4,5
-        """)
-    ).fetchall():
-        freamt_map[(i(fr[0]), s(fr[1]), s(fr[2]), s(fr[3]), i(fr[4]))] = f(fr[5])
+    freebie_map: Dict[tuple, List[Dict[str, Any]]] = {}
+    fb_cost_map: Dict[tuple, float] = {}
+    fb_sale_map: Dict[tuple, float] = {}
+    ord_vals = sorted({i(r["ORDOM5"]) for r in rows})
+    if ord_vals:
+        ot_where = ['COALESCE("SEQOT5", 0) <> 0', '"ORDOT5" = ANY(:ords)']
+        ot_params: Dict[str, Any] = {"ords": ord_vals}
+        if select == "2" and fp_from:
+            ot_where.append('TRIM(COALESCE("FPDOT5",\'\')) >= :fp_from')
+            ot_params["fp_from"] = fp_from
+        if select == "2" and fp_to:
+            ot_where.append('TRIM(COALESCE("FPDOT5",\'\')) <= :fp_to')
+            ot_params["fp_to"] = fp_to
+        for fr in db.execute(
+            text(f"""
+                SELECT "YAROT5","CMPOT5","BRNOT5","DCDOT5","ORDOT5","FPDOT5","FCLOT5","SEROT5",
+                       "FQ1OT5","FU1OT5","FQ2OT5","FU2OT5"
+                FROM iszdta."BIKOT5"
+                WHERE {' AND '.join(ot_where)}
+            """),
+            ot_params,
+        ).mappings().all():
+            k = (i(fr["YAROT5"]), s(fr["CMPOT5"]), s(fr["BRNOT5"]), s(fr["DCDOT5"]), i(fr["ORDOT5"]))
+            fpd, fcl, ser = s(fr["FPDOT5"]), s(fr["FCLOT5"]), s(fr["SEROT5"])
+            fq1, fu1, fq2, fu2 = f(fr["FQ1OT5"]), f(fr["FU1OT5"]), f(fr["FQ2OT5"]), f(fr["FU2OT5"])
+            sale_amt = fq1 * fu1 + fq2 * fu2
+            freamt_map[k] = round(freamt_map.get(k, 0.0) + sale_amt, 2)
+            pt_fb = pt1_map.get((s(fr["CMPOT5"]), fpd, fcl, ser))
+            if pt_fb:
+                fc_amt = (fq1 * pt_fb[1] + fq2 * pt_fb[2]) * (1.07 if pt_fb[3] == "Y" else 1.0)
+            else:
+                pmc = pm1_cost.get(fpd, (0.0, 0.0, 0.0, 0.0))
+                fc_amt = (fq1 * pmc[0] + fq2 * pmc[1]) * 1.07 if select == "5" else 0.0
+                if select == "5" and sale_amt == 0:
+                    sale_amt = fq1 * pmc[2] + fq2 * pmc[3]
+            fb_cost_map[k] = round(fb_cost_map.get(k, 0.0) + fc_amt, 2)
+            fb_sale_map[k] = round(fb_sale_map.get(k, 0.0) + sale_amt, 2)
+            if select == "2":
+                freebie_map.setdefault(k, []).append({
+                    "code": fpd, "name": cache.product_name(fpd) or fpd,
+                    "qty": round(fq1 + fq2, 2), "unit_price": round(fu1 if fu1 != 0 else fu2, 2),
+                    "amount": round(sale_amt, 2), "cost_amt": round(fc_amt, 2),
+                })
 
-    # Purchase Tax Inv from BIKPT1 by (CMP, PRD, COL, SER)
-    pt1_map: Dict[tuple, str] = {}
-    for pt in db.execute(
-        text('SELECT "CMPPT1","PRDPT1","COLPT1","SERPT1","RNOPT1" FROM iszdta."BIKPT1" WHERE TRIM(COALESCE("SERPT1",\'\')) <> \'\'')
-    ).fetchall():
-        pt1_map[(s(pt[0]), s(pt[1]), s(pt[2]), s(pt[3]))] = s(pt[4])
-
-    q_low = s(search).lower()
     items: List[Dict[str, Any]] = []
     for r in rows:
         cmp_v, brn_v, cno_v = s(r["CMPOM5"]), s(r["BRNOM5"]), s(r["CNOOM5"])
@@ -445,7 +574,12 @@ def list_crr240_daily_approvals(
         net_amt, down_amt = f(r["NETOM5"]), f(r["DWTOM5"])
         fin_amt = round(net_amt - down_amt, 2) if fcd else 0.0
         key = (i(r["YAROM5"]), cmp_v, brn_v, s(r["DCDOM5"]), i(r["ORDOM5"]))
-        pur_inv = pt1_map.get((cmp_v, s(r["PRDOM5"]), s(r["COLOM5"]), s(r["SEROM5"])), "")
+        pt_car = pt1_map.get((cmp_v, s(r["PRDOM5"]), s(r["COLOM5"]), s(r["SEROM5"])))
+        pur_inv = pt_car[0] if pt_car else ""
+        car_cost = round(pt_car[1], 2) if (select == "5" and pt_car) else 0.0
+        fb_cost = round(fb_cost_map.get(key, 0.0), 2) if select == "5" else 0.0
+        fb_sale = round(fb_sale_map.get(key, 0.0), 2) if select == "5" else 0.0
+        profit = round(net_amt + fb_sale - car_cost - fb_cost, 2) if select == "5" else 0.0
         item = {
             "company_code": cmp_v,
             "branch_code": brn_v,
@@ -480,12 +614,12 @@ def list_crr240_daily_approvals(
             "add_other": f(r["CM1OM5"]),
             "discount_amt": f(r["PDAOM5"]),
             "net_amt": net_amt,
+            "car_cost_amt": car_cost,
+            "freebie_cost_amt": fb_cost,
+            "freebie_sale_amt": fb_sale,
+            "profit_amt": profit,
+            "freebies": freebie_map.get(key, []) if select == "2" else [],
         }
-        if q_low and q_low not in " ".join([
-            item["approve_no"], item["order_no"], item["customer_code"], item["customer_name"],
-            item["chassis_no"], item["engine_no"], item["finance_name"],
-        ]).lower():
-            continue
         items.append(item)
 
     return {
@@ -497,6 +631,10 @@ def list_crr240_daily_approvals(
             "total_discount": round(sum(x["discount_amt"] for x in items), 2),
             "total_freebie": round(sum(x["freebie_amt"] for x in items), 2),
             "total_net": round(sum(x["net_amt"] for x in items), 2),
+            "total_car_cost": round(sum(x["car_cost_amt"] for x in items), 2),
+            "total_freebie_cost": round(sum(x["freebie_cost_amt"] for x in items), 2),
+            "total_freebie_sale": round(sum(x["freebie_sale_amt"] for x in items), 2),
+            "total_profit": round(sum(x["profit_amt"] for x in items), 2),
         },
     }
 
@@ -530,6 +668,17 @@ def list_crr310_service_invoices(
         where.append('COALESCE("IDTSEV", 0) <= :d_to')
         params["d_to"] = d_to
 
+    dno_doc6 = sql_doc6('"DNOSEV"')
+    rdn_doc6 = sql_doc6('"RDNSEV"')
+    apply_sql_search(where, params, search, [
+        f"LOWER({dno_doc6}) LIKE :q_like",
+        f"LOWER({rdn_doc6}) LIKE :q_like",
+        *sql_cust_search('"CMPSEV"', '"BRNSEV"', '"CNOSEV"'),
+        'LOWER(TRIM(COALESCE("STYSEV",\'\'))) LIKE :q_like',
+        'LOWER(TRIM(COALESCE("SERSEV",\'\'))) LIKE :q_like',
+        'LOWER(TRIM(COALESCE("INVSEV",\'\'))) LIKE :q_like',
+    ])
+
     rows = db.execute(
         text(f"""
             SELECT "CMPSEV","BRNSEV","DCDSEV","DNOSEV","IDTSEV","RDNSEV",
@@ -543,7 +692,6 @@ def list_crr310_service_invoices(
         params,
     ).mappings().all()
 
-    q_low = s(search).lower()
     items: List[Dict[str, Any]] = []
     for r in rows:
         cmp_v, brn_v, cno_v = s(r["CMPSEV"]), s(r["BRNSEV"]), s(r["CNOSEV"])
@@ -570,11 +718,6 @@ def list_crr310_service_invoices(
             "other_amt": oth,
             "total_amt": round(spa + wge + acr + oth, 2),
         }
-        if q_low and q_low not in " ".join([
-            item["doc_no"], item["order_no"], item["customer_name"],
-            item["engine_no"], item["chassis_no"], item["inv_no"],
-        ]).lower():
-            continue
         items.append(item)
 
     return {
@@ -601,37 +744,53 @@ def _load_am4_and_payments(
     cust_to: Optional[str],
     exclude_approved: bool,
     sort_by: str,
+    search: Optional[str],
     limit: int,
 ):
     where = ["1=1"]
     params: Dict[str, Any] = {"limit": limit}
     cmp_c, brn_c = s(company_code), s(branch_code)
     if cmp_c and cmp_c.upper() != "ALL":
-        where.append('TRIM(COALESCE("CMPAM4", \'\')) = :cmp')
+        where.append('TRIM(COALESCE(a4."CMPAM4", \'\')) = :cmp')
         params["cmp"] = cmp_c
     if brn_c and brn_c.upper() != "ALL":
-        where.append('TRIM(COALESCE("BRNAM4", \'\')) = :brn')
+        where.append('TRIM(COALESCE(a4."BRNAM4", \'\')) = :brn')
         params["brn"] = brn_c
     d_from, d_to = parse_dmy_to_ymd(date_from), parse_dmy_to_ymd(date_to)
     if d_from is not None:
-        where.append('COALESCE("IDTAM4", 0) >= :d_from')
+        where.append('COALESCE(a4."IDTAM4", 0) >= :d_from')
         params["d_from"] = d_from
     if d_to is not None:
-        where.append('COALESCE("IDTAM4", 0) <= :d_to')
+        where.append('COALESCE(a4."IDTAM4", 0) <= :d_to')
         params["d_to"] = d_to
     if s(cust_from):
-        where.append('TRIM(COALESCE("CNOAM4", \'\')) >= :cf')
+        where.append('TRIM(COALESCE(a4."CNOAM4", \'\')) >= :cf')
         params["cf"] = s(cust_from)
     if s(cust_to):
-        where.append('TRIM(COALESCE("CNOAM4", \'\')) <= :ct')
+        where.append('TRIM(COALESCE(a4."CNOAM4", \'\')) <= :ct')
         params["ct"] = s(cust_to)
+    if exclude_approved:
+        where.append("TRIM(COALESCE(om.\"APPOM5\", '')) <> 'Y'")
+    dno_doc6 = sql_doc6('a4."DNOAM4"')
+    apply_sql_search(where, params, search, [
+        f"LOWER({dno_doc6}) LIKE :q_like",
+        *sql_cust_search('a4."CMPAM4"', 'a4."BRNAM4"', 'a4."CNOAM4"'),
+    ])
 
-    order_sql = '"CMPAM4","BRNAM4","DNOAM4","SEQAM4"' if sort_by == "2" else '"CMPAM4","BRNAM4","CNOAM4","DEPAM4","IDTAM4","DCDAM4","DNOAM4","SEQAM4"'
+    order_sql = 'a4."CMPAM4",a4."BRNAM4",a4."DNOAM4",a4."SEQAM4"' if sort_by == "2" else 'a4."CMPAM4",a4."BRNAM4",a4."CNOAM4",a4."DEPAM4",a4."IDTAM4",a4."DCDAM4",a4."DNOAM4",a4."SEQAM4"'
     am4_rows = db.execute(
         text(f"""
-            SELECT "YARAM4","CMPAM4","BRNAM4","CNOAM4","DEPAM4","IDTAM4",
-                   "DCDAM4","DNOAM4","SEQAM4","DDTAM4","ORDAM4","ATPAM4","AMTAM4"
-            FROM iszdta."BIKAM4"
+            SELECT a4."YARAM4",a4."CMPAM4",a4."BRNAM4",a4."CNOAM4",a4."DEPAM4",a4."IDTAM4",
+                   a4."DCDAM4",a4."DNOAM4",a4."SEQAM4",a4."DDTAM4",a4."ORDAM4",a4."ATPAM4",a4."AMTAM4",
+                   om."APPOM5",om."APNOM5",om."APDOM5",om."DWTOM5"
+            FROM iszdta."BIKAM4" a4
+            LEFT JOIN iszdta."BIKOM5" om
+              ON COALESCE(om."SEQOM5", 0) = 0
+             AND COALESCE(om."YAROM5", 0) = COALESCE(a4."YARAM4", 0)
+             AND TRIM(COALESCE(om."CMPOM5", '')) = TRIM(COALESCE(a4."CMPAM4", ''))
+             AND TRIM(COALESCE(om."BRNOM5", '')) = TRIM(COALESCE(a4."BRNAM4", ''))
+             AND TRIM(COALESCE(om."DCDOM5", '')) = TRIM(COALESCE(a4."DCDAM4", ''))
+             AND COALESCE(om."ORDOM5", 0) = COALESCE(a4."DNOAM4", 0)
             WHERE {' AND '.join(where)}
             ORDER BY {order_sql}
             LIMIT :limit
@@ -640,38 +799,60 @@ def _load_am4_and_payments(
     ).mappings().all()
 
     om5_map: Dict[tuple, Dict[str, Any]] = {}
-    for om in db.execute(
-        text('SELECT "YAROM5","CMPOM5","BRNOM5","DCDOM5","ORDOM5","APPOM5","APNOM5","APDOM5","DWTOM5" FROM iszdta."BIKOM5" WHERE COALESCE("SEQOM5",0)=0')
-    ).mappings().all():
-        om5_map[(i(om["YAROM5"]), s(om["CMPOM5"]), s(om["BRNOM5"]), s(om["DCDOM5"]), i(om["ORDOM5"]))] = dict(om)
+    cmp_vals = set()
+    brn_vals = set()
+    cno_vals = set()
+    apn_vals = set()
+    for r in am4_rows:
+        cmp_v, brn_v, cno_v = s(r["CMPAM4"]), s(r["BRNAM4"]), s(r["CNOAM4"])
+        cmp_vals.add(cmp_v)
+        if i(r["SEQAM4"]) == 2:
+            cmp_vals.add("88")
+        brn_vals.add(brn_v)
+        cno_vals.add(cno_v)
+        if r["APNOM5"] is not None:
+            k = (i(r["YARAM4"]), cmp_v, brn_v, s(r["DCDAM4"]), i(r["DNOAM4"]))
+            om5_map[k] = {"APPOM5": r["APPOM5"], "APNOM5": r["APNOM5"], "APDOM5": r["APDOM5"], "DWTOM5": r["DWTOM5"]}
+            if i(r["APNOM5"]) > 0:
+                apn_vals.add(str(i(r["APNOM5"])))
 
     am5_by_ref: Dict[tuple, List[Dict[str, Any]]] = {}
-    for a5 in db.execute(
-        text("""
-            SELECT "YARAM5","CMPAM5","BRNAM5","CNOAM5","RDCAM5","RDNAM5","RSQAM5",
-                   "DCDAM5","DNOAM5","IDTAM5","CDTAM5","PAYAM5","BNKAM5","NTEAM5",
-                   "NTPAM5","TYPAM5","ATPAM5","AMTAM5"
-            FROM iszdta."BIKAM5"
-            WHERE TRIM(COALESCE("DCDAM5",'')) <> '175'
-        """)
-    ).mappings().all():
-        ref6 = s(a5["RDNAM5"])[:6].lstrip("0") or "0"
-        k = (s(a5["CMPAM5"]), s(a5["BRNAM5"]), s(a5["CNOAM5"]), s(a5["RDCAM5"]), ref6)
-        am5_by_ref.setdefault(k, []).append(dict(a5))
+    if cmp_vals and brn_vals and cno_vals:
+        for a5 in db.execute(
+            text("""
+                SELECT "YARAM5","CMPAM5","BRNAM5","CNOAM5","RDCAM5","RDNAM5","RSQAM5",
+                       "DCDAM5","DNOAM5","IDTAM5","CDTAM5","PAYAM5","BNKAM5","NTEAM5",
+                       "NTPAM5","TYPAM5","ATPAM5","AMTAM5"
+                FROM iszdta."BIKAM5"
+                WHERE TRIM(COALESCE("DCDAM5",'')) <> '175'
+                  AND TRIM(COALESCE("CMPAM5",'')) = ANY(:cmps)
+                  AND TRIM(COALESCE("BRNAM5",'')) = ANY(:brns)
+                  AND TRIM(COALESCE("CNOAM5",'')) = ANY(:cnos)
+            """),
+            {"cmps": sorted(cmp_vals), "brns": sorted(brn_vals), "cnos": sorted(cno_vals)},
+        ).mappings().all():
+            ref6 = s(a5["RDNAM5"])[:6].lstrip("0") or "0"
+            k = (s(a5["CMPAM5"]), s(a5["BRNAM5"]), s(a5["CNOAM5"]), s(a5["RDCAM5"]), ref6)
+            am5_by_ref.setdefault(k, []).append(dict(a5))
 
     am2_by_apn: Dict[tuple, List[Dict[str, Any]]] = {}
-    for a2 in db.execute(
-        text("""
-            SELECT "CMPAM2","BRNAM2","RDCAM2","RDNAM2","RDTAM2",
-                   "DCDAM2","DNOAM2","IDTAM2","CDTAM2","PAYAM2","BNKAM2","NTEAM2",
-                   "NTPAM2","ATPAM2","AMTAM2"
-            FROM iszdta."BIKAM2"
-            WHERE TRIM(COALESCE("DCDAM2",'')) <> '175' AND TRIM(COALESCE("RDCAM2",'')) = '115'
-        """)
-    ).mappings().all():
-        apn6 = s(a2["RDNAM2"])[:6].lstrip("0") or "0"
-        k = (s(a2["CMPAM2"]), s(a2["BRNAM2"]), apn6, i(a2["RDTAM2"]))
-        am2_by_apn.setdefault(k, []).append(dict(a2))
+    if apn_vals:
+        for a2 in db.execute(
+            text("""
+                SELECT "CMPAM2","BRNAM2","RDCAM2","RDNAM2","RDTAM2",
+                       "DCDAM2","DNOAM2","IDTAM2","CDTAM2","PAYAM2","BNKAM2","NTEAM2",
+                       "NTPAM2","ATPAM2","AMTAM2"
+                FROM iszdta."BIKAM2"
+                WHERE TRIM(COALESCE("DCDAM2",'')) <> '175' AND TRIM(COALESCE("RDCAM2",'')) = '115'
+                  AND TRIM(COALESCE("CMPAM2",'')) = ANY(:cmps)
+                  AND TRIM(COALESCE("BRNAM2",'')) = ANY(:brns)
+                  AND COALESCE(NULLIF(LTRIM(SUBSTRING(TRIM(COALESCE("RDNAM2",'')),1,6),'0'),''),'0') = ANY(:apns)
+            """),
+            {"cmps": sorted(cmp_vals), "brns": sorted(brn_vals), "apns": sorted(apn_vals)},
+        ).mappings().all():
+            apn6 = s(a2["RDNAM2"])[:6].lstrip("0") or "0"
+            k = (s(a2["CMPAM2"]), s(a2["BRNAM2"]), apn6, i(a2["RDTAM2"]))
+            am2_by_apn.setdefault(k, []).append(dict(a2))
 
     return am4_rows, om5_map, am5_by_ref, am2_by_apn, d_to
 
@@ -693,16 +874,13 @@ def list_crr250_outstanding_orders(
     am4_rows, om5_map, am5_by_ref, am2_by_apn, d_to = _load_am4_and_payments(
         db, company_code=company_code, branch_code=branch_code,
         date_from=date_from, date_to=date_to, cust_from=cust_from, cust_to=cust_to,
-        exclude_approved=True, sort_by=select, limit=limit,
+        exclude_approved=True, sort_by=select, search=search, limit=limit,
     )
-    q_low = s(search).lower()
     items: List[Dict[str, Any]] = []
     for r in am4_rows:
         cmp_v, brn_v, cno_v = s(r["CMPAM4"]), s(r["BRNAM4"]), s(r["CNOAM4"])
         dcd_v, dno_n, seq_n = s(r["DCDAM4"]), i(r["DNOAM4"]), i(r["SEQAM4"])
         om = om5_map.get((i(r["YARAM4"]), cmp_v, brn_v, dcd_v, dno_n))
-        if om and s(om.get("APPOM5")) == "Y":
-            continue
 
         sum_dr, sum_cr = 0.0, 0.0
         for a5 in am5_by_ref.get((cmp_v, brn_v, cno_v, dcd_v, str(dno_n)), []):
@@ -756,10 +934,6 @@ def list_crr250_outstanding_orders(
             "paid_amount": round(sum_cr, 2),
             "balance": bal,
         }
-        if q_low and q_low not in " ".join([
-            item["customer_code"], item["customer_name"], item["order_no"],
-        ]).lower():
-            continue
         items.append(item)
 
     return {
@@ -790,9 +964,8 @@ def list_crr260_order_statement(
     am4_rows, om5_map, am5_by_ref, am2_by_apn, _ = _load_am4_and_payments(
         db, company_code=company_code, branch_code=branch_code,
         date_from=date_from, date_to=date_to, cust_from=cust_from, cust_to=cust_to,
-        exclude_approved=False, sort_by="1", limit=limit,
+        exclude_approved=False, sort_by="1", search=search, limit=limit,
     )
-    q_low = s(search).lower()
     items: List[Dict[str, Any]] = []
     for r in am4_rows:
         cmp_v, brn_v, cno_v = s(r["CMPAM4"]), s(r["BRNAM4"]), s(r["CNOAM4"])
@@ -882,10 +1055,6 @@ def list_crr260_order_statement(
             "payment_count": len(payments),
             "payments": payments,
         }
-        if q_low and q_low not in " ".join([
-            item["customer_code"], item["customer_name"], item["order_no"],
-        ]).lower():
-            continue
         items.append(item)
 
     return {

@@ -1,5 +1,5 @@
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -16,6 +16,16 @@ from app.api.car_sales.crm220c_service import (
 )
 
 router = APIRouter(prefix="/crm220c", tags=["CRM220C"])
+
+
+def _extract_user_id(request: Request) -> str:
+    raw = (
+        getattr(request.state, "user_id", None)
+        or request.headers.get("x-user-id")
+        or request.headers.get("x-auth-user")
+        or ""
+    ).strip()
+    return (raw or "WEBSYS")[:10]
 
 
 class DepositLinePayload(BaseModel):
@@ -131,21 +141,29 @@ def api_get_deposit_detail(
 
 
 @router.post("/deposits")
-def api_create_deposit(req: DepositSaveRequest, db: Session = Depends(get_db)):
-    return create_deposit(db, req.model_dump())
+def api_create_deposit(req: DepositSaveRequest, request: Request, db: Session = Depends(get_db)):
+    return create_deposit(db, req.model_dump(), user_id=_extract_user_id(request))
 
 
 @router.put("/deposits/{doc_no}")
-def api_update_deposit(doc_no: int, req: DepositSaveRequest, db: Session = Depends(get_db)):
-    return update_deposit(db, doc_no=doc_no, payload=req.model_dump())
+def api_update_deposit(doc_no: int, req: DepositSaveRequest, request: Request, db: Session = Depends(get_db)):
+    return update_deposit(db, doc_no=doc_no, payload=req.model_dump(), user_id=_extract_user_id(request))
 
 
 @router.post("/deposits/{doc_no}/cancel")
 def api_cancel_deposit(
     doc_no: int,
+    request: Request,
     company_code: Optional[str] = Query(None),
     branch_code: Optional[str] = Query(None),
     doc_year: Optional[int] = Query(None),
     db: Session = Depends(get_db),
 ):
-    return cancel_deposit(db, doc_no=doc_no, company_code=company_code, branch_code=branch_code, doc_year=doc_year)
+    return cancel_deposit(
+        db,
+        doc_no=doc_no,
+        company_code=company_code,
+        branch_code=branch_code,
+        doc_year=doc_year,
+        user_id=_extract_user_id(request),
+    )

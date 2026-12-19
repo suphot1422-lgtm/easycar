@@ -78,6 +78,61 @@ def _ym1_doc_no(year_2d: int, doc_no: int) -> str:
     return f"{int(year_2d):02d}/421-{int(doc_no):06d}"
 
 
+def _safe_gl_int(val: Any) -> int:
+    if val is None:
+        return 0
+    s = str(val).strip()
+    if not s:
+        return 0
+    try:
+        return int(float(s))
+    except (ValueError, TypeError):
+        digits = "".join(ch for ch in s if ch.isdigit())
+        return int(digits) if digits else 0
+
+
+def _resolve_credit_gl_account(
+    db: Session, cmp_c: str, cust_type: str, cust_code: str, explicit_acc: str = ""
+) -> str:
+    if cust_code == "2994499":
+        return "923240"
+    if cust_code == "2995599":
+        return "931300"
+    exp = (explicit_acc or "").strip()
+    if exp:
+        ok = db.execute(text("""
+            SELECT 1 FROM iszdta."GSKAC1"
+            WHERE TRIM("CMPAC1") = :cmp
+              AND CONCAT(TRIM("AGPAC1"), TRIM("ASGAC1"), TRIM("ATPAC1"), TRIM("ARNAC1")) = :acc
+            LIMIT 1
+        """), {"cmp": cmp_c, "acc": exp}).fetchone()
+        if not ok:
+            raise HTTPException(status_code=400, detail=f"ไม่พบรหัสบัญชีเครดิต '{exp}' ในผังบัญชีบริษัท {cmp_c}")
+        return exp
+    if cust_type == "2" and cust_code:
+        row = db.execute(text("""
+            SELECT TRIM("ACCCM2") AS acc FROM iszdta."GSKCM2"
+            WHERE TRIM("CMPCM2") = :cmp AND ("STSCM2" IS NULL OR TRIM("STSCM2") IN ('', 'A'))
+              AND :cno >= TRIM("FCNCM2") AND :cno <= TRIM("TCNCM2")
+            ORDER BY "LVLCM2" ASC LIMIT 1
+        """), {"cmp": cmp_c, "cno": cust_code}).mappings().fetchone()
+        if row and row["acc"]:
+            return row["acc"]
+    raise HTTPException(
+        status_code=400,
+        detail="ไม่พบผังบัญชีเครดิตสำหรับรายการนี้ กรุณาระบุรหัสบัญชีเครดิตหรือตั้งค่าผังบัญชี",
+    )
+
+
+def _get_dc421_abb(db: Session) -> str:
+    row = db.execute(text("""
+        SELECT TRIM(COALESCE("ABBCDE", '')) FROM iszdta."BIKCDE"
+        WHERE TRIM("FMTCDE") = '1' AND TRIM("CIDCDE") = 'DC' AND TRIM("CNOCDE") = '421'
+        LIMIT 1
+    """)).fetchone()
+    return (row[0] or "")[:3] if row else ""
+
+
 def get_lookups(db: Session, company_code: str = "99") -> Dict[str, Any]:
     companies = db.execute(text("""
         SELECT TRIM("CNOCDE") AS code, TRIM("TNMCDE") AS name
@@ -99,7 +154,7 @@ def get_lookups(db: Session, company_code: str = "99") -> Dict[str, Any]:
 
     banks = db.execute(text("""
         SELECT TRIM("CNOCDE") AS code, TRIM("TNMCDE") AS name,
-               COALESCE(CAST("VA1CDE" AS INTEGER), 0) AS gl_account
+               COALESCE("VA1CDE", 0) AS gl_account_raw
         FROM iszdta."BIKCDE"
         WHERE "CIDCDE" = 'BK' AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") <> ''
           AND ("STSCDE" IS NULL OR TRIM("STSCDE") <> 'I')
@@ -119,7 +174,10 @@ def get_lookups(db: Session, company_code: str = "99") -> Dict[str, Any]:
     return {
         "companies": [dict(r) for r in companies],
         "branches": [dict(r) for r in branches],
-        "banks": [dict(r) for r in banks],
+        "banks": [
+            {"code": r["code"], "name": r["name"], "gl_account": _safe_gl_int(r["gl_account_raw"])}
+            for r in banks
+        ],
         "lock_date": lock_date,
     }
 
@@ -339,6 +397,8 @@ def list_other_receipts(
         LEFT JOIN iszdta."BIKMAS" m ON TRIM(r."CNORT4") = TRIM(m."ETYMAS") || LPAD(CAST(m."EPNMAS" AS TEXT), 6, '0')
         LEFT JOIN iszdta."BIKCDE" p ON p."CIDCDE" = 'PE' AND TRIM(p."CNOCDE") = TRIM(m."PREMAS")
         LEFT JOIN iszdta."BIKOT5" o ON o."ORDOT5" = r."RDNRT4" AND o."SEQOT5" = 0
+            AND TRIM(o."CMPOT5") = TRIM(r."CMPRT4") AND TRIM(o."BRNOT5") = TRIM(r."BRNRT4")
+            AND TRIM(o."DCDOT5") = '102'
         LEFT JOIN iszdta."BIKPM1" pm ON TRIM(o."PRDOT5") = TRIM(pm."ITNPM1")
         LEFT JOIN iszdta."BIKCDE" b ON b."CIDCDE" = 'BK' AND TRIM(b."CNOCDE") = TRIM(r."BAKRT4")
         {ym1_join}
@@ -508,6 +568,8 @@ def get_other_receipt_detail(
         LEFT JOIN iszdta."BIKMAS" m ON TRIM(r."CNORT4") = TRIM(m."ETYMAS") || LPAD(CAST(m."EPNMAS" AS TEXT), 6, '0')
         LEFT JOIN iszdta."BIKCDE" p ON p."CIDCDE" = 'PE' AND TRIM(p."CNOCDE") = TRIM(m."PREMAS")
         LEFT JOIN iszdta."BIKOT5" o ON o."ORDOT5" = r."RDNRT4" AND o."SEQOT5" = 0
+            AND TRIM(o."CMPOT5") = TRIM(r."CMPRT4") AND TRIM(o."BRNOT5") = TRIM(r."BRNRT4")
+            AND TRIM(o."DCDOT5") = '102'
         LEFT JOIN iszdta."BIKPM1" pm ON TRIM(o."PRDOT5") = TRIM(pm."ITNPM1")
         LEFT JOIN iszdta."BIKCDE" col ON col."CIDCDE" = 'IC' AND TRIM(col."CNOCDE") = TRIM(o."COLOT5")
         LEFT JOIN iszdta."BIKCDE" b ON b."CIDCDE" = 'BK' AND TRIM(b."CNOCDE") = TRIM(r."BAKRT4")
@@ -655,11 +717,17 @@ def _validate_and_prepare(db: Session, payload: Dict[str, Any]) -> Dict[str, Any
         clearing_type = ""
 
     bk_exists = db.execute(text("""
-        SELECT COALESCE(CAST("VA1CDE" AS INTEGER), 0) AS gl_acc
+        SELECT COALESCE("VA1CDE", 0) AS gl_acc_raw
         FROM iszdta."BIKCDE" WHERE "CIDCDE" = 'BK' AND TRIM("CNOCDE") = :bk LIMIT 1
     """), {"bk": bank_code}).mappings().fetchone()
     if not bk_exists:
         raise HTTPException(status_code=400, detail=f"ไม่พบรหัสธนาคาร {bank_code} ในระบบ")
+
+    bank_gl_acc = str(_safe_gl_int(bk_exists["gl_acc_raw"])).zfill(6)
+    cust_type = str(payload.get("customer_type") or "2").strip()
+    credit_gl_acc = _resolve_credit_gl_account(
+        db, cmp_c, cust_type, cust_code[:7], str(payload.get("credit_account_code") or "")
+    )
 
     narr = (payload.get("narration") or "").strip()
     if not narr:
@@ -680,7 +748,8 @@ def _validate_and_prepare(db: Session, payload: Dict[str, Any]) -> Dict[str, Any
         "amount": amount,
         "pt": pt,
         "bank_code": bank_code[:3],
-        "bank_gl_acc": str(int(bk_exists["gl_acc"] or 0)).zfill(6),
+        "bank_gl_acc": bank_gl_acc,
+        "credit_gl_acc": credit_gl_acc,
         "cheque_no": cheque_no[:8],
         "cheque_date_num": cheque_date_num,
         "clearing_type": clearing_type[:1],
@@ -695,19 +764,20 @@ def _write_gl_and_ym1(db: Session, doc_no: int, p: Dict[str, Any]) -> None:
     tim = int(now.strftime("%H%M%S"))
     pfx = f"{p['brn']}01"
 
+    # Delete across all periods so cross-month receipt date edits leave no orphan GL rows
     db.execute(text("""
         DELETE FROM iszdta."GSKGT1"
         WHERE "YARGT1" = :yar AND "CMPGT1" = :cmp AND "BRNGT1" = :brn
-          AND "PRDGT1" = :prd AND "DCDGT1" = '421' AND "DNOGT1" = :dno
-    """), {"yar": p["year_2d"], "cmp": p["cmp"], "brn": p["brn"], "prd": p["month"], "dno": doc_no})
+          AND "DCDGT1" = '421' AND "DNOGT1" = :dno
+    """), {"yar": p["year_2d"], "cmp": p["cmp"], "brn": p["brn"], "dno": doc_no})
 
     db.execute(text("""
         DELETE FROM iszdta."GSKGMM"
         WHERE "YARGMM" = :yar AND "CMPGMM" = :cmp AND "BRNGMM" = :brn
-          AND "PRDGMM" = :prd AND "DCDGMM" = '421' AND "DNOGMM" = :dno
-    """), {"yar": p["year_2d"], "cmp": p["cmp"], "brn": p["brn"], "prd": p["month"], "dno": doc_no})
+          AND "DCDGMM" = '421' AND "DNOGMM" = :dno
+    """), {"yar": p["year_2d"], "cmp": p["cmp"], "brn": p["brn"], "dno": doc_no})
 
-    cr_acc = "923240" if p["cust_code"] == "2994499" else ("931300" if p["cust_code"] == "2995599" else p["bank_gl_acc"])
+    cr_acc = p["credit_gl_acc"]
     gl_lines = [
         (1, "D", p["bank_gl_acc"]),
         (2, "C", cr_acc),
@@ -756,6 +826,7 @@ def _write_gl_and_ym1(db: Session, doc_no: int, p: Dict[str, Any]) -> None:
           AND "CMPYM1" = :cmp AND "BRNYM1" = :brn AND TRIM("DNOYM1") = :dno
     """), {"cmp": p["cmp"], "brn": p["brn"], "dno": dno_ym1})
 
+    abb_421 = _get_dc421_abb(db)
     db.execute(text("""
         INSERT INTO iszdta."BIKYM1" (
             "STSYM1", "YARYM1", "CMPYM1", "BRNYM1", "VNOYM1", "DCDYM1", "DNOYM1", "SEQYM1",
@@ -765,12 +836,12 @@ def _write_gl_and_ym1(db: Session, doc_no: int, p: Dict[str, Any]) -> None:
         ) VALUES (
             'A', :yar, :cmp, :brn, '99909', '602', :dno, 0,
             '01', :idt, 'Y', 'U', 'D', 'BHT', 1,
-            'N', :ddt, '', :amt, :amt, :amt, :amt,
+            'N', :ddt, :abb, :amt, :amt, :amt, :amt,
             :amt, :amt, :pin, :bnk, :nte, :ntp, :ddt
         )
     """), {
         "yar": p["year_2d"], "cmp": p["cmp"], "brn": p["brn"], "dno": dno_ym1,
-        "idt": p["rec_date_num"], "ddt": p["cheque_date_num"], "amt": p["amount"],
+        "idt": p["rec_date_num"], "ddt": p["cheque_date_num"], "abb": abb_421, "amt": p["amount"],
         "pin": p["clearing_type"], "bnk": p["bank_code"], "nte": p["cheque_no"], "ntp": p["pt"],
     })
 
@@ -827,13 +898,22 @@ def create_other_receipt(db: Session, payload: Dict[str, Any]) -> Dict[str, Any]
 
 def update_other_receipt(db: Session, doc_no: int, payload: Dict[str, Any]) -> Dict[str, Any]:
     p = _validate_and_prepare(db, payload)
-    existing = db.execute(text("""
+    req_year = payload.get("doc_year")
+    conds = ['"DCDRT4" = \'176\'', 'TRIM("CMPRT4") = :cmp', 'TRIM("BRNRT4") = :brn', '"DNORT4" = :dno']
+    params_ex: Dict[str, Any] = {"cmp": p["cmp"], "brn": p["brn"], "dno": doc_no}
+    if req_year is not None:
+        conds.append('"YARRT4" = :yar')
+        params_ex["yar"] = int(req_year)
+    rows = db.execute(text(f"""
         SELECT "STSRT4", "YARRT4" FROM iszdta."BIKRT4"
-        WHERE "DCDRT4" = '176' AND "CMPRT4" = :cmp AND "BRNRT4" = :brn AND "DNORT4" = :dno
-        ORDER BY "YARRT4" DESC LIMIT 1
-    """), {"cmp": p["cmp"], "brn": p["brn"], "dno": doc_no}).mappings().fetchone()
-    if not existing:
+        WHERE {" AND ".join(conds)}
+        ORDER BY "YARRT4" DESC LIMIT 2
+    """), params_ex).mappings().fetchall()
+    if not rows:
         raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลใบรับเงินอื่นๆ เลขที่ {doc_no}")
+    if len(rows) > 1 and req_year is None:
+        raise HTTPException(status_code=400, detail=f"พบเลขที่ใบรับเงิน {doc_no} ซ้ำหลายปี กรุณาระบุปีเอกสาร (doc_year)")
+    existing = rows[0]
     if (existing["STSRT4"] or "").strip() in ("C", "I", "X"):
         raise HTTPException(status_code=400, detail=f"ใบรับเงินเลขที่ {doc_no} ถูกยกเลิกแล้ว ไม่สามารถแก้ไขได้")
 

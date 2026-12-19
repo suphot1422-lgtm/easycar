@@ -4,7 +4,7 @@ Mounted under /api/v1/car and /api/car -> /api/car/crm210c/...
 """
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -19,6 +19,16 @@ from app.api.car_sales.crm210c_service import (
 )
 
 router = APIRouter(prefix="/crm210c", tags=["CRM210C"])
+
+
+def _extract_user_id(request: Request) -> str:
+    raw = (
+        getattr(request.state, "user_id", None)
+        or request.headers.get("x-user-id")
+        or request.headers.get("x-auth-user")
+        or ""
+    ).strip()
+    return (raw or "WEBSYS")[:10]
 
 
 @router.get("/orders")
@@ -66,20 +76,62 @@ def api_next_order_no(
 
 
 @router.get("/orders/{order_no}")
-def api_get_order(order_no: int, db: Session = Depends(get_db)):
-    return get_crm210_order_detail(db=db, order_no=order_no)
+def api_get_order(
+    order_no: int,
+    year: Optional[int] = Query(None),
+    company_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    return get_crm210_order_detail(
+        db=db,
+        order_no=order_no,
+        year=year,
+        company_code=company_code,
+        branch_code=branch_code,
+    )
 
 
 @router.post("/orders")
-def api_create_order(req: Crm210OrderPayload, db: Session = Depends(get_db)):
-    return create_crm210_order(db=db, req=req)
+def api_create_order(req: Crm210OrderPayload, request: Request, db: Session = Depends(get_db)):
+    return create_crm210_order(db=db, req=req, user_id=_extract_user_id(request))
 
 
 @router.put("/orders/{order_no}")
-def api_update_order(order_no: int, req: Crm210OrderPayload, db: Session = Depends(get_db)):
-    return update_crm210_order(db=db, order_no=order_no, req=req)
+def api_update_order(
+    order_no: int,
+    req: Crm210OrderPayload,
+    request: Request,
+    year: Optional[int] = Query(None),
+    company_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    return update_crm210_order(
+        db=db,
+        order_no=order_no,
+        req=req,
+        year=year,
+        company_code=company_code,
+        branch_code=branch_code,
+        user_id=_extract_user_id(request),
+    )
 
 
 @router.post("/orders/{order_no}/cancel")
-def api_cancel_order(order_no: int, db: Session = Depends(get_db)):
-    return cancel_crm210_order(db=db, order_no=order_no)
+def api_cancel_order(
+    order_no: int,
+    request: Request,
+    year: Optional[int] = Query(None),
+    company_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    return cancel_crm210_order(
+        db=db,
+        order_no=order_no,
+        year=year,
+        company_code=company_code,
+        branch_code=branch_code,
+        user_id=_extract_user_id(request),
+    )

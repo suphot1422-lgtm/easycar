@@ -199,12 +199,26 @@ def _query_master_report(
              AND TRIM(COALESCE(e1."ETYECI", '')) = TRIM(COALESCE(m."ETYMS1", ''))
              AND COALESCE(e1."EPNECI", 0) = COALESCE(m."EPNMS1", 0)
              AND TRIM(COALESCE(e1."CDCECI", '')) = '001'
+             AND NOT EXISTS (
+                 SELECT 1 FROM iszdta."BIKMAS" cx
+                 WHERE TRIM(COALESCE(cx."CMPMAS", '')) = TRIM(COALESCE(m."CMPMS1", ''))
+                   AND TRIM(COALESCE(cx."DIVMAS", '')) = TRIM(COALESCE(m."DIVMS1", ''))
+                   AND TRIM(COALESCE(cx."ETYMAS", '')) = TRIM(COALESCE(m."ETYMS1", ''))
+                   AND COALESCE(cx."EPNMAS", 0) = COALESCE(m."EPNMS1", 0)
+             )
             LEFT JOIN iszdta."BIKECI" e2
               ON TRIM(COALESCE(e2."CMPECI", '')) = TRIM(COALESCE(m."CMPMS1", ''))
              AND TRIM(COALESCE(e2."DIVECI", '')) = TRIM(COALESCE(m."DIVMS1", ''))
              AND TRIM(COALESCE(e2."ETYECI", '')) = TRIM(COALESCE(m."ETYMS1", ''))
              AND COALESCE(e2."EPNECI", 0) = COALESCE(m."EPNMS1", 0)
              AND TRIM(COALESCE(e2."CDCECI", '')) = '002'
+             AND NOT EXISTS (
+                 SELECT 1 FROM iszdta."BIKMAS" cx
+                 WHERE TRIM(COALESCE(cx."CMPMAS", '')) = TRIM(COALESCE(m."CMPMS1", ''))
+                   AND TRIM(COALESCE(cx."DIVMAS", '')) = TRIM(COALESCE(m."DIVMS1", ''))
+                   AND TRIM(COALESCE(cx."ETYMAS", '')) = TRIM(COALESCE(m."ETYMS1", ''))
+                   AND COALESCE(cx."EPNMAS", 0) = COALESCE(m."EPNMS1", 0)
+             )
         """
         id_cols = """
             COALESCE(NULLIF(TRIM(COALESCE(c1_1."CDNEC1", '')), ''), TRIM(COALESCE(e1."CDNECI", ''))) AS id_no_1,
@@ -259,7 +273,7 @@ def _query_master_report(
             COALESCE(m."EXP{sfx}", 0) AS expense,
             TRIM(COALESCE(m."CPW{sfx}", '')) AS couple_work,
             COALESCE(m."CIN{sfx}", 0) AS couple_income,
-            TRIM(COALESCE(m."STS{sfx}", 'A')) AS record_status,
+            COALESCE(NULLIF(TRIM(m."STS{sfx}"), ''), 'A') AS record_status,
             {status_col},
             {id_cols}
         FROM iszdta."{tbl}" m
@@ -318,7 +332,7 @@ def _query_master_report(
             "id_card_1_no": id_no_1,
             "id_card_2_name": card2_name if id_no_2 else "",
             "id_card_2_no": id_no_2,
-            "record_status": _s(r["record_status"]) or "A",
+            "record_status": "I" if _s(r["record_status"]).upper() == "I" else "A",
             "status_type_code": sta_c,
             "status_type_name": sta_name,
         }

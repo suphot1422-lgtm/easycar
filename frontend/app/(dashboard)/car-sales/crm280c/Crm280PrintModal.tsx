@@ -174,7 +174,7 @@ export function Crm280PrintModal({
         </div>
 
         <DialogFooter className="px-4 py-2.5 border-t border-slate-200 dark:border-slate-800 shrink-0 print:hidden">
-          <Button type="button" variant="outline" size="sm" onClick={onClose} className="h-8 text-xs">
+          <Button type="button" variant="outline" size="sm" onClick={onClose} className="h-7 text-xs">
             <X className="w-3.5 h-3.5 mr-1" />
             ปิดหน้าต่าง
           </Button>
@@ -182,7 +182,7 @@ export function Crm280PrintModal({
             type="button"
             size="sm"
             onClick={() => window.print()}
-            className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white text-xs"
+            className="h-7 bg-emerald-600 hover:bg-emerald-700 text-white text-xs"
           >
             <Printer className="w-3.5 h-3.5 mr-1" />
             พิมพ์เอกสาร

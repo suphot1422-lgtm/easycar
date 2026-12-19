@@ -15,15 +15,17 @@ import {
 } from "lucide-react"
 import { exportReportToExcel } from "@/lib/report-exporter"
 import { useNavigationGuard } from "@/lib/navigation-guard"
-import { CarReportConfig, CarReportOptions, fmtMoney, getTodayDmy } from "./types"
+import { CarReportConfig, CarReportOptions, GroupByConfig, fmtMoney, getMonthStartDmy, getTodayDmy } from "./types"
 import { CarSalesReportFilterBar, FilterState } from "./CarSalesReportFilterBar"
 import { CarSalesReportPrintModal } from "./CarSalesReportPrintModal"
+import { buildExcelDetailRows, computeGroupMeta, findSubtotalColIndex, getDetailRows, isGroupByActive } from "./grouping"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || ""
 const PAGE_SIZE = 10
 
 interface Props {
   config: CarReportConfig
+  groupBy?: GroupByConfig
 }
 
 function formatCell(val: unknown, format?: string): React.ReactNode {
@@ -46,7 +48,7 @@ function formatCell(val: unknown, format?: string): React.ReactNode {
   return String(val)
 }
 
-export function CarSalesReportShell({ config }: Props) {
+export function CarSalesReportShell({ config, groupBy: groupByProp }: Props) {
   const router = useRouter()
   const { clearGuard } = useNavigationGuard()
 
@@ -62,13 +64,15 @@ export function CarSalesReportShell({ config }: Props) {
     branchCode: "ALL",
     departmentCode: "ALL",
     receiveType: "ALL",
-    dateFrom: "",
-    dateTo: "",
+    dateFrom: config.useDateRange ? getMonthStartDmy() : "",
+    dateTo: config.useDateRange ? getTodayDmy() : "",
     asOfDate: config.useAsOfDate ? getTodayDmy() : "",
     custFrom: "",
     custTo: "",
     productFrom: "",
     productTo: "",
+    freebieFrom: "",
+    freebieTo: "",
     chassisFrom: "",
     chassisTo: "",
     salesmanFrom: "",
@@ -122,6 +126,10 @@ export function CarSalesReportShell({ config }: Props) {
       if (config.useCustomerRange && filter.custTo.trim()) qs.set("cust_to", filter.custTo.trim())
       if (config.useProductRange && filter.productFrom.trim()) qs.set("product_from", filter.productFrom.trim())
       if (config.useProductRange && filter.productTo.trim()) qs.set("product_to", filter.productTo.trim())
+      if (config.useFreebieRange && (!config.freebieRangeWhenSelect || filter.select === config.freebieRangeWhenSelect)) {
+        if (filter.freebieFrom.trim()) qs.set("freebie_from", filter.freebieFrom.trim())
+        if (filter.freebieTo.trim()) qs.set("freebie_to", filter.freebieTo.trim())
+      }
       if (config.useChassisRange && filter.chassisFrom.trim()) qs.set("chassis_from", filter.chassisFrom.trim())
       if (config.useChassisRange && filter.chassisTo.trim()) qs.set("chassis_to", filter.chassisTo.trim())
       if (config.useSalesmanRange && filter.salesmanFrom.trim()) qs.set("salesman_from", filter.salesmanFrom.trim())
@@ -215,23 +223,46 @@ export function CarSalesReportShell({ config }: Props) {
     return parts.join(" | ") || "ทั้งหมด"
   }, [config, filter])
 
+  const selectOverride = config.selectOverrides?.[filter.select]
+  const effectiveColumns = selectOverride?.columns ?? config.columns
+  const effectiveSummaryCards = selectOverride?.summaryCards ?? config.summaryCards
+  const effectiveDetailType =
+    selectOverride && "detailType" in selectOverride
+      ? selectOverride.detailType || undefined
+      : config.detailType
+  const candidateGroupBy = groupByProp ?? config.groupBy
+  const activeGroupBy = isGroupByActive(candidateGroupBy, filter.option, filter.select)
+    ? candidateGroupBy
+    : undefined
+  const groupMeta = useMemo(
+    () => (activeGroupBy ? computeGroupMeta(items, activeGroupBy) : []),
+    [items, activeGroupBy]
+  )
+
   const handleExportExcel = useCallback(() => {
-    exportReportToExcel({
-      reportCode: config.excelPrefix,
-      reportTitle: config.title,
-      params: { บริษัท: companyLabel, สาขา: branchLabel, เงื่อนไข: periodLabel },
-      headers: ["ลำดับ", ...config.columns.map((c) => c.header)],
-      rows: items.map((row, idx) => [
+    const exportRows: (string | number | null | undefined)[][] = []
+    items.forEach((row, idx) => {
+      exportRows.push([
         idx + 1,
-        ...config.columns.map((c) => {
+        ...effectiveColumns.map((c) => {
           const v = row[c.key]
           if (c.format === "money" || c.format === "number") return Number(v) || 0
           if (c.format === "bool") return v ? "อนุมัติแล้ว" : "รออนุมัติ"
           return v !== null && v !== undefined && v !== "" ? String(v) : "-"
         }),
-      ]),
+      ])
+      if (effectiveDetailType && getDetailRows(effectiveDetailType, row).length > 0) {
+        exportRows.push(...buildExcelDetailRows(effectiveDetailType, row))
+      }
+    })
+    exportReportToExcel({
+      reportCode: config.excelPrefix,
+      reportTitle: config.title,
+      params: { บริษัท: companyLabel, สาขา: branchLabel, เงื่อนไข: periodLabel },
+      headers: ["ลำดับ", ...effectiveColumns.map((c) => c.header)],
+      rows: exportRows,
       summary: Object.fromEntries(
-        config.summaryCards.map((sc) => [
+        effectiveSummaryCards.map((sc) => [
           sc.label,
           sc.format === "money"
             ? `${fmtMoney(summary[sc.key])} บาท`
@@ -239,13 +270,14 @@ export function CarSalesReportShell({ config }: Props) {
         ])
       ),
     })
-  }, [config, companyLabel, branchLabel, periodLabel, items, summary])
+  }, [config, effectiveColumns, effectiveSummaryCards, effectiveDetailType, companyLabel, branchLabel, periodLabel, items, summary])
 
-  const hasExpand = Boolean(config.detailType)
-  const colSpanTotal = config.columns.length + (hasExpand ? 2 : 1)
+  const hasExpand = Boolean(effectiveDetailType)
+  const colSpanTotal = effectiveColumns.length + (hasExpand ? 2 : 1)
+  const subtotalColIdx = activeGroupBy ? findSubtotalColIndex(effectiveColumns, activeGroupBy.subtotalKey) : -1
 
   const renderDetailRow = (row: Record<string, unknown>) => {
-    if (config.detailType === "freebies") {
+    if (effectiveDetailType === "freebies") {
       const list = (row.freebies as Record<string, unknown>[]) || []
       if (list.length === 0) return <div className="text-[11px] text-slate-400">ไม่มีรายการของแถม</div>
       return (
@@ -262,7 +294,7 @@ export function CarSalesReportShell({ config }: Props) {
         </div>
       )
     }
-    if (config.detailType === "payments") {
+    if (effectiveDetailType === "payments") {
       const list = (row.payments as Record<string, unknown>[]) || []
       if (list.length === 0) return <div className="text-[11px] text-slate-400">ยังไม่มีรายการรับชำระ</div>
       return (
@@ -294,7 +326,7 @@ export function CarSalesReportShell({ config }: Props) {
         </table>
       )
     }
-    if (config.detailType === "gl_lines") {
+    if (effectiveDetailType === "gl_lines") {
       const list = (row.lines as Record<string, unknown>[]) || []
       if (list.length === 0) return <div className="text-[11px] text-slate-400">ไม่พบรายการลงบัญชีแยกประเภท</div>
       return (
@@ -304,12 +336,12 @@ export function CarSalesReportShell({ config }: Props) {
               <th className="py-1 px-2 text-left">รหัสบัญชี</th>
               <th className="py-1 px-2 text-left">ชื่อบัญชี</th>
               <th className="py-1 px-2 text-center">รหัสย่อย</th>
-              <th className="py-1 px-2 text-right">ก่อนขาย (Dr)</th>
-              <th className="py-1 px-2 text-right">ก่อนขาย (Cr)</th>
-              <th className="py-1 px-2 text-right">อนุมัติ (Dr)</th>
-              <th className="py-1 px-2 text-right">อนุมัติ (Cr)</th>
-              <th className="py-1 px-2 text-right">หลังขาย (Dr)</th>
-              <th className="py-1 px-2 text-right">หลังขาย (Cr)</th>
+              <th className="py-1 px-2 text-right">ก่อนขาย (เดบิต)</th>
+              <th className="py-1 px-2 text-right">ก่อนขาย (เครดิต)</th>
+              <th className="py-1 px-2 text-right">อนุมัติ (เดบิต)</th>
+              <th className="py-1 px-2 text-right">อนุมัติ (เครดิต)</th>
+              <th className="py-1 px-2 text-right">หลังขาย (เดบิต)</th>
+              <th className="py-1 px-2 text-right">หลังขาย (เครดิต)</th>
               <th className="py-1 px-2 text-right">คงเหลือ</th>
             </tr>
           </thead>
@@ -363,9 +395,9 @@ export function CarSalesReportShell({ config }: Props) {
       />
 
       {/* 2B. Summary Strip */}
-      {config.summaryCards.length > 0 && (
+      {effectiveSummaryCards.length > 0 && (
         <div className="shrink-0 px-4 py-1.5 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-x-5 gap-y-1 text-[11px]">
-          {config.summaryCards.map((sc) => (
+          {effectiveSummaryCards.map((sc) => (
             <div key={sc.key} className="flex items-center gap-1.5">
               <span className="text-slate-500">{sc.label}:</span>
               <strong className="font-mono text-slate-900 dark:text-slate-100">
@@ -394,7 +426,7 @@ export function CarSalesReportShell({ config }: Props) {
                 <tr>
                   {hasExpand && <th className="py-2 px-1.5 w-8" />}
                   <th className="py-2 px-2 text-center w-10">#</th>
-                  {config.columns.map((c) => (
+                  {effectiveColumns.map((c) => (
                     <th
                       key={c.key}
                       className={`py-2 px-2.5 whitespace-nowrap ${
@@ -424,13 +456,25 @@ export function CarSalesReportShell({ config }: Props) {
                   </tr>
                 ) : (
                   pagedItems.map((row, idx) => {
-                    const rowNo = (page - 1) * PAGE_SIZE + idx + 1
+                    const globalIdx = (page - 1) * PAGE_SIZE + idx
+                    const rowNo = globalIdx + 1
                     const isExpanded = expandedRow === rowNo
+                    const gm = activeGroupBy ? groupMeta[globalIdx] : undefined
+                    const showGroupLabel = !gm || gm.isFirstInGroup || idx === 0
+                    const isGroupChange = Boolean(gm && gm.isFirstInGroup && idx > 0)
+                    const rowBg = gm
+                      ? gm.groupIndex % 2 === 1
+                        ? "bg-rose-50/70 dark:bg-rose-950/30"
+                        : "bg-white dark:bg-slate-900"
+                      : ""
+                    const dividerCls = isGroupChange ? "border-t-2 border-slate-300 dark:border-slate-600" : ""
+                    const hideSet = activeGroupBy?.hideRepeatKeys || [activeGroupBy?.key || ""]
+                    const subtotalMode = activeGroupBy?.subtotalMode || "row"
                     return (
                       <React.Fragment key={rowNo}>
                         <tr
                           onClick={hasExpand ? () => setExpandedRow(isExpanded ? null : rowNo) : undefined}
-                          className={`hover:bg-blue-50/40 dark:hover:bg-slate-800/60 align-top ${hasExpand ? "cursor-pointer" : ""}`}
+                          className={`${rowBg} ${dividerCls} hover:bg-blue-50/70 dark:hover:bg-slate-800/70 align-top ${hasExpand ? "cursor-pointer" : ""}`}
                         >
                           {hasExpand && (
                             <td className="py-1.5 px-1.5 text-center text-slate-400">
@@ -438,27 +482,55 @@ export function CarSalesReportShell({ config }: Props) {
                             </td>
                           )}
                           <td className="py-1.5 px-2 text-center text-slate-400 font-mono">{rowNo}</td>
-                          {config.columns.map((c) => (
-                            <td
-                              key={c.key}
-                              className={`py-1.5 px-2.5 ${
-                                c.align === "right" ? "text-right" : c.align === "center" ? "text-center" : "text-left"
-                              } ${c.format === "mono" || c.format === "money" || c.format === "number" ? "font-mono" : ""}`}
-                            >
-                              <div className={c.key === config.columns[0].key ? "font-semibold text-red-700 dark:text-red-400" : ""}>
-                                {formatCell(row[c.key], c.format)}
-                              </div>
-                              {c.subKey && Boolean(row[c.subKey]) && (
-                                <div className="text-[10.5px] text-slate-400 font-mono">{String(row[c.subKey])}</div>
-                              )}
-                            </td>
-                          ))}
+                          {effectiveColumns.map((c) => {
+                            const hideThis = Boolean(gm && !showGroupLabel && hideSet.includes(c.key))
+                            const isReplaceSub = Boolean(gm && activeGroupBy?.subtotalKey === c.key && subtotalMode === "replace")
+                            return (
+                              <td
+                                key={c.key}
+                                className={`py-1.5 px-2.5 ${
+                                  c.align === "right" ? "text-right" : c.align === "center" ? "text-center" : "text-left"
+                                } ${c.format === "mono" || c.format === "money" || c.format === "number" ? "font-mono" : ""}`}
+                              >
+                                {hideThis ? null : isReplaceSub ? (
+                                  gm?.isLastInGroup ? (
+                                    <span className="font-bold text-slate-900 dark:text-white">{fmtMoney(gm.groupSubtotal)}</span>
+                                  ) : null
+                                ) : (
+                                  <>
+                                    <div className={c.key === effectiveColumns[0].key ? "font-semibold text-red-700 dark:text-red-400" : ""}>
+                                      {formatCell(row[c.key], c.format)}
+                                    </div>
+                                    {c.subKey && Boolean(row[c.subKey]) && (
+                                      <div className="text-[10.5px] text-slate-400 font-mono">{String(row[c.subKey])}</div>
+                                    )}
+                                  </>
+                                )}
+                              </td>
+                            )
+                          })}
                         </tr>
                         {hasExpand && isExpanded && (
                           <tr className="bg-slate-50/80 dark:bg-slate-900/60">
                             <td colSpan={colSpanTotal} className="p-3">
                               {renderDetailRow(row)}
                             </td>
+                          </tr>
+                        )}
+                        {gm && gm.isLastInGroup && activeGroupBy?.subtotalKey && subtotalMode === "row" && subtotalColIdx >= 0 && (
+                          <tr className={`${rowBg} border-t border-slate-300 dark:border-slate-600 text-[11px] font-bold text-slate-800 dark:text-slate-100`}>
+                            <td
+                              colSpan={(hasExpand ? 2 : 1) + subtotalColIdx}
+                              className="py-1 px-2.5 text-right"
+                            >
+                              {activeGroupBy.subtotalLabel || "รวมกลุ่ม"} {gm.groupLabel} ({gm.groupCount.toLocaleString("th-TH")} รายการ):
+                            </td>
+                            <td className="py-1 px-2.5 text-right font-mono text-red-700 dark:text-red-400">
+                              {fmtMoney(gm.groupSubtotal)}
+                            </td>
+                            {effectiveColumns.length - subtotalColIdx - 1 > 0 && (
+                              <td colSpan={effectiveColumns.length - subtotalColIdx - 1} />
+                            )}
                           </tr>
                         )}
                       </React.Fragment>
@@ -530,6 +602,10 @@ export function CarSalesReportShell({ config }: Props) {
       <CarSalesReportPrintModal
         open={printOpen}
         config={config}
+        columns={effectiveColumns}
+        summaryCards={effectiveSummaryCards}
+        detailType={effectiveDetailType}
+        groupBy={activeGroupBy}
         companyLabel={companyLabel}
         branchLabel={branchLabel}
         periodLabel={periodLabel}

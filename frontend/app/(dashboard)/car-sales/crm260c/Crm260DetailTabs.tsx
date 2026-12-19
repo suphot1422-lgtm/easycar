@@ -42,8 +42,8 @@ export function Crm260DetailTabs({
   const canEditApproval = detail.is_approvable
 
   return (
-    <div className="space-y-3 text-xs">
-      <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60 px-3.5 py-2.5 space-y-2">
+    <div className="flex-1 min-h-0 flex flex-col gap-2.5 text-xs">
+      <div className="shrink-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2.5 space-y-2 shadow-sm">
         <div className="font-bold text-slate-700 dark:text-slate-200 text-xs">
           1. ข้อมูลหัวเอกสารใบสั่งติดตั้งอุปกรณ์ตกแต่ง
         </div>
@@ -113,8 +113,8 @@ export function Crm260DetailTabs({
         )}
       </div>
 
-      <div className="rounded-lg border border-slate-200 dark:border-slate-800 overflow-hidden">
-        <div className="max-h-[230px] overflow-auto">
+      <div className="flex-1 min-h-0 flex flex-col rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 overflow-hidden shadow-sm">
+        <div className="flex-1 min-h-0 overflow-auto">
           <Table className="w-full text-xs border-collapse">
             <TableHeader className="bg-slate-100 dark:bg-slate-800 sticky top-0 z-10">
               <TableRow>
@@ -184,7 +184,7 @@ export function Crm260DetailTabs({
         </div>
       </div>
 
-      <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-3.5 py-2.5 space-y-2">
+      <div className="shrink-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2.5 space-y-2 shadow-sm">
         <div className="font-bold text-slate-700 dark:text-slate-200">
           2. บันทึกผลการพิจารณาอนุมัติ
         </div>

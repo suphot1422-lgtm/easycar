@@ -40,7 +40,7 @@ export function RejectLookupModal({ open, onClose, reasons, onSelect }: RejectLo
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="พิมพ์รหัสหรือคำอธิบายเหตุผล..."
-              className="h-8 pl-8 text-xs"
+              className="h-7 pl-8 text-xs"
             />
           </div>
         </div>

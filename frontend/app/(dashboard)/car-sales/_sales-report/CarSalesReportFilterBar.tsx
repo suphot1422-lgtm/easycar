@@ -16,6 +16,8 @@ export interface FilterState {
   custTo: string
   productFrom: string
   productTo: string
+  freebieFrom: string
+  freebieTo: string
   chassisFrom: string
   chassisTo: string
   salesmanFrom: string
@@ -234,6 +236,27 @@ export function CarSalesReportFilterBar({
               type="text"
               value={state.productTo}
               onChange={(e) => onChange({ productTo: e.target.value })}
+              placeholder="ถึง"
+              className={`${INPUT_CLS} w-24 font-mono`}
+            />
+          </div>
+        )}
+
+        {config.useFreebieRange && (!config.freebieRangeWhenSelect || state.select === config.freebieRangeWhenSelect) && (
+          <div className="flex items-center gap-1">
+            <label className={LBL_CLS}>รหัสของแถม:</label>
+            <input
+              type="text"
+              value={state.freebieFrom}
+              onChange={(e) => onChange({ freebieFrom: e.target.value })}
+              placeholder="ตั้งแต่"
+              className={`${INPUT_CLS} w-24 font-mono`}
+            />
+            <span className="text-slate-400">ถึง</span>
+            <input
+              type="text"
+              value={state.freebieTo}
+              onChange={(e) => onChange({ freebieTo: e.target.value })}
               placeholder="ถึง"
               className={`${INPUT_CLS} w-24 font-mono`}
             />

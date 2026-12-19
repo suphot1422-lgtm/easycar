@@ -115,11 +115,11 @@ export function Crm210FilterBar({
             ช่วงวันที่
           </label>
           <div className="w-[125px]">
-            <AS400DatePicker value={dateFrom} onChange={onDateFromChange} />
+            <AS400DatePicker value={dateFrom} onChange={onDateFromChange} className="h-7 text-xs" />
           </div>
           <span className="text-slate-400">ถึง</span>
           <div className="w-[125px]">
-            <AS400DatePicker value={dateTo} onChange={onDateToChange} />
+            <AS400DatePicker value={dateTo} onChange={onDateToChange} className="h-7 text-xs" />
           </div>
         </div>
 

@@ -130,6 +130,7 @@ export function Crm210HeaderCard({
               value={form.order_date}
               onChange={(v) => onChange({ order_date: v }, "order_date")}
               disabled={isReadOnly}
+              className="h-7 text-xs"
             />
           </div>
         </div>

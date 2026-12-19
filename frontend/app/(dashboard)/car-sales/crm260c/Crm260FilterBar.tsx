@@ -43,7 +43,7 @@ export function Crm260FilterBar({
   setSearch,
 }: Crm260FilterBarProps) {
   return (
-    <div className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3.5 py-2 space-y-1.5">
+    <div className="shrink-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2 space-y-2 shadow-sm">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
         <div className="flex items-center gap-2">
           <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">

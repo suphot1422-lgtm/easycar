@@ -17,6 +17,9 @@ class ValidateRequest(BaseModel):
     app_flag: str = "Y"
     rej_code: str = ""
     approval_date: Optional[str] = None
+    order_year: Optional[int] = None
+    company_code: Optional[str] = None
+    branch_code: Optional[str] = None
 
 
 class ApproveRequest(BaseModel):
@@ -28,6 +31,9 @@ class ApproveRequest(BaseModel):
     note2: str = ""
     note3: str = ""
     allow_override: bool = False
+    order_year: Optional[int] = None
+    company_code: Optional[str] = None
+    branch_code: Optional[str] = None
 
 
 class CancelApprovalRequest(BaseModel):
@@ -35,6 +41,9 @@ class CancelApprovalRequest(BaseModel):
     note1: str = ""
     note2: str = ""
     note3: str = ""
+    order_year: Optional[int] = None
+    company_code: Optional[str] = None
+    branch_code: Optional[str] = None
 
 
 @router.get("/lookups")
@@ -75,14 +84,20 @@ def api_list_orders(
 
 
 @router.get("/orders/{order_no}")
-def api_get_order_detail(order_no: int, db: Session = Depends(get_db)):
-    return svc.get_order_detail(db, order_no)
+def api_get_order_detail(
+    order_no: int,
+    order_year: Optional[int] = Query(None),
+    company_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    return svc.get_order_detail(db, order_no, order_year, company_code, branch_code)
 
 
 @router.post("/orders/{order_no}/validate")
 def api_validate_order(order_no: int, req: ValidateRequest, db: Session = Depends(get_db)):
     dt = svc.parse_date_to_as400(req.approval_date) if req.approval_date else svc.get_today_yymmdd()
-    return svc.validate_chk04(db, order_no, req.app_flag, req.rej_code, dt)
+    return svc.validate_chk04(db, order_no, req.app_flag, req.rej_code, dt, req.order_year, req.company_code, req.branch_code)
 
 
 @router.post("/orders/{order_no}/approve")
@@ -98,6 +113,9 @@ def api_approve_order(order_no: int, req: ApproveRequest, db: Session = Depends(
         note2=req.note2,
         note3=req.note3,
         allow_override=req.allow_override,
+        order_year=req.order_year,
+        company_code=req.company_code,
+        branch_code=req.branch_code,
     )
 
 
@@ -111,9 +129,18 @@ def api_cancel_approval(order_no: int, req: Optional[CancelApprovalRequest] = No
         note1=body.note1,
         note2=body.note2,
         note3=body.note3,
+        order_year=body.order_year,
+        company_code=body.company_code,
+        branch_code=body.branch_code,
     )
 
 
 @router.post("/orders/{order_no}/mark-printed")
-def api_mark_printed(order_no: int, db: Session = Depends(get_db)):
-    return svc.mark_printed(db, order_no)
+def api_mark_printed(
+    order_no: int,
+    order_year: Optional[int] = Query(None),
+    company_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    return svc.mark_printed(db, order_no, order_year, company_code, branch_code)

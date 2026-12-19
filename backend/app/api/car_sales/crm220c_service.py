@@ -73,47 +73,67 @@ def _active_cond(col: str) -> str:
     return f'({col} IS NULL OR TRIM({col}) = \'\' OR TRIM({col}) = \'A\')'
 
 
-def get_next_biknb1_421(
-    db: Session, company_code: str, branch_code: str, date_int: int
+def _get_next_biknb1_doc(
+    db: Session, company_code: str, branch_code: str, doc_code: str, date_int: int
 ) -> int:
     s = str(date_int).zfill(6)
     yar = int(s[0:2])
     mon = int(s[2:4])
     if mon < 1 or mon > 12:
-        mon = datetime.datetime.now().month
+        raise HTTPException(status_code=400, detail="เดือนของวันที่เอกสารไม่ถูกต้อง")
     col = f"N{mon:02d}NB1"
+    dcd = doc_code.strip()
 
     row = db.execute(
         text(f"""
             SELECT "{col}" AS cur_no
             FROM iszdta."BIKNB1"
-            WHERE "CMPNB1" = :cmp AND "BRNNB1" = :brn AND "DCDNB1" = '421' AND "YARNB1" = :yar
+            WHERE TRIM("CMPNB1") = :cmp AND TRIM("BRNNB1") = :brn
+              AND TRIM("DCDNB1") = :dcd AND "YARNB1" = :yar
             FOR UPDATE
         """),
-        {"cmp": company_code, "brn": branch_code, "yar": yar},
+        {"cmp": company_code, "brn": branch_code, "dcd": dcd, "yar": yar},
     ).mappings().first()
 
     if not row:
+        init_vals = {f"n{m:02d}": m * 10000 for m in range(1, 13)}
         default_start = mon * 10000 + 1
+        init_vals[f"n{mon:02d}"] = default_start
         db.execute(
-            text(f"""
-                INSERT INTO iszdta."BIKNB1" ("STSNB1", "CMPNB1", "BRNNB1", "DCDNB1", "YARNB1", "{col}")
-                VALUES ('A', :cmp, :brn, '421', :yar, :num)
+            text("""
+                INSERT INTO iszdta."BIKNB1" (
+                    "STSNB1", "CMPNB1", "BRNNB1", "DCDNB1", "YARNB1",
+                    "N01NB1", "N02NB1", "N03NB1", "N04NB1", "N05NB1", "N06NB1",
+                    "N07NB1", "N08NB1", "N09NB1", "N10NB1", "N11NB1", "N12NB1"
+                ) VALUES (
+                    'A', :cmp, :brn, :dcd, :yar,
+                    :n01, :n02, :n03, :n04, :n05, :n06,
+                    :n07, :n08, :n09, :n10, :n11, :n12
+                )
             """),
-            {"cmp": company_code, "brn": branch_code, "yar": yar, "num": default_start},
+            {"cmp": company_code, "brn": branch_code, "dcd": dcd, "yar": yar, **init_vals},
         )
         return default_start
 
-    next_no = int(row["cur_no"] or (mon * 10000)) + 1
+    base_val = mon * 10000
+    cur_val = int(row["cur_no"] or 0)
+    next_no = (cur_val if cur_val >= base_val else base_val) + 1
     db.execute(
         text(f"""
             UPDATE iszdta."BIKNB1"
             SET "{col}" = :num
-            WHERE "CMPNB1" = :cmp AND "BRNNB1" = :brn AND "DCDNB1" = '421' AND "YARNB1" = :yar
+            WHERE TRIM("CMPNB1") = :cmp AND TRIM("BRNNB1") = :brn
+              AND TRIM("DCDNB1") = :dcd AND "YARNB1" = :yar
         """),
-        {"cmp": company_code, "brn": branch_code, "yar": yar, "num": next_no},
+        {"cmp": company_code, "brn": branch_code, "dcd": dcd, "yar": yar, "num": next_no},
     )
     return next_no
+
+
+def get_next_biknb1_421(
+    db: Session, company_code: str, branch_code: str, date_int: int
+) -> int:
+    return _get_next_biknb1_doc(db, company_code, branch_code, "421", date_int)
 
 
 def get_init_lookups(db: Session) -> Dict[str, Any]:
@@ -447,7 +467,11 @@ def list_deposits(
                 ({approved_exists_sql}) AS is_approved_locked
             FROM iszdta."BIKRT4" r
             LEFT JOIN iszdta."BIKCM1" c ON TRIM(r."CNORT4") = TRIM(c."CNOCM1")
-            LEFT JOIN iszdta."BIKMAS" m ON m."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(r."CNORT4"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
+            LEFT JOIN iszdta."BIKMAS" m
+              ON TRIM(m."CMPMAS") = TRIM(r."CMPRT4")
+             AND TRIM(m."DIVMAS") = TRIM(r."BRNRT4")
+             AND TRIM(m."ETYMAS") = '1'
+             AND m."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(r."CNORT4"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
             LEFT JOIN iszdta."BIKCDE" dp ON dp."CIDCDE" = 'DP' AND TRIM(dp."CNOCDE") = TRIM(r."DEPRT4")
             LEFT JOIN iszdta."BIKCDE" tr ON tr."CIDCDE" = 'TR' AND TRIM(tr."CNOCDE") = TRIM(r."TYPRT4")
             LEFT JOIN iszdta."BIKCDE" bk ON bk."CIDCDE" = 'BK' AND TRIM(bk."CNOCDE") = TRIM(r."BAKRT4")
@@ -548,7 +572,11 @@ def get_deposit_detail(
             LEFT JOIN iszdta."BIKCDE" cm ON cm."CIDCDE" = 'CM' AND TRIM(cm."CNOCDE") = TRIM(r."CMPRT4")
             LEFT JOIN iszdta."BIKCDE" bn ON bn."CIDCDE" = 'BN' AND TRIM(bn."CNOCDE") = TRIM(r."CMPRT4") || TRIM(r."BRNRT4")
             LEFT JOIN iszdta."BIKCM1" c ON TRIM(r."CNORT4") = TRIM(c."CNOCM1")
-            LEFT JOIN iszdta."BIKMAS" m ON m."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(r."CNORT4"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
+            LEFT JOIN iszdta."BIKMAS" m
+              ON TRIM(m."CMPMAS") = TRIM(r."CMPRT4")
+             AND TRIM(m."DIVMAS") = TRIM(r."BRNRT4")
+             AND TRIM(m."ETYMAS") = '1'
+             AND m."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(r."CNORT4"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
             LEFT JOIN iszdta."BIKECI" e ON e."EPNECI" = m."EPNMAS" AND (e."CDCECI" = '001' OR e."CDCECI" IS NULL)
             LEFT JOIN iszdta."BIKCDE" tr ON tr."CIDCDE" = 'TR' AND TRIM(tr."CNOCDE") = TRIM(r."TYPRT4")
             LEFT JOIN iszdta."BIKCDE" bk ON bk."CIDCDE" = 'BK' AND TRIM(bk."CNOCDE") = TRIM(r."BAKRT4")
@@ -671,7 +699,13 @@ def get_deposit_detail(
     return data
 
 
-def _validate_and_prepare(db: Session, payload: Dict[str, Any], exclude_doc_no: Optional[int] = None) -> Dict[str, Any]:
+def _validate_and_prepare(
+    db: Session,
+    payload: Dict[str, Any],
+    exclude_doc_no: Optional[int] = None,
+    exclude_year: Optional[int] = None,
+    exclude_branch: Optional[str] = None,
+) -> Dict[str, Any]:
     cmp_code = str(payload.get("company_code") or "99").strip()[:2]
     brn_code = str(payload.get("branch_code") or "00").strip()[:2]
     doc_date = parse_date_to_as400(payload.get("doc_date"))
@@ -719,16 +753,28 @@ def _validate_and_prepare(db: Session, payload: Dict[str, Any], exclude_doc_no: 
     if payment_type == "2":
         if not ref_no:
             raise HTTPException(status_code=400, detail="กรุณาระบุเลขที่อ้างอิงเช็คโอน / ใบโอน")
+        ex_cond = ""
+        dup_params: Dict[str, Any] = {"cmp": cmp_code, "bak": bank_code, "ref": ref_no}
+        if exclude_doc_no is not None:
+            ex_parts = ['"DNORT4" = :ex_dno', 'TRIM("CMPRT4") = :cmp']
+            dup_params["ex_dno"] = exclude_doc_no
+            if exclude_year is not None:
+                ex_parts.append('"YARRT4" = :ex_yar')
+                dup_params["ex_yar"] = exclude_year
+            if exclude_branch is not None:
+                ex_parts.append('TRIM("BRNRT4") = :ex_brn')
+                dup_params["ex_brn"] = exclude_branch.strip()
+            ex_cond = f'AND NOT ({" AND ".join(ex_parts)})'
         dup = db.execute(
-            text("""
+            text(f"""
                 SELECT "YARRT4", "DNORT4"
                 FROM iszdta."BIKRT4"
                 WHERE TRIM("CMPRT4") = :cmp AND TRIM("BAKRT4") = :bak AND TRIM("REFRT4") = :ref
                   AND "DCDRT4" = '176' AND COALESCE(TRIM("STSRT4"), 'A') IN ('A', '')
-                  AND (:ex_dno IS NULL OR "DNORT4" != :ex_dno)
+                  {ex_cond}
                 LIMIT 1
             """),
-            {"cmp": cmp_code, "bak": bank_code, "ref": ref_no, "ex_dno": exclude_doc_no},
+            dup_params,
         ).mappings().first()
         if dup:
             raise HTTPException(
@@ -915,13 +961,14 @@ def _insert_voucher_rows(db: Session, doc_no: int, prep: Dict[str, Any], gl_entr
                     SET "BALAM4" = GREATEST(COALESCE("BALAM4", 0) - :amt, 0),
                         "BCYAM4" = GREATEST(COALESCE("BCYAM4", 0) - :amt, 0),
                         "PRCAM4" = CASE WHEN COALESCE("BALAM4", 0) - :amt <= 0 THEN 'P' ELSE 'U' END
-                    WHERE "YARAM4" = :ryar AND TRIM("CMPAM4") = '99' AND TRIM("BRNAM4") = :brn
+                    WHERE "YARAM4" = :ryar AND TRIM("CMPAM4") = :cmp AND TRIM("BRNAM4") = :brn
                       AND TRIM("DCDAM4") = :rdc AND "DNOAM4" = :rdn AND "SEQAM4" = :rsq
                       AND COALESCE(TRIM("STSAM4"), 'A') IN ('A', '')
                 """),
                 {
-                    "amt": it["amount"], "ryar": it["ref_year"], "brn": prep["branch_code"],
-                    "rdc": it["ref_doc_code"], "rdn": it["ref_doc_no"], "rsq": it["ref_seq"],
+                    "amt": it["amount"], "ryar": it["ref_year"], "cmp": prep["company_code"],
+                    "brn": prep["branch_code"], "rdc": it["ref_doc_code"],
+                    "rdn": it["ref_doc_no"], "rsq": it["ref_seq"],
                 },
             )
 
@@ -952,19 +999,33 @@ def _insert_voucher_rows(db: Session, doc_no: int, prep: Dict[str, Any], gl_entr
         )
 
 
-def _write_gl_rows(db: Session, doc_no: int, prep: Dict[str, Any], gl_entries: Optional[List[Dict[str, Any]]] = None) -> None:
-    if not gl_entries:
-        bk_row = db.execute(
-            text('SELECT COALESCE("VA1CDE", 20310) AS acc FROM iszdta."BIKCDE" WHERE "CIDCDE" = \'BK\' AND TRIM("CNOCDE") = :bk LIMIT 1'),
-            {"bk": prep["bank_code"]},
-        ).mappings().first()
-        dr_acc = str(int(bk_row["acc"])) if bk_row and bk_row["acc"] else "020310"
+def _require_bikcde_gl_acc(db: Session, cid: str, code: str, label: str) -> str:
+    row = db.execute(
+        text('SELECT "VA1CDE" AS acc FROM iszdta."BIKCDE" WHERE "CIDCDE" = :cid AND TRIM("CNOCDE") = :code LIMIT 1'),
+        {"cid": cid, "code": code.strip()},
+    ).mappings().first()
+    acc_val = int(row["acc"]) if (row and row["acc"] is not None) else 0
+    if acc_val <= 0:
+        raise HTTPException(
+            status_code=400,
+            detail=f"ไม่พบการตั้งค่าผังบัญชีสำหรับ{label} ({code.strip()})",
+        )
+    return str(acc_val).zfill(6)
 
-        tr_row = db.execute(
-            text('SELECT COALESCE("VA1CDE", 581000) AS acc FROM iszdta."BIKCDE" WHERE "CIDCDE" = \'TR\' AND TRIM("CNOCDE") = :tr LIMIT 1'),
-            {"tr": prep["rectp"]},
-        ).mappings().first()
-        cr_acc = str(int(tr_row["acc"])) if tr_row and tr_row["acc"] else "581000"
+
+def _write_gl_rows(
+    db: Session,
+    doc_no: int,
+    prep: Dict[str, Any],
+    gl_entries: Optional[List[Dict[str, Any]]] = None,
+    user_id: str = "WEBSYS",
+) -> None:
+    usr = (user_id or "WEBSYS").strip()[:10]
+    now = datetime.datetime.now()
+    cur_time = int(now.strftime("%H%M%S"))
+    if not gl_entries:
+        dr_acc = _require_bikcde_gl_acc(db, "BK", prep["bank_code"], "บัญชีธนาคาร/เงินสด")
+        cr_acc = _require_bikcde_gl_acc(db, "TR", prep["rectp"], "ประเภทรายการรับเงิน")
 
         gl_entries = [
             {"prefix": "0000", "account_code": dr_acc, "debit_amount": prep["amount"], "credit_amount": 0.0, "narration": prep["narration"]},
@@ -991,13 +1052,16 @@ def _write_gl_rows(db: Session, doc_no: int, prep: Dict[str, Any], gl_entries: O
                         "DCD{col_pfx}", "DNO{col_pfx}", "SEQ{col_pfx}", "DDT{col_pfx}", "NAR{col_pfx}",
                         "RVC{col_pfx}", "RCD{col_pfx}", "RNO{col_pfx}", "RSQ{col_pfx}", "RDT{col_pfx}",
                         "PFX{col_pfx}", "AGP{col_pfx}", "ASG{col_pfx}", "ATP{col_pfx}", "ARN{col_pfx}",
-                        "DCR{col_pfx}", "AMT{col_pfx}", "CHQ{col_pfx}"
+                        "DCR{col_pfx}", "AMT{col_pfx}", "CHQ{col_pfx}",
+                        "BAT{col_pfx}", "BNO{col_pfx}", "LNK{col_pfx}",
+                        "USR{col_pfx}", "UDT{col_pfx}", "TIM{col_pfx}"
                     ) VALUES (
                         'A', :yar, :cmp, :brn, :prd,
                         '421', :dno, :seq, :ddt, :nar,
                         :rvc, '176', :rno, 1, :rdt,
                         :pfx, :agp, :asg, :atp, :arn,
-                        :drcr, :amt, :chq
+                        :drcr, :amt, :chq,
+                        0, 0, 'N', :usr, :udt, :tim
                     )
                 """),
                 {
@@ -1007,6 +1071,7 @@ def _write_gl_rows(db: Session, doc_no: int, prep: Dict[str, Any], gl_entries: O
                     "rno": str(doc_no).zfill(6), "rdt": prep["doc_date"],
                     "pfx": pfx, "agp": agp, "asg": asg, "atp": atp, "arn": arn,
                     "drcr": drcr, "amt": amt, "chq": prep["cheque_no"],
+                    "usr": usr, "udt": prep["doc_date"], "tim": cur_time,
                 },
             )
         seq += 1
@@ -1034,22 +1099,23 @@ def _reverse_bikam4_for_doc(db: Session, doc_year: int, company_code: str, branc
                     SET "BALAM4" = COALESCE("BALAM4", 0) + :amt,
                         "BCYAM4" = COALESCE("BCYAM4", 0) + :amt,
                         "PRCAM4" = 'U'
-                    WHERE "YARAM4" = :ryar AND TRIM("CMPAM4") = '99' AND TRIM("BRNAM4") = :brn
+                    WHERE "YARAM4" = :ryar AND TRIM("CMPAM4") = :cmp AND TRIM("BRNAM4") = :brn
                       AND TRIM("DCDAM4") = :rdc AND "DNOAM4" = :rdn AND "SEQAM4" = :rsq
                       AND COALESCE(TRIM("STSAM4"), 'A') IN ('A', '')
                 """),
                 {
-                    "amt": float(r["amt"]), "ryar": int(r["RDTRT4"] or 0), "brn": branch_code,
-                    "rdc": r["rdc"], "rdn": int(r["RDNRT4"]), "rsq": int(r["RSQRT4"] or 0),
+                    "amt": float(r["amt"]), "ryar": int(r["RDTRT4"] or 0), "cmp": company_code,
+                    "brn": branch_code, "rdc": r["rdc"],
+                    "rdn": int(r["RDNRT4"]), "rsq": int(r["RSQRT4"] or 0),
                 },
             )
 
 
-def create_deposit(db: Session, payload: Dict[str, Any]) -> Dict[str, Any]:
+def create_deposit(db: Session, payload: Dict[str, Any], user_id: str = "WEBSYS") -> Dict[str, Any]:
     prep = _validate_and_prepare(db, payload)
     doc_no = get_next_biknb1_421(db, prep["company_code"], prep["branch_code"], prep["doc_date"])
     _insert_voucher_rows(db, doc_no, prep, payload.get("gl_entries"))
-    _write_gl_rows(db, doc_no, prep, payload.get("gl_entries"))
+    _write_gl_rows(db, doc_no, prep, payload.get("gl_entries"), user_id=user_id)
     db.commit()
     return {
         "success": True,
@@ -1062,7 +1128,7 @@ def create_deposit(db: Session, payload: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def update_deposit(db: Session, doc_no: int, payload: Dict[str, Any]) -> Dict[str, Any]:
+def update_deposit(db: Session, doc_no: int, payload: Dict[str, Any], user_id: str = "WEBSYS") -> Dict[str, Any]:
     detail = get_deposit_detail(
         db, doc_no,
         company_code=payload.get("company_code"),
@@ -1072,10 +1138,12 @@ def update_deposit(db: Session, doc_no: int, payload: Dict[str, Any]) -> Dict[st
     if not detail["is_editable"]:
         raise HTTPException(status_code=400, detail="เอกสารนี้ถูกยกเลิกหรืออนุมัติขายแล้ว ไม่สามารถแก้ไขได้")
 
-    prep = _validate_and_prepare(db, payload, exclude_doc_no=doc_no)
     yar = detail["doc_year"]
     cmp_code = detail["company_code"]
     brn_code = detail["branch_code"]
+    prep = _validate_and_prepare(
+        db, payload, exclude_doc_no=doc_no, exclude_year=yar, exclude_branch=brn_code,
+    )
 
     _reverse_bikam4_for_doc(db, yar, cmp_code, brn_code, doc_no)
 
@@ -1095,7 +1163,7 @@ def update_deposit(db: Session, doc_no: int, payload: Dict[str, Any]) -> Dict[st
     prep["company_code"] = cmp_code
     prep["branch_code"] = brn_code
     _insert_voucher_rows(db, doc_no, prep, payload.get("gl_entries"))
-    _write_gl_rows(db, doc_no, prep, payload.get("gl_entries"))
+    _write_gl_rows(db, doc_no, prep, payload.get("gl_entries"), user_id=user_id)
     db.commit()
     return {
         "success": True,
@@ -1105,28 +1173,235 @@ def update_deposit(db: Session, doc_no: int, payload: Dict[str, Any]) -> Dict[st
     }
 
 
+def _write_retam5_credits(
+    db: Session,
+    rt4_rows: List[Dict[str, Any]],
+    cmp_code: str,
+    brn_code: str,
+    cur_yar: int,
+    cur_yymmdd: int,
+) -> tuple[float, List[int]]:
+    """AS/400 RETAM5: allocate BIKNB1 '901' and insert negative DCDAM5='172' rows."""
+    tot_rt4 = 0.0
+    credit_nos: List[int] = []
+    for r in rt4_rows:
+        wco_no = _get_next_biknb1_doc(db, cmp_code, brn_code, "901", cur_yymmdd)
+        credit_nos.append(wco_no)
+        amt = round(float(r["amt"] or 0), 2)
+        tot_rt4 += (-amt if r["cps"] == "CPN" else amt)
+        max_seq_row = db.execute(
+            text("""
+                SELECT COALESCE(MAX("SEQAM5"), 0) AS mx FROM iszdta."BIKAM5"
+                WHERE "YARAM5" = :yar AND TRIM("CMPAM5") = :cmp AND TRIM("BRNAM5") = :brn
+                  AND TRIM("DCDAM5") = '172' AND "DNOAM5" = :dno
+            """),
+            {"yar": cur_yar, "cmp": cmp_code, "brn": brn_code, "dno": wco_no},
+        ).mappings().first()
+        kk = int(max_seq_row["mx"] or 0) + 1
+        db.execute(
+            text("""
+                INSERT INTO iszdta."BIKAM5" (
+                    "STSAM5", "YARAM5", "CNOAM5", "CMPAM5", "RDTAM5", "RDCAM5", "RDNAM5", "RSQAM5",
+                    "BRNAM5", "DEPAM5", "PRTAM5", "IDTAM5", "DCDAM5", "DNOAM5", "SEQAM5",
+                    "ATPAM5", "ACYAM5", "AMTAM5", "TYPAM5", "CDTAM5", "PAYAM5", "BNKAM5",
+                    "NTEAM5", "NTPAM5", "DDTAM5", "ABBAM5"
+                ) VALUES (
+                    'A', :yar, :cno, :cmp, :rdt, :rdc, :rdn, :rsq,
+                    :brn, :dep, 'Y', :idt, '172', :dno, :seq,
+                    'C', :neg_amt, :neg_amt, :typ, :cdt, :pay, :bnk,
+                    :nte, :ntp, :ddt, ''
+                )
+            """),
+            {
+                "yar": cur_yar, "cno": r["cno"], "cmp": cmp_code,
+                "rdt": int(r["rdt"] or 0), "rdc": r["rdc"],
+                "rdn": str(int(r["rdn"])).zfill(6) if r["rdn"] else "",
+                "rsq": int(r["rsq"] or 0), "brn": brn_code, "dep": r["dep"] or "01",
+                "idt": cur_yymmdd, "dno": wco_no, "seq": kk,
+                "neg_amt": -amt, "typ": r["typ"], "cdt": cur_yymmdd,
+                "pay": r["pin"], "bnk": r["bak"], "nte": r["not_no"],
+                "ntp": r["nty"], "ddt": cur_yymmdd,
+            },
+        )
+    return round(abs(tot_rt4), 2), credit_nos
+
+
+def _write_rtncan_gl(
+    db: Session,
+    detail: Dict[str, Any],
+    rt4_rows: List[Dict[str, Any]],
+    tot_rt4: float,
+    wcx_no: int,
+    cur_yar: int,
+    cur_mon: int,
+    cur_yymmdd: int,
+    cur_time: int,
+    user_id: str,
+) -> int:
+    """AS/400 RTNCAN/WR#GT1/WR@GT1: write balanced DCD='902' reversing rows into GSKGT1 & GSKGMM."""
+    cmp_code = detail["company_code"]
+    brn_code = detail["branch_code"]
+    doc_no = detail["doc_no"]
+    vtype = detail["voucher_type"]
+    dep_code = (rt4_rows[0]["dep"] if rt4_rows else detail.get("department_code") or "01").strip()
+    pfx = f"{brn_code}{dep_code}"[:4]
+    nar = f"ยกเลิก {str(detail['doc_date']).zfill(6)[:2]}/{doc_no:06d} {detail.get('customer_name', '')}"[:50]
+    rev_lines: List[tuple[str, str, str, float, str]] = []
+
+    if vtype in ("1", "6", "7", "8", "9", "A") and tot_rt4 > 0:
+        if vtype == "1":
+            base_acc = "581000"
+        else:
+            tr_code = (rt4_rows[0]["typ"] if rt4_rows else VOUCHER_TYPES[vtype]["rectp"]).strip()
+            base_acc = _require_bikcde_gl_acc(db, "TR", tr_code, "ประเภทรายการรับเงิน")
+        base_amt = round(tot_rt4 / 1.07, 2)
+        vat_amt = round(tot_rt4 - base_amt, 2)
+        chq = detail.get("cheque_no") or ""
+        rev_lines.append((pfx, base_acc, "D", base_amt, chq))
+        if vat_amt > 0:
+            rev_lines.append((pfx, "542000", "D", vat_amt, chq))
+        rev_lines.append((pfx, "535600", "C", tot_rt4, chq))
+    else:
+        orig_rows = db.execute(
+            text("""
+                SELECT TRIM(COALESCE("PFXGT1", '0000')) AS pfx,
+                       TRIM(COALESCE("AGPGT1", '')) || TRIM(COALESCE("ASGGT1", '')) || TRIM(COALESCE("ATPGT1", '')) || TRIM(COALESCE("ARNGT1", '')) AS acc,
+                       TRIM(COALESCE("DCRGT1", 'D')) AS drcr,
+                       COALESCE("AMTGT1", 0) AS amt,
+                       TRIM(COALESCE("CHQGT1", '')) AS chq
+                FROM iszdta."GSKGT1"
+                WHERE "YARGT1" = :yar AND TRIM("CMPGT1") = :cmp AND TRIM("BRNGT1") = :brn
+                  AND "DCDGT1" = '421' AND "DNOGT1" = :dno
+                  AND COALESCE(TRIM("STSGT1"), 'A') IN ('A', '')
+                ORDER BY "SEQGT1" ASC
+            """),
+            {"yar": detail["doc_year"], "cmp": cmp_code, "brn": brn_code, "dno": doc_no},
+        ).mappings().all()
+        for g in orig_rows:
+            amt = round(float(g["amt"] or 0), 2)
+            if amt > 0:
+                swapped = "C" if g["drcr"] == "D" else "D"
+                rev_lines.append((g["pfx"], g["acc"], swapped, amt, g["chq"]))
+
+    seq = 1
+    for l_pfx, l_acc, l_drcr, l_amt, l_chq in rev_lines:
+        agp, asg, atp, arn = _split_acc(l_acc)
+        for tbl, col_pfx in [("GSKGT1", "GT1"), ("GSKGMM", "GMM")]:
+            db.execute(
+                text(f"""
+                    INSERT INTO iszdta."{tbl}" (
+                        "STS{col_pfx}", "YAR{col_pfx}", "CMP{col_pfx}", "BRN{col_pfx}", "PRD{col_pfx}",
+                        "DCD{col_pfx}", "DNO{col_pfx}", "SEQ{col_pfx}", "DDT{col_pfx}", "NAR{col_pfx}",
+                        "RVC{col_pfx}", "RCD{col_pfx}", "RNO{col_pfx}", "RSQ{col_pfx}", "RDT{col_pfx}",
+                        "PFX{col_pfx}", "AGP{col_pfx}", "ASG{col_pfx}", "ATP{col_pfx}", "ARN{col_pfx}",
+                        "DCR{col_pfx}", "AMT{col_pfx}", "CHQ{col_pfx}",
+                        "BAT{col_pfx}", "BNO{col_pfx}", "LNK{col_pfx}",
+                        "USR{col_pfx}", "UDT{col_pfx}", "TIM{col_pfx}"
+                    ) VALUES (
+                        'A', :yar, :cmp, :brn, :prd,
+                        '902', :dno, :seq, :ddt, :nar,
+                        :rvc, '171', :rno, 1, :rdt,
+                        :pfx, :agp, :asg, :atp, :arn,
+                        :drcr, :amt, :chq,
+                        0, 0, 'N', :usr, :udt, :tim
+                    )
+                """),
+                {
+                    "yar": cur_yar, "cmp": cmp_code, "brn": brn_code, "prd": cur_mon,
+                    "dno": wcx_no, "seq": seq, "ddt": cur_yymmdd, "nar": nar,
+                    "rvc": detail["customer_code"], "rno": str(doc_no).zfill(6),
+                    "rdt": detail["doc_date"], "pfx": l_pfx,
+                    "agp": agp, "asg": asg, "atp": atp, "arn": arn,
+                    "drcr": l_drcr, "amt": l_amt, "chq": l_chq,
+                    "usr": user_id, "udt": cur_yymmdd, "tim": cur_time,
+                },
+            )
+        seq += 1
+    return len(rev_lines)
+
+
 def cancel_deposit(
     db: Session,
     doc_no: int,
     company_code: Optional[str] = None,
     branch_code: Optional[str] = None,
     doc_year: Optional[int] = None,
+    user_id: str = "WEBSYS",
 ) -> Dict[str, Any]:
     detail = get_deposit_detail(db, doc_no, company_code=company_code, branch_code=branch_code, doc_year=doc_year)
     if not detail["is_cancellable"]:
         raise HTTPException(status_code=400, detail="เอกสารนี้ถูกยกเลิกหรืออนุมัติขายแล้ว ไม่สามารถยกเลิกได้")
 
+    usr = (user_id or "WEBSYS").strip()[:10]
     yar = detail["doc_year"]
     cmp_code = detail["company_code"]
     brn_code = detail["branch_code"]
+    vtype = detail["voucher_type"]
+    now = datetime.datetime.now()
+    cur_yymmdd = int(now.strftime("%y%m%d"))
+    cur_yar = int(now.strftime("%y"))
+    cur_mon = now.month
+    cur_time = int(now.strftime("%H%M%S"))
+
+    rt4_rows = db.execute(
+        text("""
+            SELECT TRIM(COALESCE("CNORT4", '')) AS cno, "RDTRT4" AS rdt,
+                   TRIM(COALESCE("RDCRT4", '')) AS rdc, "RDNRT4" AS rdn, "RSQRT4" AS rsq,
+                   TRIM(COALESCE("DEPRT4", '01')) AS dep, TRIM(COALESCE("TYPRT4", '')) AS typ,
+                   TRIM(COALESCE("CPSRT4", '')) AS cps, COALESCE("AMTRT4", 0) AS amt,
+                   TRIM(COALESCE("PINRT4", '')) AS pin, TRIM(COALESCE("BAKRT4", '')) AS bak,
+                   TRIM(COALESCE("NOTRT4", '')) AS not_no, TRIM(COALESCE("NTYRT4", '')) AS nty
+            FROM iszdta."BIKRT4"
+            WHERE "YARRT4" = :yar AND TRIM("CMPRT4") = :cmp AND TRIM("BRNRT4") = :brn
+              AND "DCDRT4" = '171' AND "DNORT4" = :dno
+              AND COALESCE(TRIM("STSRT4"), 'A') IN ('A', '')
+            ORDER BY "SEQRT4" ASC
+        """),
+        {"yar": yar, "cmp": cmp_code, "brn": brn_code, "dno": doc_no},
+    ).mappings().all()
 
     _reverse_bikam4_for_doc(db, yar, cmp_code, brn_code, doc_no)
 
+    tot_rt4, credit_nos = _write_retam5_credits(db, rt4_rows, cmp_code, brn_code, cur_yar, cur_yymmdd)
+    wcx_no = _get_next_biknb1_doc(db, cmp_code, brn_code, "902", cur_yymmdd)
+    rev_count = _write_rtncan_gl(
+        db, detail, rt4_rows, tot_rt4, wcx_no, cur_yar, cur_mon, cur_yymmdd, cur_time, usr,
+    )
+
     params = {"yar": yar, "cmp": cmp_code, "brn": brn_code, "dno": doc_no}
-    db.execute(text('UPDATE iszdta."BIKRT4" SET "STSRT4" = \'I\' WHERE "YARRT4" = :yar AND TRIM("CMPRT4") = :cmp AND TRIM("BRNRT4") = :brn AND "DNORT4" = :dno AND "DCDRT4" IN (\'176\', \'171\', \'179\')'), params)
+    if vtype in ("1", "6", "7", "8", "9", "A"):
+        db.execute(
+            text('UPDATE iszdta."BIKRT4" SET "STSRT4" = \'I\', "TCFRT4" = \'Y\', "DDTRT4" = :ddt, "CTPRT4" = \'AA\', "RADRT4" = :rad WHERE "YARRT4" = :yar AND TRIM("CMPRT4") = :cmp AND TRIM("BRNRT4") = :brn AND "DNORT4" = :dno AND "DCDRT4" = \'171\''),
+            {**params, "ddt": cur_yymmdd, "rad": str(wcx_no)[:8]},
+        )
+        db.execute(
+            text('UPDATE iszdta."BIKRT4" SET "STSRT4" = \'I\', "CTPRT4" = \'AA\', "RADRT4" = :rad WHERE "YARRT4" = :yar AND TRIM("CMPRT4") = :cmp AND TRIM("BRNRT4") = :brn AND "DNORT4" = :dno AND "DCDRT4" = \'176\''),
+            {**params, "rad": str(wcx_no)[:8]},
+        )
+        db.execute(
+            text('UPDATE iszdta."BIKRT4" SET "STSRT4" = \'I\' WHERE "YARRT4" = :yar AND TRIM("CMPRT4") = :cmp AND TRIM("BRNRT4") = :brn AND "DNORT4" = :dno AND "DCDRT4" = \'179\''),
+            params,
+        )
+    else:
+        db.execute(
+            text('UPDATE iszdta."BIKRT4" SET "STSRT4" = \'I\', "TCFRT4" = \'Y\', "DDTRT4" = :ddt WHERE "YARRT4" = :yar AND TRIM("CMPRT4") = :cmp AND TRIM("BRNRT4") = :brn AND "DNORT4" = :dno AND "DCDRT4" = \'171\''),
+            {**params, "ddt": cur_yymmdd},
+        )
+        db.execute(
+            text('UPDATE iszdta."BIKRT4" SET "STSRT4" = \'I\' WHERE "YARRT4" = :yar AND TRIM("CMPRT4") = :cmp AND TRIM("BRNRT4") = :brn AND "DNORT4" = :dno AND "DCDRT4" IN (\'176\', \'179\')'),
+            params,
+        )
+
     db.execute(text('UPDATE iszdta."BIKAM5" SET "STSAM5" = \'I\' WHERE "YARAM5" = :yar AND TRIM("CMPAM5") = :cmp AND TRIM("BRNAM5") = :brn AND "DNOAM5" = :dno AND "DCDAM5" IN (\'171\', \'175\')'), params)
-    db.execute(text('UPDATE iszdta."BIKAM1" SET "STSAM1" = \'I\' WHERE "YARAM1" = :yar AND TRIM("CMPAM1") = :cmp AND TRIM("BRNAM1") = :brn AND TRIM("DNOAM1") = :dno_str AND "DCDAM1" = \'175\''), {**params, "dno_str": str(doc_no)})
-    db.execute(text('UPDATE iszdta."GSKGT1" SET "STSGT1" = \'I\' WHERE "YARGT1" = :yar AND TRIM("CMPGT1") = :cmp AND TRIM("BRNGT1") = :brn AND "DNOGT1" = :dno AND "DCDGT1" = \'421\''), params)
-    db.execute(text('UPDATE iszdta."GSKGMM" SET "STSGMM" = \'I\' WHERE "YARGMM" = :yar AND TRIM("CMPGMM") = :cmp AND TRIM("BRNGMM") = :brn AND "DNOGMM" = :dno AND "DCDGMM" = \'421\''), params)
+    db.execute(text('UPDATE iszdta."BIKAM1" SET "STSAM1" = \'I\' WHERE "YARAM1" = :yar AND TRIM("CMPAM1") = :cmp AND TRIM("BRNAM1") = :brn AND TRIM("DNOAM1") IN (:dno_str, :dno_pad) AND "DCDAM1" = \'175\''), {**params, "dno_str": str(doc_no), "dno_pad": str(doc_no).zfill(6)})
+    if rev_count == 0:
+        db.execute(text('UPDATE iszdta."GSKGT1" SET "STSGT1" = \'I\' WHERE "YARGT1" = :yar AND TRIM("CMPGT1") = :cmp AND TRIM("BRNGT1") = :brn AND "DNOGT1" = :dno AND "DCDGT1" = \'421\''), params)
+        db.execute(text('UPDATE iszdta."GSKGMM" SET "STSGMM" = \'I\' WHERE "YARGMM" = :yar AND TRIM("CMPGMM") = :cmp AND TRIM("BRNGMM") = :brn AND "DNOGMM" = :dno AND "DCDGMM" = \'421\''), params)
     db.commit()
-    return {"success": True, "doc_no": doc_no, "message": f"ยกเลิกใบรับเงินเลขที่ {doc_no} เรียบร้อยแล้ว"}
+    return {
+        "success": True,
+        "doc_no": doc_no,
+        "reversal_doc_no": wcx_no,
+        "credit_doc_nos": credit_nos,
+        "message": f"ยกเลิกใบรับเงินเลขที่ {doc_no} เรียบร้อยแล้ว (เอกสารกลับรายการ 902/{wcx_no})",
+    }

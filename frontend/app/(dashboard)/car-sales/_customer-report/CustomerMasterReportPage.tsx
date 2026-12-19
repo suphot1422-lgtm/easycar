@@ -178,6 +178,7 @@ export function CustomerMasterReportPage({
   const handleExportExcel = useCallback(() => {
     const baseHeaders = [
       "ลำดับ",
+      "สถานะ",
       ...(isStatusReport ? ["ประเภทสถานะลูกค้า"] : []),
       isGuarantor ? "รหัสผู้ค้ำประกัน" : "รหัสลูกค้า",
       isGuarantor ? "ชื่อ-นามสกุลผู้ค้ำประกัน" : "ชื่อ-นามสกุลลูกค้า",
@@ -210,6 +211,7 @@ export function CustomerMasterReportPage({
       headers: baseHeaders,
       rows: items.map((r, i) => [
         i + 1,
+        (r.record_status || "").trim().toUpperCase() === "I" ? "ยกเลิก" : "ปกติ",
         ...(isStatusReport
           ? [r.status_type_code ? `${r.status_type_code} — ${r.status_type_name}` : "ไม่ระบุสถานะ"]
           : []),
@@ -339,6 +341,7 @@ export function CustomerMasterReportPage({
               <thead className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700">
                 <tr>
                   <th className="py-2 px-2.5 text-center w-10">#</th>
+                  <th className="py-2 px-2 text-center w-16">สถานะ</th>
                   {isStatusReport && <th className="py-2 px-2.5 text-left w-28">สถานะลูกค้า</th>}
                   <th className="py-2 px-2.5 text-left w-24">{isGuarantor ? "รหัสผู้ค้ำ" : "รหัสลูกค้า"}</th>
                   <th className="py-2 px-2.5 text-left min-w-[170px]">{isGuarantor ? "ชื่อ-นามสกุลผู้ค้ำประกัน" : "ชื่อ-นามสกุลลูกค้า"}</th>
@@ -356,7 +359,7 @@ export function CustomerMasterReportPage({
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {loading ? (
                   <tr>
-                    <td colSpan={isStatusReport ? 13 : 12} className="py-10 text-center text-slate-500">
+                    <td colSpan={isStatusReport ? 14 : 13} className="py-10 text-center text-slate-500">
                       <div className="inline-flex items-center gap-2">
                         <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
                         <span>กำลังโหลดข้อมูลรายงาน...</span>
@@ -365,7 +368,7 @@ export function CustomerMasterReportPage({
                   </tr>
                 ) : pagedItems.length === 0 ? (
                   <tr>
-                    <td colSpan={isStatusReport ? 13 : 12} className="py-10 text-center text-slate-400">
+                    <td colSpan={isStatusReport ? 14 : 13} className="py-10 text-center text-slate-400">
                       ไม่พบข้อมูลตามเงื่อนไขที่กำหนด
                     </td>
                   </tr>
@@ -385,6 +388,17 @@ export function CustomerMasterReportPage({
                         className="hover:bg-blue-50/40 dark:hover:bg-slate-800/60 align-top"
                       >
                         <td className="py-1.5 px-2.5 text-center text-slate-400 font-mono">{rowNo}</td>
+                        <td className="py-1.5 px-2 text-center">
+                          {(r.record_status || "").trim().toUpperCase() === "I" ? (
+                            <span className="inline-block px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-[10.5px] font-semibold">
+                              ยกเลิก
+                            </span>
+                          ) : (
+                            <span className="inline-block px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10.5px] font-semibold">
+                              ปกติ
+                            </span>
+                          )}
+                        </td>
                         {isStatusReport && (
                           <td className="py-1.5 px-2.5">
                             <span className="inline-block px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-medium">

@@ -83,7 +83,7 @@ export function OrderLookupModal({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="พิมพ์เลขที่ใบสั่งจอง / รหัสลูกค้า / ชื่อลูกค้า / เลขตัวถัง..."
-              className="pl-9 pr-8 h-8 text-xs"
+              className="pl-9 pr-8 h-7 text-xs"
             />
             {search && (
               <button
@@ -256,7 +256,7 @@ export function PayerLookupModal({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={customerType === "1" ? "พิมพ์รหัสหรือชื่อพนักงาน..." : "พิมพ์รหัสหรือชื่อลูกค้า..."}
-              className="pl-9 pr-8 h-8 text-xs"
+              className="pl-9 pr-8 h-7 text-xs"
             />
             {search && (
               <button
@@ -358,7 +358,7 @@ export function BankLookupModal({ open, banks, onClose, onSelect }: BankLookupMo
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="พิมพ์รหัสหรือชื่อธนาคาร..."
-              className="pl-9 pr-8 h-8 text-xs"
+              className="pl-9 pr-8 h-7 text-xs"
             />
           </div>
         </div>
@@ -443,7 +443,7 @@ export function CancelConfirmModal({
           </p>
         </div>
         <DialogFooter>
-          <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={submitting} className="h-8 text-xs">
+          <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={submitting} className="h-7 text-xs">
             ปิด (F12)
           </Button>
           <Button
@@ -451,7 +451,7 @@ export function CancelConfirmModal({
             size="sm"
             onClick={onConfirm}
             disabled={submitting}
-            className="h-8 bg-rose-600 hover:bg-rose-700 text-white text-xs"
+            className="h-7 bg-rose-600 hover:bg-rose-700 text-white text-xs"
           >
             {submitting ? "กำลังยกเลิก..." : "ยืนยันยกเลิกเอกสาร"}
           </Button>

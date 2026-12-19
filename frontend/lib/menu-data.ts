@@ -947,7 +947,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "car_sales-cat-1-item-2",
             "label": "บันทึก/แก้ไข ประวัติผู้ค้ำประกัน",
-            "fullLabel": "บันทึก/แก้ไข ประวัติผู้ค้ำประกัน  (CRM120C)",
+            "fullLabel": "บันทึก/แก้ไข ประวัติผู้ค้ำประกัน (CRM120C)",
             "code": "CRM120C",
             "href": "/car-sales/crm120c"
           },
@@ -975,7 +975,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "car_sales-cat-1-item-6",
             "label": "รายงาน สถานะลูกค้า แยกตามประเภท",
-            "fullLabel": "รายงาน สถานะลูกค้า แยกตามประเภท  (CRR130C)",
+            "fullLabel": "รายงาน สถานะลูกค้า แยกตามประเภท (CRR130C)",
             "code": "CRR130C",
             "href": "/car-sales/crr130c"
           }
@@ -987,8 +987,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
         "items": [
           {
             "id": "car_sales-cat-2-item-1",
-            "label": "บันทืก/แก้ไข ใบขอซื้อรถยนต์",
-            "fullLabel": "บันทืก/แก้ไข ใบขอซื้อรถยนต์ (CRM210C)",
+            "label": "บันทึก/แก้ไข ใบขอซื้อรถยนต์",
+            "fullLabel": "บันทึก/แก้ไข ใบขอซื้อรถยนต์ (CRM210C)",
             "code": "CRM210C",
             "href": "/car-sales/crm210c"
           },
@@ -1023,14 +1023,14 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "car_sales-cat-2-item-6",
             "label": "บันทึก/แก้ไข รับเงินอื่นๆ",
-            "fullLabel": "บันทึก/แก้ไข รับเงินอื่นๆ  (CRM280C)",
+            "fullLabel": "บันทึก/แก้ไข รับเงินอื่นๆ (CRM280C)",
             "code": "CRM280C",
             "href": "/car-sales/crm280c"
           },
           {
             "id": "car_sales-cat-2-item-7",
             "label": "บันทึก/แก้ไข ตัดคูปองน้ำมันจากใบขอซื้อรถยนต์",
-            "fullLabel": "บันทึก/แก้ไข ตัดคูปองน้ำมันจากใบขอซื้อรถยนต์  (CRM200C)",
+            "fullLabel": "บันทึก/แก้ไข ตัดคูปองน้ำมันจากใบขอซื้อรถยนต์ (CRM200C)",
             "code": "CRM200C",
             "href": "/car-sales/crm200c"
           },

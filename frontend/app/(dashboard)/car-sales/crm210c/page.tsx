@@ -84,7 +84,12 @@ export default function Crm210cPage() {
   // Modals
   const [lookupKind, setLookupKind] = useState<LookupModalKind>(null)
   const [accRowIndex, setAccRowIndex] = useState(0)
-  const [cancelTargetOrder, setCancelTargetOrder] = useState<number | null>(null)
+  const [cancelTargetOrder, setCancelTargetOrder] = useState<{
+    order_no: number
+    year?: number
+    company_code?: string
+    branch_code?: string
+  } | null>(null)
   const [cancelling, setCancelling] = useState(false)
   const [cancelError, setCancelError] = useState("")
   const [printOpen, setPrintOpen] = useState(false)
@@ -181,10 +186,23 @@ export default function Crm210cPage() {
     }
   }, [companyCode, branchCode, departmentCode])
 
-  const openOrderDetail = async (orderNo: number, mode: "edit" | "view") => {
+  const buildKeyQuery = (ref?: { year?: number; company_code?: string; branch_code?: string }) => {
+    const q = new URLSearchParams()
+    if (ref?.year) q.set("year", String(ref.year))
+    if (ref?.company_code) q.set("company_code", ref.company_code)
+    if (ref?.branch_code) q.set("branch_code", ref.branch_code)
+    const s = q.toString()
+    return s ? `?${s}` : ""
+  }
+
+  const openOrderDetail = async (
+    orderNo: number,
+    mode: "edit" | "view",
+    ref?: { year?: number; company_code?: string; branch_code?: string }
+  ) => {
     setFormError("")
     setInvalidField("")
-    const res = await fetch(`/api/car/crm210c/orders/${orderNo}`)
+    const res = await fetch(`/api/car/crm210c/orders/${orderNo}${buildKeyQuery(ref)}`)
     if (!res.ok) return
     const d = await res.json()
     const mapped: Crm210FormState = {
@@ -207,8 +225,11 @@ export default function Crm210cPage() {
     setScreen("form")
   }
 
-  const openPrintPreview = async (orderNo: number) => {
-    const res = await fetch(`/api/car/crm210c/orders/${orderNo}`)
+  const openPrintPreview = async (
+    orderNo: number,
+    ref?: { year?: number; company_code?: string; branch_code?: string }
+  ) => {
+    const res = await fetch(`/api/car/crm210c/orders/${orderNo}${buildKeyQuery(ref)}`)
     if (!res.ok) return
     const d = await res.json()
     setPrintData(d)
@@ -241,8 +262,13 @@ export default function Crm210cPage() {
         accessories: form.accessories.filter((a) => a.item_name.trim() || a.item_code.trim()),
       }
       const isEdit = formMode === "edit" && form.order_no > 0
+      const editRef = {
+        year: form.order_year,
+        company_code: form.company_code,
+        branch_code: form.branch_code,
+      }
       const url = isEdit
-        ? `/api/car/crm210c/orders/${form.order_no}`
+        ? `/api/car/crm210c/orders/${form.order_no}${buildKeyQuery(editRef)}`
         : "/api/car/crm210c/orders"
       const res = await fetch(url, {
         method: isEdit ? "PUT" : "POST",
@@ -260,7 +286,11 @@ export default function Crm210cPage() {
       setPage(1)
       await fetchOrders()
       if (autoPrintAfterSave && savedNo) {
-        await openPrintPreview(savedNo)
+        await openPrintPreview(savedNo, {
+          year: data.order_year || form.order_year,
+          company_code: data.company_code || form.company_code,
+          branch_code: data.branch_code || form.branch_code,
+        })
       }
     } catch {
       setFormError("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์")
@@ -274,9 +304,12 @@ export default function Crm210cPage() {
     setCancelling(true)
     setCancelError("")
     try {
-      const res = await fetch(`/api/car/crm210c/orders/${cancelTargetOrder}/cancel`, {
-        method: "POST",
-      })
+      const res = await fetch(
+        `/api/car/crm210c/orders/${cancelTargetOrder.order_no}/cancel${buildKeyQuery(cancelTargetOrder)}`,
+        {
+          method: "POST",
+        }
+      )
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
         setCancelError(data.detail || "ไม่สามารถยกเลิกเอกสารได้")
@@ -403,8 +436,14 @@ export default function Crm210cPage() {
                     const isCancelled = it.status === "I" || it.status === "C"
                     return (
                       <TableRow
-                        key={it.order_no}
-                        onDoubleClick={() => openOrderDetail(it.order_no, it.is_editable ? "edit" : "view")}
+                        key={`${it.order_year || 0}-${it.company_code}-${it.branch_code}-${it.order_no}`}
+                        onDoubleClick={() =>
+                          openOrderDetail(it.order_no, it.is_editable ? "edit" : "view", {
+                            year: it.order_year,
+                            company_code: it.company_code,
+                            branch_code: it.branch_code,
+                          })
+                        }
                         className={`cursor-pointer hover:bg-blue-50/70 dark:hover:bg-slate-800/70 ${
                           isCancelled ? "bg-rose-50/50 dark:bg-rose-950/20 text-slate-400" : ""
                         }`}
@@ -466,7 +505,13 @@ export default function Crm210cPage() {
                                 type="button"
                                 size="sm"
                                 variant="outline"
-                                onClick={() => openOrderDetail(it.order_no, "edit")}
+                                onClick={() =>
+                                  openOrderDetail(it.order_no, "edit", {
+                                    year: it.order_year,
+                                    company_code: it.company_code,
+                                    branch_code: it.branch_code,
+                                  })
+                                }
                                 className="h-6 px-2 text-[11px]"
                               >
                                 <Edit3 className="w-3 h-3 mr-1" />
@@ -477,7 +522,13 @@ export default function Crm210cPage() {
                                 type="button"
                                 size="sm"
                                 variant="outline"
-                                onClick={() => openOrderDetail(it.order_no, "view")}
+                                onClick={() =>
+                                  openOrderDetail(it.order_no, "view", {
+                                    year: it.order_year,
+                                    company_code: it.company_code,
+                                    branch_code: it.branch_code,
+                                  })
+                                }
                                 className="h-6 px-2 text-[11px]"
                               >
                                 <Eye className="w-3 h-3 mr-1" />
@@ -488,7 +539,13 @@ export default function Crm210cPage() {
                               type="button"
                               size="sm"
                               variant="outline"
-                              onClick={() => openPrintPreview(it.order_no)}
+                              onClick={() =>
+                                openPrintPreview(it.order_no, {
+                                  year: it.order_year,
+                                  company_code: it.company_code,
+                                  branch_code: it.branch_code,
+                                })
+                              }
                               className="h-6 px-1.5 text-[11px]"
                               title="พิมพ์ใบขอซื้อ"
                             >
@@ -501,7 +558,12 @@ export default function Crm210cPage() {
                                 variant="outline"
                                 onClick={() => {
                                   setCancelError("")
-                                  setCancelTargetOrder(it.order_no)
+                                  setCancelTargetOrder({
+                                    order_no: it.order_no,
+                                    year: it.order_year,
+                                    company_code: it.company_code,
+                                    branch_code: it.branch_code,
+                                  })
                                 }}
                                 className="h-6 px-1.5 text-[11px] text-rose-600 border-rose-200 hover:bg-rose-50"
                                 title="ยกเลิกเอกสาร"
@@ -664,7 +726,13 @@ export default function Crm210cPage() {
                   type="button"
                   size="sm"
                   variant="outline"
-                  onClick={() => openPrintPreview(form.order_no)}
+                  onClick={() =>
+                    openPrintPreview(form.order_no, {
+                      year: form.order_year,
+                      company_code: form.company_code,
+                      branch_code: form.branch_code,
+                    })
+                  }
                   className="h-8 px-3 text-xs"
                 >
                   <Printer className="w-3.5 h-3.5 mr-1" />
@@ -764,7 +832,7 @@ export default function Crm210cPage() {
       />
 
       <Crm210CancelModal
-        orderNo={cancelTargetOrder}
+        orderNo={cancelTargetOrder?.order_no ?? null}
         loading={cancelling}
         error={cancelError}
         onClose={() => setCancelTargetOrder(null)}
@@ -774,6 +842,9 @@ export default function Crm210cPage() {
       <Crm210PrintModal
         open={printOpen}
         data={printData}
+        companyName={
+          companies.find((c) => c.code === (printData?.company_code || companyCode))?.name || "—"
+        }
         onClose={() => setPrintOpen(false)}
       />
     </div>
