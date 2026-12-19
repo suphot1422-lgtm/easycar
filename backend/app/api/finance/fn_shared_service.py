@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.database import get_db
+from app.api.gl.gl_common import build_account_search_condition
 
 router = APIRouter()
 
@@ -223,19 +224,9 @@ def lookup_finance_accounts(
         where_clauses.append('TRIM("AGPAC1") = :grp')
         params["grp"] = group.strip()
 
-    if term_raw.strip():
-        clean_term = term_raw.strip()
-        raw_nodash = clean_term.replace("-", "").replace(" ", "")
-        where_clauses.append('''(
-            TRIM(COALESCE("TNMAC1", '')) ILIKE :q
-            OR TRIM(COALESCE("ENMAC1", '')) ILIKE :q
-            OR (TRIM(COALESCE("AGPAC1", '')) || '-' || TRIM(COALESCE("ASGAC1", '')) || '-' || TRIM(COALESCE("ATPAC1", '')) || '-' || TRIM(COALESCE("ARNAC1", ''))) ILIKE :q
-            OR (TRIM(COALESCE("AGPAC1", '')) || TRIM(COALESCE("ASGAC1", '')) || TRIM(COALESCE("ATPAC1", '')) || TRIM(COALESCE("ARNAC1", ''))) ILIKE :q_raw
-            OR TRIM(COALESCE("AGPAC1", '')) ILIKE :q
-            OR TRIM(COALESCE("ATPAC1", '')) ILIKE :q
-        )''')
-        params["q"] = f"%{clean_term}%"
-        params["q_raw"] = f"%{raw_nodash}%"
+    acc_cond = build_account_search_condition(term_raw.replace(" ", "") if term_raw.strip() and all(ch.isdigit() or ch in "- " for ch in term_raw.strip()) else term_raw, params)
+    if acc_cond:
+        where_clauses.append(acc_cond)
 
     where_sql = " AND ".join(where_clauses)
     total_count = db.execute(text(f'SELECT COUNT(*) FROM iszdta."GSKAC1" WHERE {where_sql}'), params).scalar() or 0

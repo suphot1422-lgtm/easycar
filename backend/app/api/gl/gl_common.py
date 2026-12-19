@@ -2,6 +2,7 @@
 Shared helpers, constants, validation utilities, and lookup queries for System 14 (GL).
 All queries strictly target PostgreSQL schema `iszdta` (read/write) with EBCDIC sorting.
 """
+import re
 from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Tuple
 from fastapi import HTTPException
@@ -433,6 +434,34 @@ def lookup_prefixes(
     return {"items": items}
 
 
+def build_account_search_condition(
+    search: Optional[str],
+    params: Dict[str, Any],
+    table_alias: str = "",
+    param_prefix: str = "acc_s",
+) -> Optional[str]:
+    """Standard GL account search: numeric/hyphen queries prefix-match code only; text matches Thai/English name."""
+    raw = (search or "").strip()
+    if not raw:
+        return None
+    p = f"{table_alias}." if table_alias else ""
+    compact_expr = (
+        f'(COALESCE(TRIM({p}"AGPAC1"), \'\') || COALESCE(TRIM({p}"ASGAC1"), \'\') || '
+        f'COALESCE(TRIM({p}"ATPAC1"), \'\') || COALESCE(TRIM({p}"ARNAC1"), \'\'))'
+    )
+    full_expr = (
+        f'(COALESCE(TRIM({p}"AGPAC1"), \'\') || \'-\' || COALESCE(TRIM({p}"ASGAC1"), \'\') || \'-\' || '
+        f'COALESCE(TRIM({p}"ATPAC1"), \'\') || \'-\' || COALESCE(TRIM({p}"ARNAC1"), \'\'))'
+    )
+    clean_num = raw.replace("-", "")
+    if clean_num and re.fullmatch(r"[0-9-]+", raw):
+        params[f"{param_prefix}_compact"] = f"{clean_num}%"
+        params[f"{param_prefix}_full"] = f"{raw}%"
+        return f"({compact_expr} ILIKE :{param_prefix}_compact OR {full_expr} ILIKE :{param_prefix}_full)"
+    params[f"{param_prefix}_txt"] = f"%{raw}%"
+    return f'(TRIM(COALESCE({p}"TNMAC1", \'\')) ILIKE :{param_prefix}_txt OR TRIM(COALESCE({p}"ENMAC1", \'\')) ILIKE :{param_prefix}_txt)'
+
+
 def lookup_accounts(
     db: Session,
     company_code: str = "99",
@@ -443,20 +472,9 @@ def lookup_accounts(
     params: Dict[str, Any] = {"cmp": company_code.strip() or "99"}
     if detail_only:
         conds.append("COALESCE(TRIM(\"ARNAC1\"), '') != ''")
-    if search and search.strip():
-        raw = search.strip()
-        params["s"] = f"%{raw}%"
-        params["s_compact"] = f"%{raw.replace('-', '')}%"
-        conds.append(
-            """(
-                (COALESCE(TRIM("AGPAC1"), '') || COALESCE(TRIM("ASGAC1"), '') ||
-                 COALESCE(TRIM("ATPAC1"), '') || COALESCE(TRIM("ARNAC1"), '')) ILIKE :s_compact
-                OR (COALESCE(TRIM("AGPAC1"), '') || '-' || COALESCE(TRIM("ASGAC1"), '') || '-' ||
-                    COALESCE(TRIM("ATPAC1"), '') || '-' || COALESCE(TRIM("ARNAC1"), '')) ILIKE :s
-                OR TRIM(COALESCE("TNMAC1", '')) ILIKE :s
-                OR TRIM(COALESCE("ENMAC1", '')) ILIKE :s
-            )"""
-        )
+    acc_cond = build_account_search_condition(search, params)
+    if acc_cond:
+        conds.append(acc_cond)
     order_sql = ", ".join(
         [
             ebcdic_order_expr('"AGPAC1"'),

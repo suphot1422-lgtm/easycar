@@ -7,6 +7,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+from app.api.gl.gl_common import build_account_search_condition
 
 
 def s(val: Any) -> str:
@@ -462,13 +463,9 @@ def search_gskac1(
     if cmp_code and cmp_code not in ("ALL", ""):
         conds.append('TRIM(COALESCE("CMPAC1", \'\')) = :cmp')
         params["cmp"] = cmp_code.strip()
-    if q and q.strip():
-        params["q"] = f"%{q.strip()}%"
-        conds.append(
-            '(TRIM(COALESCE("AGPAC1", \'\')) || TRIM(COALESCE("ASGAC1", \'\')) || '
-            'TRIM(COALESCE("ATPAC1", \'\')) || TRIM(COALESCE("ARNAC1", \'\')) ILIKE :q '
-            'OR COALESCE("TNMAC1", \'\') ILIKE :q OR COALESCE("ENMAC1", \'\') ILIKE :q)'
-        )
+    acc_cond = build_account_search_condition(q, params)
+    if acc_cond:
+        conds.append(acc_cond)
     rows = db.execute(
         text(f"""
             SELECT TRIM(COALESCE("AGPAC1", '')) || TRIM(COALESCE("ASGAC1", '')) ||

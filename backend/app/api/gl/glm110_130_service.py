@@ -15,6 +15,7 @@ from app.api.gl.gl_common import (
     LEGACY_ACCOUNT_TYPE_GROUPS,
     ORG_LEVEL_LABELS,
     STT_CODE_LABELS,
+    build_account_search_condition,
     company_exists,
     ebcdic_order_expr,
     get_account_category,
@@ -766,20 +767,9 @@ def list_accounts(
                 conds.append('TRIM(COALESCE("ARNAC1", \'\')) LIKE :acc_run')
                 params["acc_run"] = f"{run}%"
 
-    if search and search.strip():
-        raw = search.strip()
-        params["s"] = f"%{raw}%"
-        params["s_compact"] = f"%{raw.replace('-', '')}%"
-        conds.append(
-            """(
-                (COALESCE(TRIM("AGPAC1"), '') || '-' || COALESCE(TRIM("ASGAC1"), '') || '-' ||
-                 COALESCE(TRIM("ATPAC1"), '') || '-' || COALESCE(TRIM("ARNAC1"), '')) ILIKE :s
-                OR (COALESCE(TRIM("AGPAC1"), '') || COALESCE(TRIM("ASGAC1"), '') ||
-                    COALESCE(TRIM("ATPAC1"), '') || COALESCE(TRIM("ARNAC1"), '')) ILIKE :s_compact
-                OR TRIM(COALESCE("TNMAC1", '')) ILIKE :s
-                OR TRIM(COALESCE("ENMAC1", '')) ILIKE :s
-            )"""
-        )
+    acc_cond = build_account_search_condition(search, params)
+    if acc_cond:
+        conds.append(acc_cond)
 
     where_sql = " AND ".join(conds)
     total = db.execute(

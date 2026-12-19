@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+from app.api.gl.gl_common import build_account_search_condition
 
 
 KB_TYPES: List[Dict[str, str]] = [
@@ -470,9 +471,9 @@ def lookup_products(db: Session, search: Optional[str] = None, limit: int = 40) 
 def lookup_gl_accounts(db: Session, company_code: str = "99", search: Optional[str] = None, limit: int = 50) -> List[Dict[str, Any]]:
     cond = 'TRIM("CMPAC1") = :cmp AND COALESCE(TRIM("STSAC1"), \'A\') <> \'I\''
     params: Dict[str, Any] = {"cmp": company_code.strip(), "limit": limit}
-    if search and search.strip():
-        params["s"] = f"%{search.strip()}%"
-        cond += ' AND ((TRIM("AGPAC1")||TRIM("ASGAC1")||TRIM("ATPAC1")||TRIM("ARNAC1")) ILIKE :s OR TRIM("TNMAC1") ILIKE :s OR TRIM("ENMAC1") ILIKE :s)'
+    acc_cond = build_account_search_condition(search, params)
+    if acc_cond:
+        cond += f" AND {acc_cond}"
     rows = db.execute(
         text(f'''
             SELECT (TRIM("AGPAC1")||TRIM("ASGAC1")||TRIM("ATPAC1")||TRIM("ARNAC1")) AS code,

@@ -9,6 +9,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+from app.api.gl.gl_common import build_account_search_condition
 from .reg_common import (
     f, fmt_doc, fmt_ymd, format_gl_acct_6, get_lock_date_ymd,
     gregorian_ymd_today, i, insert_gl_line, load_bikcde_full_map,
@@ -330,9 +331,9 @@ def get_open_receivables(
 def search_gl_accounts(db: Session, company_code: str = "88", q: str = "", limit: int = 50) -> Dict[str, Any]:
     conds = ['TRIM(COALESCE("STSAC1", \'\')) != \'I\'', 'TRIM("CMPAC1") = :cmp']
     params: Dict[str, Any] = {"cmp": company_code.strip() or "88", "limit": limit}
-    if q and q.strip():
-        params["q"] = f"%{q.strip()}%"
-        conds.append('(TRIM("AGPAC1")||TRIM("ASGAC1")||TRIM("ATPAC1")||TRIM("ARNAC1") ILIKE :q OR "TNMAC1" ILIKE :q)')
+    acc_cond = build_account_search_condition(q, params)
+    if acc_cond:
+        conds.append(acc_cond)
     rows = db.execute(text(f"""
         SELECT DISTINCT
             TRIM("AGPAC1")||TRIM("ASGAC1")||TRIM("ATPAC1")||TRIM("ARNAC1") AS code,
