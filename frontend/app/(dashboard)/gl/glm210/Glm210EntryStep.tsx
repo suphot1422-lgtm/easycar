@@ -180,6 +180,18 @@ export function Glm210EntryStep({
     setLines((prev) => [...prev, createBlankLine(prev.length + 1)])
   }
 
+  const handleDeleteLine = (idx: number) => {
+    setLines((prev) => {
+      if (prev.length <= 1) return prev
+      return prev
+        .filter((_, i) => i !== idx)
+        .map((l, i) => ({ ...l, seq_no: i + 1 }))
+    })
+    setErrorLineIndex(null)
+    setErrorField(null)
+    setFormError(null)
+  }
+
   const handleResequence = useCallback(() => {
     setLines((prev) => prev.map((l, i) => ({ ...l, seq_no: i + 1 })))
   }, [])
@@ -554,6 +566,7 @@ export function Glm210EntryStep({
         errorField={errorField}
         onUpdateLine={handleUpdateLine}
         onAddLine={handleAddLine}
+        onDeleteLine={handleDeleteLine}
         onResequence={handleResequence}
         onOpenPrefixLookup={(idx) => setPrefixLineIdx(idx)}
         onOpenAccountLookup={(idx) => setAccountLineIdx(idx)}

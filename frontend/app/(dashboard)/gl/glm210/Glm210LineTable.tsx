@@ -12,10 +12,19 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  AlertTriangle,
   ArrowDownUp,
   CheckCircle2,
   Link2,
   Plus,
+  Trash2,
   XCircle,
 } from "lucide-react"
 import { cn, formatCurrency } from "@/lib/utils"
@@ -52,6 +61,7 @@ interface Glm210LineTableProps {
   errorField: string | null
   onUpdateLine: (idx: number, patch: Partial<Glm210LineForm>) => void
   onAddLine: () => void
+  onDeleteLine: (idx: number) => void
   onResequence: () => void
   onOpenPrefixLookup: (idx: number) => void
   onOpenAccountLookup: (idx: number) => void
@@ -89,6 +99,7 @@ export function Glm210LineTable({
   errorField,
   onUpdateLine,
   onAddLine,
+  onDeleteLine,
   onResequence,
   onOpenPrefixLookup,
   onOpenAccountLookup,
@@ -103,6 +114,8 @@ export function Glm210LineTable({
   const batchVariance =
     batchAmount > 0 ? Math.round((totalDebit - batchAmount) * 100) / 100 : 0
   const [focusedPrefixIdx, setFocusedPrefixIdx] = React.useState<number | null>(null)
+  const [selectedLineIdx, setSelectedLineIdx] = React.useState<number | null>(null)
+  const [deleteConfirmIdx, setDeleteConfirmIdx] = React.useState<number | null>(null)
 
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-hidden p-3 gap-2">
@@ -137,6 +150,22 @@ export function Glm210LineTable({
             >
               <Plus className="w-3.5 h-3.5" />
               เพิ่มบรรทัด
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={lines.length <= 1}
+              onClick={() => {
+                const target =
+                  selectedLineIdx !== null && selectedLineIdx < lines.length
+                    ? selectedLineIdx
+                    : lines.length - 1
+                setDeleteConfirmIdx(target)
+              }}
+              className="h-7 px-2.5 text-xs bg-red-600 hover:bg-red-700 text-white font-semibold gap-1 shadow-xs ring-1 ring-red-700/40 disabled:opacity-45"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              ลบบรรทัด
             </Button>
           </div>
         )}
@@ -183,8 +212,11 @@ export function Glm210LineTable({
               return (
                 <TableRow
                   key={line.id}
+                  onClick={() => setSelectedLineIdx(idx)}
+                  onFocusCapture={() => setSelectedLineIdx(idx)}
                   className={cn(
                     "border-b border-slate-100 dark:border-border/50 align-middle",
+                    selectedLineIdx === idx && !isInactive && "bg-sky-50/40 dark:bg-sky-950/20",
                     isInactive && "bg-rose-50/60 dark:bg-rose-950/25"
                   )}
                 >
@@ -510,6 +542,83 @@ export function Glm210LineTable({
           )}
         </div>
       </div>
+
+      {/* Delete Line Confirmation Dialog (showClose={false}, ZERO window.confirm!) */}
+      <Dialog
+        open={deleteConfirmIdx !== null}
+        onOpenChange={(o) => {
+          if (!o) setDeleteConfirmIdx(null)
+        }}
+      >
+        <DialogContent
+          showClose={false}
+          className="max-w-md w-[95vw] p-0 gap-0 overflow-hidden border-red-300 dark:border-red-900"
+        >
+          <DialogHeader className="px-4 py-3 border-b border-red-200 dark:border-red-900 bg-red-600 text-white">
+            <DialogTitle className="text-sm font-bold flex items-center gap-2 text-white">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              ยืนยันการลบบรรทัดรายการ
+            </DialogTitle>
+          </DialogHeader>
+          <div className="p-4 text-xs text-slate-700 dark:text-slate-300 space-y-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+                บรรทัดที่จะลบ
+              </label>
+              <select
+                value={deleteConfirmIdx ?? 0}
+                onChange={(e) => setDeleteConfirmIdx(Number(e.target.value))}
+                className="h-7 flex-1 min-w-0 rounded border border-red-300 dark:border-red-800 bg-white dark:bg-background px-2 text-xs font-mono text-slate-800 dark:text-foreground"
+              >
+                {lines.map((ln, i) => {
+                  const amt = Number(ln.debit || 0) > 0
+                    ? `เดบิต ${formatCurrency(Number(ln.debit || 0))}`
+                    : Number(ln.credit || 0) > 0
+                      ? `เครดิต ${formatCurrency(Number(ln.credit || 0))}`
+                      : "0.00"
+                  return (
+                    <option key={ln.id} value={i}>
+                      #{ln.seq_no || i + 1} — {ln.account_code || "(ยังไม่ระบุ)"} {ln.account_name || ""} ({amt})
+                    </option>
+                  )
+                })}
+              </select>
+            </div>
+            <p className="font-bold text-red-700 dark:text-red-400">
+              คุณแน่ใจหรือไม่ว่าต้องการลบบรรทัดนี้?
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+              เมื่อลบแล้ว บรรทัดนี้และข้อมูลเชื่อมระบบย่อยที่ผูกอยู่จะถูกนำออกจากรายการทันที หากต้องการเก็บร่องรอยทางบัญชีไว้ กรุณาเปลี่ยนช่องสถานะเป็น &ldquo;ยกเลิก&rdquo; แทน
+            </p>
+          </div>
+          <DialogFooter className="px-4 py-2.5 border-t bg-slate-50 dark:bg-slate-900 flex flex-row justify-end gap-2">
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                if (deleteConfirmIdx !== null && lines.length > 1) {
+                  onDeleteLine(deleteConfirmIdx)
+                  setSelectedLineIdx(null)
+                }
+                setDeleteConfirmIdx(null)
+              }}
+              className="h-7 px-3 text-xs bg-red-600 hover:bg-red-700 text-white font-semibold gap-1"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              ยืนยันลบบรรทัด
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setDeleteConfirmIdx(null)}
+              className="h-7 px-3 text-xs"
+            >
+              ยกเลิก
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
