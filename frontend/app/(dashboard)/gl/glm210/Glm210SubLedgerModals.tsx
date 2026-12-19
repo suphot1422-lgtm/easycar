@@ -166,7 +166,7 @@ export function Glm210SubLedgerModals({
       .then((data) => {
         if (data) setPsMeta(data)
       })
-      .catch(() => {})
+      .catch(() => { })
   }, [open, companyCode])
 
   const isWalkinLocal = useCallback((kind: "1" | "2", code: string) => {
