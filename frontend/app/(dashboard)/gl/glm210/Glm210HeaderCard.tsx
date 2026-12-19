@@ -75,7 +75,7 @@ export function Glm210HeaderCard({
     header.status === "I"
       ? "เอกสารถูกยกเลิกแล้ว"
       : header.is_locked_by_date
-        ? `วันที่เอกสารน้อยกว่าหรือเท่ากับวันที่ล็อก (${lockDateDmy})`
+        ? `วันที่เอกสารน้อยกว่าวันที่ล็อก (${lockDateDmy})`
         : !header.in_daily_file
           ? "เอกสารถูกปิดรายการรายวันแล้ว"
           : ""

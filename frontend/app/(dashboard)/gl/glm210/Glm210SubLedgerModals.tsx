@@ -520,9 +520,39 @@ export function Glm210SubLedgerModals({
         }
       }
       if (linkType === "3") {
-        const sumCost = finalAssets.filter((x) => x.status !== "I").reduce((a, x) => a + Number(x.base_amount || 0), 0)
+        const activeAssets = finalAssets.filter((x) => x.status !== "I")
+        const sumCost = Math.round(activeAssets.reduce((a, x) => a + Number(x.base_amount || 0), 0) * 100) / 100
         if (sumCost > lineAmount + 0.01) {
           setModalError(`ยอดรวมราคาทุนทรัพย์สิน (${sumCost.toLocaleString("en-US", { minimumFractionDigits: 2 })}) เกินยอดบรรทัดบัญชี`)
+          return
+        }
+        if (activeAssets.length > 0 && sumCost < lineAmount - 0.01) {
+          const remain = Math.round((lineAmount - sumCost) * 100) / 100
+          const hadDraftCost = Number(assetDraft.base_amount || 0) > 0 && Boolean(assetDraft.asset_type?.trim())
+          const normalizedAssets = finalAssets.map((it, i) => ({ ...it, sub_seq: i + 1 }))
+          const baseItem = editingAssetIdx !== null && editingAssetIdx < normalizedAssets.length
+            ? normalizedAssets[editingAssetIdx]
+            : normalizedAssets[normalizedAssets.length - 1]
+          setAssetItems(normalizedAssets)
+          setEditingAssetIdx(null)
+          setAssetDraft({ ...baseItem, base_amount: 0, asset_serial: 0, salvage_value: baseItem.dep_type === "100" ? 0 : 1, status: "A" })
+          const sumStr = sumCost.toLocaleString("en-US", { minimumFractionDigits: 2 })
+          const remStr = remain.toLocaleString("en-US", { minimumFractionDigits: 2 })
+          const lineStr = lineAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })
+          setModalError(
+            hadDraftCost
+              ? `บันทึกรายการทรัพย์สินแล้ว (รวมราคาทุน ${sumStr} บาท) — กรุณากรอกทรัพย์สินรายการที่ #${normalizedAssets.length + 1} อีก ${remStr} บาท ให้ครบยอดบรรทัดบัญชี ${lineStr} บาท`
+              : `ยอดรวมราคาทุนทรัพย์สิน (${sumStr}) ยังไม่ครบยอดบรรทัดบัญชี (${lineStr}) — กรุณากรอกทรัพย์สินรายการที่ #${normalizedAssets.length + 1} อีก ${remStr} บาท`
+          )
+          return
+        }
+      } else {
+        const activeDisp = finalAssets.filter((x) => x.status !== "I")
+        const sumDepr = Math.round(activeDisp.reduce((a, x) => a + Number(x.depreciated_amt || 0), 0) * 100) / 100
+        if (activeDisp.length > 0 && Math.abs(sumDepr - lineAmount) > 0.01) {
+          setModalError(
+            `ยอดรวมค่าเสื่อมราคาสะสม (${sumDepr.toLocaleString("en-US", { minimumFractionDigits: 2 })}) ต้องเท่ากับยอดบรรทัดบัญชี (${lineAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })})`
+          )
           return
         }
       }

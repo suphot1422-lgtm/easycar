@@ -576,13 +576,21 @@ export function Glm210PrepaidSection({
                             </button>
                             <button
                               type="button"
-                              onClick={() =>
-                                onChangeItems(
-                                  items
-                                    .filter((_, i) => i !== idx)
-                                    .map((r, i) => ({ ...r, sub_seq: i + 1 }))
+                              onClick={() => {
+                                const kept = items.filter((_, i) => i !== idx)
+                                const used = new Set(
+                                  kept.filter((r) => r.is_posted).map((r) => Number(r.sub_seq || 0)).filter((n) => n > 0)
                                 )
-                              }
+                                let nextSeq = 1
+                                onChangeItems(
+                                  kept.map((r) => {
+                                    if (r.is_posted) return r
+                                    while (used.has(nextSeq)) nextSeq += 1
+                                    used.add(nextSeq)
+                                    return { ...r, sub_seq: nextSeq++ }
+                                  })
+                                )
+                              }}
                               className="p-1 text-slate-500 hover:text-rose-600"
                               title="ลบงวด"
                             >

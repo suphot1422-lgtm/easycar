@@ -436,18 +436,26 @@ def load_asset_subledgers(
     brn: str,
     dcd: str,
     doc_no: int,
+    doc_date: Optional[int] = None,
 ) -> Dict[int, Dict[str, Any]]:
+    conds = [
+        'TRIM(COALESCE("CMPAS2", \'\')) = :cmp',
+        'TRIM(COALESCE("RDCAS2", \'\')) = :dcd',
+        '"RDNAS2" = :dno',
+    ]
+    params: Dict[str, Any] = {"cmp": cmp, "dcd": dcd, "dno": int(doc_no)}
+    if doc_date and int(doc_date) > 0:
+        conds.append('"RDTAS2" = :rdt')
+        params["rdt"] = int(doc_date)
     rows = db.execute(
         text(
-            """
+            f"""
             SELECT * FROM iszdta."BIKAS2"
-            WHERE TRIM(COALESCE("CMPAS2", '')) = :cmp
-              AND TRIM(COALESCE("RDCAS2", '')) = :dcd
-              AND "RDNAS2" = :dno
+            WHERE {" AND ".join(conds)}
             ORDER BY "RSEAS2" ASC, "RSQAS2" ASC
             """
         ),
-        {"cmp": cmp, "dcd": dcd, "dno": int(doc_no)},
+        params,
     ).mappings().fetchall()
     if not rows:
         return {}
@@ -584,19 +592,25 @@ def delete_or_restore_asset_links(
     brn: str,
     dcd: str,
     doc_no: int,
+    doc_date: Optional[int] = None,
 ) -> Dict[Tuple[int, int, str, str], int]:
     """Delete prior BIKAS2 rows on PUT; preserve serials for '603' and restore original '603'+'BIKAS1' for '604'/'605'."""
+    params: Dict[str, Any] = {"cmp": cmp, "dcd": dcd, "dno": int(doc_no)}
+    rdt_cond = ""
+    if doc_date and int(doc_date) > 0:
+        rdt_cond = ' AND "RDTAS2" = :rdt'
+        params["rdt"] = int(doc_date)
     rows = db.execute(
         text(
-            """
+            f"""
             SELECT "RCDAS2", "RSEAS2", "RSQAS2", "BRNAS2", "ASBAS2", "ASTAS2", "SERAS2"
             FROM iszdta."BIKAS2"
             WHERE TRIM(COALESCE("CMPAS2", '')) = :cmp
               AND TRIM(COALESCE("RDCAS2", '')) = :dcd
-              AND "RDNAS2" = :dno
+              AND "RDNAS2" = :dno{rdt_cond}
             """
         ),
-        {"cmp": cmp, "dcd": dcd, "dno": int(doc_no)},
+        params,
     ).mappings().fetchall()
 
     preserved: Dict[Tuple[int, int, str, str], int] = {}
@@ -627,30 +641,38 @@ def delete_or_restore_asset_links(
 
     db.execute(
         text(
-            """
+            f"""
             DELETE FROM iszdta."BIKAS2"
             WHERE TRIM(COALESCE("CMPAS2", '')) = :cmp
               AND TRIM(COALESCE("RDCAS2", '')) = :dcd
-              AND "RDNAS2" = :dno
+              AND "RDNAS2" = :dno{rdt_cond}
             """
         ),
-        {"cmp": cmp, "dcd": dcd, "dno": int(doc_no)},
+        params,
     )
     return preserved
 
 
-def cancel_asset_links(db: Session, cmp: str, brn: str, dcd: str, doc_no: int, udt: int, tim: int) -> None:
+def cancel_asset_links(
+    db: Session, cmp: str, brn: str, dcd: str, doc_no: int, udt: int, tim: int,
+    doc_date: Optional[int] = None,
+) -> None:
+    params: Dict[str, Any] = {"cmp": cmp, "dcd": dcd, "dno": int(doc_no)}
+    rdt_cond = ""
+    if doc_date and int(doc_date) > 0:
+        rdt_cond = ' AND "RDTAS2" = :rdt'
+        params["rdt"] = int(doc_date)
     rows = db.execute(
         text(
-            """
+            f"""
             SELECT "RCDAS2", "BRNAS2", "ASBAS2", "ASTAS2", "SERAS2"
             FROM iszdta."BIKAS2"
             WHERE TRIM(COALESCE("CMPAS2", '')) = :cmp
               AND TRIM(COALESCE("RDCAS2", '')) = :dcd
-              AND "RDNAS2" = :dno
+              AND "RDNAS2" = :dno{rdt_cond}
             """
         ),
-        {"cmp": cmp, "dcd": dcd, "dno": int(doc_no)},
+        params,
     ).mappings().fetchall()
     for r in rows:
         rcd = (r["RCDAS2"] or "").strip()
@@ -671,15 +693,15 @@ def cancel_asset_links(db: Session, cmp: str, brn: str, dcd: str, doc_no: int, u
             )
     db.execute(
         text(
-            """
+            f"""
             UPDATE iszdta."BIKAS2"
             SET "STSAS2" = 'I', "USRAS2" = 'WEBUSER', "UPDAS2" = :udt, "TIMAS2" = :tim
             WHERE TRIM(COALESCE("CMPAS2", '')) = :cmp
               AND TRIM(COALESCE("RDCAS2", '')) = :dcd
-              AND "RDNAS2" = :dno
+              AND "RDNAS2" = :dno{rdt_cond}
             """
         ),
-        {"cmp": cmp, "dcd": dcd, "dno": int(doc_no), "udt": udt, "tim": tim},
+        {**params, "udt": udt, "tim": tim},
     )
 
 
@@ -769,6 +791,9 @@ def write_asset_subledger(
     line_acc_compact = make_compact_account_code(ln["agp"], ln["asg"], ln["atp"], ln["arn"])
     created: List[Dict[str, Any]] = []
     total_add_cost = 0.0
+    has_active_add = False
+    total_disp_depr = 0.0
+    has_active_disp = False
 
     for sub_idx, it in enumerate(raw_items, start=1):
         sts = normalize_status(it.get("status") or ln.get("status") or "A")
@@ -856,6 +881,7 @@ def write_asset_subledger(
             generate_bikas1_schedule(db, row_as2)
             if sts == "A":
                 total_add_cost += cst
+                has_active_add = True
             created.append({"link_type": "3", "asset": f"{asb}-{ast}-{ser}", "barcode": bar})
         else:
             ser = int(it.get("asset_serial") or 0)
@@ -895,6 +921,8 @@ def write_asset_subledger(
                 },
             )
             if sts == "A":
+                total_disp_depr += depr_amt
+                has_active_disp = True
                 cut_end = prev_day_yymmdd(disp_dt)
                 ndy = max(0, count_inclusive_days(disp_dt, int(orig["FDTAS2"] or disp_dt)))
                 db.execute(
@@ -906,4 +934,15 @@ def write_asset_subledger(
 
     if ltype == "3" and total_add_cost > float(ln["amount"]) + 0.01:
         raise HTTPException(status_code=400, detail=f"ยอดรวมราคาทุนทรัพย์สิน ({total_add_cost:,.2f}) เกินยอดบรรทัดบัญชี ({ln['amount']:,.2f})")
+    if ltype == "3" and has_active_add and total_add_cost < float(ln["amount"]) - 0.01:
+        remain = round(float(ln["amount"]) - total_add_cost, 2)
+        raise HTTPException(
+            status_code=400,
+            detail=f"บรรทัดที่ {ln['seq_no']}: ยอดรวมราคาทุนทรัพย์สิน ({total_add_cost:,.2f}) น้อยกว่ายอดบรรทัดบัญชี ({ln['amount']:,.2f}) ขาดอีก {remain:,.2f} บาท กรุณาเพิ่มรายการทรัพย์สินให้ครบ",
+        )
+    if ltype == "4" and has_active_disp and abs(total_disp_depr - float(ln["amount"])) > 0.01:
+        raise HTTPException(
+            status_code=400,
+            detail=f"บรรทัดที่ {ln['seq_no']}: ยอดรวมค่าเสื่อมราคาสะสม ({total_disp_depr:,.2f}) ต้องเท่ากับยอดบรรทัดบัญชี ({ln['amount']:,.2f})",
+        )
     return created

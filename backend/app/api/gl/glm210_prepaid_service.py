@@ -249,15 +249,17 @@ def delete_existing_prepaid_links(
     brn: str,
     dcd: str,
     doc_no: int,
-) -> Dict[int, set]:
-    """Delete unposted GSKGT3 rows on PUT and return locked posted sub_seqs keyed by GL seq."""
+) -> Dict[int, Dict[int, float]]:
+    """Delete unposted GSKGT3 rows on PUT and return locked posted {sub_seq: active_db_amount} keyed by GL seq."""
     if not _gskgt3_exists(db):
         return {}
     params = {"yr": int(year), "cmp": cmp, "brn": brn, "dcd": dcd, "dno": int(doc_no)}
     posted_rows = db.execute(
         text(
             """
-            SELECT "SEQGT3", "SSQGT3" FROM iszdta."GSKGT3"
+            SELECT "SEQGT3", "SSQGT3", COALESCE(NULLIF(TRIM("STSGT3"), ''), 'A') AS sts,
+                   COALESCE("AMTGT3", 0) AS amt
+            FROM iszdta."GSKGT3"
             WHERE "YARGT3" = :yr AND TRIM(COALESCE("CMPGT3", '')) = :cmp
               AND TRIM(COALESCE("BRNGT3", '')) = :brn AND TRIM(COALESCE("DCDGT3", '')) = :dcd
               AND "DNOGT3" = :dno AND UPPER(TRIM(COALESCE("LNKGT3", 'N'))) = 'Y'
@@ -265,9 +267,13 @@ def delete_existing_prepaid_links(
         ),
         params,
     ).fetchall()
-    locked: Dict[int, set] = {}
+    locked: Dict[int, Dict[int, float]] = {}
     for r in posted_rows:
-        locked.setdefault(int(r[0] or 0), set()).add(int(r[1] or 0))
+        seq = int(r[0] or 0)
+        ssq = int(r[1] or 0)
+        sts = normalize_status(r[2] or "A")
+        amt = round(float(r[3] or 0), 2) if sts == "A" else 0.0
+        locked.setdefault(seq, {})[ssq] = amt
 
     db.execute(
         text(
@@ -326,7 +332,7 @@ def write_prepaid_subledger(
     doc_no: int,
     ln: Dict[str, Any],
     sl: Dict[str, Any],
-    locked_subseqs: Dict[int, set],
+    locked_subseqs: Dict[int, Dict[int, float]],
     udt: int,
     tim: int,
 ) -> List[Dict[str, Any]]:
@@ -348,18 +354,22 @@ def write_prepaid_subledger(
         nar = str(sl.get("narration") or ln.get("narration") or "").strip()
         items = generate_prepaid_schedule_items(float(ln["amount"]), exp_pfx, exp_acc, vno, st_dt, n_m, nar)
 
-    locked_for_seq = locked_subseqs.get(ln["seq_no"], set())
-    active_sum = 0.0
-    active_cnt = 0
+    locked_for_seq = locked_subseqs.get(ln["seq_no"], {})
+    used_ssqs = set(locked_for_seq.keys())
+    active_sum = round(sum(v for v in locked_for_seq.values() if v > 0), 2)
+    active_cnt = sum(1 for v in locked_for_seq.values() if v > 0)
     for idx, it in enumerate(items, start=1):
         ssq = int(it.get("sub_seq") or idx)
+        if it.get("is_posted") or ssq in locked_for_seq:
+            continue
+        if ssq in used_ssqs:
+            ssq = max(used_ssqs, default=0) + 1
+        used_ssqs.add(ssq)
         sts = normalize_status(it.get("status") or "A")
         amt = round(float(it.get("amount") or 0), 2)
         if sts == "A":
             active_sum += amt
             active_cnt += 1
-        if ssq in locked_for_seq:
-            continue
 
         pfx = normalize_prefix(str(it.get("prefix_code") or ln["prefix_code"]))[:6]
         div_c, dep_c, sec_c = split_prefix(pfx)

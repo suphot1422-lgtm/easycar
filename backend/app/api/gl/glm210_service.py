@@ -597,7 +597,7 @@ def list_glm210_vouchers(
             continue
         doc_date = int(r["doc_date"] or 0)
         in_daily = bool(r["in_daily_file"])
-        is_locked = bool(lock_yymmdd > 0 and doc_date <= lock_yymmdd)
+        is_locked = bool(lock_yymmdd > 0 and doc_date < lock_yymmdd)
         is_editable = (st == "A" and in_daily and not is_locked)
         if act_filter == "EDITABLE" and not is_editable:
             continue
@@ -762,12 +762,14 @@ def _load_sub_ledger_map(
     brn: str,
     dcd: str,
     doc_no: int,
+    doc_date: Optional[int] = None,
+    allowed_branches: Optional[List[str]] = None,
 ) -> Dict[int, Dict[str, Any]]:
     """Load saved sub-ledger details from BIKPV1, BIKSV1, BIKAS2, BIKPV2, and GSKGT3 keyed by GL line seq_no."""
     out: Dict[int, Dict[str, Any]] = load_purchase_sales_subledgers(db, year, cmp, brn, dcd, doc_no)
-    for k, val in load_asset_subledgers(db, cmp, brn, dcd, doc_no).items():
+    for k, val in load_asset_subledgers(db, cmp, brn, dcd, doc_no, doc_date=doc_date).items():
         out[k] = val
-    for k, val in load_wht_subledgers(db, year, cmp, brn, dcd, doc_no).items():
+    for k, val in load_wht_subledgers(db, year, cmp, brn, dcd, doc_no, allowed_branches=allowed_branches).items():
         out[k] = val
     for k, val in load_prepaid_subledgers(db, year, cmp, brn, dcd, doc_no).items():
         out[k] = val
@@ -808,11 +810,13 @@ def get_glm210_voucher_detail(
     has_active = any(normalize_status(r["status"]) == "A" for r in rows)
     v_status = "A" if has_active else "I"
     doc_date = int(first["doc_date"] or 0)
-    is_locked = bool(lock_yymmdd > 0 and doc_date <= lock_yymmdd)
+    is_locked = bool(lock_yymmdd > 0 and doc_date < lock_yymmdd)
     is_editable = (v_status == "A" and in_daily and not is_locked)
 
+    line_branches = sorted({brn} | {str(r["prefix_code"] or "").strip()[:2] for r in rows if len(str(r["prefix_code"] or "").strip()) >= 2})
     sub_ledger_map = _load_sub_ledger_map(
-        db, int(first["year"] or 0), cmp, brn, dcd, doc_no
+        db, int(first["year"] or 0), cmp, brn, dcd, doc_no,
+        doc_date=doc_date, allowed_branches=line_branches,
     )
 
     lines = []
@@ -937,7 +941,7 @@ def _validate_period_and_date(
         )
 
     lock_dmy, lock_yymmdd = get_lock_date_info(db)
-    if lock_yymmdd > 0 and doc_date_yymmdd <= lock_yymmdd:
+    if lock_yymmdd > 0 and doc_date_yymmdd < lock_yymmdd:
         raise HTTPException(
             status_code=400,
             detail=f"ไม่สามารถบันทึกเอกสารวันที่ {doc_dmy} ได้ เนื่องจากอยู่ในช่วงห้ามแก้ไขข้อมูล (ล็อกถึงวันที่ {lock_dmy})",
@@ -974,9 +978,10 @@ def _validate_and_normalize_voucher(
     if dc_cnt == 0:
         raise HTTPException(status_code=400, detail=f"ไม่พบรหัสประเภทเอกสาร '{dcd}' ในตารางรหัสระบบ")
 
-    # Branch-suffix rule: A/C/P/R/T -> last 2 chars MUST equal branch_code
+    # Branch-suffix rule: A/C/P/R/T -> last 2 chars equal branch_code (branch '99' also allows PP/RR/TT)
     if dcd[0] in BRANCH_SUFFIX_PREFIXES:
-        if len(dcd) < 3 or dcd[-2:] != brn:
+        allowed_sfxs = ("99", "PP", "RR", "TT") if brn == "99" else (brn,)
+        if len(dcd) < 3 or dcd[-2:] not in allowed_sfxs:
             raise HTTPException(
                 status_code=400,
                 detail=f"รหัสเอกสาร '{dcd}' ไม่ตรงกับรหัสสาขา '{brn}' (อักษร 2 หลักท้ายต้องตรงกับรหัสสาขา)",
@@ -1178,7 +1183,7 @@ def _insert_gt1_and_gmm_lines(
             "amt": ln["amount"],
             "chq": ln["cheque_no"],
             "bno": v["batch_no"],
-            "vat": "Y" if ln["link_type"] in ("1", "2", "5", "6") else "N",
+            "vat": "N",
             "lnk": ln["link_type"],
             "usr": v["user_id"],
             "udt": udt,
@@ -1186,46 +1191,9 @@ def _insert_gt1_and_gmm_lines(
         }
         db.execute(sql_gt1, base_params)
 
-        # Check GSKDTB allocation split rules for active lines
-        dtb_rows = []
+        # AS/400 UPDGMM: do NOT insert brand-new inactive ('I') lines into GSKGMM;
+        # UPDDTB is dead code in AS/400 GLM210 (never invoked).
         if ln["status"] == "A":
-            dtb_rows = db.execute(
-                text(
-                    """
-                    SELECT TRIM(COALESCE("FORDTB", '')) AS from_pfx,
-                           TRIM(COALESCE("TORDTB", '')) AS to_pfx,
-                           COALESCE("PCDTB", 0) AS pct
-                    FROM iszdta."GSKDTB"
-                    WHERE COALESCE(NULLIF(TRIM("STSDTB"), ''), 'A') = 'A'
-                      AND TRIM(COALESCE("AGPDTB", '')) = :agp
-                      AND TRIM(COALESCE("ASGDTB", '')) = :asg
-                      AND TRIM(COALESCE("ATPDTB", '')) = :atp
-                      AND TRIM(COALESCE("ARNDTB", '')) = :arn
-                    """
-                ),
-                {"agp": ln["agp"], "asg": ln["asg"], "atp": ln["atp"], "arn": ln["arn"]},
-            ).mappings().fetchall()
-
-        matching_dtb = [
-            d for d in dtb_rows
-            if (not d["from_pfx"] or d["from_pfx"][:6] == ln["prefix_code"]) and float(d["pct"] or 0) > 0
-        ]
-        if matching_dtb:
-            rem_amt = float(ln["amount"])
-            for i_d, d_rule in enumerate(matching_dtb):
-                gmm_seq_counter += 1
-                pct = float(d_rule["pct"] or 0)
-                alloc_amt = round(rem_amt, 2) if i_d == len(matching_dtb) - 1 else round(float(ln["amount"]) * pct / 100.0, 2)
-                rem_amt = round(rem_amt - alloc_amt, 2)
-                alloc_params = {
-                    **base_params,
-                    "seq": gmm_seq_counter if gmm_seq_counter <= 99 else ln["seq_no"],
-                    "pfx": (d_rule["to_pfx"] or ln["prefix_code"])[:6],
-                    "amt": alloc_amt,
-                }
-                db.execute(sql_gmm, alloc_params)
-        else:
-            gmm_seq_counter += 1
             db.execute(sql_gmm, {**base_params, "seq": ln["seq_no"]})
 
 
@@ -1236,16 +1204,18 @@ def _delete_existing_sub_ledger_links(
     brn: str,
     dcd: str,
     doc_no: int,
+    doc_date: Optional[int] = None,
+    allowed_branches: Optional[List[str]] = None,
 ) -> Tuple[
     Dict[Tuple[str, str, str, str, str, int], Dict[str, Any]],
     Dict[Tuple[int, str], int],
     Dict[Tuple[int, int, str, str], int],
-    Dict[int, set],
+    Dict[int, Dict[int, float]],
 ]:
     """Delete prior sub-ledger rows on PUT and preserve VAT filing status, WHT cert numbers, asset serials, and locked prepaid rows."""
     preserved_vat = check_and_delete_purchase_sales_links(db, year, cmp, brn, dcd, doc_no)
-    preserved_wht = delete_existing_wht_links(db, year, cmp, brn, dcd, doc_no)
-    preserved_assets = delete_or_restore_asset_links(db, cmp, brn, dcd, doc_no)
+    preserved_wht = delete_existing_wht_links(db, year, cmp, brn, dcd, doc_no, allowed_branches=allowed_branches)
+    preserved_assets = delete_or_restore_asset_links(db, cmp, brn, dcd, doc_no, doc_date=doc_date)
     locked_prepaid = delete_existing_prepaid_links(db, year, cmp, brn, dcd, doc_no)
     return preserved_vat, preserved_wht, preserved_assets, locked_prepaid
 
@@ -1257,7 +1227,7 @@ def _write_sub_ledger_links(
     preserved_vat: Optional[Dict[Tuple[str, str, str, str, str, int], Dict[str, Any]]] = None,
     preserved_wht: Optional[Dict[Tuple[int, str], int]] = None,
     preserved_assets: Optional[Dict[Tuple[int, int, str, str], int]] = None,
-    locked_prepaid: Optional[Dict[int, set]] = None,
+    locked_prepaid: Optional[Dict[int, Dict[int, float]]] = None,
 ) -> List[Dict[str, Any]]:
     """Write optional sub-ledger linkage records (LINK# 1..7)."""
     udt, tim = _today_yymmdd_hhmmss()
@@ -1415,7 +1385,9 @@ def update_glm210_voucher(
 
     lock_dmy, lock_yymmdd = get_lock_date_info(db)
     old_date = int(existing[0]["doc_date"] or 0)
-    if lock_yymmdd > 0 and old_date <= lock_yymmdd:
+    old_prd = int(existing[0]["period"] or v["period"])
+    old_line_branches = sorted({v["branch_code"]} | {str(r["prefix_code"] or "").strip()[:2] for r in existing if len(str(r["prefix_code"] or "").strip()) >= 2})
+    if lock_yymmdd > 0 and old_date < lock_yymmdd:
         raise HTTPException(
             status_code=400,
             detail=f"ไม่สามารถแก้ไขใบสำคัญนี้ได้ เนื่องจากวันที่เอกสารเดิมอยู่ในช่วงห้ามแก้ไขข้อมูล (ล็อกถึงวันที่ {lock_dmy})",
@@ -1423,7 +1395,8 @@ def update_glm210_voucher(
 
     key_params = {
         "yr": v["year"], "cmp": v["company_code"],
-        "brn": v["branch_code"], "dcd": v["doc_code"], "dno": doc_no,
+        "brn": v["branch_code"], "prd": old_prd,
+        "dcd": v["doc_code"], "dno": doc_no,
     }
     try:
         db.execute(
@@ -1431,8 +1404,8 @@ def update_glm210_voucher(
                 """
                 DELETE FROM iszdta."GSKGT1"
                 WHERE "YARGT1" = :yr AND TRIM(COALESCE("CMPGT1", '')) = :cmp
-                  AND TRIM(COALESCE("BRNGT1", '')) = :brn AND TRIM(COALESCE("DCDGT1", '')) = :dcd
-                  AND "DNOGT1" = :dno
+                  AND TRIM(COALESCE("BRNGT1", '')) = :brn AND "PRDGT1" = :prd
+                  AND TRIM(COALESCE("DCDGT1", '')) = :dcd AND "DNOGT1" = :dno
                 """
             ),
             key_params,
@@ -1442,14 +1415,15 @@ def update_glm210_voucher(
                 """
                 DELETE FROM iszdta."GSKGMM"
                 WHERE "YARGMM" = :yr AND TRIM(COALESCE("CMPGMM", '')) = :cmp
-                  AND TRIM(COALESCE("BRNGMM", '')) = :brn AND TRIM(COALESCE("DCDGMM", '')) = :dcd
-                  AND "DNOGMM" = :dno
+                  AND TRIM(COALESCE("BRNGMM", '')) = :brn AND "PRDGMM" = :prd
+                  AND TRIM(COALESCE("DCDGMM", '')) = :dcd AND "DNOGMM" = :dno
                 """
             ),
             key_params,
         )
         preserved_vat, preserved_wht, preserved_assets, locked_prepaid = _delete_existing_sub_ledger_links(
-            db, v["year"], v["company_code"], v["branch_code"], v["doc_code"], doc_no
+            db, v["year"], v["company_code"], v["branch_code"], v["doc_code"], doc_no,
+            doc_date=old_date, allowed_branches=old_line_branches,
         )
         _insert_gt1_and_gmm_lines(db, v, doc_no)
         sub_refs = _write_sub_ledger_links(
@@ -1496,10 +1470,15 @@ def cancel_glm210_voucher(
         )
 
     udt, tim = _today_yymmdd_hhmmss()
+    cancel_branches = sorted(
+        {detail["branch_code"]}
+        | {str(ln.get("prefix_code") or "").strip()[:2] for ln in detail.get("lines", []) if len(str(ln.get("prefix_code") or "").strip()) >= 2}
+    )
     params = {
         "yr": detail["year"],
         "cmp": detail["company_code"],
         "brn": detail["branch_code"],
+        "prd": detail["period"],
         "dcd": detail["doc_code"],
         "dno": detail["doc_no"],
         "udt": udt,
@@ -1515,8 +1494,8 @@ def cancel_glm210_voucher(
                 UPDATE iszdta."GSKGT1"
                 SET "STSGT1" = 'I', "USRGT1" = 'WEBUSER', "UDTGT1" = :udt, "TIMGT1" = :tim
                 WHERE "YARGT1" = :yr AND TRIM(COALESCE("CMPGT1", '')) = :cmp
-                  AND TRIM(COALESCE("BRNGT1", '')) = :brn AND TRIM(COALESCE("DCDGT1", '')) = :dcd
-                  AND "DNOGT1" = :dno
+                  AND TRIM(COALESCE("BRNGT1", '')) = :brn AND "PRDGT1" = :prd
+                  AND TRIM(COALESCE("DCDGT1", '')) = :dcd AND "DNOGT1" = :dno
                 """
             ),
             params,
@@ -1527,14 +1506,20 @@ def cancel_glm210_voucher(
                 UPDATE iszdta."GSKGMM"
                 SET "STSGMM" = 'I', "USRGMM" = 'WEBUSER', "UDTGMM" = :udt, "TIMGMM" = :tim
                 WHERE "YARGMM" = :yr AND TRIM(COALESCE("CMPGMM", '')) = :cmp
-                  AND TRIM(COALESCE("BRNGMM", '')) = :brn AND TRIM(COALESCE("DCDGMM", '')) = :dcd
-                  AND "DNOGMM" = :dno
+                  AND TRIM(COALESCE("BRNGMM", '')) = :brn AND "PRDGMM" = :prd
+                  AND TRIM(COALESCE("DCDGMM", '')) = :dcd AND "DNOGMM" = :dno
                 """
             ),
             params,
         )
-        cancel_asset_links(db, detail["company_code"], detail["branch_code"], detail["doc_code"], detail["doc_no"], udt, tim)
-        cancel_wht_links(db, detail["year"], detail["company_code"], detail["branch_code"], detail["doc_code"], detail["doc_no"])
+        cancel_asset_links(
+            db, detail["company_code"], detail["branch_code"], detail["doc_code"], detail["doc_no"],
+            udt, tim, doc_date=int(detail.get("doc_date") or 0),
+        )
+        cancel_wht_links(
+            db, detail["year"], detail["company_code"], detail["branch_code"], detail["doc_code"], detail["doc_no"],
+            allowed_branches=cancel_branches,
+        )
         cancel_prepaid_links(db, detail["year"], detail["company_code"], detail["branch_code"], detail["doc_code"], detail["doc_no"])
         db.commit()
     except HTTPException:

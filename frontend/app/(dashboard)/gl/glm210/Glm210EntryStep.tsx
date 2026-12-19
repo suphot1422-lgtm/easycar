@@ -418,7 +418,9 @@ export function Glm210EntryStep({
           seq_no: idx + 1,
           prefix_code: l.prefix_code.trim().toUpperCase(),
           account_code: l.account_code.trim().toUpperCase(),
-          narration: header.narration.trim() || l.narration.trim(),
+          narration: idx === 0
+            ? (header.narration.trim() || l.narration.trim())
+            : (l.narration.trim() || header.narration.trim()),
           cheque_no: l.cheque_no.trim().toUpperCase(),
           debit: Number(l.debit || 0),
           credit: Number(l.credit || 0),

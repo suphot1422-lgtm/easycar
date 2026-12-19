@@ -166,15 +166,18 @@ def load_wht_subledgers(
     brn: str,
     dcd: str,
     doc_no: int,
+    allowed_branches: Optional[List[str]] = None,
 ) -> Dict[int, Dict[str, Any]]:
     out: Dict[int, Dict[str, Any]] = {}
-    params = {"yr": int(year), "cmp": cmp, "dcd": dcd, "dno": int(doc_no)}
+    brns = list(dict.fromkeys([b.strip() for b in [brn, *(allowed_branches or [])] if b and b.strip()]))
+    params: Dict[str, Any] = {"yr": int(year), "cmp": cmp, "dcd": dcd, "dno": int(doc_no), "brns": brns}
 
     rows = db.execute(
         text(
             """
             SELECT * FROM iszdta."BIKPV2"
             WHERE "YARPV2" = :yr AND TRIM(COALESCE("CMPPV2", '')) = :cmp
+              AND TRIM(COALESCE("BRNPV2", '')) = ANY(:brns)
               AND TRIM(COALESCE("DCDPV2", '')) = :dcd AND "DNOPV2" = :dno
             ORDER BY "SEQPV2" ASC
             """
@@ -193,6 +196,7 @@ def load_wht_subledgers(
             """
             SELECT * FROM iszdta."BIKPV2"
             WHERE "YARPV2" = :yr AND TRIM(COALESCE("CMPPV2", '')) = :cmp
+              AND TRIM(COALESCE("BRNPV2", '')) = ANY(:brns)
               AND TRIM(COALESCE("RDCPV2", '')) = :dcd AND "RDNPV2" = :dno
               AND TRIM(COALESCE("DCDPV2", '')) IN ('W01', 'W03', 'W53')
             ORDER BY "RSEPV2" ASC
@@ -217,8 +221,10 @@ def delete_existing_wht_links(
     brn: str,
     dcd: str,
     doc_no: int,
+    allowed_branches: Optional[List[str]] = None,
 ) -> Dict[Tuple[int, str], int]:
-    params = {"yr": int(year), "cmp": cmp, "dcd": dcd, "dno": int(doc_no)}
+    brns = list(dict.fromkeys([b.strip() for b in [brn, *(allowed_branches or [])] if b and b.strip()]))
+    params: Dict[str, Any] = {"yr": int(year), "cmp": cmp, "dcd": dcd, "dno": int(doc_no), "brns": brns}
     preserved: Dict[Tuple[int, str], int] = {}
 
     existing = db.execute(
@@ -228,6 +234,7 @@ def delete_existing_wht_links(
                    TRIM(COALESCE("RDCPV2", '')) AS rdcd, COALESCE("RDNPV2", 0) AS rdno
             FROM iszdta."BIKPV2"
             WHERE "YARPV2" = :yr AND TRIM(COALESCE("CMPPV2", '')) = :cmp
+              AND TRIM(COALESCE("BRNPV2", '')) = ANY(:brns)
               AND TRIM(COALESCE("DCDPV2", '')) = :dcd AND "DNOPV2" = :dno
             """
         ),
@@ -247,6 +254,7 @@ def delete_existing_wht_links(
             SELECT "RSEPV2", TRIM(COALESCE("DCDPV2", '')) AS wdcd, COALESCE("DNOPV2", 0) AS wno
             FROM iszdta."BIKPV2"
             WHERE "YARPV2" = :yr AND TRIM(COALESCE("CMPPV2", '')) = :cmp
+              AND TRIM(COALESCE("BRNPV2", '')) = ANY(:brns)
               AND TRIM(COALESCE("RDCPV2", '')) = :dcd AND "RDNPV2" = :dno
               AND TRIM(COALESCE("DCDPV2", '')) IN ('W01', 'W03', 'W53')
             """
@@ -265,6 +273,7 @@ def delete_existing_wht_links(
             """
             DELETE FROM iszdta."BIKPV2"
             WHERE "YARPV2" = :yr AND TRIM(COALESCE("CMPPV2", '')) = :cmp
+              AND TRIM(COALESCE("BRNPV2", '')) = ANY(:brns)
               AND (
                 (TRIM(COALESCE("DCDPV2", '')) = :dcd AND "DNOPV2" = :dno)
                 OR (TRIM(COALESCE("RDCPV2", '')) = :dcd AND "RDNPV2" = :dno
@@ -277,13 +286,18 @@ def delete_existing_wht_links(
     return preserved
 
 
-def cancel_wht_links(db: Session, year: int, cmp: str, brn: str, dcd: str, doc_no: int) -> None:
+def cancel_wht_links(
+    db: Session, year: int, cmp: str, brn: str, dcd: str, doc_no: int,
+    allowed_branches: Optional[List[str]] = None,
+) -> None:
+    brns = list(dict.fromkeys([b.strip() for b in [brn, *(allowed_branches or [])] if b and b.strip()]))
     db.execute(
         text(
             """
             UPDATE iszdta."BIKPV2"
             SET "STSPV2" = 'I'
             WHERE "YARPV2" = :yr AND TRIM(COALESCE("CMPPV2", '')) = :cmp
+              AND TRIM(COALESCE("BRNPV2", '')) = ANY(:brns)
               AND (
                 (TRIM(COALESCE("DCDPV2", '')) = :dcd AND "DNOPV2" = :dno)
                 OR (TRIM(COALESCE("RDCPV2", '')) = :dcd AND "RDNPV2" = :dno
@@ -291,7 +305,7 @@ def cancel_wht_links(db: Session, year: int, cmp: str, brn: str, dcd: str, doc_n
               )
             """
         ),
-        {"yr": int(year), "cmp": cmp, "dcd": dcd, "dno": int(doc_no)},
+        {"yr": int(year), "cmp": cmp, "dcd": dcd, "dno": int(doc_no), "brns": brns},
     )
 
 

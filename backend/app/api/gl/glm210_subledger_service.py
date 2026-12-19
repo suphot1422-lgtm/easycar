@@ -382,11 +382,11 @@ def _load_rt_map(
                    TRIM(COALESCE("TAX{sfx}", '')) AS tax
             FROM iszdta."{table_name}"
             WHERE "YAR{sfx}" = :yr AND TRIM(COALESCE("CMP{sfx}", '')) = :cmp
-              AND TRIM(COALESCE("BRN{sfx}", '')) = :brn AND TRIM(COALESCE("DCD{sfx}", '')) = :dcd
+              AND TRIM(COALESCE("DCD{sfx}", '')) = :dcd
               AND "DNO{sfx}" = :dno
             """
         ),
-        {"yr": year, "cmp": cmp, "brn": brn, "dcd": dcd, "dno": doc_no},
+        {"yr": year, "cmp": cmp, "dcd": dcd, "dno": doc_no},
     ).mappings().all()
     return {
         (int(r["seq"] or 0), int(r["ssq"] or 0)): {
@@ -483,7 +483,6 @@ def load_purchase_sales_subledgers(
             LEFT JOIN iszdta."BIKVM3" v3 ON TRIM(COALESCE(p."VNOPV1", '')) = TRIM(COALESCE(v3."VNOVM3", ''))
             WHERE p."YARPV1" = :yr
               AND TRIM(COALESCE(p."CMPPV1", '')) = :cmp
-              AND (TRIM(COALESCE(p."BRNPV1", '')) = :brn OR TRIM(COALESCE(p."SBNPV1", '')) = :brn)
               AND TRIM(COALESCE(p."RDCPV1", '')) = :dcd
               AND p."RDNPV1" = :dno
             ORDER BY p."RSEPV1" ASC, p."RSQPV1" ASC
@@ -570,7 +569,6 @@ def load_purchase_sales_subledgers(
             LEFT JOIN iszdta."BIKCM1" c ON TRIM(COALESCE(s."CNOSV1", '')) = TRIM(COALESCE(c."CNOCM1", ''))
             WHERE s."YARSV1" = :yr
               AND TRIM(COALESCE(s."CMPSV1", '')) = :cmp
-              AND (TRIM(COALESCE(s."BRNSV1", '')) = :brn OR TRIM(COALESCE(s."SBNSV1", '')) = :brn)
               AND TRIM(COALESCE(s."RDCSV1", '')) = :dcd
               AND s."RDNSV1" = :dno
             ORDER BY s."RSESV1" ASC, s."RSQSV1" ASC
@@ -651,7 +649,6 @@ def _handle_existing_ap_ar_links(
                    TRIM(COALESCE("RCDPV1", '')) AS rcd, TRIM(COALESCE("RNOPV1", '')) AS rno
             FROM iszdta."BIKPV1"
             WHERE "YARPV1" = :yr AND TRIM(COALESCE("CMPPV1", '')) = :cmp
-              AND (TRIM(COALESCE("BRNPV1", '')) = :brn OR TRIM(COALESCE("SBNPV1", '')) = :brn)
               AND TRIM(COALESCE("RDCPV1", '')) = :dcd AND "RDNPV1" = :dno
               AND TRIM(COALESCE("RCDPV1", '')) IN ('231', '251', '601')
               AND COALESCE(NULLIF(TRIM("STSPV1"), ''), 'A') != 'I'
@@ -706,7 +703,6 @@ def _handle_existing_ap_ar_links(
                    TRIM(COALESCE("RCDSV1", '')) AS rcd, TRIM(COALESCE("RNOSV1", '')) AS rno
             FROM iszdta."BIKSV1"
             WHERE "YARSV1" = :yr AND TRIM(COALESCE("CMPSV1", '')) = :cmp
-              AND (TRIM(COALESCE("BRNSV1", '')) = :brn OR TRIM(COALESCE("SBNSV1", '')) = :brn)
               AND TRIM(COALESCE("RDCSV1", '')) = :dcd AND "RDNSV1" = :dno
               AND TRIM(COALESCE("RCDSV1", '')) IN ('131', '151', '111')
               AND COALESCE(NULLIF(TRIM("STSSV1"), ''), 'A') != 'I'
@@ -772,7 +768,6 @@ def check_and_delete_purchase_sales_links(
                    COALESCE("VTMPV1", 0) AS vtm
             FROM iszdta."BIKPV1"
             WHERE "YARPV1" = :yr AND TRIM(COALESCE("CMPPV1", '')) = :cmp
-              AND (TRIM(COALESCE("BRNPV1", '')) = :brn OR TRIM(COALESCE("SBNPV1", '')) = :brn)
               AND TRIM(COALESCE("RDCPV1", '')) = :dcd AND "RDNPV1" = :dno
               AND TRIM(COALESCE("VUPPV1", 'N')) = 'Y'
             """
@@ -792,7 +787,6 @@ def check_and_delete_purchase_sales_links(
                    COALESCE("VTMSV1", 0) AS vtm
             FROM iszdta."BIKSV1"
             WHERE "YARSV1" = :yr AND TRIM(COALESCE("CMPSV1", '')) = :cmp
-              AND (TRIM(COALESCE("BRNSV1", '')) = :brn OR TRIM(COALESCE("SBNSV1", '')) = :brn)
               AND TRIM(COALESCE("RDCSV1", '')) = :dcd AND "RDNSV1" = :dno
               AND TRIM(COALESCE("VUPSV1", 'N')) = 'Y'
             """
@@ -807,7 +801,6 @@ def check_and_delete_purchase_sales_links(
             """
             DELETE FROM iszdta."BIKPV1"
             WHERE "YARPV1" = :yr AND TRIM(COALESCE("CMPPV1", '')) = :cmp
-              AND (TRIM(COALESCE("BRNPV1", '')) = :brn OR TRIM(COALESCE("SBNPV1", '')) = :brn)
               AND TRIM(COALESCE("RDCPV1", '')) = :dcd AND "RDNPV1" = :dno
             """
         ),
@@ -818,7 +811,6 @@ def check_and_delete_purchase_sales_links(
             """
             DELETE FROM iszdta."BIKSV1"
             WHERE "YARSV1" = :yr AND TRIM(COALESCE("CMPSV1", '')) = :cmp
-              AND (TRIM(COALESCE("BRNSV1", '')) = :brn OR TRIM(COALESCE("SBNSV1", '')) = :brn)
               AND TRIM(COALESCE("RDCSV1", '')) = :dcd AND "RDNSV1" = :dno
             """
         ),
@@ -830,7 +822,6 @@ def check_and_delete_purchase_sales_links(
                 f"""
                 DELETE FROM iszdta."{tbl}"
                 WHERE "YAR{sfx}" = :yr AND TRIM(COALESCE("CMP{sfx}", '')) = :cmp
-                  AND TRIM(COALESCE("BRN{sfx}", '')) = :brn
                   AND TRIM(COALESCE("DCD{sfx}", '')) = :dcd AND "DNO{sfx}" = :dno
                 """
             ),
@@ -849,7 +840,6 @@ def cancel_purchase_sales_links(
             """
             UPDATE iszdta."BIKPV1" SET "STSPV1" = 'I'
             WHERE "YARPV1" = :yr AND TRIM(COALESCE("CMPPV1", '')) = :cmp
-              AND (TRIM(COALESCE("BRNPV1", '')) = :brn OR TRIM(COALESCE("SBNPV1", '')) = :brn)
               AND TRIM(COALESCE("RDCPV1", '')) = :dcd AND "RDNPV1" = :dno
             """
         ),
@@ -860,7 +850,6 @@ def cancel_purchase_sales_links(
             """
             UPDATE iszdta."BIKSV1" SET "STSSV1" = 'I'
             WHERE "YARSV1" = :yr AND TRIM(COALESCE("CMPSV1", '')) = :cmp
-              AND (TRIM(COALESCE("BRNSV1", '')) = :brn OR TRIM(COALESCE("SBNSV1", '')) = :brn)
               AND TRIM(COALESCE("RDCSV1", '')) = :dcd AND "RDNSV1" = :dno
             """
         ),
@@ -872,7 +861,6 @@ def cancel_purchase_sales_links(
                 f"""
                 UPDATE iszdta."{tbl}" SET "STS{sfx}" = 'I'
                 WHERE "YAR{sfx}" = :yr AND TRIM(COALESCE("CMP{sfx}", '')) = :cmp
-                  AND TRIM(COALESCE("BRN{sfx}", '')) = :brn
                   AND TRIM(COALESCE("DCD{sfx}", '')) = :dcd AND "DNO{sfx}" = :dno
                 """
             ),
@@ -928,6 +916,18 @@ def _write_rt_row(
     item_status: str,
 ) -> None:
     if table_name == "BIKRT9":
+        # AS/400 ADDRT9: key is (YAR, CMP, BRN, DCD, DNO, SEQ) with no sub-seq; upsert cleanly on multi-invoice lines
+        db.execute(
+            text(
+                """
+                DELETE FROM iszdta."BIKRT9"
+                WHERE "YARRT9" = :yar AND TRIM(COALESCE("CMPRT9", '')) = :cmp
+                  AND TRIM(COALESCE("DCDRT9", '')) = :dcd AND "DNORT9" = :dno
+                  AND "SEQRT9" = :seq
+                """
+            ),
+            {"yar": yar, "cmp": cmp, "dcd": dcd, "dno": doc_no, "seq": seq_no},
+        )
         db.execute(
             text(
                 """
@@ -1147,7 +1147,7 @@ def write_purchase_sales_subledger(
                             LIMIT 1
                             """
                         ),
-                        {"yr": yar, "cmp": cmp, "brn": hdr_brn, "pcode": pcode[:5], "rcd": ym1_dcd, "rno": inv_no},
+                        {"yr": yar, "cmp": cmp, "brn": item_brn, "pcode": pcode[:5], "rcd": ym1_dcd, "rno": inv_no},
                     ).first()
                     if ex_ym:
                         raise HTTPException(status_code=409, detail=f"เอกสารเจ้าหนี้ {ym1_dcd}-{inv_no} ของเจ้าหนี้ {pcode} มีอยู่แล้วในระบบ")
@@ -1211,9 +1211,9 @@ def write_purchase_sales_subledger(
             )
             if pinfo["is_walkin"]:
                 if dtype == "1":
-                    _write_rt_row(db, "BIKRT9", "RT9", yar, cmp, hdr_brn, v["doc_code"], doc_no, ln["seq_no"], 0, v["doc_date"], pcode, pname, est_type, branch_no, tax_id, item_sts)
+                    _write_rt_row(db, "BIKRT9", "RT9", yar, cmp, item_brn, v["doc_code"], doc_no, ln["seq_no"], 0, v["doc_date"], pcode, pname, est_type, branch_no, tax_id, item_sts)
                 elif dtype == "4":
-                    _write_rt_row(db, "BIKRT0", "RT0", yar, cmp, hdr_brn, v["doc_code"], doc_no, ln["seq_no"], idx, v["doc_date"], pcode, pname, est_type, branch_no, tax_id, item_sts)
+                    _write_rt_row(db, "BIKRT0", "RT0", yar, cmp, item_brn, v["doc_code"], doc_no, ln["seq_no"], idx, v["doc_date"], pcode, pname, est_type, branch_no, tax_id, item_sts)
             if ym1_dcd:
                 total_ym = round(base_amt + vat_amt, 2)
                 sign = -1.0 if ym1_dcd == "251" else 1.0
@@ -1238,7 +1238,7 @@ def write_purchase_sales_subledger(
                         """
                     ),
                     {
-                        "sts": item_sts, "yar": yar, "cmp": cmp, "brn": hdr_brn, "vno": pcode[:5],
+                        "sts": item_sts, "yar": yar, "cmp": cmp, "brn": item_brn, "vno": pcode[:5],
                         "ydcd": ym1_dcd, "rno": inv_no, "dep": item_dep, "idt": inv_date,
                         "cyt": cur_code, "cyr": cur_rate,
                         "reg": (vm_row["reg"] if vm_row else ""), "are": (vm_row["are"] if vm_row else ""),
@@ -1252,7 +1252,7 @@ def write_purchase_sales_subledger(
             created_refs.append({"link_type": "1", "doc_type": dtype, "rcd": wrcd, "rno": inv_no, "rsq": idx})
         else:
             wrcd, am1_dcd, vte = _resolve_sales_codes(dtype, vat_doc_type)
-            dup_k = (hdr_brn, pcode[:7], wrcd, inv_no)
+            dup_k = (item_brn, pcode[:7], wrcd, inv_no)
             if item_sts == "A":
                 if dup_k in seen_keys:
                     raise HTTPException(status_code=409, detail=f"เลขที่ใบกำกับภาษี {inv_no} ซ้ำกันในบรรทัดเดียวกัน")
@@ -1268,7 +1268,7 @@ def write_purchase_sales_subledger(
                         LIMIT 1
                         """
                     ),
-                    {"yr": yar, "cmp": cmp, "brn": hdr_brn, "pcode": pcode[:7], "rcd": wrcd, "rno": inv_no},
+                    {"yr": yar, "cmp": cmp, "brn": item_brn, "pcode": pcode[:7], "rcd": wrcd, "rno": inv_no},
                 ).first()
                 if ex_sv:
                     raise HTTPException(status_code=409, detail=f"เลขที่ใบกำกับภาษีขาย {inv_no} ({wrcd}) ของลูกหนี้ {pcode} มีอยู่แล้วในระบบ")
@@ -1284,7 +1284,7 @@ def write_purchase_sales_subledger(
                             LIMIT 1
                             """
                         ),
-                        {"yr": yar, "cmp": cmp, "brn": hdr_brn, "pcode": pcode[:7], "rcd": am1_dcd, "rno": inv_no},
+                        {"yr": yar, "cmp": cmp, "brn": item_brn, "pcode": pcode[:7], "rcd": am1_dcd, "rno": inv_no},
                     ).first()
                     if ex_am:
                         raise HTTPException(status_code=409, detail=f"เอกสารลูกหนี้ {am1_dcd}-{inv_no} ของลูกหนี้ {pcode} มีอยู่แล้วในระบบ")
@@ -1302,7 +1302,7 @@ def write_purchase_sales_subledger(
 
             sv_ac1 = -cur_amt if wrcd == "151" else cur_amt
             sv_at1 = -base_amt if wrcd == "151" else base_amt
-            sv_filing = (preserved_vat_filing or {}).get(("2", hdr_brn, pcode[:7], wrcd, inv_no, idx))
+            sv_filing = (preserved_vat_filing or {}).get(("2", item_brn, pcode[:7], wrcd, inv_no, idx))
             db.execute(
                 text(
                     """
@@ -1330,7 +1330,7 @@ def write_purchase_sales_subledger(
                     """
                 ),
                 {
-                    "sts": item_sts, "yar": yar, "cmp": cmp, "brn": hdr_brn, "dep": item_dep,
+                    "sts": item_sts, "yar": yar, "cmp": cmp, "brn": item_brn, "dep": item_dep,
                     "rcd": wrcd, "rno": inv_no, "rsq": idx, "rdv": inv_date, "cno": pcode[:7],
                     "reg": (cm_row["reg"] if cm_row else ""), "are": (cm_row["are"] if cm_row else ""),
                     "sub": (cm_row["sub"] if cm_row else ""), "amp": est_type[:2],
@@ -1347,7 +1347,7 @@ def write_purchase_sales_subledger(
                 },
             )
             if dtype == "1" and pinfo["is_walkin"]:
-                _write_rt_row(db, "BIKRT0", "RT0", yar, cmp, hdr_brn, v["doc_code"], doc_no, ln["seq_no"], idx, v["doc_date"], pcode, pname, est_type, branch_no, tax_id, item_sts)
+                _write_rt_row(db, "BIKRT0", "RT0", yar, cmp, item_brn, v["doc_code"], doc_no, ln["seq_no"], idx, v["doc_date"], pcode, pname, est_type, branch_no, tax_id, item_sts)
             if am1_dcd:
                 crt_days = int(
                     db.execute(
@@ -1385,7 +1385,7 @@ def write_purchase_sales_subledger(
                     ),
                     {
                         "sts": item_sts, "yar": yar, "adcd": am1_dcd, "rno": inv_no, "cno": pcode[:7],
-                        "cmp": cmp, "brn": hdr_brn, "dep": item_dep, "idt": inv_date,
+                        "cmp": cmp, "brn": item_brn, "dep": item_dep, "idt": inv_date,
                         "cyt": cur_code, "cyr": cur_rate,
                         "reg": (cm_row["reg"] if cm_row else ""), "are": (cm_row["are"] if cm_row else ""),
                         "sub": (cm_row["sub"] if cm_row else ""), "amp": est_type[:2],
