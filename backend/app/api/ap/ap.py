@@ -312,12 +312,17 @@ def get_ap_outstanding(
         conditions.append('ym."IDTYM1" <= :to_date')
         params["to_date"] = d_to
 
-    # Status filter logic
+    # Status filter logic — preserve negative balance for Credit Notes (e.g. DCDYM1=251)
+    bal_expr = (
+        'CASE WHEN ym."BALYM1" = 0 THEN 0 '
+        'WHEN COALESCE(ym."AMTYM1", 0) < 0 THEN LEAST(0, COALESCE(ym."AMTYM1", 0) - COALESCE(ym2.total_paid, 0)) '
+        'ELSE GREATEST(0, COALESCE(ym."AMTYM1", 0) - COALESCE(ym2.total_paid, 0)) END'
+    )
     status_mode = (status or "OUTSTANDING").strip().upper()
     if status_mode in ("OUTSTANDING", "UNPAID"):
-        conditions.append('(GREATEST(0, CASE WHEN ym."BALYM1" = 0 THEN 0 ELSE (COALESCE(ym."AMTYM1", 0) - COALESCE(ym2.total_paid, 0)) END) > 0)')
+        conditions.append(f'({bal_expr} != 0)')
     elif status_mode in ("PAID", "RECEIVED"):
-        conditions.append('(GREATEST(0, CASE WHEN ym."BALYM1" = 0 THEN 0 ELSE (COALESCE(ym."AMTYM1", 0) - COALESCE(ym2.total_paid, 0)) END) <= 0)')
+        conditions.append(f'({bal_expr} = 0)')
     # If "ALL", no balance filter applied
 
     where_clause = " AND ".join(conditions)
@@ -356,7 +361,7 @@ def get_ap_outstanding(
             ym."DDTYM1" AS doc_due_date,
             COALESCE(ym."AMTYM1", 0) AS doc_amount,
             COALESCE(ym2.total_paid, 0) AS paid_amount,
-            GREATEST(0, CASE WHEN ym."BALYM1" = 0 THEN 0 ELSE (COALESCE(ym."AMTYM1", 0) - COALESCE(ym2.total_paid, 0)) END) AS balance_amount
+            {bal_expr} AS balance_amount
         FROM iszdta."BIKYM1" ym
         LEFT JOIN LATERAL (
             SELECT c."ABBCDE" FROM iszdta."BIKCDE" c
