@@ -362,7 +362,8 @@ def _resolve_sales_codes(doc_type: str, vat_doc_type: str) -> Tuple[str, Optiona
     if doc_type == "2":
         return "131", "131", vte
     if doc_type == "3":
-        return "151", "151", vte
+        # Per user workflow: Sales Credit Note (3) writes BIKSV1 (151) only, not BIKAM1
+        return "151", None, vte
     if doc_type == "4":
         return "111", "112", vte
     raise HTTPException(status_code=400, detail="ประเภทเอกสารระบบขายไม่ถูกต้อง (ต้องเป็น 1-4)")
