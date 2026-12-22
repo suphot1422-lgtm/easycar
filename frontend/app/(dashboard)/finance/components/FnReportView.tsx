@@ -108,9 +108,9 @@ export function FnReportView({
   const [drillDownAccCode, setDrillDownAccCode] = useState("")
   const [drillDownAccName, setDrillDownAccName] = useState("")
 
-  // Load companies & catalog dynamically
+  // Load companies dynamically
   useEffect(() => {
-    const loadMetadata = async () => {
+    const loadCompanies = async () => {
       if (showCompanySelector) {
         try {
           const res = await fetch("/api/v1/finance/companies")
@@ -132,21 +132,32 @@ export function FnReportView({
           // Keep default fallback
         }
       }
-      if (showReportSelector) {
-        try {
-          const res = await fetch("/api/v1/finance/reports/catalog")
-          if (res.ok) {
-            const raw = await res.json()
-            const list = Array.isArray(raw) ? raw : raw.items || []
-            setCatalog(list)
-          }
-        } catch {
-          // Keep empty catalog
+    }
+    loadCompanies()
+  }, [showCompanySelector])
+
+  // Load selected report catalog from FNM210C (GSKRB1 where RNDRB1='Y') per selected company
+  useEffect(() => {
+    const loadCatalog = async () => {
+      if (!showReportSelector) return
+      try {
+        const params = new URLSearchParams({ selected_only: "true" })
+        if (showCompanySelector && companyCode.trim()) {
+          params.set("company_code", companyCode.trim())
         }
+        const res = await fetch(`/api/v1/finance/reports/catalog?${params.toString()}`)
+        if (res.ok) {
+          const raw = await res.json()
+          const list: FnReportCatalogItem[] = Array.isArray(raw) ? raw : raw.items || []
+          setCatalog(list)
+          setReportCode((prev) => (prev && list.some((c) => c.report_code === prev) ? prev : ""))
+        }
+      } catch {
+        // Keep empty catalog
       }
     }
-    loadMetadata()
-  }, [showCompanySelector, showReportSelector])
+    loadCatalog()
+  }, [showReportSelector, showCompanySelector, companyCode])
   const fetchData = useCallback(async () => {
     setLoading(true)
     setErrorMsg(null)

@@ -111,7 +111,57 @@ def get_rm4_headers(db: Session, report_code: str) -> List[str]:
     ]
 
 
-def get_reports_catalog(db: Session) -> Dict[str, Any]:
+def get_reports_catalog(
+    db: Session,
+    company_code: Optional[str] = None,
+    selected_only: bool = False,
+) -> Dict[str, Any]:
+    if selected_only:
+        where_rb = [
+            "TRIM(COALESCE(rb.\"REPRB1\", '')) <> ''",
+            "TRIM(COALESCE(rb.\"RNDRB1\", '')) = 'Y'",
+            "COALESCE(NULLIF(TRIM(rb.\"STSRB1\"), ''), 'A') = 'A'",
+        ]
+        params: Dict[str, Any] = {}
+        if company_code and company_code.strip():
+            where_rb.append("TRIM(COALESCE(rb.\"CMPRB1\", '')) = :cmp")
+            params["cmp"] = company_code.strip()
+
+        rows = db.execute(
+            text(f'''
+                SELECT DISTINCT
+                    TRIM(rb."REPRB1") AS report_code,
+                    TRIM(COALESCE(r11."LAYR11", '01')) AS layout_code,
+                    TRIM(COALESCE(r11."TNMR11", '')) AS name_th,
+                    TRIM(COALESCE(r11."ENMR11", '')) AS name_en,
+                    TRIM(COALESCE(r11."REFR11", '')) AS ref_report,
+                    COALESCE(r11."BLNR11", 0) AS blank_lines,
+                    TRIM(COALESCE(r11."SUBR11", 'N')) AS sub_flag,
+                    TRIM(COALESCE(r11."CPYR11", '')) AS copy_from
+                FROM iszdta."GSKRB1" rb
+                LEFT JOIN iszdta."GSKR11" r11
+                    ON TRIM(COALESCE(r11."REPR11", '')) = TRIM(rb."REPRB1")
+                   AND COALESCE(r11."RLNR11", 0) = 0
+                WHERE {" AND ".join(where_rb)}
+                ORDER BY 1 ASC
+            '''),
+            params,
+        ).mappings().fetchall()
+        items = [
+            {
+                "report_code": r["report_code"],
+                "layout_code": r["layout_code"] or "01",
+                "name_th": r["name_th"] or r["name_en"] or f"รายงาน {r['report_code']}",
+                "name_en": r["name_en"] or r["name_th"] or f"Report {r['report_code']}",
+                "ref_report": r["ref_report"],
+                "blank_lines": int(r["blank_lines"] or 0),
+                "sub_flag": r["sub_flag"] or "N",
+                "copy_from": r["copy_from"],
+            }
+            for r in rows
+        ]
+        return {"items": items, "total": len(items)}
+
     rows = db.execute(
         text('''
             SELECT
