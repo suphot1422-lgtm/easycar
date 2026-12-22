@@ -59,7 +59,11 @@ def list_report_selection(
             ON TRIM(rb."CMPRB1") = TRIM(org."CMPORG")
             AND TRIM(COALESCE(rb."PFXRB1", '')) = (TRIM(COALESCE(org."DIVORG", '')) || TRIM(COALESCE(org."DEPORG", '')) || TRIM(COALESCE(org."SECORG", '')))
         WHERE {" AND ".join(where_clauses)}
-        ORDER BY rb."CMPRB1" ASC, rb."PFXRB1" ASC, rb."REPRB1" ASC
+        ORDER BY
+            CASE WHEN TRIM(COALESCE(rb."PFXRB1", '')) = '' THEN 0 ELSE 1 END ASC,
+            rb."CMPRB1" ASC,
+            TRIM(COALESCE(rb."PFXRB1", '')) ASC,
+            rb."REPRB1" ASC
     '''), params).mappings().fetchall()
 
     cmp_names = get_company_name_map(db)

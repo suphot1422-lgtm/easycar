@@ -125,7 +125,6 @@ export default function FNM210CPage() {
       if (!res.ok) throw new Error("ไม่สามารถโหลดรายการเลือกรายงานสำหรับคำนวณได้")
       const json = await res.json()
       setItems(json.items || [])
-      setPage(1)
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการโหลดข้อมูล")
       setItems([])
@@ -257,8 +256,9 @@ export default function FNM210CPage() {
       showSuccess(json.message || "บันทึกการเลือกรายงานเรียบร้อยแล้ว")
       setModalOpen(false)
       const savedCmp = formCompany.trim()
-      if (savedCmp && filterCompany !== savedCmp) {
+      if (!editingItem && savedCmp && filterCompany && filterCompany !== savedCmp) {
         setFilterCompany(savedCmp)
+        setPage(1)
       } else {
         fetchSelection()
       }
@@ -332,7 +332,10 @@ export default function FNM210CPage() {
             </label>
             <select
               value={filterCompany}
-              onChange={(e) => setFilterCompany(e.target.value)}
+              onChange={(e) => {
+                setFilterCompany(e.target.value)
+                setPage(1)
+              }}
               className="h-7 flex-1 min-w-0 text-xs border border-slate-300 dark:border-slate-700 rounded px-2 bg-white dark:bg-slate-950 font-medium"
             >
               <option value="">ทั้งหมด (ทุกบริษัท)</option>
