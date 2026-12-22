@@ -115,7 +115,10 @@ def get_reports_catalog(
     db: Session,
     company_code: Optional[str] = None,
     selected_only: bool = False,
+    layout: Optional[str] = None,
 ) -> Dict[str, Any]:
+    lay_filter = layout.strip().zfill(2) if layout and layout.strip() else None
+
     if selected_only:
         where_rb = [
             "TRIM(COALESCE(rb.\"REPRB1\", '')) <> ''",
@@ -126,6 +129,9 @@ def get_reports_catalog(
         if company_code and company_code.strip():
             where_rb.append("TRIM(COALESCE(rb.\"CMPRB1\", '')) = :cmp")
             params["cmp"] = company_code.strip()
+        if lay_filter:
+            where_rb.append("LPAD(TRIM(COALESCE(r11.\"LAYR11\", '01')), 2, '0') = :lay")
+            params["lay"] = lay_filter
 
         rows = db.execute(
             text(f'''

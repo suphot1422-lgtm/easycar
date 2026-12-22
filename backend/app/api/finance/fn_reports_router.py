@@ -22,10 +22,11 @@ router = APIRouter()
 def get_finance_reports_catalog(
     company_code: Optional[str] = Query(None, description="Optional company filter when selected_only=true"),
     selected_only: bool = Query(False, description="If true, return only reports selected with RNDRB1='Y' and STSRB1='A' in GSKRB1"),
+    layout: Optional[str] = Query(None, description="Optional layout filter e.g. 01..09 (matches LAYR11)"),
     db: Session = Depends(get_db),
 ):
-    """Active financial reports catalog from GSKR11 (or filtered by GSKRB1 selection when selected_only=true)"""
-    return get_reports_catalog(db, company_code=company_code, selected_only=selected_only)
+    """Active financial reports catalog from GSKR11 (or filtered by GSKRB1 selection & layout)"""
+    return get_reports_catalog(db, company_code=company_code, selected_only=selected_only, layout=layout)
 
 
 @router.get("/reports/statement")

@@ -136,7 +136,7 @@ export function FnReportView({
     loadCompanies()
   }, [showCompanySelector])
 
-  // Load selected report catalog from FNM210C (GSKRB1 where RNDRB1='Y') per selected company
+  // Load selected report catalog from FNM210C (GSKRB1 where RNDRB1='Y') per selected company & screen layout
   useEffect(() => {
     const loadCatalog = async () => {
       if (!showReportSelector) return
@@ -144,6 +144,10 @@ export function FnReportView({
         const params = new URLSearchParams({ selected_only: "true" })
         if (showCompanySelector && companyCode.trim()) {
           params.set("company_code", companyCode.trim())
+        }
+        const layoutMatch = endpoint.match(/[?&]layout=([^&]+)/)
+        if (layoutMatch && layoutMatch[1]) {
+          params.set("layout", decodeURIComponent(layoutMatch[1]))
         }
         const res = await fetch(`/api/v1/finance/reports/catalog?${params.toString()}`)
         if (res.ok) {
@@ -157,7 +161,7 @@ export function FnReportView({
       }
     }
     loadCatalog()
-  }, [showReportSelector, showCompanySelector, companyCode])
+  }, [showReportSelector, showCompanySelector, companyCode, endpoint])
   const fetchData = useCallback(async () => {
     setLoading(true)
     setErrorMsg(null)
