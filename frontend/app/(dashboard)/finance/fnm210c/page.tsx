@@ -256,7 +256,12 @@ export default function FNM210CPage() {
       if (!res.ok) throw new Error(json.detail || "ไม่สามารถบันทึกการเลือกรายงานได้")
       showSuccess(json.message || "บันทึกการเลือกรายงานเรียบร้อยแล้ว")
       setModalOpen(false)
-      fetchSelection()
+      const savedCmp = formCompany.trim()
+      if (savedCmp && filterCompany !== savedCmp) {
+        setFilterCompany(savedCmp)
+      } else {
+        fetchSelection()
+      }
     } catch (err: unknown) {
       setFormError(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการบันทึก")
     } finally {
@@ -413,8 +418,19 @@ export default function FNM210CPage() {
                       <span className="text-[11px] text-slate-500 truncate">{it.company_name}</span>
                     </TableCell>
                     <TableCell className="py-1">
-                      <span className="font-mono font-bold text-blue-700 mr-1.5">{it.prefix_formatted}</span>
-                      <span className="text-[11px] text-slate-500 truncate">{it.prefix_name_th}</span>
+                      {(it.prefix_code || "").trim() ? (
+                        <>
+                          <span className="font-mono font-bold text-blue-700 mr-1.5">{it.prefix_formatted}</span>
+                          <span className="text-[11px] text-slate-500 truncate">{it.prefix_name_th}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Badge variant="outline" className="text-[10px] mr-1.5 bg-slate-50 text-slate-600 border-slate-300 font-normal">
+                            ว่าง (ทุกหน่วยงาน)
+                          </Badge>
+                          <span className="text-[11px] text-slate-500 truncate">{it.prefix_name_th}</span>
+                        </>
+                      )}
                     </TableCell>
                     <TableCell className="text-center font-mono font-bold text-slate-900 py-1">{it.report_code}</TableCell>
                     <TableCell className="py-1 text-slate-800 dark:text-slate-200">{it.report_name_th}</TableCell>
@@ -727,7 +743,7 @@ export default function FNM210CPage() {
         open={!!deleteTarget}
         onOpenChange={(next) => !next && setDeleteTarget(null)}
         title="ยืนยันการลบรายการเลือกรายงาน"
-        description={`ต้องการลบรายการเลือกรายงาน ${deleteTarget?.report_code ?? ""} (${deleteTarget?.report_name_th ?? ""}) ของบริษัท ${deleteTarget?.company_code ?? ""} หน่วยงาน ${deleteTarget?.prefix_formatted ?? ""} ใช่หรือไม่?`}
+        description={`ต้องการลบรายการเลือกรายงาน ${deleteTarget?.report_code ?? ""} (${deleteTarget?.report_name_th ?? ""}) ของบริษัท ${deleteTarget?.company_code ?? ""} หน่วยงาน ${(deleteTarget?.prefix_code || "").trim() ? (deleteTarget?.prefix_formatted ?? "") : "(ว่าง — ทุกหน่วยงาน)"} ใช่หรือไม่?`}
         confirmLabel="ยืนยันการลบ"
         loading={deleting}
         onConfirm={handleConfirmDelete}

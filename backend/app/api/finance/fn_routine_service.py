@@ -72,7 +72,7 @@ def list_report_selection(
             "company_code": cmp_c,
             "company_name": cmp_names.get(cmp_c, f"บริษัท {cmp_c}"),
             "prefix_code": pfx,
-            "prefix_formatted": format_prefix_code(pfx),
+            "prefix_formatted": format_prefix_code(pfx) if pfx else "",
             "prefix_name_th": str(r["prefix_name_th"] or "").strip(),
             "prefix_name_en": str(r["prefix_name_en"] or "").strip(),
             "report_code": rep_c,
@@ -151,9 +151,17 @@ def save_report_selection(db: Session, payload: Dict[str, Any]) -> Dict[str, Any
         db.rollback()
         raise HTTPException(status_code=500, detail=f"ไม่สามารถบันทึกรายการเลือกรายงานได้: {str(exc)}")
 
+    pfx_label = format_prefix_code(pfx) if pfx else "(ว่าง — ทุกหน่วยงาน)"
+    was_updated = bool(exists and exists > 0)
+    action_msg = (
+        f"อัปเดตรายการเดิม: รายงาน {rep} (บริษัท {cmp_c or 'ทั้งหมด'} หน่วยงาน {pfx_label}) เรียบร้อยแล้ว"
+        if was_updated
+        else f"เพิ่มการเลือกรายงาน {rep} (บริษัท {cmp_c or 'ทั้งหมด'} หน่วยงาน {pfx_label}) เรียบร้อยแล้ว"
+    )
     return {
         "status": "success",
-        "message": f"บันทึกการเลือกรายงาน {rep} (บริษัท {cmp_c or 'ทั้งหมด'} หน่วยงาน {format_prefix_code(pfx)}) เรียบร้อยแล้ว",
+        "action": "updated" if was_updated else "created",
+        "message": action_msg,
         "data": {
             "company_code": cmp_c, "prefix_code": pfx, "report_code": rep,
             "status": sts, "need_calc": rnd,
