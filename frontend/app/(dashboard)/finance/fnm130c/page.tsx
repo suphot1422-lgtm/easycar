@@ -45,6 +45,7 @@ export default function FNM130CPage() {
   const [loadingLines, setLoadingLines] = useState(true)
   const [loadingFormulas, setLoadingFormulas] = useState(false)
   const [searchLine, setSearchLine] = useState("")
+  const [onlyFormula2, setOnlyFormula2] = useState(false)
   const [linePage, setLinePage] = useState(1)
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -56,6 +57,11 @@ export default function FNM130CPage() {
   const [deleteTarget, setDeleteTarget] = useState<TotalFormulaItem | null>(null)
   const [deleting, setDeleting] = useState(false)
 
+  const isFormula2Line = useCallback(
+    (line?: ReportLineSummary | null) => (line?.fm2 || "").trim().toUpperCase() === "Y",
+    []
+  )
+
   const currentHeader = useMemo(
     () => headers.find((h) => h.report_code === reportCode) || null,
     [headers, reportCode]
@@ -63,6 +69,11 @@ export default function FNM130CPage() {
   const selectedLine = useMemo(
     () => lines.find((l) => l.line_no === selectedLineNo) || null,
     [lines, selectedLineNo]
+  )
+  const canEditSelectedLine = isFormula2Line(selectedLine)
+  const fm2Count = useMemo(
+    () => lines.filter((l) => isFormula2Line(l)).length,
+    [lines, isFormula2Line]
   )
 
   useEffect(() => {
@@ -95,7 +106,10 @@ export default function FNM130CPage() {
       const list: ReportLineSummary[] = json.lines || []
       setLines(list)
       if (list.length > 0) {
-        setSelectedLineNo((prev) => (prev && list.some((l) => l.line_no === prev) ? prev : list[0].line_no))
+        const firstEditable = list.find((l) => (l.fm2 || "").trim().toUpperCase() === "Y")
+        setSelectedLineNo((prev) =>
+          prev && list.some((l) => l.line_no === prev) ? prev : (firstEditable?.line_no ?? list[0].line_no)
+        )
       } else {
         setSelectedLineNo(null)
       }
@@ -141,6 +155,9 @@ export default function FNM130CPage() {
 
   const filteredLines = useMemo(() => {
     let result = [...lines]
+    if (onlyFormula2) {
+      result = result.filter((l) => isFormula2Line(l))
+    }
     if (searchLine.trim()) {
       const q = searchLine.toLowerCase().trim()
       result = result.filter(
@@ -151,7 +168,7 @@ export default function FNM130CPage() {
       )
     }
     return result.sort((a, b) => a.line_no - b.line_no)
-  }, [lines, searchLine])
+  }, [lines, searchLine, onlyFormula2, isFormula2Line])
 
   const totalLinePages = Math.max(1, Math.ceil(filteredLines.length / PAGE_SIZE))
   const safeLinePage = Math.min(linePage, totalLinePages)
@@ -175,16 +192,27 @@ export default function FNM130CPage() {
       setErrorMsg("กรุณาเลือกบรรทัดรายงานทางด้านซ้ายก่อนเพิ่มสูตรคำนวณ")
       return
     }
+    if (!canEditSelectedLine) {
+      setErrorMsg(`บรรทัดที่ ${selectedLineNo} ไม่ได้กำหนดสูตร 2 = Y ไม่สามารถบันทึกสูตรคำนวณยอดรวมได้`)
+      return
+    }
     setEditingItem(null)
     setModalMode("ADD")
     setModalOpen(true)
-  }, [selectedLineNo])
+  }, [selectedLineNo, canEditSelectedLine])
 
-  const handleOpenEdit = useCallback((item: TotalFormulaItem) => {
-    setEditingItem(item)
-    setModalMode("EDIT")
-    setModalOpen(true)
-  }, [])
+  const handleOpenEdit = useCallback(
+    (item: TotalFormulaItem) => {
+      if (!canEditSelectedLine) {
+        setErrorMsg(`บรรทัดที่ ${item.line_no} ไม่ได้กำหนดสูตร 2 = Y ไม่สามารถแก้ไขสูตรคำนวณยอดรวมได้`)
+        return
+      }
+      setEditingItem(item)
+      setModalMode("EDIT")
+      setModalOpen(true)
+    },
+    [canEditSelectedLine]
+  )
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -323,10 +351,40 @@ export default function FNM130CPage() {
       <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 overflow-hidden">
         {/* Left: Report Lines */}
         <div className="lg:col-span-5 flex flex-col min-h-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md overflow-hidden shadow-sm">
-          <div className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
-            <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+          <div className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
+            <span className="text-xs font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">
               1. บรรทัดรายงาน ({filteredLines.length})
             </span>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setOnlyFormula2(false)
+                  setLinePage(1)
+                }}
+                className={`px-2 py-0.5 rounded text-[10px] font-semibold border transition-colors ${
+                  !onlyFormula2
+                    ? "bg-slate-800 text-white border-slate-800 dark:bg-slate-200 dark:text-slate-900"
+                    : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-700"
+                }`}
+              >
+                ทั้งหมด ({lines.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setOnlyFormula2(true)
+                  setLinePage(1)
+                }}
+                className={`px-2 py-0.5 rounded text-[10px] font-semibold border transition-colors ${
+                  onlyFormula2
+                    ? "bg-emerald-600 text-white border-emerald-600"
+                    : "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+                }`}
+              >
+                เฉพาะสูตร 2 ({fm2Count})
+              </button>
+            </div>
           </div>
 
           <div className="flex-1 min-h-0 overflow-auto">
@@ -335,7 +393,7 @@ export default function FNM130CPage() {
                 <TableRow className="h-8 border-b border-slate-200 dark:border-slate-700">
                   <TableHead className="w-14 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">บรรทัด</TableHead>
                   <TableHead className="text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">ข้อความบรรทัด</TableHead>
-                  <TableHead className="w-16 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">ประเภท</TableHead>
+                  <TableHead className="w-28 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">สูตร 2 / สถานะ</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -355,22 +413,53 @@ export default function FNM130CPage() {
                 ) : (
                   paginatedLines.map((l) => {
                     const isSelected = selectedLineNo === l.line_no
+                    const isFm2 = isFormula2Line(l)
+                    const isFm1 = (l.fm1 || "").trim().toUpperCase() === "Y"
+                    const rowColorClass = isFm2
+                      ? isSelected
+                        ? "bg-emerald-100/90 dark:bg-emerald-950/60 font-semibold shadow-[inset_3px_0_0_0_#059669]"
+                        : "bg-emerald-50/40 dark:bg-emerald-950/20 hover:bg-emerald-50/80 dark:hover:bg-emerald-950/40"
+                      : isSelected
+                        ? "bg-amber-50/90 dark:bg-amber-950/40 font-semibold shadow-[inset_3px_0_0_0_#d97706]"
+                        : "bg-slate-50/70 dark:bg-slate-900/60 text-slate-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
                     return (
                       <TableRow
                         key={l.line_no}
                         onClick={() => setSelectedLineNo(l.line_no)}
-                        className={`h-8 cursor-pointer text-xs border-b border-slate-100 dark:border-slate-800 transition-colors ${
-                          isSelected
-                            ? "bg-blue-50/90 dark:bg-blue-950/50 font-semibold shadow-[inset_3px_0_0_0_#2563eb]"
-                            : "hover:bg-slate-50 dark:hover:bg-slate-900"
-                        }`}
+                        className={`h-8 cursor-pointer text-xs border-b border-slate-100 dark:border-slate-800 transition-colors ${rowColorClass}`}
                       >
-                        <TableCell className="text-center font-mono font-bold text-slate-700 dark:text-slate-300 py-1">{l.line_no}</TableCell>
-                        <TableCell className="py-1 text-slate-800 dark:text-slate-200 truncate max-w-[200px]">{l.thai_name}</TableCell>
+                        <TableCell
+                          className={`text-center font-mono font-bold py-1 ${
+                            isFm2
+                              ? "text-emerald-700 dark:text-emerald-300"
+                              : "text-slate-400 dark:text-slate-500"
+                          }`}
+                        >
+                          {l.line_no}
+                        </TableCell>
+                        <TableCell
+                          className={`py-1 truncate max-w-[200px] ${
+                            isFm2
+                              ? "text-slate-900 dark:text-slate-100 font-medium"
+                              : "text-slate-500 dark:text-slate-400"
+                          }`}
+                        >
+                          {l.thai_name}
+                        </TableCell>
                         <TableCell className="text-center py-1 whitespace-nowrap">
-                          <Badge variant="outline" className="text-[10px] whitespace-nowrap">
-                            {l.val_type === "0" || l.val_type === "H" ? "หัวข้อ" : l.val_type === "S" ? "ยอดรวม" : "รายการ"}
-                          </Badge>
+                          {isFm2 ? (
+                            <Badge className="text-[10px] whitespace-nowrap bg-emerald-100 text-emerald-800 border border-emerald-300 hover:bg-emerald-100 font-semibold">
+                              สูตร 2 (Y)
+                            </Badge>
+                          ) : isFm1 ? (
+                            <Badge variant="outline" className="text-[10px] whitespace-nowrap bg-amber-50 text-amber-700 border-amber-200">
+                              สูตร 1 (บัญชี)
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="text-[10px] whitespace-nowrap bg-slate-100 text-slate-500 border-slate-200">
+                              หัวข้อ (N)
+                            </Badge>
+                          )}
                         </TableCell>
                       </TableRow>
                     )
@@ -411,14 +500,36 @@ export default function FNM130CPage() {
 
         {/* Right: Summary Formulas for Selected Line */}
         <div className="lg:col-span-7 flex flex-col min-h-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md overflow-hidden shadow-sm">
-          <div className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
-            <span className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
-              2. สูตรคำนวณยอดรวม — {selectedLine ? `บรรทัด ${selectedLine.line_no}: ${selectedLine.thai_name}` : "ยังไม่ได้เลือกบรรทัด"}
-            </span>
+          <div className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
+                2. สูตรคำนวณยอดรวม — {selectedLine ? `บรรทัด ${selectedLine.line_no}: ${selectedLine.thai_name}` : "ยังไม่ได้เลือกบรรทัด"}
+              </span>
+              {selectedLine && (
+                canEditSelectedLine ? (
+                  <Badge className="text-[10px] whitespace-nowrap shrink-0 bg-emerald-100 text-emerald-800 border border-emerald-300 hover:bg-emerald-100 font-semibold">
+                    สูตร 2 = Y (บันทึกได้)
+                  </Badge>
+                ) : (
+                  <Badge variant="outline" className="text-[10px] whitespace-nowrap shrink-0 bg-amber-50 text-amber-800 border-amber-300 font-semibold">
+                    สูตร 2 = N (ไม่สามารถบันทึกสูตรยอดรวมได้)
+                  </Badge>
+                )
+              )}
+            </div>
             <span className="text-[11px] text-slate-500 font-mono shrink-0">
-              {formulas.length} ลำดับ (ดับเบิลคลิกเพื่อแก้ไข)
+              {formulas.length} ลำดับ{canEditSelectedLine ? " (ดับเบิลคลิกเพื่อแก้ไข)" : ""}
             </span>
           </div>
+
+          {selectedLine && !canEditSelectedLine && (
+            <div className="px-3 py-1.5 bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-200 font-medium flex items-center gap-2 shrink-0">
+              <AlertCircle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+              <span>
+                บรรทัดที่ {selectedLine.line_no} ไม่ได้กำหนด สูตร 2 = Y จึงไม่สามารถเพิ่ม/แก้ไขสูตรยอดรวมได้ — กรุณาเลือกบรรทัดที่มีป้ายสีเขียว &quot;สูตร 2 (Y)&quot; ทางด้านซ้าย
+              </span>
+            </div>
+          )}
 
           <div className="flex-1 min-h-0 overflow-auto">
             <Table className="w-full text-xs border-collapse">
@@ -445,15 +556,23 @@ export default function FNM130CPage() {
                 ) : formulas.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={8} className="h-32 text-center text-xs text-slate-400">
-                      ยังไม่มีสูตรคำนวณในบรรทัดนี้ กดปุ่ม &quot;เพิ่มสูตรในบรรทัดนี้ (F1)&quot; ด้านล่าง
+                      {canEditSelectedLine
+                        ? 'ยังไม่มีสูตรคำนวณในบรรทัดนี้ กดปุ่ม "เพิ่มสูตรในบรรทัดนี้ (F1)" ด้านล่าง'
+                        : 'บรรทัดนี้ไม่ได้กำหนด สูตร 2 = Y (ไม่สามารถบันทึกสูตรยอดรวมได้) — กรุณาเลือกบรรทัดสีเขียว "สูตร 2 (Y)" ทางด้านซ้าย'}
                     </TableCell>
                   </TableRow>
                 ) : (
                   formulas.map((f) => (
                     <TableRow
                       key={`${f.line_no}-${f.seq_no}`}
-                      onDoubleClick={() => handleOpenEdit(f)}
-                      className="h-8 cursor-pointer text-xs border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900"
+                      onDoubleClick={() => {
+                        if (canEditSelectedLine) handleOpenEdit(f)
+                      }}
+                      className={`h-8 text-xs border-b border-slate-100 dark:border-slate-800 ${
+                        canEditSelectedLine
+                          ? "cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-900"
+                          : "opacity-75"
+                      }`}
                     >
                       <TableCell className="text-center font-mono font-bold text-slate-700 py-1">{f.seq_no}</TableCell>
                       <TableCell className="text-center font-mono font-bold text-blue-700 py-1">{f.start_line_fmt || "-"}</TableCell>
@@ -472,11 +591,12 @@ export default function FNM130CPage() {
                             type="button"
                             variant="ghost"
                             size="sm"
+                            disabled={!canEditSelectedLine}
                             onClick={(e) => {
                               e.stopPropagation()
                               handleOpenEdit(f)
                             }}
-                            className="h-6 w-6 p-0 text-slate-600 hover:text-blue-600"
+                            className="h-6 w-6 p-0 text-slate-600 hover:text-blue-600 disabled:opacity-40"
                           >
                             <Edit2 className="h-3.5 w-3.5" />
                           </Button>
@@ -484,11 +604,12 @@ export default function FNM130CPage() {
                             type="button"
                             variant="ghost"
                             size="sm"
+                            disabled={!canEditSelectedLine}
                             onClick={(e) => {
                               e.stopPropagation()
                               setDeleteTarget(f)
                             }}
-                            className="h-6 w-6 p-0 text-rose-600 hover:bg-rose-50"
+                            className="h-6 w-6 p-0 text-rose-600 hover:bg-rose-50 disabled:opacity-40"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
@@ -510,8 +631,9 @@ export default function FNM130CPage() {
             type="button"
             size="sm"
             onClick={handleOpenAdd}
-            disabled={selectedLineNo === null}
-            className="h-7 px-3 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
+            disabled={selectedLineNo === null || !canEditSelectedLine}
+            title={!canEditSelectedLine ? "เลือกบรรทัดที่กำหนด สูตร 2 = Y เพื่อเพิ่มสูตรยอดรวม" : undefined}
+            className="h-7 px-3 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
           >
             <Plus className="h-3.5 w-3.5 mr-1" />
             เพิ่มสูตรในบรรทัดนี้ (F1)

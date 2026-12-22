@@ -844,9 +844,21 @@ def save_setup_formula(db: Session, report_code: str, payload: Dict[str, Any]) -
     if start_line <= 0:
         raise HTTPException(status_code=400, detail="กรุณาระบุบรรทัดเริ่มต้นของการคำนวณ")
 
-    # Validate target line & start/end lines exist in GSKR12
+    # Validate target line exists in GSKR12 and has สูตร 2 = Y (FM2R12 = 'Y')
+    target_row = db.execute(
+        text('SELECT TRIM(COALESCE("FM2R12", \'\')) AS fm2 FROM iszdta."GSKR12" WHERE TRIM("REPR12") = :r AND "RLNR12" = :l'),
+        {"r": rep, "l": line_no},
+    ).mappings().first()
+    if not target_row:
+        raise HTTPException(status_code=400, detail=f"ไม่พบบรรทัดเป้าหมาย (รายงาน {rep} บรรทัด {line_no}) ในรายการรูปแบบรายงาน")
+    if (target_row["fm2"] or "").strip().upper() != "Y":
+        raise HTTPException(
+            status_code=400,
+            detail=f"บรรทัดที่ {line_no} ไม่ได้กำหนดสูตร 2 = Y ไม่สามารถบันทึกสูตรคำนวณยอดรวมได้",
+        )
+
+    # Validate start/end lines exist in GSKR12
     for chk_rep, chk_ln, label in [
-        (rep, line_no, "บรรทัดเป้าหมาย"),
         (start_rep, start_line, "บรรทัดเริ่มต้น"),
     ] + ([(end_rep, end_line, "บรรทัดสิ้นสุด")] if end_line > 0 else []):
         cnt = db.execute(
