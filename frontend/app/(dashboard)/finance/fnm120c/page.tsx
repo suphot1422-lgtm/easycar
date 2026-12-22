@@ -51,6 +51,7 @@ export default function FNM120CPage() {
   const [loadingLines, setLoadingLines] = useState(true)
   const [loadingAccounts, setLoadingAccounts] = useState(false)
   const [searchLine, setSearchLine] = useState("")
+  const [onlyFormula1, setOnlyFormula1] = useState(false)
   const [linePage, setLinePage] = useState(1)
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -69,6 +70,13 @@ export default function FNM120CPage() {
   const selectedLine = useMemo(
     () => lines.find((l) => l.line_no === selectedLineNo) || null,
     [lines, selectedLineNo]
+  )
+  const isFormula1Line = (l?: ReportLineSummary | null) =>
+    (l?.fm1 || "").trim().toUpperCase() === "Y"
+  const canEditSelectedLine = isFormula1Line(selectedLine)
+  const fm1Count = useMemo(
+    () => lines.filter((l) => (l.fm1 || "").trim().toUpperCase() === "Y").length,
+    [lines]
   )
 
   useEffect(() => {
@@ -108,7 +116,10 @@ export default function FNM120CPage() {
       const list: ReportLineSummary[] = json.lines || []
       setLines(list)
       if (list.length > 0) {
-        setSelectedLineNo((prev) => (prev && list.some((l) => l.line_no === prev) ? prev : list[0].line_no))
+        const firstEditable = list.find((l) => (l.fm1 || "").trim().toUpperCase() === "Y")
+        setSelectedLineNo((prev) =>
+          prev && list.some((l) => l.line_no === prev) ? prev : (firstEditable || list[0]).line_no
+        )
       } else {
         setSelectedLineNo(null)
       }
@@ -155,6 +166,9 @@ export default function FNM120CPage() {
 
   const filteredLines = useMemo(() => {
     let result = [...lines]
+    if (onlyFormula1) {
+      result = result.filter((l) => (l.fm1 || "").trim().toUpperCase() === "Y")
+    }
     if (searchLine.trim()) {
       const q = searchLine.toLowerCase().trim()
       result = result.filter(
@@ -165,7 +179,7 @@ export default function FNM120CPage() {
       )
     }
     return result.sort((a, b) => a.line_no - b.line_no)
-  }, [lines, searchLine])
+  }, [lines, searchLine, onlyFormula1])
 
   const totalLinePages = Math.max(1, Math.ceil(filteredLines.length / PAGE_SIZE))
   const safeLinePage = Math.min(linePage, totalLinePages)
@@ -189,16 +203,24 @@ export default function FNM120CPage() {
       setErrorMsg("กรุณาเลือกบรรทัดรายงานทางด้านซ้ายก่อนเพิ่มช่วงรหัสบัญชี")
       return
     }
+    if (!canEditSelectedLine) {
+      setErrorMsg(`บรรทัดที่ ${selectedLineNo} ไม่ได้กำหนดสูตร 1 = Y ไม่สามารถบันทึกช่วงรหัสบัญชีได้`)
+      return
+    }
     setEditingItem(null)
     setModalMode("ADD")
     setModalOpen(true)
-  }, [selectedLineNo])
+  }, [selectedLineNo, canEditSelectedLine])
 
   const handleOpenEdit = useCallback((item: AccountMappingItem) => {
+    if (!canEditSelectedLine) {
+      setErrorMsg(`บรรทัดที่ ${item.line_no} ไม่ได้กำหนดสูตร 1 = Y ไม่สามารถแก้ไขช่วงรหัสบัญชีได้`)
+      return
+    }
     setEditingItem(item)
     setModalMode("EDIT")
     setModalOpen(true)
-  }, [])
+  }, [canEditSelectedLine])
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -346,13 +368,34 @@ export default function FNM120CPage() {
       <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 overflow-hidden">
         {/* Left: Report Lines */}
         <div className="lg:col-span-5 flex flex-col min-h-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md overflow-hidden shadow-sm">
-          <div className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
-            <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+          <div className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
+            <span className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
               1. บรรทัดรายงาน ({filteredLines.length})
             </span>
-            <span className="text-[11px] text-slate-500 font-mono">
-              เลย์เอาต์ {currentHeader?.layout_code || "01"}
-            </span>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => { setOnlyFormula1(false); setLinePage(1) }}
+                className={`px-2 py-0.5 rounded text-[10px] font-semibold border transition-colors ${
+                  !onlyFormula1
+                    ? "bg-slate-800 text-white border-slate-800 dark:bg-slate-200 dark:text-slate-900"
+                    : "bg-white dark:bg-slate-900 text-slate-600 border-slate-300 hover:bg-slate-100"
+                }`}
+              >
+                ทั้งหมด ({lines.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => { setOnlyFormula1(true); setLinePage(1) }}
+                className={`px-2 py-0.5 rounded text-[10px] font-semibold border transition-colors ${
+                  onlyFormula1
+                    ? "bg-emerald-600 text-white border-emerald-600"
+                    : "bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100"
+                }`}
+              >
+                เฉพาะสูตร 1 ({fm1Count})
+              </button>
+            </div>
           </div>
 
           <div className="flex-1 min-h-0 overflow-auto">
@@ -361,7 +404,7 @@ export default function FNM120CPage() {
                 <TableRow className="h-8 border-b border-slate-200 dark:border-slate-700">
                   <TableHead className="w-14 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">บรรทัด</TableHead>
                   <TableHead className="text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">ข้อความบรรทัด</TableHead>
-                  <TableHead className="w-16 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">ประเภท</TableHead>
+                  <TableHead className="w-28 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 py-1">สูตร 1 / สถานะ</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -381,26 +424,55 @@ export default function FNM120CPage() {
                 ) : (
                   paginatedLines.map((l) => {
                     const isSelected = selectedLineNo === l.line_no
+                    const isFm1 = isFormula1Line(l)
+                    const isFm2 = (l.fm2 || "").trim().toUpperCase() === "Y"
                     return (
                       <TableRow
                         key={l.line_no}
-                        onClick={() => setSelectedLineNo(l.line_no)}
+                        onClick={() => {
+                          setSelectedLineNo(l.line_no)
+                          setErrorMsg(null)
+                        }}
                         className={`h-8 cursor-pointer text-xs border-b border-slate-100 dark:border-slate-800 transition-colors ${
-                          isSelected
-                            ? "bg-blue-50/90 dark:bg-blue-950/50 font-semibold shadow-[inset_3px_0_0_0_#2563eb]"
-                            : "hover:bg-slate-50 dark:hover:bg-slate-900"
+                          isFm1
+                            ? isSelected
+                              ? "bg-emerald-100/90 dark:bg-emerald-950/60 font-semibold shadow-[inset_3px_0_0_0_#059669]"
+                              : "bg-emerald-50/40 dark:bg-emerald-950/20 hover:bg-emerald-50/90 dark:hover:bg-emerald-950/40"
+                            : isSelected
+                              ? "bg-amber-50/90 dark:bg-amber-950/40 shadow-[inset_3px_0_0_0_#d97706]"
+                              : "bg-slate-50/70 dark:bg-slate-900/60 hover:bg-slate-100/80 dark:hover:bg-slate-800/50"
                         }`}
                       >
-                        <TableCell className="text-center font-mono font-bold text-slate-700 dark:text-slate-300 py-1">
+                        <TableCell
+                          className={`text-center font-mono font-bold py-1 ${
+                            isFm1 ? "text-emerald-700 dark:text-emerald-400" : "text-slate-400 dark:text-slate-500"
+                          }`}
+                        >
                           {l.line_no}
                         </TableCell>
-                        <TableCell className="py-1 text-slate-800 dark:text-slate-200 truncate max-w-[200px]">
+                        <TableCell
+                          className={`py-1 truncate max-w-[200px] ${
+                            isFm1
+                              ? "text-slate-900 dark:text-slate-100 font-medium"
+                              : "text-slate-500 dark:text-slate-400"
+                          }`}
+                        >
                           {l.thai_name}
                         </TableCell>
                         <TableCell className="text-center py-1 whitespace-nowrap">
-                          <Badge variant="outline" className="text-[10px] whitespace-nowrap">
-                            {l.val_type === "0" || l.val_type === "H" ? "หัวข้อ" : l.val_type === "S" ? "ยอดรวม" : "รายการ"}
-                          </Badge>
+                          {isFm1 ? (
+                            <Badge className="text-[10px] whitespace-nowrap bg-emerald-100 text-emerald-800 border border-emerald-300 hover:bg-emerald-100 font-semibold">
+                              สูตร 1 (Y)
+                            </Badge>
+                          ) : isFm2 ? (
+                            <Badge className="text-[10px] whitespace-nowrap bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-50 font-medium">
+                              สูตร 2 (ยอดรวม)
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="text-[10px] whitespace-nowrap bg-slate-100 text-slate-500 border-slate-200">
+                              หัวข้อ (N)
+                            </Badge>
+                          )}
                         </TableCell>
                       </TableRow>
                     )
@@ -441,14 +513,36 @@ export default function FNM120CPage() {
 
         {/* Right: Account Formulas for Selected Line */}
         <div className="lg:col-span-7 flex flex-col min-h-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md overflow-hidden shadow-sm">
-          <div className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
-            <span className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
-              2. ช่วงรหัสบัญชี — {selectedLine ? `บรรทัด ${selectedLine.line_no}: ${selectedLine.thai_name}` : "ยังไม่ได้เลือกบรรทัด"}
-            </span>
+          <div className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
+                2. ช่วงรหัสบัญชี — {selectedLine ? `บรรทัด ${selectedLine.line_no}: ${selectedLine.thai_name}` : "ยังไม่ได้เลือกบรรทัด"}
+              </span>
+              {selectedLine && (
+                canEditSelectedLine ? (
+                  <Badge className="text-[10px] bg-emerald-100 text-emerald-800 border border-emerald-300 hover:bg-emerald-100 shrink-0">
+                    สูตร 1 = Y (บันทึกได้)
+                  </Badge>
+                ) : (
+                  <Badge className="text-[10px] bg-amber-100 text-amber-800 border border-amber-300 hover:bg-amber-100 shrink-0">
+                    สูตร 1 = N (ไม่สามารถบันทึกบัญชีได้)
+                  </Badge>
+                )
+              )}
+            </div>
             <span className="text-[11px] text-slate-500 font-mono shrink-0">
-              {accounts.length} ลำดับ (ดับเบิลคลิกเพื่อแก้ไข)
+              {accounts.length} ลำดับ{canEditSelectedLine ? " (ดับเบิลคลิกเพื่อแก้ไข)" : ""}
             </span>
           </div>
+
+          {selectedLine && !canEditSelectedLine && (
+            <div className="px-3 py-1.5 bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-200 font-medium flex items-center gap-2 shrink-0">
+              <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+              <span>
+                บรรทัดที่ {selectedLine.line_no} ไม่ได้กำหนด สูตร 1 = Y จึงไม่สามารถเพิ่ม/แก้ไขช่วงรหัสบัญชีได้ — กรุณาเลือกบรรทัดที่มีป้ายสีเขียว &quot;สูตร 1 (Y)&quot; ทางด้านซ้าย
+              </span>
+            </div>
+          )}
 
           <div className="flex-1 min-h-0 overflow-auto">
             <Table className="w-full text-xs border-collapse">
@@ -476,7 +570,9 @@ export default function FNM120CPage() {
                 ) : accounts.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={9} className="h-32 text-center text-xs text-slate-400">
-                      ยังไม่มีช่วงรหัสบัญชีในบรรทัดนี้ กดปุ่ม &quot;เพิ่มช่วงบัญชีในบรรทัดนี้ (F1)&quot; ด้านล่าง
+                      {canEditSelectedLine
+                        ? 'ยังไม่มีช่วงรหัสบัญชีในบรรทัดนี้ กดปุ่ม "เพิ่มช่วงบัญชีในบรรทัดนี้ (F1)" ด้านล่าง'
+                        : 'บรรทัดนี้ไม่ได้กำหนด สูตร 1 = Y (ไม่สามารถบันทึกรหัสบัญชีได้) — กรุณาเลือกบรรทัดสีเขียว "สูตร 1 (Y)" ทางด้านซ้าย'}
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -521,6 +617,7 @@ export default function FNM120CPage() {
                             type="button"
                             variant="ghost"
                             size="sm"
+                            disabled={!canEditSelectedLine}
                             onClick={(e) => {
                               e.stopPropagation()
                               handleOpenEdit(acc)
@@ -533,6 +630,7 @@ export default function FNM120CPage() {
                             type="button"
                             variant="ghost"
                             size="sm"
+                            disabled={!canEditSelectedLine}
                             onClick={(e) => {
                               e.stopPropagation()
                               setDeleteTarget(acc)
@@ -559,8 +657,8 @@ export default function FNM120CPage() {
             type="button"
             size="sm"
             onClick={handleOpenAdd}
-            disabled={selectedLineNo === null}
-            className="h-7 px-3 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
+            disabled={selectedLineNo === null || !canEditSelectedLine}
+            className="h-7 px-3 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
           >
             <Plus className="h-3.5 w-3.5 mr-1" />
             เพิ่มช่วงบัญชีในบรรทัดนี้ (F1)

@@ -5,6 +5,8 @@ export interface ReportLineSummary {
   thai_name: string
   eng_name: string
   val_type: string
+  fm1?: string
+  fm2?: string
   status: string
 }
 

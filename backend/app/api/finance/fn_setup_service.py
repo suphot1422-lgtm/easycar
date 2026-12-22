@@ -595,12 +595,17 @@ def save_setup_account(db: Session, report_code: str, payload: Dict[str, Any]) -
     if line_no <= 0:
         raise HTTPException(status_code=400, detail="กรุณาระบุเลขที่บรรทัดรายงาน")
 
-    line_exists = db.execute(
-        text('SELECT count(*) FROM iszdta."GSKR12" WHERE TRIM("REPR12") = :rep AND "RLNR12" = :rln'),
+    line_row = db.execute(
+        text('SELECT TRIM(COALESCE("FM1R12", \'\')) AS fm1 FROM iszdta."GSKR12" WHERE TRIM("REPR12") = :rep AND "RLNR12" = :rln LIMIT 1'),
         {"rep": rep, "rln": line_no},
-    ).scalar()
-    if not line_exists:
+    ).mappings().first()
+    if not line_row:
         raise HTTPException(status_code=400, detail=f"ไม่พบบรรทัดที่ {line_no} ในรายงาน {rep}")
+    if str(line_row["fm1"] or "").strip().upper() != "Y":
+        raise HTTPException(
+            status_code=400,
+            detail=f"บรรทัดที่ {line_no} ไม่ได้กำหนดสูตร 1 = Y ไม่สามารถบันทึกช่วงรหัสบัญชีได้",
+        )
 
     if payload.get("sag") is not None:
         sag = str(payload.get("sag") or "").strip()[:1]
