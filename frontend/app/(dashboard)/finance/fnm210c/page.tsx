@@ -80,8 +80,8 @@ export default function FNM210CPage() {
   const [modalOpen, setModalOpen] = useState(false)
   const [editingItem, setEditingItem] = useState<ReportSelectionItem | null>(null)
   const [formCompany, setFormCompany] = useState("99")
-  const [formPrefix, setFormPrefix] = useState("0000")
-  const [formPrefixName, setFormPrefixName] = useState("")
+  const [formPrefix, setFormPrefix] = useState("")
+  const [formPrefixName, setFormPrefixName] = useState("ทุกหน่วยงาน")
   const [formReport, setFormReport] = useState("01")
   const [formStatus, setFormStatus] = useState("A")
   const [formNeedCalc, setFormNeedCalc] = useState("Y")
@@ -167,8 +167,8 @@ export default function FNM210CPage() {
   const handleOpenAdd = useCallback(() => {
     setEditingItem(null)
     setFormCompany(filterCompany || "99")
-    setFormPrefix("0000")
-    setFormPrefixName("ส่วนกลาง")
+    setFormPrefix("")
+    setFormPrefixName("ทุกหน่วยงาน")
     setFormReport(headers[0]?.report_code || "01")
     setFormStatus("A")
     setFormNeedCalc("Y")
@@ -177,10 +177,11 @@ export default function FNM210CPage() {
   }, [filterCompany, headers])
 
   const handleOpenEdit = useCallback((item: ReportSelectionItem) => {
+    const cleanPrefix = (item.prefix_code || "").trim()
     setEditingItem(item)
     setFormCompany(item.company_code || "")
-    setFormPrefix(item.prefix_code || "")
-    setFormPrefixName(item.prefix_name_th || "")
+    setFormPrefix(cleanPrefix)
+    setFormPrefixName(cleanPrefix ? (item.prefix_name_th || "") : "ทุกหน่วยงาน")
     setFormReport(item.report_code || "01")
     setFormStatus(item.status || "A")
     setFormNeedCalc(item.need_calc || "Y")
@@ -598,9 +599,13 @@ export default function FNM210CPage() {
                   <Input
                     value={formPrefix}
                     disabled={!!editingItem}
-                    onChange={(e) => setFormPrefix(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value
+                      setFormPrefix(val)
+                      setFormPrefixName(val.trim() ? "" : "ทุกหน่วยงาน")
+                    }}
                     maxLength={6}
-                    placeholder="0000"
+                    placeholder=""
                     className="h-7 flex-1 min-w-0 text-xs font-mono font-bold text-blue-700"
                   />
                   {!editingItem && (
@@ -618,6 +623,7 @@ export default function FNM210CPage() {
                         type="button"
                         variant="outline"
                         size="sm"
+                        title="ล้างรหัสหน่วยงานเป็นช่องว่าง (ทุกหน่วยงาน)"
                         onClick={() => {
                           setFormPrefix("")
                           setFormPrefixName("ทุกหน่วยงาน")
