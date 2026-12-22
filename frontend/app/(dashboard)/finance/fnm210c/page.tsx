@@ -81,7 +81,7 @@ export default function FNM210CPage() {
   const [editingItem, setEditingItem] = useState<ReportSelectionItem | null>(null)
   const [formCompany, setFormCompany] = useState("99")
   const [formPrefix, setFormPrefix] = useState("")
-  const [formPrefixName, setFormPrefixName] = useState("ทุกหน่วยงาน")
+  const [formPrefixName, setFormPrefixName] = useState("")
   const [formReport, setFormReport] = useState("01")
   const [formStatus, setFormStatus] = useState("A")
   const [formNeedCalc, setFormNeedCalc] = useState("Y")
@@ -168,7 +168,7 @@ export default function FNM210CPage() {
     setEditingItem(null)
     setFormCompany(filterCompany || "99")
     setFormPrefix("")
-    setFormPrefixName("ทุกหน่วยงาน")
+    setFormPrefixName("")
     setFormReport(headers[0]?.report_code || "01")
     setFormStatus("A")
     setFormNeedCalc("Y")
@@ -181,7 +181,7 @@ export default function FNM210CPage() {
     setEditingItem(item)
     setFormCompany(item.company_code || "")
     setFormPrefix(cleanPrefix)
-    setFormPrefixName(cleanPrefix ? (item.prefix_name_th || "") : "ทุกหน่วยงาน")
+    setFormPrefixName(cleanPrefix ? (item.prefix_name_th || "") : "")
     setFormReport(item.report_code || "01")
     setFormStatus(item.status || "A")
     setFormNeedCalc(item.need_calc || "Y")
@@ -423,14 +423,7 @@ export default function FNM210CPage() {
                           <span className="font-mono font-bold text-blue-700 mr-1.5">{it.prefix_formatted}</span>
                           <span className="text-[11px] text-slate-500 truncate">{it.prefix_name_th}</span>
                         </>
-                      ) : (
-                        <>
-                          <Badge variant="outline" className="text-[10px] mr-1.5 bg-slate-50 text-slate-600 border-slate-300 font-normal">
-                            ว่าง (ทุกหน่วยงาน)
-                          </Badge>
-                          <span className="text-[11px] text-slate-500 truncate">{it.prefix_name_th}</span>
-                        </>
-                      )}
+                      ) : null}
                     </TableCell>
                     <TableCell className="text-center font-mono font-bold text-slate-900 py-1">{it.report_code}</TableCell>
                     <TableCell className="py-1 text-slate-800 dark:text-slate-200">{it.report_name_th}</TableCell>
@@ -618,7 +611,7 @@ export default function FNM210CPage() {
                     onChange={(e) => {
                       const val = e.target.value
                       setFormPrefix(val)
-                      setFormPrefixName(val.trim() ? "" : "ทุกหน่วยงาน")
+                      setFormPrefixName("")
                     }}
                     maxLength={6}
                     placeholder=""
@@ -639,10 +632,10 @@ export default function FNM210CPage() {
                         type="button"
                         variant="outline"
                         size="sm"
-                        title="ล้างรหัสหน่วยงานเป็นช่องว่าง (ทุกหน่วยงาน)"
+                        title="ล้างรหัสหน่วยงานเป็นช่องว่าง"
                         onClick={() => {
                           setFormPrefix("")
-                          setFormPrefixName("ทุกหน่วยงาน")
+                          setFormPrefixName("")
                         }}
                         className="h-7 px-2 text-xs shrink-0"
                       >
@@ -652,7 +645,7 @@ export default function FNM210CPage() {
                   )}
                 </div>
                 <div className="md:col-span-4 text-xs text-slate-600 truncate px-2 py-1 bg-slate-50 rounded border border-slate-200 h-7 flex items-center">
-                  {formPrefixName || formatPrefixCode(formPrefix)}
+                  {formPrefix.trim() ? (formPrefixName || formatPrefixCode(formPrefix)) : ""}
                 </div>
               </div>
 
