@@ -151,33 +151,33 @@ export default function RGM260CPage() {
         </div>
       )}
 
-      <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3 text-xs">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3">
-          <div>
-            <label className="block font-semibold text-slate-600 mb-1">บริษัท</label>
-            <select value={companyCode} onChange={(e) => { setCompanyCode(e.target.value); setBranchCode("ALL") }} className="w-full h-9 rounded-md border border-slate-300 px-2 bg-white">
+      <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm space-y-2 text-xs">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">บริษัท</label>
+            <select value={companyCode} onChange={(e) => { setCompanyCode(e.target.value); setBranchCode("ALL") }} className="h-7 flex-1 min-w-0 rounded border border-slate-300 px-2 bg-white text-xs">
               {options.companies.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.name}</option>)}
               <option value="ALL">ทั้งหมด</option>
             </select>
           </div>
-          <div>
-            <label className="block font-semibold text-slate-600 mb-1">สาขา</label>
-            <select value={branchCode} onChange={(e) => setBranchCode(e.target.value)} className="w-full h-9 rounded-md border border-slate-300 px-2 bg-white">
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">สาขา</label>
+            <select value={branchCode} onChange={(e) => setBranchCode(e.target.value)} className="h-7 flex-1 min-w-0 rounded border border-slate-300 px-2 bg-white text-xs">
               <option value="ALL">ทุกสาขา</option>
               {branchChoices.map((b) => <option key={`${b.company_code}-${b.code}`} value={b.code}>{b.code} — {b.name}</option>)}
             </select>
           </div>
-          <div>
-            <label className="block font-semibold text-slate-600 mb-1">วันที่เริ่มต้น</label>
-            <AS400DatePicker value={dateFrom} onChange={setDateFrom} className="w-full" />
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">วันที่เริ่มต้น</label>
+            <div className="flex-1 min-w-0"><AS400DatePicker value={dateFrom} onChange={setDateFrom} className="w-full h-7" /></div>
           </div>
-          <div>
-            <label className="block font-semibold text-slate-600 mb-1">ถึงวันที่</label>
-            <AS400DatePicker value={dateTo} onChange={setDateTo} className="w-full" />
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ถึงวันที่</label>
+            <div className="flex-1 min-w-0"><AS400DatePicker value={dateTo} onChange={setDateTo} className="w-full h-7" /></div>
           </div>
-          <div>
-            <label className="block font-semibold text-slate-600 mb-1">วิธีรับเงิน</label>
-            <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} className="w-full h-9 rounded-md border border-slate-300 px-2 bg-white">
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">วิธีรับเงิน</label>
+            <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} className="h-7 flex-1 min-w-0 rounded border border-slate-300 px-2 bg-white text-xs">
               <option value="ALL">ทุกวิธี</option>
               <option value="1">เงินสด</option>
               <option value="2">โอนเงิน</option>
@@ -185,32 +185,22 @@ export default function RGM260CPage() {
               <option value="4">บัตรเครดิต</option>
             </select>
           </div>
-          <div>
-            <label className="block font-semibold text-slate-600 mb-1">สถานะ</label>
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-full h-9 rounded-md border border-slate-300 px-2 bg-white">
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">สถานะ</label>
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="h-7 flex-1 min-w-0 rounded border border-slate-300 px-2 bg-white text-xs">
               <option value="ALL">ทั้งหมด</option>
               <option value="ACTIVE">บันทึกแล้ว</option>
               <option value="CANCELLED">ยกเลิกแล้ว</option>
             </select>
           </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <div className="flex items-center gap-2 flex-1 min-w-[240px] max-w-md">
-            <Input value={searchText} onChange={(e) => setSearchText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && fetchReceipts()} placeholder="ค้นหาเลขที่เอกสาร รหัส/ชื่อลูกค้า เลขที่เช็ค..." className="h-9 text-xs" />
-            <Button size="sm" variant="outline" className="h-9" onClick={fetchReceipts}>
+          <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ค้นหา</label>
+            <Input value={searchText} onChange={(e) => setSearchText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && fetchReceipts()} placeholder="เลขที่เอกสาร รหัส/ชื่อลูกค้า เลขที่เช็ค..." className="h-7 flex-1 min-w-0 text-xs" />
+            <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs shrink-0" onClick={fetchReceipts}>
               <Search className="w-3.5 h-3.5 mr-1" /> ค้นหา
             </Button>
-            <Button size="sm" variant="outline" className="h-9" onClick={() => { setDateFrom(getMonthStartDmy()); setDateTo(getTodayDmy()); setSearchText("") }}>
+            <Button size="sm" variant="outline" className="h-7 px-2 shrink-0" onClick={() => { setDateFrom(getMonthStartDmy()); setDateTo(getTodayDmy()); setSearchText("") }}>
               <RefreshCw className="w-3.5 h-3.5" />
-            </Button>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button size="sm" className="h-9 bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => { setEditDetail(null); setScreen("entry") }}>
-              <Plus className="w-4 h-4 mr-1.5" /> บันทึกใบรับเงินแทนใหม่
-            </Button>
-            <Button size="sm" variant="outline" className="h-9" onClick={() => router.push("/registration")}>
-              <LogOut className="w-3.5 h-3.5 mr-1.5" /> กลับเมนูหลัก
             </Button>
           </div>
         </div>
@@ -286,6 +276,18 @@ export default function RGM260CPage() {
         />
       )}
       {printModal && <Rgm260PrintModal detail={printModal} onClose={() => setPrintModal(null)} />}
+
+      <div className="sticky bottom-0 z-20 -mx-6 mt-4 px-6 py-2 bg-white/95 backdrop-blur border-t border-slate-200 flex items-center justify-between gap-2">
+        <span className="text-[11px] text-slate-500">ทั้งหมด {rows.length} รายการ · แสดงหน้า {page}/{totalPages}</span>
+        <div className="flex items-center gap-2">
+          <Button size="sm" className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => { setEditDetail(null); setScreen("entry") }}>
+            <Plus className="w-3.5 h-3.5 mr-1" /> บันทึกใบรับเงินแทนใหม่
+          </Button>
+          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => router.push("/registration")}>
+            <LogOut className="w-3.5 h-3.5 mr-1" /> ออก (F3)
+          </Button>
+        </div>
+      </div>
     </div>
   )
 }

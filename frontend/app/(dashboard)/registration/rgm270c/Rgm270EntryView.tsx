@@ -141,7 +141,7 @@ export function Rgm270EntryView({ options, onBack, onSaved }: Props) {
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  })
+  }, [onBack, handleOpenConfirm])
 
   return (
     <div className="h-[calc(100vh-3.5rem)] flex flex-col overflow-hidden bg-slate-50 text-slate-800">

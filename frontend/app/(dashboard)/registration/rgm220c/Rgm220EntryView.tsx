@@ -383,8 +383,8 @@ export function Rgm220EntryView({ options, editDetail, onBack, onSaved }: Props)
             <div className="flex items-center gap-2">
               <label className="text-slate-600 whitespace-nowrap">ประเภทเช็ค:</label>
               <select value={payInType} onChange={(e) => setPayInType(e.target.value)} className="h-7 px-2 rounded border border-slate-300 bg-white text-xs">
-                <option value="L">L — ในเขต</option>
-                <option value="U">U — ต่างจังหวัด</option>
+                <option value="L">ในเขต</option>
+                <option value="U">ต่างจังหวัด</option>
               </select>
             </div>
           </div>
@@ -489,7 +489,7 @@ export function Rgm220EntryView({ options, editDetail, onBack, onSaved }: Props)
                         </TableCell>
                         <TableCell className="p-1">
                           <div className="font-mono text-slate-800">{ln.chassis_no}</div>
-                          <div className="text-[11px] text-slate-500 truncate max-w-[150px]">{ln.product_name} (C.O. {fmtMoney(ln.co_amt)})</div>
+                          <div className="text-[11px] text-slate-500 truncate max-w-[150px]">{ln.product_name} (ยอดใบสั่งขาย {fmtMoney(ln.co_amt)})</div>
                         </TableCell>
                         <TableCell className="p-0.5">
                           <select

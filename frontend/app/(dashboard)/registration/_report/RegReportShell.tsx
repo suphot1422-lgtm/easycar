@@ -28,6 +28,7 @@ import { RegReportFilterBar } from "./RegReportFilterBar"
 import { RegReportPrintModal } from "./RegReportPrintModal"
 import {
   fmtMoney,
+  getFirstOfMonthDmy,
   getTodayDmy,
   RegFilterState,
   RegReportColumn,
@@ -42,9 +43,9 @@ interface Props {
 }
 
 function renderBadge(val: string) {
-  const green = val === "PAY" || val === "ลูกค้าจ่าย" || val === "รอเคลียร์เงินทดรอง"
-  const blue = val === "ADV" || val === "Adv" || val === "บริษัทจ่าย"
-  const amber = val === "Rec" || val === "Pay" || val === "รอเบิกเงินทดรอง"
+  const green = val === "เคลียร์ยอด" || val === "ลูกค้าจ่าย" || val === "รอเคลียร์เงินทดรอง"
+  const blue = val === "เบิกทดรอง" || val === "บริษัทจ่าย"
+  const amber = val === "รับเงิน" || val === "รอเบิกเงินทดรอง"
   return (
     <Badge
       variant="outline"
@@ -75,6 +76,7 @@ function formatCell(col: RegReportColumn, raw: unknown, hide: boolean): React.Re
   }
   if (col.format === "blank_zero_money") {
     const num = Number(raw) || 0
+    if (num === 0) return ""
     return (
       <span className={cn("font-mono font-semibold", num < 0 ? "text-rose-600" : "text-slate-900")}>
         {fmtMoney(num)}
@@ -108,8 +110,8 @@ export function RegReportShell({ config }: Props) {
   const [filter, setFilter] = useState<RegFilterState>(() => ({
     companyCode: config.defaultCompanyCode || "ALL",
     branchCode: "ALL",
-    dateFrom: "",
-    dateTo: "",
+    dateFrom: config.useDateRange ? getFirstOfMonthDmy() : "",
+    dateTo: config.useDateRange ? getTodayDmy() : "",
     asOfDate: config.defaultAsOfToday ? getTodayDmy() : "",
     regType: "ALL",
     selectMode: config.modes?.[0]?.value || "1",

@@ -37,9 +37,23 @@ def get_registration_kpis(
     cnt_rt7 = db.execute(text('SELECT COUNT(*) FROM iszdta."BIKRT7" WHERE "CMPRT7" = :cmp'), {"cmp": company_code}).scalar() or 0
     cnt_am6 = db.execute(text('SELECT COUNT(*) FROM iszdta."BIKAM6" WHERE "CMPAM6" = :cmp'), {"cmp": company_code}).scalar() or 0
 
+    cmp_name = db.execute(
+        text("""
+            SELECT TRIM(COALESCE("TNMCDE", "ENMCDE", ''))
+            FROM iszdta."BIKCDE"
+            WHERE TRIM(COALESCE("FMTCDE", '')) = '1'
+              AND TRIM(COALESCE("CIDCDE", '')) = 'CM'
+              AND TRIM("CNOCDE") = :cmp
+            LIMIT 1
+        """),
+        {"cmp": company_code.strip()},
+    ).scalar()
+    fallback_names = {"88": "บัญชีผู้บริหาร", "99": "บ.ระยองอีซูซุเซลส์ จก."}
+    resolved_cmp_name = (cmp_name or "").strip() or fallback_names.get(company_code.strip(), company_code.strip())
+
     return {
         "company_code": company_code,
-        "company_name": "บ.ระยองอีซูซุเซลส์ จก.",
+        "company_name": resolved_cmp_name,
         "branch_name": "สำนักงานใหญ่",
         "payments_count": cnt_am5,
         "clearances_count": cnt_am7,

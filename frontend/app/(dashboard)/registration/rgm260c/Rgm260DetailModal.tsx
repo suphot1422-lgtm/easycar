@@ -147,24 +147,24 @@ export function Rgm260DetailModal({ detail, onClose, onEdit, onPrint, onCancelle
           )}
         </div>
 
-        <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 rounded-b-xl flex flex-wrap items-center justify-between gap-2">
+        <div className="px-5 py-2.5 border-t border-slate-200 bg-slate-50 rounded-b-xl flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             {!detail.is_cancelled && (
-              <Button size="sm" variant="outline" onClick={() => onEdit(detail)}>
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => onEdit(detail)}>
                 <Edit2 className="w-3.5 h-3.5 mr-1.5" /> แก้ไขรายการ
               </Button>
             )}
-            {!detail.is_cancelled && detail.company_code === "88" && !confirmCancel && (
-              <Button size="sm" variant="outline" className="text-rose-600 border-rose-200 hover:bg-rose-50" onClick={() => setConfirmCancel(true)}>
+            {!detail.is_cancelled && (detail.company_code === "88" || detail.company_code === "99") && !confirmCancel && (
+              <Button size="sm" variant="outline" className="h-7 text-xs text-rose-600 border-rose-200 hover:bg-rose-50" onClick={() => setConfirmCancel(true)}>
                 <Ban className="w-3.5 h-3.5 mr-1.5" /> ยกเลิก (คืนเงิน)
               </Button>
             )}
           </div>
           <div className="flex items-center gap-2">
-            <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => onPrint(detail)}>
+            <Button size="sm" className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => onPrint(detail)}>
               <Printer className="w-3.5 h-3.5 mr-1.5" /> พิมพ์เอกสาร
             </Button>
-            <Button size="sm" variant="outline" onClick={onClose}>ปิดหน้าต่าง</Button>
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={onClose}>ปิดหน้าต่าง</Button>
           </div>
         </div>
       </div>

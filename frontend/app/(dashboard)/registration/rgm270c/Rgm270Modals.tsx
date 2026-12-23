@@ -118,15 +118,15 @@ export function ChequeDetailModal({ open, onOpenChange, detail, loading }: Detai
           )}
         </div>
 
-        <DialogFooter className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
-          <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => onOpenChange(false)}>
+        <DialogFooter className="px-5 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+          <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => onOpenChange(false)}>
             ปิด
           </Button>
           {c && (
             <Button
               type="button"
               size="sm"
-              className="h-8 text-xs bg-slate-900 hover:bg-slate-800 text-white gap-1.5"
+              className="h-7 text-xs bg-slate-900 hover:bg-slate-800 text-white gap-1.5"
               onClick={() => printElement(printId, `ใบสำคัญเช็คหักบัญชี ${c.cheque_no}`)}
             >
               <Printer className="w-3.5 h-3.5" />
@@ -220,15 +220,15 @@ export function ConfirmBatchClearModal({
             </div>
           )}
         </div>
-        <DialogFooter className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
-          <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => onOpenChange(false)}>
+        <DialogFooter className="px-5 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+          <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => onOpenChange(false)}>
             ยกเลิก
           </Button>
           <Button
             type="button"
             size="sm"
             disabled={submitting}
-            className="h-8 text-xs bg-emerald-700 hover:bg-emerald-800 text-white"
+            className="h-7 text-xs bg-emerald-700 hover:bg-emerald-800 text-white"
             onClick={handleConfirm}
           >
             {submitting ? "กำลังบันทึก..." : "ยืนยันหักบัญชีเช็ค"}

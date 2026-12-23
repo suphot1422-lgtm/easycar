@@ -200,73 +200,67 @@ export function Rgm210EntryView({ options, editDetail, onCancel, onSaved }: Prop
   }
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
-        <div className="flex items-center gap-3">
-          <Button variant="outline" size="sm" onClick={onCancel}>
-            <ArrowLeft className="w-4 h-4 mr-1" /> ย้อนกลับรายการ
-          </Button>
-          <div>
-            <h1 className="text-lg font-bold text-slate-900">
-              {editDetail ? `แก้ไขใบเบิกเงินทดรองจ่ายเลขที่ ${editDetail.doc_no_fmt}` : "สร้างใบเบิกเงินทดรองจ่ายใหม่"}
-            </h1>
-            <p className="text-xs text-slate-500">เลขที่ใบเบิกประมาณการ: {previewDocNo || "-"} · วันปิดงวด: {options.lock_date || "-"}</p>
+    <div className="h-[calc(100vh-3.5rem)] flex flex-col overflow-hidden">
+      <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3">
+        <div className="border-b border-slate-200 pb-2.5">
+          <h1 className="text-base font-bold text-slate-900">
+            {editDetail ? `แก้ไขใบเบิกเงินทดรองจ่ายเลขที่ ${editDetail.doc_no_fmt}` : "สร้างใบเบิกเงินทดรองจ่ายใหม่"}
+          </h1>
+          <p className="text-xs text-slate-500">เลขที่ใบเบิกประมาณการ: {previewDocNo || "-"} · วันปิดงวด: {options.lock_date || "-"}</p>
+        </div>
+
+        {formError && (
+          <div className="rounded border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs text-rose-700 font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{formError}</span>
+          </div>
+        )}
+
+        <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center text-xs">
+          <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">บริษัท</label>
+            <select disabled={Boolean(editDetail)} value={companyCode} onChange={(e) => setCompanyCode(e.target.value)} className="h-7 flex-1 min-w-0 border border-slate-300 rounded px-2 bg-white text-xs">
+              {options.companies.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.name}</option>)}
+            </select>
+          </div>
+          <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">สาขา</label>
+            <select disabled={Boolean(editDetail)} value={branchCode} onChange={(e) => setBranchCode(e.target.value)} className="h-7 flex-1 min-w-0 border border-slate-300 rounded px-2 bg-white text-xs">
+              {options.branches.filter((b) => b.company_code === "99").map((b) => <option key={b.code} value={b.code}>{b.code} — {b.name}</option>)}
+            </select>
+          </div>
+          <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">แผนก</label>
+            <select value={department} onChange={(e) => setDepartment(e.target.value)} className="h-7 flex-1 min-w-0 border border-slate-300 rounded px-2 bg-white text-xs">
+              {options.departments.map((d) => <option key={d.code} value={d.code}>{d.code} — {d.name}</option>)}
+            </select>
+          </div>
+          <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ประเภท</label>
+            <select disabled={Boolean(editDetail)} value={regType} onChange={(e) => { setRegType(e.target.value); setSelectedMap({}) }} className="h-7 flex-1 min-w-0 border border-slate-300 rounded px-2 bg-white text-xs">
+              {options.reg_types.map((r) => <option key={r.code} value={r.code}>{r.name}</option>)}
+            </select>
+          </div>
+          <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">สถานที่</label>
+            <select value={place} onChange={(e) => setPlace(e.target.value)} className="h-7 flex-1 min-w-0 border border-slate-300 rounded px-2 bg-white text-xs">
+              {options.places.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}
+            </select>
+          </div>
+          <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">วันที่เบิก *</label>
+            <div className="flex-1 min-w-0"><AS400DatePicker value={asDate} onChange={setAsDate} disabled={Boolean(editDetail)} className="w-full h-7" /></div>
           </div>
         </div>
-      </div>
 
-      {formError && (
-        <div className="rounded border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-700 font-semibold flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-          <span>{formError}</span>
-        </div>
-      )}
-
-      <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm grid grid-cols-1 md:grid-cols-6 gap-3 text-xs">
-        <div>
-          <label className="block font-semibold text-slate-700 mb-1">บริษัท</label>
-          <select disabled={Boolean(editDetail)} value={companyCode} onChange={(e) => setCompanyCode(e.target.value)} className="w-full h-9 border rounded-md px-2 bg-white">
-            {options.companies.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.name}</option>)}
-          </select>
-        </div>
-        <div>
-          <label className="block font-semibold text-slate-700 mb-1">สาขา</label>
-          <select disabled={Boolean(editDetail)} value={branchCode} onChange={(e) => setBranchCode(e.target.value)} className="w-full h-9 border rounded-md px-2 bg-white">
-            {options.branches.filter((b) => b.company_code === "99").map((b) => <option key={b.code} value={b.code}>{b.code} — {b.name}</option>)}
-          </select>
-        </div>
-        <div>
-          <label className="block font-semibold text-slate-700 mb-1">แผนก</label>
-          <select value={department} onChange={(e) => setDepartment(e.target.value)} className="w-full h-9 border rounded-md px-2 bg-white">
-            {options.departments.map((d) => <option key={d.code} value={d.code}>{d.code} — {d.name}</option>)}
-          </select>
-        </div>
-        <div>
-          <label className="block font-semibold text-slate-700 mb-1">ประเภทค่าใช้จ่าย</label>
-          <select disabled={Boolean(editDetail)} value={regType} onChange={(e) => { setRegType(e.target.value); setSelectedMap({}) }} className="w-full h-9 border rounded-md px-2 bg-white">
-            {options.reg_types.map((r) => <option key={r.code} value={r.code}>{r.name}</option>)}
-          </select>
-        </div>
-        <div>
-          <label className="block font-semibold text-slate-700 mb-1">สถานที่จดทะเบียน</label>
-          <select value={place} onChange={(e) => setPlace(e.target.value)} className="w-full h-9 border rounded-md px-2 bg-white">
-            {options.places.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}
-          </select>
-        </div>
-        <div>
-          <label className="block font-semibold text-slate-700 mb-1">วันที่เบิก *</label>
-          <AS400DatePicker value={asDate} onChange={setAsDate} disabled={Boolean(editDetail)} className="w-full" />
-        </div>
-      </div>
-
-      <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3 text-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-bold text-slate-800">เลือกรายการรถที่ต้องการเบิกเงินทดรอง ({eligible.length} คัน)</h3>
-          <div className="flex items-center gap-2">
-            <Input value={searchVeh} onChange={(e) => setSearchVeh(e.target.value)} placeholder="ค้นหาเลขใบคำขอ คัสซี ลูกค้า..." className="h-8 text-xs w-64" />
-            <Button size="sm" variant="outline" className="h-8" onClick={loadEligible}><Search className="w-3.5 h-3.5 mr-1" /> ค้นหา</Button>
+        <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm space-y-2.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-bold text-slate-800">เลือกรายการรถที่ต้องการเบิกเงินทดรอง ({eligible.length} คัน)</h3>
+            <div className="flex items-center gap-2">
+              <Input value={searchVeh} onChange={(e) => setSearchVeh(e.target.value)} placeholder="ค้นหาเลขใบคำขอ คัสซี ลูกค้า..." className="h-7 text-xs w-64" />
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={loadEligible}><Search className="w-3.5 h-3.5 mr-1" /> ค้นหา</Button>
+            </div>
           </div>
-        </div>
 
         <div className="border border-slate-200 rounded-lg overflow-x-auto">
           <table className="w-full text-xs">
@@ -312,7 +306,7 @@ export function Rgm210EntryView({ options, editDetail, onCancel, onSaved }: Prop
                         type="number" step="0.01" disabled={!sel}
                         value={sel ? sel.reg : String(row.reg_amt)}
                         onChange={(e) => setSelectedMap((p) => ({ ...p, [k]: { ...p[k], reg: e.target.value } }))}
-                        className="h-8 text-xs text-right"
+                        className="h-7 text-xs text-right"
                       />
                     </td>
                     <td className="px-3 py-2">
@@ -320,7 +314,7 @@ export function Rgm210EntryView({ options, editDetail, onCancel, onSaved }: Prop
                         type="number" step="0.01" disabled={!sel}
                         value={sel ? sel.oth : String(row.oth_amt)}
                         onChange={(e) => setSelectedMap((p) => ({ ...p, [k]: { ...p[k], oth: e.target.value } }))}
-                        className="h-8 text-xs text-right"
+                        className="h-7 text-xs text-right"
                       />
                     </td>
                     <td className="px-3 py-2 text-right font-semibold text-emerald-700">{fmtMoney(regVal + othVal)}</td>
@@ -330,17 +324,23 @@ export function Rgm210EntryView({ options, editDetail, onCancel, onSaved }: Prop
             </tbody>
           </table>
         </div>
+        </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 border border-slate-200 rounded-lg p-3">
-          <div className="flex flex-wrap gap-4 text-xs">
-            <span>ที่เลือก: <strong>{totals.count} คัน</strong></span>
-            <span>ค่าทะเบียนรวม: <strong>{fmtMoney(totals.reg)}</strong></span>
-            <span>ค่าอื่นๆ รวม: <strong>{fmtMoney(totals.oth)}</strong></span>
-            <span>รวมขอเบิก: <strong className="text-emerald-700">{fmtMoney(totals.grand)} บาท</strong></span>
-            <span>ผลต่างจากยอดรับจริง: <strong className={Math.abs(totals.diff) > 0 ? "text-amber-700" : ""}>{fmtMoney(totals.diff)}</strong></span>
-          </div>
-          <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={handleSave} disabled={saving || totals.count === 0}>
-            <CheckCircle2 className="w-4 h-4 mr-1.5" /> {saving ? "กำลังบันทึก..." : editDetail ? "บันทึกการแก้ไขใบเบิก" : "บันทึกใบเบิกเงินทดรองจ่าย"}
+      </div>
+      <div className="shrink-0 bg-white border-t border-slate-200 px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex flex-wrap gap-4">
+          <span>ที่เลือก: <strong>{totals.count} คัน</strong></span>
+          <span>ค่าทะเบียนรวม: <strong>{fmtMoney(totals.reg)}</strong></span>
+          <span>ค่าอื่นๆ รวม: <strong>{fmtMoney(totals.oth)}</strong></span>
+          <span>รวมขอเบิก: <strong className="text-emerald-700">{fmtMoney(totals.grand)} บาท</strong></span>
+          <span>ผลต่าง: <strong className={Math.abs(totals.diff) > 0 ? "text-amber-700" : ""}>{fmtMoney(totals.diff)}</strong></span>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={onCancel}>
+            <ArrowLeft className="w-3.5 h-3.5 mr-1" /> ย้อนกลับรายการ
+          </Button>
+          <Button size="sm" className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white" onClick={handleSave} disabled={saving || totals.count === 0}>
+            <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> {saving ? "กำลังบันทึก..." : editDetail ? "บันทึกการแก้ไข" : "บันทึกใบเบิก"}
           </Button>
         </div>
       </div>

@@ -46,6 +46,10 @@ def parse_dmy_to_ymd_greg(raw: Optional[str]) -> Optional[int]:
             yr, mo, dy = int(parts[0]), int(parts[1]), int(parts[2])
             if yr >= 2400:
                 yr -= 543
+            try:
+                datetime(yr, mo, dy)
+            except ValueError:
+                return None
             return (yr % 100) * 10000 + mo * 100 + dy
     if "/" in t:
         parts = t.split("/")
@@ -53,15 +57,29 @@ def parse_dmy_to_ymd_greg(raw: Optional[str]) -> Optional[int]:
             dy, mo, yr = int(parts[0]), int(parts[1]), int(parts[2])
             if yr >= 2400:
                 yr -= 543
+            yr_full = yr if yr >= 100 else (2000 + yr if yr < 80 else 1900 + yr)
+            try:
+                datetime(yr_full, mo, dy)
+            except ValueError:
+                return None
             return (yr % 100) * 10000 + mo * 100 + dy
     digits = "".join(ch for ch in t if ch.isdigit())
     if len(digits) == 6:
         dy, mo, yr = int(digits[0:2]), int(digits[2:4]), int(digits[4:6])
+        yr_full = 2000 + yr if yr < 80 else 1900 + yr
+        try:
+            datetime(yr_full, mo, dy)
+        except ValueError:
+            return None
         return yr * 10000 + mo * 100 + dy
     if len(digits) == 8:
         dy, mo, yr = int(digits[0:2]), int(digits[2:4]), int(digits[4:8])
         if yr >= 2400:
             yr -= 543
+        try:
+            datetime(yr, mo, dy)
+        except ValueError:
+            return None
         return (yr % 100) * 10000 + mo * 100 + dy
     return None
 

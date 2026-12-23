@@ -171,6 +171,16 @@ def get_clearance_voucher_detail(
 ) -> Dict[str, Any]:
     """Fetch full clearance voucher detail (header, BIKAM7 lines, GL 424 lines, optional BIKYM5 174 cheque)."""
     bn_map = load_bikcde_map(db, "BN")
+    cm_map = load_bikcde_map(db, "CM")
+    bn_map = load_bikcde_map(db, "BN")
+    dp_map = load_bikcde_map(db, "DP")
+    if cmp_c not in cm_map and cmp_c not in ("88", "99"):
+        raise HTTPException(status_code=400, detail="รหัสบริษัทไม่ถูกต้อง")
+    if f"{cmp_c}{brn_c}" not in bn_map and brn_c not in ("00", "01", "02"):
+        raise HTTPException(status_code=400, detail="รหัสสาขาไม่ถูกต้อง")
+    if dep_c not in dp_map:
+        raise HTTPException(status_code=400, detail="รหัสแผนกไม่ถูกต้อง")
+
     ac_map = load_bikcde_map(db, "AC")
     prd_map = load_product_map(db)
     by_ord, by_ser = _load_bikom5_cache(db)
@@ -433,7 +443,8 @@ def list_pending_vehicles(
                 FROM iszdta."BIKAM4"
                 WHERE "YARAM4" >= 14 AND TRIM("CMPAM4") = '99' AND TRIM("BRNAM4") = :brn
                   AND "SEQAM4" = 2 AND TRIM(COALESCE("PRTAM4", '')) = 'Y'
-                  AND COALESCE("BALAM4", 0) != 0
+                  AND COALESCE("BALAM4", 0) <= 0
+                  AND COALESCE(TRIM("STSAM4"), '') != 'I'
                 ORDER BY "YARAM4" ASC, "DNOAM4" ASC
             """),
             {"brn": brn},
@@ -523,10 +534,12 @@ def _reverse_existing_voucher(
             db.execute(
                 text("""
                     UPDATE iszdta."BIKAM4" SET "PRTAM4" = 'Y'
-                    WHERE "YARAM4" = :syar AND TRIM("CMPAM4") = '99' AND TRIM("BRNAM4") = :brn
-                      AND TRIM("DCDAM4") = :rcd AND "DNOAM4" = :rdn AND "SEQAM4" = 2
+                    WHERE ("YARAM4" = :syar OR "YARAM4" = :yar)
+                      AND TRIM("CMPAM4") = '99' AND TRIM("BRNAM4") = :brn
+                      AND TRIM("DCDAM4") = :rcd AND "DNOAM4" = :rdn
+                      AND "SEQAM4" = :rsq
                 """),
-                {"syar": src_yar, "brn": brn_c, "rcd": rcd or "102", "rdn": rdn},
+                {"syar": src_yar, "yar": yar, "brn": brn_c, "rcd": rcd or "102", "rdn": rdn, "rsq": rsq or 2},
             )
 
     db.execute(
@@ -588,6 +601,16 @@ def save_clearance_voucher(db: Session, payload: Dict[str, Any]) -> Dict[str, An
         raise HTTPException(status_code=400, detail=f"วันที่เอกสารต้องไม่น้อยกว่าวันปิดงวด ({lock_fmt})")
     if doc_ymd > gregorian_ymd_today():
         raise HTTPException(status_code=400, detail="วันที่เอกสารต้องไม่เกินวันปัจจุบัน")
+
+    cm_map = load_bikcde_map(db, "CM")
+    bn_map = load_bikcde_map(db, "BN")
+    dp_map = load_bikcde_map(db, "DP")
+    if cmp_c not in cm_map and cmp_c not in ("88", "99"):
+        raise HTTPException(status_code=400, detail="รหัสบริษัทไม่ถูกต้อง")
+    if f"{cmp_c}{brn_c}" not in bn_map and brn_c not in ("00", "01", "02"):
+        raise HTTPException(status_code=400, detail="รหัสสาขาไม่ถูกต้อง")
+    if dep_c not in dp_map:
+        raise HTTPException(status_code=400, detail="รหัสแผนกไม่ถูกต้อง")
 
     ac_map = load_bikcde_map(db, "AC")
     for idx, ln in enumerate(items, 1):
@@ -684,20 +707,31 @@ def save_clearance_voucher(db: Session, payload: Dict[str, Any]) -> Dict[str, An
                 db.execute(
                     text("""
                         UPDATE iszdta."BIKAM4" SET "PRTAM4" = 'N'
-                        WHERE "YARAM4" = :syar AND TRIM("CMPAM4") = '99' AND TRIM("BRNAM4") = :brn
-                          AND TRIM("DCDAM4") = :rcd AND "DNOAM4" = :rdn AND "SEQAM4" = 2
+                        WHERE ("YARAM4" = :syar OR "YARAM4" = :yar)
+                          AND TRIM("CMPAM4") = '99' AND TRIM("BRNAM4") = :brn
+                          AND TRIM("DCDAM4") = :rcd AND "DNOAM4" = :rdn
+                          AND "SEQAM4" = :rsq
                     """),
-                    {"syar": src_yar, "brn": brn_c, "rcd": src_dcd, "rdn": src_ord},
+                    {"syar": src_yar, "yar": yar, "brn": brn_c, "rcd": src_dcd, "rdn": src_ord, "rsq": src_seq or 2},
                 )
 
     # GL Posting (PLACE# == '1' Rayong -> Dr 582000 / Cr 028999)
     if place_code == "1" and total_actual > 0:
         nar = f"จ่ายค่าทะเบียนจำนวน {len(items)} คัน"
         pfx = f"{brn_c}00"
-        for seq_gl, acct, dcr in ((1, "582000", "D"), (2, "028999", "C")):
+        max_gl_seq = int(db.execute(
+            text("""
+                SELECT COALESCE(MAX("SEQGT1"), 0) FROM iszdta."GSKGT1"
+                WHERE "YARGT1" = :yar AND TRIM("CMPGT1") = :cmp AND TRIM("BRNGT1") = :brn
+                  AND "PRDGT1" = :prd AND TRIM(COALESCE("DCDGT1", '')) = '424'
+                  AND "DNOGT1" = :dno
+            """),
+            {"yar": yar, "cmp": cmp_c, "brn": brn_c, "prd": doc_mm, "dno": doc_no},
+        ).scalar() or 0)
+        for offset_gl, (acct, dcr) in enumerate((("582000", "D"), ("028999", "C")), 1):
             insert_gl_line(
                 db, yar=yar, cmp_code=cmp_c, brn_code=brn_c, prd=doc_mm,
-                dcd="424", dno=doc_no, seq=seq_gl, ddt=doc_ymd, pfx=pfx,
+                dcd="424", dno=doc_no, seq=max_gl_seq + offset_gl, ddt=doc_ymd, pfx=pfx,
                 acct_code=acct, dcr=dcr, amt=total_actual, nar=nar,
                 rvc="84328", rcd="115", rno=str(last_ord) if last_ord > 0 else "",
             )
@@ -759,7 +793,19 @@ def save_clearance_voucher(db: Session, payload: Dict[str, Any]) -> Dict[str, An
 
 
 def cancel_clearance_voucher(db: Session, yar: int, cmp_code: str, brn_code: str, dno: int) -> Dict[str, Any]:
-    """Cancel a clearance voucher: mark BIKAM7/GSKGT1/GSKGMM/BIKYM5 inactive and restore BIKAM4/BIKEXP."""
-    _reverse_existing_voucher(db, yar, cmp_code.strip(), brn_code.strip(), dno, cancel_cheque=True)
+    """Cancel a clearance voucher: check lock date (423), mark BIKAM7/GSKGT1/GSKGMM/BIKYM5 inactive and restore BIKAM4/BIKEXP."""
+    cmp_c, brn_c = cmp_code.strip(), brn_code.strip()
+    doc_ymd = i(db.execute(
+        text("""
+            SELECT MAX("IDTAM7") FROM iszdta."BIKAM7"
+            WHERE "YARAM7" = :yar AND TRIM("CMPAM7") = :cmp AND TRIM("BRNAM7") = :brn
+              AND TRIM(COALESCE("DCDAM7", '')) = '424' AND "DNOAM7" = :dno
+        """),
+        {"yar": yar, "cmp": cmp_c, "brn": brn_c, "dno": dno},
+    ).scalar() or 0)
+    lock_ymd, lock_fmt = get_lock_date_ymd(db, "423")
+    if doc_ymd > 0 and lock_ymd and doc_ymd < lock_ymd:
+        raise HTTPException(status_code=400, detail=f"ไม่สามารถยกเลิกเอกสารก่อนวันปิดงวด ({lock_fmt}) ได้")
+    _reverse_existing_voucher(db, yar, cmp_c, brn_c, dno, cancel_cheque=True)
     db.commit()
     return {"success": True, "message": f"ยกเลิกใบเคลียร์เงินเลขที่ {fmt_doc(dno)} เรียบร้อยแล้ว"}

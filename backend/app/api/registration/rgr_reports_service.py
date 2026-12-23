@@ -28,19 +28,27 @@ def _match_search(item: Dict[str, Any], search: str, keys: Tuple[str, ...]) -> b
     return any(q in str(item.get(k, "")).lower() for k in keys)
 
 
-def _load_bikom5_cache(db: Session) -> Tuple[Dict[Tuple[int, str, str, str, int], Dict[str, Any]], Dict[Tuple[str, str, str], Dict[str, Any]]]:
+def _load_bikom5_cache(
+    db: Session,
+    branch_code: Optional[str] = None,
+) -> Tuple[Dict[Tuple[int, str, str, str, int], Dict[str, Any]], Dict[Tuple[str, str, str], Dict[str, Any]]]:
     by_ord: Dict[Tuple[int, str, str, str, int], Dict[str, Any]] = {}
     by_ser: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
-    rows = db.execute(text("""
+    conds = ['COALESCE("SEQOM5", 0) = 0']
+    params: Dict[str, Any] = {}
+    if branch_code and branch_code not in ("ALL", ""):
+        conds.append('TRIM("BRNOM5") = :brn')
+        params["brn"] = branch_code.strip()
+    rows = db.execute(text(f"""
         SELECT "YAROM5", TRIM(COALESCE("CMPOM5", '')), TRIM(COALESCE("BRNOM5", '')),
                TRIM(COALESCE("DCDOM5", '')), "ORDOM5", "ODTOM5",
                TRIM(COALESCE("CNOOM5", '')), TRIM(COALESCE("PRDOM5", '')),
                TRIM(COALESCE("SEROM5", '')), TRIM(COALESCE("STYOM5", '')),
                TRIM(COALESCE("APPOM5", '')), "APNOM5", "APDOM5", "SMNOM5"
         FROM iszdta."BIKOM5"
-        WHERE COALESCE("SEQOM5", 0) = 0
+        WHERE {" AND ".join(conds)}
         ORDER BY "ODTOM5" DESC, "ORDOM5" DESC
-    """)).fetchall()
+    """), params).fetchall()
     for r in rows:
         info = {
             "yar": i(r[0]), "cmp": s(r[1]), "brn": s(r[2]), "dcd": s(r[3]), "ord": i(r[4]),
@@ -170,7 +178,7 @@ def get_rgr310_report(
 
     bn_map = load_bikcde_map(db, "BN")
     prd_map = load_product_map(db)
-    by_ord, _ = _load_bikom5_cache(db)
+    by_ord, _ = _load_bikom5_cache(db, branch_code=branch_code)
     resolve_cust = load_customer_cache(db)
 
     conds = [
@@ -210,16 +218,27 @@ def get_rgr310_report(
         params,
     ).fetchall()
 
-    am7_rows = db.execute(text("""
+    am7_conds = [
+        'TRIM(COALESCE("STSAM7", \'A\')) != \'I\'',
+        'TRIM(COALESCE("RCDAM7", \'\')) = \'423\'',
+    ]
+    am7_params: Dict[str, Any] = {}
+    if branch_code and branch_code not in ("ALL", ""):
+        am7_conds.append('TRIM("BRNAM7") = :brn')
+        am7_params["brn"] = branch_code.strip()
+    if as_ymd:
+        am7_conds.append('"IDTAM7" <= :as_ymd')
+        am7_params["as_ymd"] = as_ymd
+
+    am7_rows = db.execute(text(f"""
         SELECT TRIM(COALESCE("CMPAM7", '')), TRIM(COALESCE("BRNAM7", '')),
                TRIM(COALESCE("RCDAM7", '')), "RDNAM7", "RDTAM7",
                TRIM(COALESCE("SERAM7", '')), "DNOAM7", "IDTAM7",
                COALESCE("ARGAM7", 0), COALESCE("AOTAM7", 0)
         FROM iszdta."BIKAM7"
-        WHERE TRIM(COALESCE("STSAM7", 'A')) != 'I'
-          AND TRIM(COALESCE("RCDAM7", '')) = '423'
+        WHERE {" AND ".join(am7_conds)}
         ORDER BY "IDTAM7" ASC, "DNOAM7" ASC
-    """)).fetchall()
+    """), am7_params).fetchall()
 
     am7_by_ser: set = set()
     am7_by_doc: Dict[Tuple[str, str, int, int], List[Dict[str, Any]]] = defaultdict(list)
@@ -272,7 +291,7 @@ def get_rgr310_report(
                 "branch_code": brnc,
                 "branch_name": bname,
                 "row_kind": "ADV",
-                "doc_code": "ADV",
+                "doc_code": "เบิกทดรอง",
                 "doc_no": f"423-{fmt_doc(dno6)}",
                 "doc_date": fmt_ymd(idt6),
                 "units": adv_units,
@@ -294,7 +313,7 @@ def get_rgr310_report(
                     "branch_code": brnc,
                     "branch_name": bname,
                     "row_kind": "PAY",
-                    "doc_code": "PAY",
+                    "doc_code": "เคลียร์ยอด",
                     "doc_no": f"424-{fmt_doc(pdno)}",
                     "doc_date": fmt_ymd(pinfo["idt"]),
                     "units": pinfo["units"],
@@ -407,7 +426,7 @@ def get_rgr320_report(
     as_ymd = parse_dmy_to_ymd_greg(as_of_date) or gregorian_ymd_today()
     bn_map = load_bikcde_map(db, "BN")
     prd_map = load_product_map(db)
-    by_ord, _ = _load_bikom5_cache(db)
+    by_ord, _ = _load_bikom5_cache(db, branch_code=branch_code)
     resolve_cust = load_customer_cache(db)
 
     # Preload BIKST3 (153 & 115) for RTNAM4 delivery cutoff
@@ -464,8 +483,7 @@ def get_rgr320_report(
         seq_no: int, om5: Optional[Dict[str, Any]], cno: str, eng: str, ser: str,
         reg_amt: float, oth_amt: float, co_amt: float
     ) -> None:
-        if company_code and company_code not in ("ALL", "") and cmpc != company_code.strip():
-            return
+        # Per AS/400 RGR320.src: Status 1 always queries CMP='99' and Status 2 always queries CMP='88'
         prd_code = om5["prd"] if om5 else ""
         cust = resolve_cust(cno, brnc)
         bname = bn_map.get(f"{cmpc}{brnc}", {}).get("tnm") or bn_map.get(f"99{brnc}", {}).get("tnm") or brnc

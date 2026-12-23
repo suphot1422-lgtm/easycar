@@ -88,35 +88,49 @@ export function RegReportPrintModal({
               <tbody>
                 {items.map((row, idx) => {
                   const isFirst = row.is_first_in_group !== false
+                  const isLast = row.is_last_in_group === true
+                  const grpNet = row.group_net_total
                   return (
-                    <tr key={idx} className={row.is_first_in_group && idx > 0 ? "border-t-2 border-slate-400" : ""}>
-                      <td className="border border-slate-300 px-1.5 py-1 text-center font-mono">{idx + 1}</td>
-                      {columns.map((c) => {
-                        const raw = row[c.key]
-                        const hide = c.hideOnRepeat && !isFirst
-                        let textVal = ""
-                        if (!hide && raw !== null && raw !== undefined && raw !== "") {
-                          if (c.format === "money") textVal = fmtMoney(raw)
-                          else if (c.format === "blank_zero_money") textVal = Number(raw) === 0 ? "" : fmtMoney(raw)
-                          else if (c.format === "number") textVal = Number(raw).toLocaleString("th-TH")
-                          else textVal = String(raw)
-                        }
-                        return (
-                          <td
-                            key={c.key}
-                            className={`border border-slate-300 px-1.5 py-1 ${
-                              c.align === "right"
-                                ? "text-right font-mono"
-                                : c.align === "center"
-                                ? "text-center"
-                                : "text-left"
-                            }`}
-                          >
-                            {textVal}
+                    <React.Fragment key={idx}>
+                      <tr className={row.is_first_in_group && idx > 0 ? "border-t-2 border-slate-400" : ""}>
+                        <td className="border border-slate-300 px-1.5 py-1 text-center font-mono">{idx + 1}</td>
+                        {columns.map((c) => {
+                          const raw = row[c.key]
+                          const hide = c.hideOnRepeat && !isFirst
+                          let textVal = ""
+                          if (!hide && raw !== null && raw !== undefined && raw !== "") {
+                            if (c.format === "money") textVal = fmtMoney(raw)
+                            else if (c.format === "blank_zero_money") textVal = Number(raw) === 0 ? "" : fmtMoney(raw)
+                            else if (c.format === "number") textVal = Number(raw).toLocaleString("th-TH")
+                            else textVal = String(raw)
+                          }
+                          return (
+                            <td
+                              key={c.key}
+                              className={`border border-slate-300 px-1.5 py-1 ${
+                                c.align === "right"
+                                  ? "text-right font-mono"
+                                  : c.align === "center"
+                                  ? "text-center"
+                                  : "text-left"
+                              }`}
+                            >
+                              {textVal}
+                            </td>
+                          )
+                        })}
+                      </tr>
+                      {isLast && grpNet !== null && grpNet !== undefined && (
+                        <tr className="bg-slate-50 font-bold text-[10px]">
+                          <td colSpan={columns.length} className="border border-slate-300 px-2 py-0.5 text-right text-slate-700">
+                            รวมยอดกลุ่ม:
                           </td>
-                        )
-                      })}
-                    </tr>
+                          <td className="border border-slate-300 px-1.5 py-0.5 text-right font-mono text-slate-900">
+                            {fmtMoney(grpNet)}
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
                   )
                 })}
               </tbody>
@@ -154,11 +168,11 @@ export function RegReportPrintModal({
           </div>
         </div>
 
-        <DialogFooter className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
-          <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => onOpenChange(false)}>
+        <DialogFooter className="px-5 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+          <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => onOpenChange(false)}>
             ปิด
           </Button>
-          <Button type="button" size="sm" className="h-8 text-xs bg-slate-900 hover:bg-slate-800 text-white gap-1.5" onClick={handlePrint}>
+          <Button type="button" size="sm" className="h-7 text-xs bg-slate-900 hover:bg-slate-800 text-white gap-1.5" onClick={handlePrint}>
             <Printer className="w-3.5 h-3.5" />
             พิมพ์รายงาน
           </Button>

@@ -77,7 +77,7 @@ export function RegReportFilterBar({
               <AS400DatePicker
                 value={state.dateFrom}
                 onChange={(val) => onChange({ dateFrom: val })}
-                placeholder="DD/MM/YY"
+                placeholder="วว/ดด/ปป"
                 className="h-7 text-xs"
               />
             </div>
@@ -86,7 +86,7 @@ export function RegReportFilterBar({
               <AS400DatePicker
                 value={state.dateTo}
                 onChange={(val) => onChange({ dateTo: val })}
-                placeholder="DD/MM/YY"
+                placeholder="วว/ดด/ปป"
                 className="h-7 text-xs"
               />
             </div>
@@ -100,7 +100,7 @@ export function RegReportFilterBar({
               <AS400DatePicker
                 value={state.asOfDate}
                 onChange={(val) => onChange({ asOfDate: val })}
-                placeholder="DD/MM/YY"
+                placeholder="วว/ดด/ปป"
                 className="h-7 text-xs"
               />
             </div>

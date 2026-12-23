@@ -102,7 +102,10 @@ def list_cleared_cheques(
         cheque_no = nte or (rt7["not"] if rt7 else "") or fmt_doc(dno)
         cust = resolve_cust(cno, brnc)
         bname = bk_map.get(bnk, {}).get("tnm") or bnk
-        gl_no = gl_map.get((cmpc, brnc, dcd, str(dno)))
+        gl_no = (
+            gl_map.get((cmpc, brnc, dcd, fmt_doc(dno)))
+            or gl_map.get((cmpc, brnc, dcd, str(dno)))
+        )
 
         item = {
             "yar": yar,
@@ -271,11 +274,11 @@ def get_cleared_cheque_detail(
             WHERE TRIM("CMPGT1") = :cmp AND TRIM("BRNGT1") = :brn
               AND TRIM(COALESCE("DCDGT1", '')) = '991'
               AND TRIM(COALESCE("RCDGT1", '')) = :dcd
-              AND TRIM(COALESCE("RNOGT1", '')) = :rno
+              AND TRIM(COALESCE("RNOGT1", '')) IN (:rno_pad, :rno_raw)
               AND TRIM(COALESCE("STSGT1", 'A')) != 'I'
             ORDER BY "DNOGT1" ASC, "SEQGT1" ASC
         """),
-        {"cmp": cmp_code.strip(), "brn": brnc, "dcd": dcd.strip(), "rno": str(dno)},
+        {"cmp": cmp_code.strip(), "brn": brnc, "dcd": dcd.strip(), "rno_pad": fmt_doc(dno), "rno_raw": str(dno)},
     ).fetchall()
 
     gl_lines = [
@@ -443,7 +446,7 @@ def clear_cheques_batch(
                     db, yar=su_yy, cmp_code=cmp_c, brn_code=brn_c, prd=su_mm,
                     dcd="991", dno=gl_dno, seq=seq_gl, ddt=su_ymd, pfx=pfx,
                     acct_code=acct, dcr=dcr, amt=amt, nar=nar,
-                    rvc=cno, rcd=dcd, rno=str(dno), rsq=0, rdt=idt, chq=nte,
+                    rvc=cno, rcd=dcd, rno=fmt_doc(dno), rsq=0, rdt=idt, chq=nte,
                 )
             gl_doc_nos.append(fmt_doc(gl_dno))
         total_amt += amt

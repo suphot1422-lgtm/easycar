@@ -149,7 +149,7 @@ export function Rgm220DetailModal({
                           <th className="px-2 py-1.5 text-left">เลขตัวถัง</th>
                           <th className="px-2 py-1.5 text-center">ทะเบียน / จังหวัด</th>
                           <th className="px-2 py-1.5 text-center">ใบเสร็จขนส่ง</th>
-                          <th className="px-2 py-1.5 text-right">ยอด C.O.</th>
+                          <th className="px-2 py-1.5 text-right">ยอดใบสั่งขาย</th>
                           <th className="px-2 py-1.5 text-right">ค่าจดทะเบียน</th>
                           <th className="px-2 py-1.5 text-right">อื่นๆ</th>
                           <th className="px-2 py-1.5 text-right">รวมจ่ายจริง</th>
@@ -227,14 +227,14 @@ export function Rgm220DetailModal({
             )}
           </div>
 
-          <DialogFooter className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+          <DialogFooter className="px-5 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
             <div className="flex items-center gap-2">
               {h?.is_editable && (
                 <Button
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="h-8 text-xs text-rose-600 border-rose-200 hover:bg-rose-50 gap-1"
+                  className="h-7 text-xs text-rose-600 border-rose-200 hover:bg-rose-50 gap-1"
                   onClick={() => { setCancelError(null); setConfirmCancel(true) }}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -243,11 +243,11 @@ export function Rgm220DetailModal({
               )}
             </div>
             <div className="flex items-center gap-2">
-              <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => onOpenChange(false)}>
+              <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => onOpenChange(false)}>
                 ปิด
               </Button>
               {detail && (
-                <Button type="button" variant="outline" size="sm" className="h-8 text-xs gap-1" onClick={onPrint}>
+                <Button type="button" variant="outline" size="sm" className="h-7 text-xs gap-1" onClick={onPrint}>
                   <Printer className="w-3.5 h-3.5" />
                   พิมพ์ใบเคลียร์เงิน
                 </Button>
@@ -256,7 +256,7 @@ export function Rgm220DetailModal({
                 <Button
                   type="button"
                   size="sm"
-                  className="h-8 text-xs bg-emerald-700 hover:bg-emerald-800 text-white gap-1"
+                  className="h-7 text-xs bg-emerald-700 hover:bg-emerald-800 text-white gap-1"
                   onClick={() => { onOpenChange(false); onEdit(detail) }}
                 >
                   <Edit2 className="w-3.5 h-3.5" />
@@ -282,9 +282,9 @@ export function Rgm220DetailModal({
               </div>
             )}
           </div>
-          <DialogFooter className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
-            <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => setConfirmCancel(false)}>ไม่ยกเลิก</Button>
-            <Button type="button" size="sm" disabled={cancelling} className="h-8 text-xs bg-rose-600 hover:bg-rose-700 text-white" onClick={handleCancelVoucher}>
+          <DialogFooter className="px-5 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+            <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => setConfirmCancel(false)}>ไม่ยกเลิก</Button>
+            <Button type="button" size="sm" disabled={cancelling} className="h-7 text-xs bg-rose-600 hover:bg-rose-700 text-white" onClick={handleCancelVoucher}>
               {cancelling ? "กำลังยกเลิก..." : "ยืนยันยกเลิกเอกสาร"}
             </Button>
           </DialogFooter>

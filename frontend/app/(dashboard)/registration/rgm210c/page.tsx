@@ -54,6 +54,7 @@ export default function RGM210CPage() {
     lock_date: "",
   })
 
+  const [companyCode, setCompanyCode] = useState("99")
   const [branchCode, setBranchCode] = useState("ALL")
   const [regType, setRegType] = useState("ALL")
   const [statusFilter, setStatusFilter] = useState("ALL")
@@ -85,6 +86,7 @@ export default function RGM210CPage() {
     setBanner(null)
     try {
       const sp = new URLSearchParams({
+        company_code: companyCode,
         branch_code: branchCode,
         reg_type: regType,
         status: statusFilter,
@@ -104,7 +106,7 @@ export default function RGM210CPage() {
     } finally {
       setLoading(false)
     }
-  }, [branchCode, regType, statusFilter, dateFrom, dateTo, searchText])
+  }, [companyCode, branchCode, regType, statusFilter, dateFrom, dateTo, searchText])
 
   useEffect(() => {
     if (screen === "list") fetchVouchers()
@@ -121,7 +123,7 @@ export default function RGM210CPage() {
 
   const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
   const pagedRows = useMemo(() => rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), [rows, page])
-  const branchChoices = options.branches.filter((b) => b.company_code === "99")
+  const branchChoices = options.branches.filter((b) => companyCode === "ALL" || b.company_code === companyCode)
 
   if (screen === "entry") {
     return (
@@ -135,68 +137,68 @@ export default function RGM210CPage() {
   }
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-5">
-      <div className="border-b border-slate-200 pb-4">
-        <h1 className="text-xl font-bold text-slate-900">บันทึก/แก้ไข เบิกเงินทดรองจ่าย</h1>
-        <p className="text-xs text-slate-500 mt-0.5">จัดทำใบขอเบิกเงินทดรองจ่ายค่าจดทะเบียน แยกตามบริษัทจ่ายหรือลูกค้าจ่าย พิมพ์ใบขออนุมัติ และสั่งพิมพ์เช็คจ่าย</p>
-      </div>
-
-      {banner && (
-        <div className={`rounded border px-3 py-2 text-xs font-semibold flex items-center gap-2 ${banner.type === "ok" ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-rose-300 bg-rose-50 text-rose-700"}`}>
-          {banner.type === "ok" ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
-          <span>{banner.text}</span>
-        </div>
-      )}
-
-      <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3 text-xs">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3">
-          <div>
-            <label className="block font-semibold text-slate-600 mb-1">สาขา</label>
-            <select value={branchCode} onChange={(e) => setBranchCode(e.target.value)} className="w-full h-9 rounded-md border border-slate-300 px-2 bg-white">
-              <option value="ALL">ทุกสาขา</option>
-              {branchChoices.map((b) => <option key={b.code} value={b.code}>{b.code} — {b.name}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="block font-semibold text-slate-600 mb-1">ประเภทค่าใช้จ่าย</label>
-            <select value={regType} onChange={(e) => setRegType(e.target.value)} className="w-full h-9 rounded-md border border-slate-300 px-2 bg-white">
-              <option value="ALL">ทุกประเภท</option>
-              <option value="1">บริษัทจ่าย</option>
-              <option value="2">ลูกค้าจ่าย</option>
-            </select>
-          </div>
-          <div>
-            <label className="block font-semibold text-slate-600 mb-1">วันที่เริ่มต้น</label>
-            <AS400DatePicker value={dateFrom} onChange={setDateFrom} className="w-full" />
-          </div>
-          <div>
-            <label className="block font-semibold text-slate-600 mb-1">ถึงวันที่</label>
-            <AS400DatePicker value={dateTo} onChange={setDateTo} className="w-full" />
-          </div>
-          <div>
-            <label className="block font-semibold text-slate-600 mb-1">สถานะ</label>
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-full h-9 rounded-md border border-slate-300 px-2 bg-white">
-              <option value="ALL">ทั้งหมด</option>
-              <option value="ACTIVE">ใช้งาน</option>
-              <option value="CANCELLED">ยกเลิกแล้ว</option>
-            </select>
-          </div>
+    <div className="h-[calc(100vh-3.5rem)] flex flex-col overflow-hidden">
+      <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3">
+        <div className="border-b border-slate-200 pb-2.5">
+          <h1 className="text-lg font-bold text-slate-900">บันทึก/แก้ไข เบิกเงินทดรองจ่าย</h1>
+          <p className="text-xs text-slate-500">จัดทำใบขอเบิกเงินทดรองจ่ายค่าจดทะเบียน แยกตามบริษัทจ่ายหรือลูกค้าจ่าย พิมพ์ใบขออนุมัติ และสั่งพิมพ์เช็คจ่าย</p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <div className="flex items-center gap-2 flex-1 min-w-[240px] max-w-md">
-            <Input value={searchText} onChange={(e) => setSearchText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && fetchVouchers()} placeholder="ค้นหาเลขที่ใบเบิก เลขคัสซี ลูกค้า..." className="h-9 text-xs" />
-            <Button size="sm" variant="outline" className="h-9" onClick={fetchVouchers}><Search className="w-3.5 h-3.5 mr-1" /> ค้นหา</Button>
-            <Button size="sm" variant="outline" className="h-9" onClick={() => { setDateFrom(getMonthStartDmy()); setDateTo(getTodayDmy()); setSearchText("") }}><RefreshCw className="w-3.5 h-3.5" /></Button>
+        {banner && (
+          <div className={`rounded border px-3 py-1.5 text-xs font-semibold flex items-center gap-2 ${banner.type === "ok" ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-rose-300 bg-rose-50 text-rose-700"}`}>
+            {banner.type === "ok" ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
+            <span>{banner.text}</span>
           </div>
-          <div className="flex items-center gap-2">
-            <Button size="sm" className="h-9 bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => { setEditDetail(null); setScreen("entry") }}>
-              <Plus className="w-4 h-4 mr-1.5" /> สร้างใบเบิกเงินทดรองจ่ายใหม่
-            </Button>
-            <Button size="sm" variant="outline" className="h-9" onClick={() => router.push("/registration")}><LogOut className="w-3.5 h-3.5 mr-1.5" /> กลับเมนูหลัก</Button>
+        )}
+
+        <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">บริษัท</label>
+              <select value={companyCode} onChange={(e) => { setCompanyCode(e.target.value); setBranchCode("ALL") }} className="h-7 flex-1 min-w-0 rounded border border-slate-300 px-2 bg-white text-xs">
+                <option value="ALL">ทั้งหมด</option>
+                {options.companies.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.name}</option>)}
+              </select>
+            </div>
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">สาขา</label>
+              <select value={branchCode} onChange={(e) => setBranchCode(e.target.value)} className="h-7 flex-1 min-w-0 rounded border border-slate-300 px-2 bg-white text-xs">
+                <option value="ALL">ทุกสาขา</option>
+                {branchChoices.map((b) => <option key={`${b.company_code}-${b.code}`} value={b.code}>{b.code} — {b.name}</option>)}
+              </select>
+            </div>
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ประเภท</label>
+              <select value={regType} onChange={(e) => setRegType(e.target.value)} className="h-7 flex-1 min-w-0 rounded border border-slate-300 px-2 bg-white text-xs">
+                <option value="ALL">ทุกประเภท</option>
+                <option value="1">บริษัทจ่าย</option>
+                <option value="2">ลูกค้าจ่าย</option>
+              </select>
+            </div>
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">สถานะ</label>
+              <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="h-7 flex-1 min-w-0 rounded border border-slate-300 px-2 bg-white text-xs">
+                <option value="ALL">ทั้งหมด</option>
+                <option value="ACTIVE">ใช้งาน</option>
+                <option value="CANCELLED">ยกเลิกแล้ว</option>
+              </select>
+            </div>
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">วันที่เริ่ม</label>
+              <div className="flex-1 min-w-0"><AS400DatePicker value={dateFrom} onChange={setDateFrom} className="w-full h-7" /></div>
+            </div>
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ถึงวันที่</label>
+              <div className="flex-1 min-w-0"><AS400DatePicker value={dateTo} onChange={setDateTo} className="w-full h-7" /></div>
+            </div>
+            <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ค้นหา</label>
+              <Input value={searchText} onChange={(e) => setSearchText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && fetchVouchers()} placeholder="เลขที่ใบเบิก เลขคัสซี ลูกค้า..." className="h-7 flex-1 min-w-0 text-xs" />
+              <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs shrink-0" onClick={fetchVouchers}><Search className="w-3.5 h-3.5 mr-1" /> ค้นหา</Button>
+              <Button size="sm" variant="outline" className="h-7 px-2 shrink-0" onClick={() => { setDateFrom(getMonthStartDmy()); setDateTo(getTodayDmy()); setSearchText("") }}><RefreshCw className="w-3.5 h-3.5" /></Button>
+            </div>
           </div>
         </div>
-      </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
         <div className="bg-white border border-slate-200 rounded-lg p-3"><span className="text-slate-500">ใบเบิกทั้งหมด</span><div className="text-lg font-bold text-slate-900">{rows.length} ฉบับ</div></div>
@@ -268,6 +270,18 @@ export default function RGM210CPage() {
         />
       )}
       {printModal && <Rgm210PrintModal detail={printModal} options={options} onClose={() => setPrintModal(null)} />}
+      </div>
+      <div className="shrink-0 bg-white border-t border-slate-200 px-4 py-2 flex items-center justify-between gap-2">
+        <span className="text-[11px] text-slate-500">ทั้งหมด {rows.length} รายการ · หน้า {page}/{totalPages}</span>
+        <div className="flex items-center gap-2">
+          <Button size="sm" className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => { setEditDetail(null); setScreen("entry") }}>
+            <Plus className="w-3.5 h-3.5 mr-1" /> เพิ่มใบเบิก (F1)
+          </Button>
+          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => router.push("/registration")}>
+            <LogOut className="w-3.5 h-3.5 mr-1" /> ออก (F3)
+          </Button>
+        </div>
+      </div>
     </div>
   )
 }

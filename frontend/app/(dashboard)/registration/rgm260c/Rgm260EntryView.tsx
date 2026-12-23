@@ -61,6 +61,7 @@ export function Rgm260EntryView({ options, editDetail, onCancel, onSaved }: Prop
   const [bankCode, setBankCode] = useState(editDetail?.bank_code || options.cash_bank_by_branch["00"] || "PTC")
   const [chequeNo, setChequeNo] = useState(editDetail?.cheque_no || "")
   const [chequeDueDate, setChequeDueDate] = useState(editDetail?.cheque_due_date || "")
+  const [refTransferNo, setRefTransferNo] = useState(editDetail?.ref_transfer_no || "")
   const [notes, setNotes] = useState(editDetail?.notes || "")
 
   const [openReceivables, setOpenReceivables] = useState<OpenReceivableRow[]>([])
@@ -85,6 +86,26 @@ export function Rgm260EntryView({ options, editDetail, onCancel, onSaved }: Prop
   const [custModalOpen, setCustModalOpen] = useState(false)
   const [custQuery, setCustQuery] = useState("")
   const [custResults, setCustResults] = useState<{ customer_code: string; customer_name: string; customer_group: string }[]>([])
+
+  const [glModalIdx, setGlModalIdx] = useState<number | null>(null)
+  const [glQuery, setGlQuery] = useState("")
+  const [glResults, setGlResults] = useState<{ acct_code: string; acct_name: string }[]>([])
+
+  useEffect(() => {
+    if (glModalIdx === null) return
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/v1/registration/rgm260c/gl-accounts?company_code=${companyCode}&q=${encodeURIComponent(glQuery)}&limit=40`
+        )
+        const d = await res.json()
+        setGlResults(d.items || [])
+      } catch {
+        setGlResults([])
+      }
+    }, 150)
+    return () => clearTimeout(timer)
+  }, [glModalIdx, glQuery, companyCode])
 
   const [formError, setFormError] = useState("")
   const [errField, setErrField] = useState("")
@@ -206,6 +227,7 @@ export function Rgm260EntryView({ options, editDetail, onCancel, onSaved }: Prop
     bank_code: bankCode,
     cheque_no: chequeNo,
     cheque_due_date: chequeDueDate,
+    ref_transfer_no: refTransferNo,
     notes,
     allocations: allocations.map((a) => ({
       department: a.department,
@@ -274,18 +296,13 @@ export function Rgm260EntryView({ options, editDetail, onCancel, onSaved }: Prop
   const glDiff = Math.round((glDr - glCr) * 100) / 100
 
   return (
-    <div className="p-6 max-w-6xl mx-auto space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
-        <div className="flex items-center gap-3">
-          <Button variant="outline" size="sm" onClick={onCancel}>
-            <ArrowLeft className="w-4 h-4 mr-1" /> ย้อนกลับรายการ
-          </Button>
-          <div>
-            <h1 className="text-lg font-bold text-slate-900">
-              {editDetail ? `แก้ไขใบรับเงินแทนเลขที่ ${editDetail.doc_no_fmt}` : "บันทึกใบรับเงินแทนทะเบียนใหม่"}
-            </h1>
-            <p className="text-xs text-slate-500">เลขที่เอกสารประมาณการ: {previewDocNo || "-"} · วันปิดงวด: {options.lock_date || "-"}</p>
-          </div>
+    <div className="p-4 max-w-6xl mx-auto space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+        <div>
+          <h1 className="text-base font-bold text-slate-900">
+            {editDetail ? `แก้ไขใบรับเงินแทนเลขที่ ${editDetail.doc_no_fmt}` : "บันทึกใบรับเงินแทนทะเบียนใหม่"}
+          </h1>
+          <p className="text-xs text-slate-500">เลขที่เอกสารประมาณการ: {previewDocNo || "-"} · วันปิดงวด: {options.lock_date || "-"}</p>
         </div>
         <div className="flex items-center gap-2 text-xs font-semibold">
           {([1, 2, 3] as const).map((sNum) => (
@@ -307,108 +324,109 @@ export function Rgm260EntryView({ options, editDetail, onCancel, onSaved }: Prop
       )}
 
       {step === 1 && (
-        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4 shadow-sm text-xs">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">บริษัท</label>
-              <select disabled={Boolean(editDetail)} value={companyCode} onChange={(e) => { setCompanyCode(e.target.value); setBranchCode("00") }} className="w-full h-9 rounded-md border border-slate-300 px-2.5 bg-white">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3 shadow-sm text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">บริษัท</label>
+              <select disabled={Boolean(editDetail)} value={companyCode} onChange={(e) => { setCompanyCode(e.target.value); setBranchCode("00") }} className="h-7 flex-1 min-w-0 rounded border border-slate-300 px-2 bg-white text-xs">
                 {options.companies.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.name}</option>)}
               </select>
             </div>
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">สาขา</label>
-              <select disabled={Boolean(editDetail)} value={branchCode} onChange={(e) => setBranchCode(e.target.value)} className="w-full h-9 rounded-md border border-slate-300 px-2.5 bg-white">
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">สาขา</label>
+              <select disabled={Boolean(editDetail)} value={branchCode} onChange={(e) => setBranchCode(e.target.value)} className="h-7 flex-1 min-w-0 rounded border border-slate-300 px-2 bg-white text-xs">
                 {branchChoices.map((b) => <option key={b.code} value={b.code}>{b.code} — {b.name}</option>)}
               </select>
             </div>
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">วันที่รับเงิน *</label>
-              <AS400DatePicker value={receiptDate} onChange={setReceiptDate} className="w-full" />
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">วันที่รับเงิน *</label>
+              <div className="flex-1 min-w-0"><AS400DatePicker value={receiptDate} onChange={setReceiptDate} className="w-full h-7" /></div>
             </div>
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">งวดบัญชี (ดด/ปป)</label>
-              <Input value={periodMmyy} onChange={(e) => setPeriodMmyy(e.target.value)} className="h-9 text-xs font-mono" />
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">งวดบัญชี</label>
+              <Input value={periodMmyy} onChange={(e) => setPeriodMmyy(e.target.value)} placeholder="ดด/ปป" className="h-7 flex-1 min-w-0 text-xs font-mono" />
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">ประเภทลูกค้า</label>
-              <select value={custType} onChange={(e) => setCustType(e.target.value)} className="w-full h-9 rounded-md border border-slate-300 px-2.5 bg-white">
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ประเภทลูกค้า</label>
+              <select value={custType} onChange={(e) => setCustType(e.target.value)} className="h-7 flex-1 min-w-0 rounded border border-slate-300 px-2 bg-white text-xs">
                 <option value="1">บุคคลธรรมดา</option>
                 <option value="2">นิติบุคคล / บริษัท</option>
               </select>
             </div>
-            <div className="md:col-span-2">
-              <label className="block font-semibold text-slate-700 mb-1">รหัสลูกค้า *</label>
-              <div className="flex gap-2">
-                <Input
-                  value={customerCode}
-                  onChange={(e) => { setCustomerCode(e.target.value); if (errField === "customer") setErrField("") }}
-                  placeholder="ระบุรหัสลูกค้า หรือกดค้นหา"
-                  className={`h-9 text-xs font-mono w-40 ${errField === "customer" ? ERR_CLS : ""}`}
-                />
-                <Input value={customerName} readOnly placeholder="ชื่อลูกค้า" className="h-9 text-xs bg-slate-50 flex-1" />
-                <Button type="button" variant="outline" size="sm" className="h-9" onClick={() => setCustModalOpen(true)}>
-                  <Search className="w-3.5 h-3.5 mr-1" /> ค้นหา
-                </Button>
-              </div>
+            <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">รหัสลูกค้า *</label>
+              <Input
+                value={customerCode}
+                onChange={(e) => { setCustomerCode(e.target.value); if (errField === "customer") setErrField("") }}
+                placeholder="รหัสลูกค้า"
+                className={`h-7 text-xs font-mono w-28 shrink-0 ${errField === "customer" ? ERR_CLS : ""}`}
+              />
+              <Input value={customerName} readOnly placeholder="ชื่อลูกค้า" className="h-7 text-xs bg-slate-50 flex-1 min-w-0" />
+              <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs shrink-0" onClick={() => setCustModalOpen(true)}>
+                <Search className="w-3.5 h-3.5 mr-1" /> ค้นหา
+              </Button>
             </div>
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">จำนวนเงินรับรวม (บาท) *</label>
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ยอดรับรวม *</label>
               <Input
                 type="number" step="0.01" value={amount}
                 onChange={(e) => { setAmount(e.target.value); if (errField === "amount") setErrField("") }}
-                className={`h-9 text-xs text-right font-semibold ${errField === "amount" ? ERR_CLS : ""}`}
+                className={`h-7 flex-1 min-w-0 text-xs text-right font-semibold ${errField === "amount" ? ERR_CLS : ""}`}
               />
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">วิธีการรับเงิน</label>
-              <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} className="w-full h-9 rounded-md border border-slate-300 px-2.5 bg-white">
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">วิธีรับเงิน</label>
+              <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} className="h-7 flex-1 min-w-0 rounded border border-slate-300 px-2 bg-white text-xs">
                 <option value="1">เงินสด</option>
                 <option value="2">โอนเงิน</option>
                 <option value="3">เช็ค</option>
                 <option value="4">บัตรเครดิต</option>
               </select>
             </div>
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">ธนาคาร / บัญชีเงินสด *</label>
-              <select value={bankCode} onChange={(e) => setBankCode(e.target.value)} className="w-full h-9 rounded-md border border-slate-300 px-2.5 bg-white">
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ธนาคาร/บัญชี *</label>
+              <select value={bankCode} onChange={(e) => setBankCode(e.target.value)} className="h-7 flex-1 min-w-0 rounded border border-slate-300 px-2 bg-white text-xs">
                 <option value="">-- เลือกบัญชี --</option>
                 {options.banks.map((bk) => <option key={bk.code} value={bk.code}>{bk.code} — {bk.name}</option>)}
               </select>
             </div>
             {(paymentMethod === "2" || paymentMethod === "3") && (
               <>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">เขตเช็ค / การโอน *</label>
-                  <select value={payInType} onChange={(e) => setPayInType(e.target.value)} className={`w-full h-9 rounded-md border border-slate-300 px-2.5 bg-white ${errField === "cheque" ? ERR_CLS : ""}`}>
-                    <option value="">-- เลือกเขต --</option>
+                <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">เขต *</label>
+                  <select value={payInType} onChange={(e) => setPayInType(e.target.value)} className={`h-7 flex-1 min-w-0 rounded border border-slate-300 px-1.5 bg-white text-xs ${errField === "cheque" ? ERR_CLS : ""}`}>
+                    <option value="">เลือก</option>
                     <option value="L">ในเขต</option>
                     <option value="U">ต่างจังหวัด</option>
                   </select>
                 </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">เลขที่เช็ค / อ้างอิง *</label>
-                  <Input value={chequeNo} onChange={(e) => setChequeNo(e.target.value)} className={`h-9 text-xs font-mono ${errField === "cheque" ? ERR_CLS : ""}`} />
+                <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">เลขเช็ค *</label>
+                  <Input value={chequeNo} onChange={(e) => setChequeNo(e.target.value)} className={`h-7 flex-1 min-w-0 text-xs font-mono ${errField === "cheque" ? ERR_CLS : ""}`} />
                 </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">วันที่เช็ค / ครบกำหนด *</label>
-                  <AS400DatePicker value={chequeDueDate} onChange={setChequeDueDate} className="w-full" />
+                <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">วันเช็ค *</label>
+                  <div className="flex-1 min-w-0"><AS400DatePicker value={chequeDueDate} onChange={setChequeDueDate} className="w-full h-7" /></div>
                 </div>
               </>
             )}
-            <div className="md:col-span-3">
-              <label className="block font-semibold text-slate-700 mb-1">รายละเอียด</label>
-              <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="ค่าเริ่มต้นจะใส่คำว่ารับเงินค่าทะเบียน + ชื่อลูกค้าให้อัตโนมัติ" className="h-9 text-xs" />
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">เลขที่โอนเงิน</label>
+              <Input value={refTransferNo} onChange={(e) => setRefTransferNo(e.target.value)} placeholder="เลขอ้างอิงโอน (ถ้ามี)" className="h-7 flex-1 min-w-0 text-xs font-mono" />
+            </div>
+            <div className="md:col-span-9 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">รายละเอียด</label>
+              <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="ค่าเริ่มต้นจะใส่คำว่ารับเงินค่าทะเบียน + ชื่อลูกค้าให้อัตโนมัติ" className="h-7 flex-1 min-w-0 text-xs" />
             </div>
           </div>
 
-          <div className="flex justify-end pt-2">
-            <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={loadReceivablesAndGoStep2}>
+          <div className="flex justify-between pt-2 border-t border-slate-100">
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={onCancel}>
+              <ArrowLeft className="w-3.5 h-3.5 mr-1" /> ย้อนกลับรายการ
+            </Button>
+            <Button size="sm" className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white" onClick={loadReceivablesAndGoStep2}>
               ถัดไป: ตัดยอดค้างรับ
             </Button>
           </div>
@@ -481,17 +499,17 @@ export function Rgm260EntryView({ options, editDetail, onCancel, onSaved }: Prop
                     <tr key={idx}>
                       <td className="px-3 py-2">{a.label}</td>
                       <td className="px-3 py-2">
-                        <select value={a.department} onChange={(e) => setAllocations((p) => p.map((x, i) => (i === idx ? { ...x, department: e.target.value } : x)))} className="h-8 border rounded px-2 bg-white">
+                        <select value={a.department} onChange={(e) => setAllocations((p) => p.map((x, i) => (i === idx ? { ...x, department: e.target.value } : x)))} className="h-7 border rounded px-2 bg-white text-xs">
                           {options.departments.map((d) => <option key={d.code} value={d.code}>{d.code} — {d.name}</option>)}
                         </select>
                       </td>
                       <td className="px-3 py-2">
-                        <select value={a.receipt_type} onChange={(e) => setAllocations((p) => p.map((x, i) => (i === idx ? { ...x, receipt_type: e.target.value } : x)))} className="h-8 border rounded px-2 bg-white">
+                        <select value={a.receipt_type} onChange={(e) => setAllocations((p) => p.map((x, i) => (i === idx ? { ...x, receipt_type: e.target.value } : x)))} className="h-7 border rounded px-2 bg-white text-xs">
                           {options.receipt_types.map((t) => <option key={t.code} value={t.code}>{t.code} — {t.name}</option>)}
                         </select>
                       </td>
                       <td className="px-3 py-2">
-                        <Input type="number" step="0.01" value={a.amount} onChange={(e) => setAllocations((p) => p.map((x, i) => (i === idx ? { ...x, amount: e.target.value } : x)))} className="h-8 text-xs text-right font-semibold" />
+                        <Input type="number" step="0.01" value={a.amount} onChange={(e) => setAllocations((p) => p.map((x, i) => (i === idx ? { ...x, amount: e.target.value } : x)))} className="h-7 text-xs text-right font-semibold" />
                       </td>
                       <td className="px-3 py-2 text-center">
                         <button onClick={() => setAllocations((p) => p.filter((_, i) => i !== idx))} className="text-rose-500 hover:text-rose-700"><Trash2 className="w-4 h-4" /></button>
@@ -512,7 +530,15 @@ export function Rgm260EntryView({ options, editDetail, onCancel, onSaved }: Prop
       {step === 3 && (
         <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-4 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-bold text-slate-800">ตรวจสอบและยืนยันการลงบัญชี</h3>
+            <div className="flex items-center gap-2">
+              <h3 className="font-bold text-slate-800">ตรวจสอบและยืนยันการลงบัญชี</h3>
+              <Button
+                size="sm" variant="outline" className="h-7 text-xs"
+                onClick={() => setGlLines((p) => [...p, { prefix: `${branchCode}01`, acct_code: "", acct_name: "", dcr: "D", amount: 0, narration: notes, cheque_no: chequeNo }])}
+              >
+                <Plus className="w-3.5 h-3.5 mr-1" /> เพิ่มแถวบัญชี
+              </Button>
+            </div>
             <div className="flex items-center gap-4">
               <span>เดบิต: <strong>{fmtMoney(glDr)}</strong></span>
               <span>เครดิต: <strong>{fmtMoney(glCr)}</strong></span>
@@ -525,37 +551,48 @@ export function Rgm260EntryView({ options, editDetail, onCancel, onSaved }: Prop
             <table className="w-full text-xs">
               <thead className="bg-slate-100 text-slate-700">
                 <tr>
-                  <th className="px-3 py-2 text-left w-28">หน่วยงาน</th>
-                  <th className="px-3 py-2 text-left w-28">รหัสบัญชี</th>
-                  <th className="px-3 py-2 text-left">ชื่อบัญชี</th>
-                  <th className="px-3 py-2 text-left w-24">ฝั่ง</th>
-                  <th className="px-3 py-2 text-right w-36">จำนวนเงิน</th>
-                  <th className="px-3 py-2 text-left">คำอธิบาย</th>
+                  <th className="px-2 py-2 text-left w-24">หน่วยงาน</th>
+                  <th className="px-2 py-2 text-left w-36">รหัสบัญชี</th>
+                  <th className="px-2 py-2 text-left">ชื่อบัญชี</th>
+                  <th className="px-2 py-2 text-left w-24">ฝั่ง</th>
+                  <th className="px-2 py-2 text-right w-32">จำนวนเงิน</th>
+                  <th className="px-2 py-2 text-left">คำอธิบาย</th>
+                  <th className="px-2 py-2 w-10"></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {glLines.map((g, idx) => (
                   <tr key={idx}>
-                    <td className="px-3 py-1.5"><Input value={g.prefix} onChange={(e) => setGlLines((p) => p.map((x, i) => (i === idx ? { ...x, prefix: e.target.value } : x)))} className="h-7 text-xs font-mono" /></td>
-                    <td className="px-3 py-1.5"><Input value={g.acct_code} onChange={(e) => setGlLines((p) => p.map((x, i) => (i === idx ? { ...x, acct_code: e.target.value } : x)))} className="h-7 text-xs font-mono" /></td>
-                    <td className="px-3 py-1.5 text-slate-600">{g.acct_name || "-"}</td>
-                    <td className="px-3 py-1.5">
-                      <select value={g.dcr} onChange={(e) => setGlLines((p) => p.map((x, i) => (i === idx ? { ...x, dcr: e.target.value } : x)))} className="h-7 border rounded px-2 bg-white">
+                    <td className="px-2 py-1.5"><Input value={g.prefix} onChange={(e) => setGlLines((p) => p.map((x, i) => (i === idx ? { ...x, prefix: e.target.value } : x)))} className="h-7 text-xs font-mono" /></td>
+                    <td className="px-2 py-1.5">
+                      <div className="flex items-center gap-1">
+                        <Input value={g.acct_code} onChange={(e) => setGlLines((p) => p.map((x, i) => (i === idx ? { ...x, acct_code: e.target.value } : x)))} className="h-7 text-xs font-mono flex-1 min-w-0" />
+                        <Button type="button" size="sm" variant="outline" className="h-7 px-1.5 shrink-0" onClick={() => { setGlQuery(g.acct_code || ""); setGlModalIdx(idx) }} title="ค้นหาผังบัญชี">
+                          <Search className="w-3 h-3" />
+                        </Button>
+                      </div>
+                    </td>
+                    <td className="px-2 py-1.5 text-slate-600">{g.acct_name || "-"}</td>
+                    <td className="px-2 py-1.5">
+                      <select value={g.dcr} onChange={(e) => setGlLines((p) => p.map((x, i) => (i === idx ? { ...x, dcr: e.target.value } : x)))} className="h-7 border rounded px-2 bg-white text-xs">
                         <option value="D">เดบิต</option>
                         <option value="C">เครดิต</option>
                       </select>
                     </td>
-                    <td className="px-3 py-1.5"><Input type="number" step="0.01" value={g.amount} onChange={(e) => setGlLines((p) => p.map((x, i) => (i === idx ? { ...x, amount: parseFloat(e.target.value) || 0 } : x)))} className="h-7 text-xs text-right font-semibold" /></td>
-                    <td className="px-3 py-1.5"><Input value={g.narration} onChange={(e) => setGlLines((p) => p.map((x, i) => (i === idx ? { ...x, narration: e.target.value } : x)))} className="h-7 text-xs" /></td>
+                    <td className="px-2 py-1.5"><Input type="number" step="0.01" value={g.amount} onChange={(e) => setGlLines((p) => p.map((x, i) => (i === idx ? { ...x, amount: parseFloat(e.target.value) || 0 } : x)))} className="h-7 text-xs text-right font-semibold" /></td>
+                    <td className="px-2 py-1.5"><Input value={g.narration} onChange={(e) => setGlLines((p) => p.map((x, i) => (i === idx ? { ...x, narration: e.target.value } : x)))} className="h-7 text-xs" /></td>
+                    <td className="px-2 py-1.5 text-center">
+                      <button type="button" onClick={() => setGlLines((p) => p.filter((_, i) => i !== idx))} className="text-rose-500 hover:text-rose-700"><Trash2 className="w-3.5 h-3.5" /></button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
           <div className="flex justify-between pt-2">
-            <Button variant="outline" onClick={() => setStep(2)}>ย้อนกลับขั้นตอนที่ 2</Button>
-            <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={handleSave} disabled={saving || Math.abs(glDiff) >= 0.01}>
-              <CheckCircle2 className="w-4 h-4 mr-1.5" /> {saving ? "กำลังบันทึก..." : "ยืนยันบันทึกใบรับเงินแทน"}
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setStep(2)}>ย้อนกลับขั้นตอนที่ 2</Button>
+            <Button size="sm" className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white" onClick={handleSave} disabled={saving || Math.abs(glDiff) >= 0.01}>
+              <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" /> {saving ? "กำลังบันทึก..." : "ยืนยันบันทึกใบรับเงินแทน"}
             </Button>
           </div>
         </div>
@@ -569,7 +606,7 @@ export function Rgm260EntryView({ options, editDetail, onCancel, onSaved }: Prop
               <button onClick={() => setCustModalOpen(false)} className="p-1 text-slate-400 hover:text-slate-700"><X className="w-4 h-4" /></button>
             </div>
             <div className="p-3 border-b">
-              <Input value={custQuery} onChange={(e) => setCustQuery(e.target.value)} placeholder="พิมพ์รหัสหรือชื่อลูกค้าเพื่อค้นหา..." className="h-9 text-xs" />
+              <Input value={custQuery} onChange={(e) => setCustQuery(e.target.value)} placeholder="พิมพ์รหัสหรือชื่อลูกค้าเพื่อค้นหา..." className="h-7 text-xs" />
             </div>
             <div className="overflow-y-auto divide-y divide-slate-100 text-xs">
               {custResults.map((c) => (
@@ -577,9 +614,41 @@ export function Rgm260EntryView({ options, editDetail, onCancel, onSaved }: Prop
                   key={c.customer_code}
                   type="button"
                   onClick={() => { setCustomerCode(c.customer_code); setCustomerName(c.customer_name); setCustModalOpen(false); setErrField("") }}
-                  className="w-full px-4 py-2.5 text-left hover:bg-emerald-50 flex justify-between items-center"
+                  className="w-full px-4 py-2 text-left hover:bg-emerald-50 flex justify-between items-center"
                 >
                   <span><strong className="font-mono text-slate-700">{c.customer_code}</strong> — {c.customer_name}</span>
+                  <span className="text-emerald-700 font-semibold">เลือก</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {glModalIdx !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[80vh] flex flex-col">
+            <div className="px-4 py-2.5 border-b flex items-center justify-between bg-slate-50 rounded-t-xl">
+              <span className="text-sm font-bold text-slate-800">ค้นหาผังบัญชี</span>
+              <button onClick={() => setGlModalIdx(null)} className="p-1 text-slate-400 hover:text-slate-700"><X className="w-4 h-4" /></button>
+            </div>
+            <div className="p-3 border-b">
+              <Input value={glQuery} onChange={(e) => setGlQuery(e.target.value)} placeholder="พิมพ์รหัสบัญชีหรือชื่อบัญชี..." className="h-7 text-xs" autoFocus />
+            </div>
+            <div className="overflow-y-auto divide-y divide-slate-100 text-xs">
+              {glResults.length === 0 ? (
+                <div className="p-6 text-center text-slate-400">ไม่พบผังบัญชี</div>
+              ) : glResults.map((acc) => (
+                <button
+                  key={acc.acct_code}
+                  type="button"
+                  onClick={() => {
+                    setGlLines((p) => p.map((x, i) => (i === glModalIdx ? { ...x, acct_code: acc.acct_code, acct_name: acc.acct_name } : x)))
+                    setGlModalIdx(null)
+                  }}
+                  className="w-full px-4 py-2 text-left hover:bg-emerald-50 flex justify-between items-center"
+                >
+                  <span><strong className="font-mono text-slate-700">{acc.acct_code}</strong> — {acc.acct_name}</span>
                   <span className="text-emerald-700 font-semibold">เลือก</span>
                 </button>
               ))}

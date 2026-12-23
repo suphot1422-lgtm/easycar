@@ -94,8 +94,8 @@ export function AddBranchModal({
           </DialogTitle>
         </DialogHeader>
         <div className="p-5 space-y-3 text-xs">
-          <div>
-            <Label className="text-xs font-semibold text-slate-700">เลือกสาขา *</Label>
+          <div className="flex items-center gap-2 min-w-0">
+            <Label className="text-[11px] font-semibold text-slate-700 shrink-0 whitespace-nowrap">เลือกสาขา *</Label>
             <select
               value={branchCode}
               onChange={(e) => {
@@ -103,7 +103,7 @@ export function AddBranchModal({
                 setErrorMsg(null)
               }}
               className={cn(
-                "mt-1 h-8 w-full px-2.5 text-xs rounded border bg-white text-slate-900",
+                "h-7 flex-1 min-w-0 px-2 text-xs rounded border bg-white text-slate-900",
                 errorMsg ? "!bg-rose-50 !border-rose-400 ring-1 ring-rose-300" : "border-slate-300"
               )}
             >
@@ -133,11 +133,11 @@ export function AddBranchModal({
             </div>
           )}
         </div>
-        <DialogFooter className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
-          <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => onOpenChange(false)}>
+        <DialogFooter className="px-5 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+          <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => onOpenChange(false)}>
             ยกเลิก
           </Button>
-          <Button type="button" size="sm" disabled={submitting} className="h-8 text-xs bg-emerald-700 hover:bg-emerald-800 text-white" onClick={handleSave}>
+          <Button type="button" size="sm" disabled={submitting} className="h-7 text-xs bg-emerald-700 hover:bg-emerald-800 text-white" onClick={handleSave}>
             {submitting ? "กำลังบันทึก..." : "บันทึกข้อมูล"}
           </Button>
         </DialogFooter>
@@ -195,7 +195,7 @@ export function ProductLookupModal({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="พิมพ์รหัสสินค้า หรือชื่อรุ่นรถ..."
-              className="h-8 pl-8 text-xs bg-white border-slate-300"
+              className="h-7 pl-8 text-xs bg-white border-slate-300"
               autoFocus
             />
           </div>
@@ -381,60 +381,58 @@ export function RateFormModal({
             <span className="text-xs font-semibold text-slate-600">{branchCode} — {branchName}</span>
           </DialogHeader>
 
-          <div className="p-5 space-y-3 text-xs">
-            <div>
-              <Label className="text-xs font-semibold text-slate-700">รหัสสินค้า / รุ่นรถ *</Label>
-              <div className="flex items-center gap-2 mt-1">
-                <Input
-                  value={productCode}
-                  onChange={(e) => {
-                    setProductCode(e.target.value.toUpperCase())
-                    setErrorMsg(null)
-                    setInvalidField(null)
-                  }}
-                  onBlur={handleProductBlur}
-                  maxLength={20}
-                  className={cn(
-                    "h-8 text-xs font-mono flex-1",
-                    invalidField === "product" ? "!bg-rose-50 !border-rose-400 ring-1 ring-rose-300 text-rose-700" : "bg-white border-slate-300"
-                  )}
-                  autoFocus
-                />
-                <Button
-                  type="button"
-                  size="sm"
-                  className="h-8 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1 shrink-0"
-                  onClick={() => setOpenLookup(true)}
-                >
-                  <Search className="w-3.5 h-3.5" />
-                  ค้นหา
-                </Button>
-              </div>
+          <div className="p-5 space-y-2.5 text-xs">
+            <div className="flex items-center gap-2 min-w-0">
+              <Label className="text-[11px] font-semibold text-slate-700 shrink-0 whitespace-nowrap w-28">รหัสสินค้า / รุ่น *</Label>
+              <Input
+                value={productCode}
+                onChange={(e) => {
+                  setProductCode(e.target.value.toUpperCase())
+                  setErrorMsg(null)
+                  setInvalidField(null)
+                }}
+                onBlur={handleProductBlur}
+                maxLength={20}
+                className={cn(
+                  "h-7 text-xs font-mono flex-1 min-w-0",
+                  invalidField === "product" ? "!bg-rose-50 !border-rose-400 ring-1 ring-rose-300 text-rose-700" : "bg-white border-slate-300"
+                )}
+                autoFocus
+              />
+              <Button
+                type="button"
+                size="sm"
+                className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1 shrink-0"
+                onClick={() => setOpenLookup(true)}
+              >
+                <Search className="w-3.5 h-3.5" />
+                ค้นหา
+              </Button>
             </div>
 
-            <div>
-              <Label className="text-xs font-semibold text-slate-700">ชื่อรุ่นรถ (ภาษาไทย)</Label>
+            <div className="flex items-center gap-2 min-w-0">
+              <Label className="text-[11px] font-semibold text-slate-700 shrink-0 whitespace-nowrap w-28">ชื่อรุ่นรถ (ไทย)</Label>
               <Input
                 value={thaiName}
                 readOnly
-                className="mt-1 h-8 text-xs bg-slate-100 border-slate-200 text-slate-800"
+                className="h-7 flex-1 min-w-0 text-xs bg-slate-100 border-slate-200 text-slate-800"
               />
             </div>
 
-            <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 grid grid-cols-3 gap-3">
-              <div>
-                <Label className="text-[11px] text-slate-700 font-medium">ค่าจดทะเบียน (จ่าย)</Label>
+            <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Label className="text-[11px] text-slate-700 font-medium shrink-0 whitespace-nowrap w-40">ค่าจดทะเบียน (จ่าย)</Label>
                 <Input
                   type="number"
                   step="0.01"
                   value={expenseReg}
                   onChange={(e) => setExpenseReg(parseFloat(e.target.value) || 0)}
                   onFocus={(e) => e.target.select()}
-                  className="h-8 text-xs font-mono text-right mt-1 bg-white border-slate-300"
+                  className="h-7 flex-1 min-w-0 text-xs font-mono text-right bg-white border-slate-300"
                 />
               </div>
-              <div>
-                <Label className="text-[11px] text-slate-700 font-medium">ค่าใช้จ่ายอื่น (สูงสุด 999.99)</Label>
+              <div className="flex items-center gap-2 min-w-0">
+                <Label className="text-[11px] text-slate-700 font-medium shrink-0 whitespace-nowrap w-40">ค่าใช้จ่ายอื่น (สูงสุด 999.99)</Label>
                 <Input
                   type="number"
                   step="0.01"
@@ -447,20 +445,20 @@ export function RateFormModal({
                   }}
                   onFocus={(e) => e.target.select()}
                   className={cn(
-                    "h-8 text-xs font-mono text-right mt-1",
+                    "h-7 flex-1 min-w-0 text-xs font-mono text-right",
                     invalidField === "other" ? "!bg-rose-50 !border-rose-400 ring-1 ring-rose-300 text-rose-700" : "bg-white border-slate-300"
                   )}
                 />
               </div>
-              <div>
-                <Label className="text-[11px] text-slate-700 font-medium">ค่ารับ / รายได้</Label>
+              <div className="flex items-center gap-2 min-w-0">
+                <Label className="text-[11px] text-slate-700 font-medium shrink-0 whitespace-nowrap w-40">ค่ารับ / รายได้</Label>
                 <Input
                   type="number"
                   step="0.01"
                   value={incomeReg}
                   onChange={(e) => setIncomeReg(parseFloat(e.target.value) || 0)}
                   onFocus={(e) => e.target.select()}
-                  className="h-8 text-xs font-mono text-right font-bold text-emerald-700 mt-1 bg-white border-slate-300"
+                  className="h-7 flex-1 min-w-0 text-xs font-mono text-right font-bold text-emerald-700 bg-white border-slate-300"
                 />
               </div>
             </div>
@@ -473,11 +471,11 @@ export function RateFormModal({
             )}
           </div>
 
-          <DialogFooter className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
-            <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => onOpenChange(false)}>
+          <DialogFooter className="px-5 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+            <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => onOpenChange(false)}>
               ยกเลิก (F12)
             </Button>
-            <Button type="button" size="sm" disabled={submitting} className="h-8 text-xs bg-emerald-700 hover:bg-emerald-800 text-white" onClick={handleSave}>
+            <Button type="button" size="sm" disabled={submitting} className="h-7 text-xs bg-emerald-700 hover:bg-emerald-800 text-white" onClick={handleSave}>
               {submitting ? "กำลังบันทึก..." : "บันทึกข้อมูล"}
             </Button>
           </DialogFooter>
@@ -551,11 +549,11 @@ export function ConfirmDeleteModal({
             </div>
           )}
         </div>
-        <DialogFooter className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
-          <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => onOpenChange(false)}>
+        <DialogFooter className="px-5 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+          <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => onOpenChange(false)}>
             ยกเลิก
           </Button>
-          <Button type="button" size="sm" disabled={submitting} className="h-8 text-xs bg-rose-600 hover:bg-rose-700 text-white" onClick={handleConfirm}>
+          <Button type="button" size="sm" disabled={submitting} className="h-7 text-xs bg-rose-600 hover:bg-rose-700 text-white" onClick={handleConfirm}>
             {submitting ? "กำลังลบ..." : "ยืนยันการลบ"}
           </Button>
         </DialogFooter>

@@ -42,67 +42,86 @@ def get_rgr330_report(
     prd_map = load_product_map(db)
     resolve_cust = load_customer_cache(db)
 
+    # Index movements across CMP '88' & '99' with SQL filter push-down
+    brn_filter = branch_code.strip() if branch_code and branch_code not in ("ALL", "") else None
+    exp_conds = ['TRIM(COALESCE("CDCEXP", \'\')) = \'002\'', 'TRIM(COALESCE("TP1EXP", \'\')) IN (\'1\', \'2\')']
+    exp_params: Dict[str, Any] = {}
+    if brn_filter:
+        exp_conds.append('TRIM("BRNEXP") = :brn')
+        exp_params["brn"] = brn_filter
     exp_map: Dict[Tuple[int, str, str, str, int], Tuple[str, float]] = {}
-    for r in db.execute(text("""
+    for r in db.execute(text(f"""
         SELECT "YAREXP", TRIM(COALESCE("CMPEXP", '')), TRIM(COALESCE("BRNEXP", '')),
                TRIM(COALESCE("DCDEXP", '')), "ORDEXP",
                TRIM(COALESCE("TP1EXP", '')), COALESCE("AMTEXP", 0)
         FROM iszdta."BIKEXP"
-        WHERE TRIM(COALESCE("CDCEXP", '')) = '002'
-          AND TRIM(COALESCE("TP1EXP", '')) IN ('1', '2')
-    """)).fetchall():
+        WHERE {" AND ".join(exp_conds)}
+    """), exp_params).fetchall():
         key = (i(r[0]), s(r[1]), s(r[2]), s(r[3]), i(r[4]))
         exp_map[key] = (s(r[5]), f(r[6]))
 
-    # Index movements across CMP '88' & '99'
+    am5_conds = ['TRIM(COALESCE("DCDAM5", \'\')) = \'171\'', 'TRIM(COALESCE("STSAM5", \'A\')) != \'I\'', '"RSQAM5" = 2']
+    am5_params: Dict[str, Any] = {}
+    if brn_filter:
+        am5_conds.append('TRIM("BRNAM5") = :brn')
+        am5_params["brn"] = brn_filter
+    if as_ymd:
+        am5_conds.append('"IDTAM5" <= :as_ymd')
+        am5_params["as_ymd"] = as_ymd
     am5_map: Dict[Tuple[str, str, str, int], List[Dict[str, Any]]] = defaultdict(list)
-    for r in db.execute(text("""
+    for r in db.execute(text(f"""
         SELECT TRIM(COALESCE("CMPAM5", '')), TRIM(COALESCE("BRNAM5", '')),
                TRIM(COALESCE("CNOAM5", '')), TRIM(COALESCE("RDCAM5", '')),
                TRIM(COALESCE("RDNAM5", '')), "RSQAM5", "IDTAM5",
                "DNOAM5", COALESCE("AMTAM5", 0), TRIM(COALESCE("ATPAM5", ''))
         FROM iszdta."BIKAM5"
-        WHERE TRIM(COALESCE("DCDAM5", '')) = '171'
-          AND TRIM(COALESCE("STSAM5", 'A')) != 'I'
+        WHERE {" AND ".join(am5_conds)}
         ORDER BY "IDTAM5" ASC, "DNOAM5" ASC
-    """)).fetchall():
+    """), am5_params).fetchall():
         idt5 = i(r[6])
-        if as_ymd and idt5 > as_ymd:
-            continue
         rdn_str = s(r[4])
         if not rdn_str.isdigit():
-            continue
-        if i(r[5]) != 2:
             continue
         am5_map[(s(r[1]), s(r[2]), s(r[3]), int(rdn_str))].append({
             "cmp": s(r[0]), "dno": i(r[7]), "idt": idt5, "amt": f(r[8]), "atp": s(r[9]),
         })
 
+    am6_conds = ['TRIM(COALESCE("DCDAM6", \'\')) = \'423\'', 'TRIM(COALESCE("STSAM6", \'A\')) != \'I\'', '"RSQAM6" = 2']
+    am6_params: Dict[str, Any] = {}
+    if brn_filter:
+        am6_conds.append('TRIM("BRNAM6") = :brn')
+        am6_params["brn"] = brn_filter
+    if as_ymd:
+        am6_conds.append('"IDTAM6" <= :as_ymd')
+        am6_params["as_ymd"] = as_ymd
     am6_map: Dict[Tuple[str, str, str, int], List[Dict[str, Any]]] = defaultdict(list)
-    for r in db.execute(text("""
+    for r in db.execute(text(f"""
         SELECT TRIM(COALESCE("CMPAM6", '')), TRIM(COALESCE("BRNAM6", '')),
                TRIM(COALESCE("CNOAM6", '')), TRIM(COALESCE("RCDAM6", '')),
                "RDNAM6", "RSQAM6", "IDTAM6", "DNOAM6",
                COALESCE("ARGAM6", 0), COALESCE("AOTAM6", 0),
                TRIM(COALESCE("ATPAM6", '')), TRIM(COALESCE("SERAM6", ''))
         FROM iszdta."BIKAM6"
-        WHERE TRIM(COALESCE("DCDAM6", '')) = '423'
-          AND TRIM(COALESCE("STSAM6", 'A')) != 'I'
+        WHERE {" AND ".join(am6_conds)}
         ORDER BY "IDTAM6" ASC, "DNOAM6" ASC
-    """)).fetchall():
+    """), am6_params).fetchall():
         idt6 = i(r[6])
-        if as_ymd and idt6 > as_ymd:
-            continue
-        if i(r[5]) != 2:
-            continue
         am6_map[(s(r[1]), s(r[2]), s(r[3]), i(r[4]))].append({
             "cmp": s(r[0]), "dno": i(r[7]), "idt": idt6,
             "amt": f(r[8]) + f(r[9]), "atp": s(r[10]), "ser": s(r[11]),
         })
 
+    am7_conds = ['TRIM(COALESCE("DCDAM7", \'\')) = \'424\'', 'TRIM(COALESCE("STSAM7", \'A\')) != \'I\'']
+    am7_params: Dict[str, Any] = {}
+    if brn_filter:
+        am7_conds.append('TRIM("BRNAM7") = :brn')
+        am7_params["brn"] = brn_filter
+    if as_ymd:
+        am7_conds.append('"IDTAM7" <= :as_ymd')
+        am7_params["as_ymd"] = as_ymd
     am7_by_adv: Dict[Tuple[str, str, int, int, str], List[Dict[str, Any]]] = defaultdict(list)
     am7_direct: Dict[Tuple[str, str, str, int], List[Dict[str, Any]]] = defaultdict(list)
-    for r in db.execute(text("""
+    for r in db.execute(text(f"""
         SELECT TRIM(COALESCE("CMPAM7", '')), TRIM(COALESCE("BRNAM7", '')),
                TRIM(COALESCE("CNOAM7", '')), TRIM(COALESCE("RCDAM7", '')),
                "RDNAM7", "RSQAM7", "RDTAM7", "IDTAM7", "DNOAM7",
@@ -111,13 +130,10 @@ def get_rgr330_report(
                TRIM(COALESCE("RCNAM7", '')), TRIM(COALESCE("RNOAM7", '')),
                TRIM(COALESCE("PRVAM7", ''))
         FROM iszdta."BIKAM7"
-        WHERE TRIM(COALESCE("DCDAM7", '')) = '424'
-          AND TRIM(COALESCE("STSAM7", 'A')) != 'I'
+        WHERE {" AND ".join(am7_conds)}
         ORDER BY "IDTAM7" ASC, "DNOAM7" ASC
-    """)).fetchall():
+    """), am7_params).fetchall():
         idt7 = i(r[7])
-        if as_ymd and idt7 > as_ymd:
-            continue
         plate = "-".join(p for p in (s(r[13]), s(r[14])) if p)
         rec = {
             "cmp": s(r[0]), "dno": i(r[8]), "idt": idt7,
@@ -167,8 +183,7 @@ def get_rgr330_report(
         rtyp = "1" if tp1 == "2" else "2"
         if reg_type in ("1", "2") and rtyp != reg_type:
             continue
-        if company_code and company_code not in ("ALL", "") and cmpc != company_code.strip():
-            continue
+        # Per AS/400 RGR330.src: BIKOM5 primary file is always CMPOM5='99'; do not drop when user selects CMP='88'
 
         cust = resolve_cust(cno, brnc)
         bname = bn_map.get(f"{cmpc}{brnc}", {}).get("tnm") or bn_map.get(f"99{brnc}", {}).get("tnm") or brnc
@@ -228,7 +243,7 @@ def get_rgr330_report(
                 "product_name": prd_map.get(prd, prd), "engine_no": sty, "chassis_no": ser,
                 "plate_no": plate_no, "province_code": prv_cd,
                 "reg_type": rtyp, "reg_type_label": "บริษัทจ่าย" if rtyp == "1" else "ลูกค้าจ่าย",
-                "move_code": "Rec", "move_doc_no": f"421-{fmt_doc(m['dno'])}", "move_date": fmt_ymd(m["idt"]),
+                "move_code": "รับเงิน", "move_doc_no": f"421-{fmt_doc(m['dno'])}", "move_date": fmt_ymd(m["idt"]),
                 "dr_amt": 0.0, "cr_amt": cr, "balance_amt": None, "is_first_in_group": False,
             })
 
@@ -244,7 +259,7 @@ def get_rgr330_report(
                 "product_name": prd_map.get(prd, prd), "engine_no": sty, "chassis_no": ser,
                 "plate_no": plate_no, "province_code": prv_cd,
                 "reg_type": rtyp, "reg_type_label": "บริษัทจ่าย" if rtyp == "1" else "ลูกค้าจ่าย",
-                "move_code": "Adv", "move_doc_no": f"423-{fmt_doc(a['dno'])}", "move_date": fmt_ymd(a["idt"]),
+                "move_code": "เบิกทดรอง", "move_doc_no": f"423-{fmt_doc(a['dno'])}", "move_date": fmt_ymd(a["idt"]),
                 "dr_amt": dr, "cr_amt": 0.0, "balance_amt": None, "is_first_in_group": False,
             })
             for p in am7_by_adv.get((a["cmp"], brnc, a["dno"], a["idt"], a["ser"]), []):
@@ -259,12 +274,13 @@ def get_rgr330_report(
                     "product_name": prd_map.get(prd, prd), "engine_no": sty, "chassis_no": ser,
                     "plate_no": plate_no, "province_code": prv_cd,
                     "reg_type": rtyp, "reg_type_label": "บริษัทจ่าย" if rtyp == "1" else "ลูกค้าจ่าย",
-                    "move_code": "Pay", "move_doc_no": f"424-{fmt_doc(p['dno'])}", "move_date": fmt_ymd(p["idt"]),
+                    "move_code": "เคลียร์ยอด", "move_doc_no": f"424-{fmt_doc(p['dno'])}", "move_date": fmt_ymd(p["idt"]),
                     "dr_amt": 0.0, "cr_amt": cr, "balance_amt": None, "is_first_in_group": False,
                 })
 
         for d in dirs:
             cr = d["amt"] if d["atp"] == "C" else 0.0
+            g_cr += cr
             bal = 0.0 if d["atp"] == "C" else bal
             grp_rows.append({
                 "group_key": gkey, "row_kind": "Pay",
@@ -274,7 +290,7 @@ def get_rgr330_report(
                 "product_name": prd_map.get(prd, prd), "engine_no": sty, "chassis_no": ser,
                 "plate_no": plate_no, "province_code": prv_cd,
                 "reg_type": rtyp, "reg_type_label": "บริษัทจ่าย" if rtyp == "1" else "ลูกค้าจ่าย",
-                "move_code": "Pay", "move_doc_no": f"424-{fmt_doc(d['dno'])}", "move_date": fmt_ymd(d["idt"]),
+                "move_code": "เคลียร์ยอด", "move_doc_no": f"424-{fmt_doc(d['dno'])}", "move_date": fmt_ymd(d["idt"]),
                 "dr_amt": 0.0, "cr_amt": cr, "balance_amt": None, "is_first_in_group": False,
             })
 
@@ -375,8 +391,9 @@ def get_rgr340_report(
         prv, rcn, rno = s(r[10]), s(r[11]), s(r[12])
         arg7, aot7, ara7, aoa7, rvd7 = f(r[13]), f(r[14]), f(r[15]), f(r[16]), i(r[17])
 
-        receipt_amt = arg7 if arg7 != 0 else ara7
-        other_amt = aot7 if aot7 != 0 else aoa7
+        # Per AS/400 RGR340/RGR341/RGR342.src (confirmed by user): strictly use ARGAM7 & AOTAM7
+        receipt_amt = arg7
+        other_amt = aot7
         total_amt = receipt_amt + other_amt
 
         om5 = by_ser.get(("99", brnc, ser7)) if ser7 else None

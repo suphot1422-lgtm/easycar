@@ -97,6 +97,8 @@ export interface Rgm260ReceiptDetail extends Rgm260ReceiptRow {
     model_name: string
     chassis_no: string
     engine_no: string
+    contract_no?: string
+    reg_plate?: string
   }
   allocations: Rgm260AllocationDetail[]
   gl_lines: Rgm260GlLine[]
@@ -108,6 +110,10 @@ export interface Rgm260ReceiptDetail extends Rgm260ReceiptRow {
     wht_amount: number
     cert_dcd: string
     cert_no: string
+    payee_addr1?: string
+    payee_addr2?: string
+    income_type?: string
+    doc_date?: string
     thai_baht: string
   }[]
 }

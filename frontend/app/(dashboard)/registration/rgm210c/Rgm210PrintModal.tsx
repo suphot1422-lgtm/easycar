@@ -5,6 +5,7 @@ import { AlertCircle, CheckCircle2, Printer, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { printElement } from "@/lib/print-utils"
 import { AdvanceVoucherDetail, fmtMoney, getTodayDmy, Rgm210Options } from "./types"
 
 interface Props {
@@ -64,22 +65,24 @@ export function Rgm210PrintModal({ detail, options, onClose }: Props) {
     }
   }
 
+  const printId = `rgm210-print-${detail.doc_no}-${tab}`
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 print:bg-white print:p-0">
-      <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[92vh] flex flex-col print:shadow-none print:border-0">
-        <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50 rounded-t-xl print:hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+      <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[92vh] flex flex-col">
+        <div className="px-5 py-2.5 border-b border-slate-200 flex items-center justify-between bg-slate-50 rounded-t-xl">
           <div className="flex items-center gap-2">
-            <Button size="sm" variant={tab === "voucher" ? "default" : "outline"} onClick={() => setTab("voucher")}>
+            <Button size="sm" className="h-7 text-xs" variant={tab === "voucher" ? "default" : "outline"} onClick={() => setTab("voucher")}>
               ใบขออนุมัติเบิกเงินทดรองจ่าย
             </Button>
             {!detail.is_cancelled && (
-              <Button size="sm" variant={tab === "cheque" ? "default" : "outline"} onClick={() => setTab("cheque")}>
+              <Button size="sm" className="h-7 text-xs" variant={tab === "cheque" ? "default" : "outline"} onClick={() => setTab("cheque")}>
                 บันทึกและพิมพ์เช็คจ่าย
               </Button>
             )}
           </div>
           <div className="flex items-center gap-2">
-            <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => window.print()}>
+            <Button size="sm" className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => printElement(printId, `ใบเบิกเงินทดรองจ่าย ADV-${detail.doc_no_fmt}`)}>
               <Printer className="w-3.5 h-3.5 mr-1.5" /> สั่งพิมพ์หน้านี้
             </Button>
             <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-slate-700"><X className="w-4 h-4" /></button>
@@ -88,7 +91,7 @@ export function Rgm210PrintModal({ detail, options, onClose }: Props) {
 
         <div className="p-6 overflow-y-auto text-xs text-slate-900 space-y-4">
           {tab === "voucher" && (
-            <div className="border border-slate-300 p-5 space-y-4 rounded">
+            <div id={printId} className="border border-slate-300 p-5 space-y-4 rounded bg-white">
               <div className="flex justify-between items-start border-b border-slate-300 pb-3">
                 <div>
                   <h2 className="text-base font-bold">{detail.company_name}</h2>
@@ -96,7 +99,7 @@ export function Rgm210PrintModal({ detail, options, onClose }: Props) {
                 </div>
                 <div className="text-right">
                   <div className="text-sm font-bold">ใบขออนุมัติเบิกเงินทดรองจ่ายค่าจดทะเบียน</div>
-                  <div className="font-mono font-semibold">เลขที่ใบเบิก {detail.doc_no_fmt}</div>
+                  <div className="font-mono font-semibold">เลขที่ใบสำคัญ ADV-{detail.doc_no_fmt}</div>
                   <div>วันที่ {detail.doc_date}</div>
                 </div>
               </div>
@@ -132,7 +135,10 @@ export function Rgm210PrintModal({ detail, options, onClose }: Props) {
                     </tr>
                   ))}
                   <tr className="bg-slate-50 font-bold">
-                    <td colSpan={6} className="border px-2 py-2">รวมทั้งสิ้น ({detail.totals.vehicle_count} คัน) — {detail.totals.thai_baht}</td>
+                    <td colSpan={6} className="border px-2 py-2">
+                      รวมทั้งสิ้น ({detail.totals.vehicle_count} คัน) — {detail.totals.thai_baht}
+                      <span className="ml-3 text-slate-600">ผลต่างรวม: {fmtMoney((detail.totals.actual_total || 0) - (detail.totals.grand_total || 0))} บาท</span>
+                    </td>
                     <td className="border px-2 py-2 text-right">{fmtMoney(detail.totals.actual_total)}</td>
                     <td className="border px-2 py-2 text-right">{fmtMoney(detail.totals.reg_total)}</td>
                     <td className="border px-2 py-2 text-right">{fmtMoney(detail.totals.oth_total)}</td>
@@ -140,57 +146,62 @@ export function Rgm210PrintModal({ detail, options, onClose }: Props) {
                   </tr>
                 </tbody>
               </table>
+              <div className="grid grid-cols-3 gap-8 pt-8 text-center text-[11px] text-slate-700">
+                <div><div className="border-b border-dotted border-slate-500 pb-6 mb-1" /><div>ผู้จัดทำ</div></div>
+                <div><div className="border-b border-dotted border-slate-500 pb-6 mb-1" /><div>ผู้ตรวจสอบ</div></div>
+                <div><div className="border-b border-dotted border-slate-500 pb-6 mb-1" /><div>ผู้อนุมัติ</div></div>
+              </div>
             </div>
           )}
 
           {tab === "cheque" && (
             <div className="space-y-4">
-              <div className="border border-slate-200 rounded-lg p-4 bg-slate-50 space-y-3 print:hidden">
+              <div className="border border-slate-200 rounded-lg p-3 bg-slate-50 space-y-2.5">
                 <h4 className="font-bold text-slate-800">ข้อมูลเช็คจ่ายเงินทดรอง (ยอดเบิก {fmtMoney(detail.totals.grand_total)} บาท)</h4>
                 {chequeErr && (
-                  <div className="rounded border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-700 font-semibold flex items-center gap-2">
+                  <div className="rounded border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs text-rose-700 font-semibold flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 shrink-0" /><span>{chequeErr}</span>
                   </div>
                 )}
-                <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
-                  <div>
-                    <label className="block font-semibold mb-1">สถานที่จดทะเบียน</label>
-                    <select value={place} onChange={(e) => setPlace(e.target.value)} className="w-full h-9 border rounded px-2 bg-white">
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+                  <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+                    <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">สถานที่</label>
+                    <select value={place} onChange={(e) => setPlace(e.target.value)} className="h-7 flex-1 min-w-0 border border-slate-300 rounded px-2 bg-white text-xs">
                       {options.places.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}
                     </select>
                   </div>
-                  <div>
-                    <label className="block font-semibold mb-1">วันที่หน้าเช็ค</label>
-                    <AS400DatePicker value={chequeDate} onChange={setChequeDate} className="w-full" />
+                  <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+                    <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">วันที่เช็ค</label>
+                    <div className="flex-1 min-w-0"><AS400DatePicker value={chequeDate} onChange={setChequeDate} className="w-full h-7" /></div>
                   </div>
-                  <div>
-                    <label className="block font-semibold mb-1">เขตเช็ค</label>
-                    <select value={payInType} onChange={(e) => setPayInType(e.target.value)} className="w-full h-9 border rounded px-2 bg-white">
+                  <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+                    <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">เขตเช็ค</label>
+                    <select value={payInType} onChange={(e) => setPayInType(e.target.value)} className="h-7 flex-1 min-w-0 border border-slate-300 rounded px-2 bg-white text-xs">
                       <option value="L">ในเขต</option>
                       <option value="U">ต่างจังหวัด</option>
                     </select>
                   </div>
-                  <div>
-                    <label className="block font-semibold mb-1">ธนาคาร</label>
-                    <select value={bankCode} onChange={(e) => setBankCode(e.target.value)} className="w-full h-9 border rounded px-2 bg-white">
+                  <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+                    <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ธนาคาร</label>
+                    <select value={bankCode} onChange={(e) => setBankCode(e.target.value)} className="h-7 flex-1 min-w-0 border border-slate-300 rounded px-2 bg-white text-xs">
                       <option value="">-- เลือกธนาคาร --</option>
                       {options.banks.map((b) => <option key={b.code} value={b.code}>{b.code} — {b.name}</option>)}
                     </select>
                   </div>
-                  <div>
-                    <label className="block font-semibold mb-1">เลขที่เช็ค</label>
-                    <Input value={chequeNo} onChange={(e) => setChequeNo(e.target.value)} className="h-9 text-xs font-mono" />
+                  <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+                    <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">เลขที่เช็ค</label>
+                    <Input value={chequeNo} onChange={(e) => setChequeNo(e.target.value)} className="h-7 flex-1 min-w-0 text-xs font-mono" />
                   </div>
-                </div>
-                <div className="flex justify-end">
-                  <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={handleIssueCheque} disabled={savingChq}>
-                    <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" /> {savingChq ? "กำลังบันทึกเช็ค..." : "บันทึกและสร้างหน้าเช็ค"}
-                  </Button>
+                  <div className="md:col-span-2 flex justify-end">
+                    <Button size="sm" className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white" onClick={handleIssueCheque} disabled={savingChq}>
+                      <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> {savingChq ? "บันทึก..." : "สร้างเช็ค"}
+                    </Button>
+                  </div>
                 </div>
               </div>
 
               {chequePrint && (
-                <div className="border-2 border-dashed border-slate-400 p-6 rounded-lg space-y-3 bg-white">
+                <div id={printId} className="border-2 border-dashed border-slate-400 p-6 rounded-lg space-y-3 bg-white">
                   <div className="flex justify-between font-semibold">
                     <span>ขีดคร่อมเข้าบัญชีผู้รับเงินเท่านั้น</span>
                     <span>วันที่ {chequePrint.cheque_day} {chequePrint.cheque_month_year_be}</span>

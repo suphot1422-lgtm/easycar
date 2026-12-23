@@ -65,8 +65,10 @@ const RGR330_COLS: RegReportColumn[] = [
   { key: "co_no", header: "เลขที่ใบสั่งขาย", align: "center", width: "90px", format: "mono", hideOnRepeat: true },
   { key: "co_date", header: "วันที่สั่งขาย", align: "center", width: "85px", format: "mono", hideOnRepeat: true },
   { key: "product_name", header: "รุ่นรถ", width: "130px", hideOnRepeat: true },
+  { key: "engine_no", header: "เลขเครื่อง", width: "95px", format: "mono", hideOnRepeat: true },
   { key: "chassis_no", header: "เลขตัวถัง", width: "150px", format: "mono", hideOnRepeat: true },
   { key: "plate_no", header: "ทะเบียนรถ", align: "center", width: "95px", hideOnRepeat: true },
+  { key: "province_code", header: "รหัส จว.", align: "center", width: "65px", hideOnRepeat: true },
   { key: "reg_type_label", header: "ประเภท", align: "center", width: "85px", format: "badge", hideOnRepeat: true },
   { key: "move_code", header: "เคลื่อนไหว", align: "center", width: "80px", format: "badge" },
   { key: "move_doc_no", header: "เลขที่เอกสาร", align: "center", width: "105px", format: "mono" },
@@ -86,6 +88,7 @@ const RGR340_COLS: RegReportColumn[] = [
   { key: "engine_no", header: "เลขเครื่อง", width: "90px", format: "mono" },
   { key: "product_name", header: "รุ่นรถ", width: "135px" },
   { key: "tax_inv_no", header: "ใบกำกับภาษี", align: "center", width: "85px", format: "mono" },
+  { key: "tax_inv_date", header: "วันที่ใบกำกับ", align: "center", width: "85px", format: "mono" },
   { key: "customer_code", header: "รหัสลูกค้า", align: "center", width: "85px", format: "mono" },
   { key: "customer_name", header: "ชื่อลูกค้า", width: "165px" },
   { key: "telephone", header: "เบอร์โทร", width: "100px", format: "mono" },
@@ -97,10 +100,11 @@ const RGR340_COLS: RegReportColumn[] = [
 const RGR342_COLS: RegReportColumn[] = [
   ...RGR340_COLS.slice(0, 3),
   { key: "reg_date_actual", header: "วันที่ใบเสร็จ", align: "center", width: "85px", format: "mono" },
-  ...RGR340_COLS.slice(3, 12),
+  ...RGR340_COLS.slice(3, 13),
+  { key: "salesman_code", header: "รหัสพนักงานขาย", align: "center", width: "95px", format: "mono" },
   { key: "salesman_name", header: "พนักงานขาย", width: "135px" },
   { key: "address", header: "ที่อยู่ลูกค้า", width: "200px" },
-  ...RGR340_COLS.slice(12),
+  ...RGR340_COLS.slice(13),
 ]
 
 const RGR341_COLS: RegReportColumn[] = [
@@ -162,6 +166,7 @@ export const RGR310_CONFIG: RegReportConfig = {
     { key: "total_advance_amt", label: "ยอดเบิกทดรองรวม", format: "money" },
     { key: "total_debit", label: "ยอดเบิกสะสม", format: "money" },
     { key: "total_credit", label: "ยอดเคลียร์สะสม", format: "money" },
+    { key: "total_units_balance", label: "จำนวนคันคงเหลือ", format: "number", unit: "คัน" },
     { key: "total_balance", label: "คงเหลือค้างคืน", format: "money" },
   ],
 }

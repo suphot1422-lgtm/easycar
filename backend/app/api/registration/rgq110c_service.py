@@ -15,6 +15,7 @@ from .reg_common import (
 
 
 def _preload_rgq110_lookups(db: Session) -> Dict[str, Any]:
+    om5_by_full: Dict[tuple, Dict[str, Any]] = {}
     om5_by_ord: Dict[tuple, Dict[str, Any]] = {}
     om5_by_ser: Dict[tuple, Dict[str, Any]] = {}
     for r in db.execute(text("""
@@ -28,6 +29,9 @@ def _preload_rgq110_lookups(db: Session) -> Dict[str, Any]:
         info = {
             "ser": s(r[5]), "sty": s(r[6]), "apn": i(r[7]), "apd": i(r[8]), "cno": s(r[9]),
         }
+        k_full = (i(r[4]), s(r[0]), s(r[1]), s(r[2]), i(r[3]))
+        if k_full not in om5_by_full:
+            om5_by_full[k_full] = info
         k_ord = (s(r[1]), s(r[2]), i(r[3]))
         if k_ord not in om5_by_ord:
             om5_by_ord[k_ord] = info
@@ -104,7 +108,7 @@ def _preload_rgq110_lookups(db: Session) -> Dict[str, Any]:
             }
 
     return {
-        "om5_by_ord": om5_by_ord, "om5_by_ser": om5_by_ser,
+        "om5_by_full": om5_by_full, "om5_by_ord": om5_by_ord, "om5_by_ser": om5_by_ser,
         "am4_ser_by_ord": am4_ser_by_ord, "sty_eng_by_ser": sty_eng_by_ser,
         "am7_by_ser": am7_by_ser, "am7_by_ord": am7_by_ord,
         "rt7_by_key": rt7_by_key, "pt1_by_ser": pt1_by_ser,
@@ -139,12 +143,20 @@ def search_rgq110_status(
         """)).fetchall()
         for r in rt4_rows:
             brn, dno, idt = s(r[2]), i(r[3]), i(r[4])
-            cno, rdc, rdn, amt = s(r[5]), s(r[6]), i(r[7]), f(r[9])
-            om = lk["om5_by_ord"].get((brn, rdc, rdn), {})
-            am7 = lk["am7_by_ord"].get((brn, cno, rdn), {})
-            chassis = om.get("ser") or lk["am4_ser_by_ord"].get((brn, rdc, rdn), "") or am7.get("ser", "")
-            if chassis and not am7:
+            cno, rdc, rdn, rdt, amt = s(r[5]), s(r[6]), i(r[7]), i(r[8]), f(r[9])
+            rdt_yy = rdt // 10000 if rdt > 0 else i(r[0])
+            om = (
+                lk["om5_by_full"].get((rdt_yy, "99", brn, rdc, rdn))
+                or lk["om5_by_ord"].get((brn, rdc, rdn), {})
+            )
+            chassis = om.get("ser") or lk["am4_ser_by_ord"].get((brn, rdc, rdn), "")
+            am7 = {}
+            if chassis:
                 am7 = lk["am7_by_ser"].get(("88", brn, chassis)) or lk["am7_by_ser"].get((brn, chassis)) or {}
+            if not am7:
+                am7 = lk["am7_by_ord"].get((brn, cno, rdn), {})
+            if not chassis:
+                chassis = am7.get("ser", "")
             engine_no = lk["sty_eng_by_ser"].get(chassis, "") or om.get("sty", "")
             cust = resolve_cust(cno, brn)
             rp = lk["rt7_by_key"].get(("99", brn, cno, rdn)) or lk["rt7_by_key"].get(("*", brn, cno, rdn), "")
