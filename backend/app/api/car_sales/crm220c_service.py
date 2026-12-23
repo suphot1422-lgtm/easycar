@@ -282,7 +282,7 @@ def search_receivables(
         cond.append('TRIM(a."BRNAM4") = :brn')
         params["brn"] = branch_code.strip()
     if search and search.strip():
-        cond.append('(CAST(a."DNOAM4" AS TEXT) ILIKE :s OR TRIM(a."ORDAM4") ILIKE :s OR TRIM(COALESCE(o."SEROT5", \'\')) ILIKE :s)')
+        cond.append('(CAST(a."DNOAM4" AS TEXT) ILIKE :s OR CAST(COALESCE(a."ORDAM4", 0) AS TEXT) ILIKE :s OR TRIM(COALESCE(o."SEROT5", \'\')) ILIKE :s)')
         params["s"] = f"%{search.strip()}%"
 
     rows = db.execute(
@@ -293,7 +293,7 @@ def search_receivables(
                 TRIM(a."BRNAM4") AS ref_branch,
                 TRIM(a."DCDAM4") AS ref_doc_code,
                 a."DNOAM4" AS ref_doc_no,
-                TRIM(COALESCE(a."ORDAM4", '')) AS order_no,
+                COALESCE(CAST(a."ORDAM4" AS TEXT), '') AS order_no,
                 COALESCE(a."SEQAM4", 0) AS ref_seq,
                 a."IDTAM4" AS ref_date,
                 TRIM(COALESCE(a."DEPAM4", '01')) AS dept_code,
