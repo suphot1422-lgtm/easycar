@@ -174,7 +174,7 @@ def fetch_master_customers(
                 ) e ON TRUE
                 WHERE m."EPNMAS" IS NOT NULL
                   AND COALESCE(NULLIF(TRIM(m."STSMAS"), ''), 'A') != 'I'
-                ORDER BY m."EPNMAS" ASC
+                ORDER BY m."EPNMAS" DESC
             """)
         ).mappings().all()
         for r in mas_rows:
