@@ -41,6 +41,7 @@ export type LookupModalKind =
   | "color"
   | "finance"
   | "accessory"
+  | "expense_type"
   | "compulsory_ins"
   | "voluntary_ins"
 
@@ -67,6 +68,7 @@ interface Crm210LookupModalProps {
   onSelectColor: (col: ColorOption) => void
   onSelectFinance: (f: FinanceOption) => void
   onSelectAccessory: (a: AccessoryItemOption) => void
+  onSelectExpenseType?: (e: { code: string; name: string }) => void
   onSelectCompulsoryIns: (f: FinanceOption) => void
   onSelectVoluntaryIns: (f: FinanceOption) => void
 }
@@ -82,6 +84,7 @@ const TITLE_MAP: Record<Exclude<LookupModalKind, null>, string> = {
   color: "ค้นหาสีรถยนต์",
   finance: "ค้นหาบริษัทไฟแนนซ์ / ลีสซิ่ง",
   accessory: "ค้นหาของแถม / อุปกรณ์ตกแต่ง",
+  expense_type: "ค้นหารหัสประเภทค่าใช้จ่าย",
   compulsory_ins: "ค้นหาบริษัท พ.ร.บ.",
   voluntary_ins: "ค้นหาบริษัทประกันภัยรถยนต์",
 }
@@ -101,6 +104,7 @@ export function Crm210LookupModal({
   onSelectColor,
   onSelectFinance,
   onSelectAccessory,
+  onSelectExpenseType,
   onSelectCompulsoryIns,
   onSelectVoluntaryIns,
 }: Crm210LookupModalProps) {
@@ -143,6 +147,8 @@ export function Crm210LookupModal({
           url = `/api/car/lookups/finance-companies?search=${q}`
         } else if (kind === "accessory") {
           url = `/api/car/lookups/accessories-items?search=${q}`
+        } else if (kind === "expense_type") {
+          url = `/api/car/crm210c/lookups/expense-types?search=${q}`
         }
         if (url) {
           const res = await fetch(url)
@@ -179,6 +185,7 @@ export function Crm210LookupModal({
     else if (kind === "color") onSelectColor(r)
     else if (kind === "finance") onSelectFinance(r)
     else if (kind === "accessory") onSelectAccessory(r)
+    else if (kind === "expense_type") onSelectExpenseType?.(r)
     else if (kind === "compulsory_ins") onSelectCompulsoryIns(r)
     else if (kind === "voluntary_ins") onSelectVoluntaryIns(r)
     onClose()

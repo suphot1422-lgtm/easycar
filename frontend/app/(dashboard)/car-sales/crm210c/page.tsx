@@ -84,6 +84,7 @@ export default function Crm210cPage() {
   // Modals
   const [lookupKind, setLookupKind] = useState<LookupModalKind>(null)
   const [accRowIndex, setAccRowIndex] = useState(0)
+  const [expRowIndex, setExpRowIndex] = useState(0)
   const [cancelTargetOrder, setCancelTargetOrder] = useState<{
     order_no: number
     year?: number
@@ -219,6 +220,7 @@ export default function Crm210cPage() {
         Array.isArray(d.accessories) && d.accessories.length > 0
           ? d.accessories
           : [createEmptyAccessory()],
+      expenses: Array.isArray(d.expenses) ? d.expenses : [],
     }
     setForm(mapped)
     setFormMode(mode === "edit" && d.is_editable ? "edit" : "view")
@@ -260,6 +262,7 @@ export default function Crm210cPage() {
       const payload = {
         ...form,
         accessories: form.accessories.filter((a) => a.item_name.trim() || a.item_code.trim()),
+        expenses: form.expenses.filter((e) => e.expense_code.trim()),
       }
       const isEdit = formMode === "edit" && form.order_no > 0
       const editRef = {
@@ -697,6 +700,10 @@ export default function Crm210cPage() {
               setAccRowIndex(idx)
               setLookupKind("accessory")
             }}
+            onOpenExpenseTypeModal={(idx) => {
+              setExpRowIndex(idx)
+              setLookupKind("expense_type")
+            }}
             onOpenCompulsoryInsModal={() => setLookupKind("compulsory_ins")}
             onOpenVoluntaryInsModal={() => setLookupKind("voluntary_ins")}
           />
@@ -828,14 +835,30 @@ export default function Crm210cPage() {
         onSelectAccessory={(a) => {
           setForm((prev) => {
             const list = [...prev.accessories]
+            const curr = list[accRowIndex] || createEmptyAccessory()
+            const q1 = Number(curr.quantity) || 1
+            const u1 = a.unit_price || 0
             list[accRowIndex] = {
-              ...list[accRowIndex],
+              ...curr,
               item_code: a.item_code,
               item_name: a.item_name_thai || a.item_name_eng || a.item_code,
-              unit_price: a.unit_price || 0,
-              total_amount: list[accRowIndex]?.is_free ? 0 : (a.unit_price || 0) * (list[accRowIndex]?.quantity || 1),
+              unit_price: u1,
+              total_amount: Math.round(q1 * u1 * 100) / 100,
             }
             return { ...prev, accessories: list }
+          })
+        }}
+        onSelectExpenseType={(e) => {
+          setForm((prev) => {
+            const list = [...prev.expenses]
+            if (list[expRowIndex]) {
+              list[expRowIndex] = {
+                ...list[expRowIndex],
+                expense_code: e.code,
+                expense_name: e.name,
+              }
+            }
+            return { ...prev, expenses: list }
           })
         }}
         onSelectCompulsoryIns={(f) =>

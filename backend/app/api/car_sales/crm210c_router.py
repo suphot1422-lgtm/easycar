@@ -13,6 +13,7 @@ from app.api.car_sales.crm210c_service import (
     cancel_crm210_order,
     create_crm210_order,
     get_crm210_order_detail,
+    list_crm210_expense_types,
     list_crm210_orders,
     peek_next_order_no,
     update_crm210_order,
@@ -29,6 +30,14 @@ def _extract_user_id(request: Request) -> str:
         or ""
     ).strip()
     return (raw or "WEBSYS")[:10]
+
+
+@router.get("/lookups/expense-types")
+def api_list_expense_types(
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    return list_crm210_expense_types(db=db, search=search)
 
 
 @router.get("/orders")

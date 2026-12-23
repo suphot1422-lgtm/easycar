@@ -34,11 +34,36 @@ export interface AccessoryItem {
   color_code?: string;
   serial_no?: string;
   quantity: number;
+  quantity2?: number;
   unit_price: number;
+  unit_price2?: number;
   discount_pct: number;
   total_amount: number;
   is_free: boolean;
   warehouse: string;
+  status?: "A" | "I";
+}
+
+export interface ExpenseItem {
+  seq_no?: number;
+  expense_code: string;
+  expense_name: string;
+  amount: number;
+  payer_type: "1" | "2" | "3" | "4" | "5";
+  collector_type: "1" | "2";
+  status: "A" | "I";
+}
+
+export interface ExpenseTypeOption {
+  code: string;
+  name: string;
+}
+
+export interface FreeGiftModelOption {
+  model_code: string;
+  model_name_thai: string;
+  items_count: number;
+  total_standard_amount: number;
 }
 
 export interface Crm210FormState {
@@ -114,10 +139,11 @@ export interface Crm210FormState {
   receive_person: string;
   payment_method: string;
 
-  // Notes & Accessories
+  // Notes & Accessories & Expenses
   notes: string;
   narration_lines: string[];
   accessories: AccessoryItem[];
+  expenses: ExpenseItem[];
 }
 
 export interface LookupOption {
@@ -203,11 +229,25 @@ export function createEmptyAccessory(): AccessoryItem {
     color_code: "",
     serial_no: "",
     quantity: 1,
+    quantity2: 0,
     unit_price: 0,
+    unit_price2: 0,
     discount_pct: 0,
     total_amount: 0,
     is_free: true,
     warehouse: "GD1",
+    status: "A",
+  };
+}
+
+export function createEmptyExpense(): ExpenseItem {
+  return {
+    expense_code: "",
+    expense_name: "",
+    amount: 0,
+    payer_type: "1",
+    collector_type: "1",
+    status: "A",
   };
 }
 
@@ -282,5 +322,6 @@ export function createInitialFormState(
     notes: "",
     narration_lines: ["", "", "", "", "", ""],
     accessories: [createEmptyAccessory()],
+    expenses: [],
   };
 }

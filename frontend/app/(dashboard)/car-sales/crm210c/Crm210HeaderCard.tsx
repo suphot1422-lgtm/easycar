@@ -258,6 +258,15 @@ export function Crm210HeaderCard({
         </div>
       </div>
 
+      {/* แสดงที่อยู่ลูกค้า (ตามหน้าจอใบขอซื้อ) */}
+      {(form.customer_address1 || form.customer_address2) && (
+        <div className="text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800 rounded px-2.5 py-1 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+          <span className="font-semibold text-slate-600 dark:text-slate-300">ที่อยู่ลูกค้า:</span>
+          <span>{[form.customer_address1, form.customer_address2].filter(Boolean).join(" ")}</span>
+          {form.customer_phone && <span>โทร. {form.customer_phone}</span>}
+        </div>
+      )}
+
       {/* Row 3: ผู้แนะนำ / นายหน้า · ผู้กู้ร่วม 1 · ผู้กู้ร่วม 2 */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 text-xs">
         <div className="md:col-span-4 flex items-center gap-2">

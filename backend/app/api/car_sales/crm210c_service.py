@@ -92,13 +92,26 @@ class Crm210AccessoryItem(BaseModel):
     color_code: Optional[str] = ""
     serial_no: Optional[str] = ""
     quantity: float = 1
+    quantity2: float = 0.0
     unit_price: float = 0.0
+    unit_price2: float = 0.0
     discount_pct: float = 0.0
     discount_amount: float = 0.0
     total_amount: float = 0.0
     is_free: bool = True
     warehouse: str = "GD1"
+    status: str = "A"
     note: Optional[str] = None
+
+
+class Crm210ExpenseItem(BaseModel):
+    seq_no: Optional[int] = None
+    expense_code: str = ""
+    expense_name: Optional[str] = ""
+    amount: float = 0.0
+    payer_type: str = "1"      # 1-ลูกค้า, 2-บริษัท, 3-TIS, 4-ไฟแนนซ์, 5-โบรกเกอร์
+    collector_type: str = "1"  # 1-บริษัท, 2-ไฟแนนซ์
+    status: str = "A"          # A/I
 
 
 class Crm210OrderPayload(BaseModel):
@@ -170,6 +183,7 @@ class Crm210OrderPayload(BaseModel):
     notes: Optional[str] = ""
     narration_lines: List[str] = []
     accessories: List[Crm210AccessoryItem] = []
+    expenses: List[Crm210ExpenseItem] = []
 
 
 # ─── BIKNB1 Monthly Running Number (GENVOU / ADDVOU) ─────────────────────────
@@ -751,11 +765,14 @@ def get_crm210_order_detail(
                 TRIM(a."FCLOT5") AS color_code,
                 TRIM(a."FSROT5") AS serial_no,
                 COALESCE(a."FQ1OT5", 1) AS quantity,
+                COALESCE(a."FQ2OT5", 0) AS quantity2,
                 COALESCE(a."FU1OT5", 0) AS unit_price,
+                COALESCE(a."FU2OT5", 0) AS unit_price2,
                 COALESCE(a."FDSOT5", 0) AS discount_pct,
                 COALESCE(a."FPAOT5", 0) AS total_amount,
                 TRIM(a."FGDOT5") AS is_free_raw,
-                TRIM(a."FWHOT5") AS warehouse
+                TRIM(a."FWHOT5") AS warehouse,
+                COALESCE(NULLIF(TRIM(a."STSOT5"), ''), 'A') AS status
             FROM iszdta."BIKOT5" a
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(a."FPDOT5") = TRIM(p."ITNPM1")
             WHERE a."YAROT5" = :yar AND TRIM(a."CMPOT5") = :cmp AND TRIM(a."BRNOT5") = :brn
@@ -773,13 +790,50 @@ def get_crm210_order_detail(
             "color_code": a["color_code"] or "",
             "serial_no": a["serial_no"] or "",
             "quantity": float(a["quantity"] or 1),
+            "quantity2": float(a["quantity2"] or 0),
             "unit_price": float(a["unit_price"] or 0),
+            "unit_price2": float(a["unit_price2"] or 0),
             "discount_pct": float(a["discount_pct"] or 0),
             "total_amount": float(a["total_amount"] or 0),
             "is_free": (a["is_free_raw"] or "1") in ("1", "Y", "0", ""),
             "warehouse": a["warehouse"] or "GD1",
+            "status": (a["status"] or "A").strip() or "A",
         }
         for a in acc_rows
+    ]
+
+    # Expenses from iszdta."BIKEXP" (SCRN06)
+    exp_rows = db.execute(
+        text("""
+            SELECT
+                e."SEQEXP" AS seq_no,
+                TRIM(e."CDCEXP") AS expense_code,
+                COALESCE(TRIM(c."TNMCDE"), TRIM(e."CDCEXP"), '') AS expense_name,
+                COALESCE(e."AMTEXP", 0) AS amount,
+                COALESCE(NULLIF(TRIM(e."TP1EXP"), ''), '1') AS payer_type,
+                COALESCE(NULLIF(TRIM(e."TP2EXP"), ''), '1') AS collector_type,
+                COALESCE(NULLIF(TRIM(e."STSEXP"), ''), 'A') AS status
+            FROM iszdta."BIKEXP" e
+            LEFT JOIN iszdta."BIKCDE" c
+              ON TRIM(c."CIDCDE") = 'ET' AND TRIM(c."CNOCDE") = TRIM(e."CDCEXP")
+            WHERE e."YAREXP" = :yar AND TRIM(e."CMPEXP") = :cmp AND TRIM(e."BRNEXP") = :brn
+              AND TRIM(e."DCDEXP") = '102' AND e."ORDEXP" = :ord
+            ORDER BY e."SEQEXP" ASC
+        """),
+        {"yar": ord_yar, "cmp": ord_cmp, "brn": ord_brn, "ord": order_no},
+    ).mappings().fetchall()
+
+    expenses = [
+        {
+            "seq_no": int(e["seq_no"] or 0),
+            "expense_code": e["expense_code"] or "",
+            "expense_name": e["expense_name"] or e["expense_code"] or "",
+            "amount": float(e["amount"] or 0),
+            "payer_type": (e["payer_type"] or "1").strip(),
+            "collector_type": (e["collector_type"] or "1").strip(),
+            "status": (e["status"] or "A").strip() or "A",
+        }
+        for e in exp_rows
     ]
 
     return {
@@ -858,7 +912,27 @@ def get_crm210_order_detail(
         "notes": (d.get("note1") or "").strip(),
         "narration_lines": narration_lines,
         "accessories": accessories,
+        "expenses": expenses,
     }
+
+
+def list_crm210_expense_types(db: Session, search: Optional[str] = None) -> List[Dict[str, Any]]:
+    """List expense type codes from iszdta.BIKCDE (CIDCDE='ET') for SCRN06."""
+    params: Dict[str, Any] = {}
+    where = 'TRIM("CIDCDE") = \'ET\' AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != \'\''
+    if search and search.strip():
+        where += ' AND (TRIM("CNOCDE") ILIKE :q OR TRIM("TNMCDE") ILIKE :q)'
+        params["q"] = f"%{search.strip()}%"
+    rows = db.execute(
+        text(f"""
+            SELECT TRIM("CNOCDE") AS code, COALESCE(TRIM("TNMCDE"), TRIM("CNOCDE")) AS name
+            FROM iszdta."BIKCDE"
+            WHERE {where}
+            ORDER BY TRIM("CNOCDE") ASC
+        """),
+        params,
+    ).mappings().fetchall()
+    return [{"code": r["code"], "name": r["name"]} for r in rows]
 
 
 # ─── 3. Create / Update / Cancel Helpers ────────────────────────────────────
@@ -994,27 +1068,29 @@ def _sync_biknar_and_accessories(
         fpd = (acc.item_code or acc.item_name or "")[:20]
         if not fpd:
             continue
+        acc_sts = "I" if (acc.status or "A").strip().upper() == "I" else "A"
         db.execute(
             text("""
                 INSERT INTO iszdta."BIKOT5" (
                     "STSOT5", "YAROT5", "CMPOT5", "BRNOT5", "DCDOT5", "ORDOT5", "SEQOT5",
                     "ODTOT5", "DEPOT5", "CNOOT5", "SEROT5",
-                    "FPDOT5", "FCLOT5", "FSROT5", "FQ1OT5", "FU1OT5", "FDSOT5", "FPAOT5",
-                    "FGDOT5", "FWHOT5", "USROT5"
+                    "FPDOT5", "FCLOT5", "FSROT5", "FQ1OT5", "FQ2OT5", "FU1OT5", "FU2OT5",
+                    "FDSOT5", "FPAOT5", "FGDOT5", "FWHOT5", "USROT5"
                 ) VALUES (
-                    'A', :yar, :cmp, :brn, '102', :ord, :seq,
+                    :sts, :yar, :cmp, :brn, '102', :ord, :seq,
                     :odte, :dep, :cno, :ser,
-                    :fpd, :fcl, :fsr, :fqty, :funt, :fdct, :fpa,
-                    :fgd, :fwh, :usr
+                    :fpd, :fcl, :fsr, :fqty1, :fqty2, :funt1, :funt2,
+                    :fdct, :fpa, :fgd, :fwh, :usr
                 )
             """),
             {
-                "yar": year_2d, "cmp": company, "brn": branch, "ord": order_no, "seq": idx,
+                "sts": acc_sts, "yar": year_2d, "cmp": company, "brn": branch, "ord": order_no, "seq": idx,
                 "odte": order_date_num, "dep": dept, "cno": cno, "ser": ser,
                 "fpd": fpd, "fcl": (acc.color_code or "")[:4], "fsr": (acc.serial_no or "")[:20],
-                "fqty": acc.quantity, "funt": acc.unit_price, "fdct": acc.discount_pct,
-                "fpa": acc.total_amount, "fgd": is_free_val, "fwh": (acc.warehouse or "GD1")[:3],
-                "usr": usr,
+                "fqty1": acc.quantity, "fqty2": acc.quantity2,
+                "funt1": acc.unit_price, "funt2": acc.unit_price2,
+                "fdct": acc.discount_pct, "fpa": acc.total_amount,
+                "fgd": is_free_val, "fwh": (acc.warehouse or "GD1")[:3], "usr": usr,
             },
         )
         db.execute(
@@ -1022,22 +1098,58 @@ def _sync_biknar_and_accessories(
                 INSERT INTO iszdta."BIKOM5" (
                     "STSOM5", "YAROM5", "CMPOM5", "BRNOM5", "DCDOM5", "ORDOM5", "SEQOM5",
                     "ODTOM5", "DEPOM5", "CNOOM5", "SEROM5",
-                    "FPDOM5", "FCLOM5", "FSROM5", "FQ1OM5", "FU1OM5", "FDSOM5", "FPAOM5",
-                    "FGDOM5", "FWHOM5", "USROM5"
+                    "FPDOM5", "FCLOM5", "FSROM5", "FQ1OM5", "FQ2OM5", "FU1OM5", "FU2OM5",
+                    "FDSOM5", "FPAOM5", "FGDOM5", "FWHOM5", "USROM5"
                 ) VALUES (
-                    'A', :yar, :cmp, :brn, '102', :ord, :seq,
+                    :sts, :yar, :cmp, :brn, '102', :ord, :seq,
                     :odte, :dep, :cno, :ser,
-                    :fpd, :fcl, :fsr, :fqty, :funt, :fdct, :fpa,
-                    :fgd, :fwh, :usr
+                    :fpd, :fcl, :fsr, :fqty1, :fqty2, :funt1, :funt2,
+                    :fdct, :fpa, :fgd, :fwh, :usr
                 )
             """),
             {
-                "yar": year_2d, "cmp": company, "brn": branch, "ord": order_no, "seq": idx,
+                "sts": acc_sts, "yar": year_2d, "cmp": company, "brn": branch, "ord": order_no, "seq": idx,
                 "odte": order_date_num, "dep": dept, "cno": cno, "ser": ser,
                 "fpd": fpd, "fcl": (acc.color_code or "")[:4], "fsr": (acc.serial_no or "")[:20],
-                "fqty": acc.quantity, "funt": acc.unit_price, "fdct": acc.discount_pct,
-                "fpa": acc.total_amount, "fgd": is_free_val, "fwh": (acc.warehouse or "GD1")[:3],
-                "usr": usr,
+                "fqty1": acc.quantity, "fqty2": acc.quantity2,
+                "funt1": acc.unit_price, "funt2": acc.unit_price2,
+                "fdct": acc.discount_pct, "fpa": acc.total_amount,
+                "fgd": is_free_val, "fwh": (acc.warehouse or "GD1")[:3], "usr": usr,
+            },
+        )
+
+    # Sync Expenses (BIKEXP — SCRN06)
+    db.execute(
+        text("""
+            DELETE FROM iszdta."BIKEXP"
+            WHERE "YAREXP" = :yar AND TRIM("CMPEXP") = :cmp AND TRIM("BRNEXP") = :brn
+              AND TRIM("DCDEXP") = '102' AND "ORDEXP" = :ord
+        """),
+        key_params,
+    )
+    exp_seq = 0
+    for exp in (req.expenses or []):
+        cdc = (exp.expense_code or "").strip()[:3]
+        if not cdc:
+            continue
+        exp_seq += 1
+        exp_sts = "I" if (exp.status or "A").strip().upper() == "I" else "A"
+        tp1 = (exp.payer_type or "1").strip()[:1] or "1"
+        tp2 = (exp.collector_type or "1").strip()[:1] or "1"
+        db.execute(
+            text("""
+                INSERT INTO iszdta."BIKEXP" (
+                    "STSEXP", "YAREXP", "CMPEXP", "BRNEXP", "DCDEXP", "ORDEXP", "SEQEXP",
+                    "CDCEXP", "AMTEXP", "TP1EXP", "TP2EXP", "DCREXP"
+                ) VALUES (
+                    :sts, :yar, :cmp, :brn, '102', :ord, :seq,
+                    :cdc, :amt, :tp1, :tp2, ''
+                )
+            """),
+            {
+                "sts": exp_sts, "yar": year_2d, "cmp": company, "brn": branch,
+                "ord": order_no, "seq": exp_seq, "cdc": cdc,
+                "amt": float(exp.amount or 0), "tp1": tp1, "tp2": tp2,
             },
         )
 
