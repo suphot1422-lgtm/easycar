@@ -138,11 +138,11 @@ export function GuarantorTabGeneral({ form, setForm, lookups, guarAge }: Props) 
 
       <div className="bg-white dark:bg-slate-900 p-3 rounded-md border border-slate-200 dark:border-slate-800 space-y-2">
         <div className="text-[11px] font-bold text-slate-700 dark:text-slate-300 border-b border-slate-100 dark:border-slate-800 pb-1">
-          ที่อยู่ตามบัตรประชาชนและข้อมูลติดต่อหลัก
+          ที่อยู่ติดต่อได้
         </div>
         <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
           <div className={`md:col-span-6 ${FIELD_CLS}`}>
-            <label className={LABEL_CLS}>ที่อยู่ตามบัตร 1:</label>
+            <label className={LABEL_CLS}>ที่อยู่ช่อง 1:</label>
             <input
               type="text"
               maxLength={35}
@@ -152,7 +152,7 @@ export function GuarantorTabGeneral({ form, setForm, lookups, guarAge }: Props) 
             />
           </div>
           <div className={`md:col-span-6 ${FIELD_CLS}`}>
-            <label className={LABEL_CLS}>ที่อยู่ตามบัตร 2:</label>
+            <label className={LABEL_CLS}>ที่อยู่ช่อง 2:</label>
             <input
               type="text"
               maxLength={35}
