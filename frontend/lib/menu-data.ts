@@ -1051,7 +1051,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
       },
       {
         "id": "car_sales-cat-3",
-        "name": "รายงานตรวจสอบประจำวัน",
+        "name": "ตรวจสอบประจำวัน",
         "items": [
           {
             "id": "car_sales-cat-3-item-1",
