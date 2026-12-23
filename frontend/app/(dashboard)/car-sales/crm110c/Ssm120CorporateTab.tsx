@@ -54,7 +54,7 @@ export function Ssm120CorporateTab({
     setSelectedIndex(0)
   }, [search, statusFilter])
 
-  const fetchCorporate = useCallback(async () => {
+  const fetchCorporate = useCallback(async (highlightCustNo?: string) => {
     abortRef.current?.abort()
     const controller = new AbortController()
     abortRef.current = controller
@@ -76,10 +76,16 @@ export function Ssm120CorporateTab({
       if (!res.ok) throw new Error('โหลดข้อมูลลูกค้านิติบุคคลไม่สำเร็จ')
       const data: ListResponse<CustomerRow> = await res.json()
       if (seq !== seqRef.current) return
-      setRows(data.items || [])
+      const items = data.items || []
+      setRows(items)
       setTotal(data.total || 0)
       onTotalChange(data.total || 0)
-      setSelectedIndex(0)
+      if (highlightCustNo) {
+        const idx = items.findIndex((r) => r.cust_no === highlightCustNo)
+        setSelectedIndex(idx >= 0 ? idx : 0)
+      } else {
+        setSelectedIndex(0)
+      }
     } catch (err: unknown) {
       if (err instanceof DOMException && err.name === 'AbortError') return
       onNotify('error', 'ไม่สามารถโหลดข้อมูลลูกค้านิติบุคคลได้')
@@ -149,7 +155,7 @@ export function Ssm120CorporateTab({
 
   const handleSaved = (savedCode: string) => {
     onNotify('success', `บันทึกข้อมูลลูกค้านิติบุคคลรหัส ${savedCode} เรียบร้อย`)
-    fetchCorporate()
+    fetchCorporate(savedCode)
   }
 
   return (

@@ -84,7 +84,7 @@ export default function CRM110CCustomerMasterPage() {
       .catch(() => {})
   }, [])
 
-  const fetchCustomers = useCallback(async () => {
+  const fetchCustomers = useCallback(async (options?: { preservePage?: boolean; highlightCustomerNo?: number | null }) => {
     setLoading(true)
     try {
       const params = new URLSearchParams()
@@ -96,10 +96,24 @@ export default function CRM110CCustomerMasterPage() {
       const res = await fetch(`/api/v1/car/customers?${params.toString()}`)
       if (!res.ok) throw new Error('Failed to fetch customers')
       const data = await res.json()
-      setCustomers(data.items || [])
+      const items: CarCustomer[] = data.items || []
+      setCustomers(items)
       setTotalCount(data.total || 0)
-      setSelectedIndex(0)
-      setCurrentPage(1)
+      if (options?.highlightCustomerNo != null) {
+        const matchIdx = items.findIndex((c) => c.customer_no === options.highlightCustomerNo)
+        if (matchIdx >= 0) {
+          setCurrentPage(Math.floor(matchIdx / itemsPerPage) + 1)
+          setSelectedIndex(matchIdx % itemsPerPage)
+          return
+        }
+      }
+      if (options?.preservePage) {
+        const maxPage = Math.max(1, Math.ceil(items.length / itemsPerPage))
+        setCurrentPage((prev) => Math.min(prev, maxPage))
+      } else {
+        setSelectedIndex(0)
+        setCurrentPage(1)
+      }
     } catch {
       showToast('error', 'ไม่สามารถโหลดข้อมูลประวัติลูกค้าได้')
     } finally {
@@ -295,7 +309,7 @@ export default function CRM110CCustomerMasterPage() {
       if (!res.ok) throw new Error(data.detail || 'เกิดข้อผิดพลาดในการบันทึกข้อมูล')
       showToast('success', data.message || 'บันทึกประวัติลูกค้าเรียบร้อยแล้ว')
       setIsModalOpen(false)
-      fetchCustomers()
+      fetchCustomers({ preservePage: isEditMode, highlightCustomerNo: data.customer_no ?? form.customer_no })
     } catch (err: unknown) {
       showToast('error', err instanceof Error ? err.message : 'ไม่สามารถบันทึกข้อมูลได้')
     } finally {
