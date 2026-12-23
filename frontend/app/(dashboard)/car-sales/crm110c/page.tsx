@@ -23,6 +23,7 @@ import {
   calculateAgeYMD,
 } from './types'
 import { CustomerModal } from './CustomerModal'
+import { Ssm120CorporateTab } from './Ssm120CorporateTab'
 
 export default function CRM110CCustomerMasterPage() {
   const router = useRouter()
@@ -35,7 +36,8 @@ export default function CRM110CCustomerMasterPage() {
 
   // Filters & Pagination
   const [search, setSearch] = useState('')
-  const [typeFilter, setTypeFilter] = useState('ALL')
+  const [typeFilter, setTypeFilter] = useState<'1' | '2'>('1')
+  const [corporateTotal, setCorporateTotal] = useState(0)
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [selectedIndex, setSelectedIndex] = useState<number>(0)
   const [currentPage, setCurrentPage] = useState(1)
@@ -50,10 +52,10 @@ export default function CRM110CCustomerMasterPage() {
 
   // Toast Notification
   const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
-  const showToast = (type: 'success' | 'error', text: string) => {
+  const showToast = useCallback((type: 'success' | 'error', text: string) => {
     setToast({ type, text })
     setTimeout(() => setToast(null), 3500)
-  }
+  }, [])
 
   useEffect(() => {
     fetch('/api/v1/car/master-lookups?company_code=ALL')
@@ -87,7 +89,7 @@ export default function CRM110CCustomerMasterPage() {
     try {
       const params = new URLSearchParams()
       if (search.trim()) params.set('search', search.trim())
-      if (typeFilter !== 'ALL') params.set('customer_type', typeFilter)
+      params.set('customer_type', '1')
       if (statusFilter !== 'ALL') params.set('status', statusFilter)
       params.set('limit', '300')
 
@@ -103,14 +105,15 @@ export default function CRM110CCustomerMasterPage() {
     } finally {
       setLoading(false)
     }
-  }, [search, typeFilter, statusFilter])
+  }, [search, statusFilter, showToast])
 
   useEffect(() => {
+    if (typeFilter !== '1') return
     const timer = setTimeout(() => {
       fetchCustomers()
     }, 200)
     return () => clearTimeout(timer)
-  }, [fetchCustomers])
+  }, [fetchCustomers, typeFilter])
 
   const handleGenerateNextCode = useCallback(async () => {
     if (isEditMode) return
@@ -374,6 +377,7 @@ export default function CRM110CCustomerMasterPage() {
   }, [paginatedCustomers, selectedIndex, lookups.CM, lookups.BN])
 
   useEffect(() => {
+    if (typeFilter !== '1') return
     const handleKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName
       const isInputFocused = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
@@ -421,7 +425,7 @@ export default function CRM110CCustomerMasterPage() {
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isModalOpen, isEditMode, paginatedCustomers, selectedIndex, totalPages, router, handleGenerateNextCode, openAddModal, openEditModal])
+  }, [typeFilter, isModalOpen, isEditMode, paginatedCustomers, selectedIndex, totalPages, router, handleGenerateNextCode, openAddModal, openEditModal])
 
   const handleModalEnterKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
     if (e.key !== 'Enter') return
@@ -472,7 +476,11 @@ export default function CRM110CCustomerMasterPage() {
         <div className="flex items-center gap-2.5">
           <h1 className="text-sm font-bold text-slate-900 dark:text-white">บันทึก/แก้ไข ประวัติลูกค้า</h1>
           <span className="text-[11px] text-slate-500 dark:text-slate-400">
-            ทั้งหมด <strong className="text-slate-700 dark:text-slate-200">{totalCount.toLocaleString()}</strong> รายการ
+            ทั้งหมด{' '}
+            <strong className="text-slate-700 dark:text-slate-200">
+              {(typeFilter === '1' ? totalCount : corporateTotal).toLocaleString()}
+            </strong>{' '}
+            รายการ
           </span>
         </div>
         <div className="hidden sm:flex items-center gap-2 text-[11px] text-slate-600 dark:text-slate-400">
@@ -499,11 +507,10 @@ export default function CRM110CCustomerMasterPage() {
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded border border-slate-200 dark:border-slate-700 h-7">
-            {[
-              { key: 'ALL', label: 'ทั้งหมด' },
+            {([
               { key: '1', label: '1 — บุคคลทั่วไป' },
               { key: '2', label: '2 — นิติบุคคล' },
-            ].map((tab) => (
+            ] as const).map((tab) => (
               <button
                 key={tab.key}
                 type="button"
@@ -530,7 +537,17 @@ export default function CRM110CCustomerMasterPage() {
         </div>
       </div>
 
-      {/* 3. Main Data Table */}
+      {/* 3. Main Data Table & 4. Bottom Bar */}
+      {typeFilter === '2' ? (
+        <Ssm120CorporateTab
+          search={search}
+          statusFilter={statusFilter}
+          onTotalChange={setCorporateTotal}
+          onExit={() => router.push('/car-sales')}
+          onNotify={showToast}
+        />
+      ) : (
+      <>
       <div className="flex-1 min-h-0 overflow-auto bg-white dark:bg-slate-900">
         <table className="w-full text-left border-collapse">
           <thead className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800/95 border-b border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-600 dark:text-slate-400">
@@ -671,6 +688,8 @@ export default function CRM110CCustomerMasterPage() {
           </div>
         </div>
       </div>
+      </>
+      )}
 
       <CustomerModal
         isOpen={isModalOpen}

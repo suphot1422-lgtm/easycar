@@ -347,6 +347,7 @@ def _v_to_row(r) -> VendorRow:
 def list_vendors(
     search: str | None = Query(None, description="ค้นหารหัส/ชื่อ/เลขผู้เสียภาษี/ที่อยู่"),
     status: str | None = Query(None, description="กรองตามสถานะ A/I"),
+    sort: str = Query("asc", description="Sort order: asc or desc"),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=500),
     db: Session = Depends(get_db),
@@ -808,6 +809,7 @@ def _c_to_row(r) -> CustomerRow:
 def list_customers(
     search: str | None = Query(None, description="ค้นหารหัส/ชื่อ/เลขผู้เสียภาษี/ที่อยู่"),
     status: str | None = Query(None, description="กรองตามสถานะ A/I"),
+    sort: str = Query("asc", description="Sort order: asc or desc"),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=500),
     db: Session = Depends(get_db),
@@ -842,6 +844,13 @@ def list_customers(
     ''')
     total = db.execute(total_sql, params).scalar() or 0
 
+    sort_dir = "DESC" if (sort or "asc").strip().lower() == "desc" else "ASC"
+    order_prefix = (
+        "(CASE WHEN TRIM(c.\"CNOCM1\") ~ '^[0-9]' THEN 1 ELSE 2 END)"
+        if sort_dir == "DESC"
+        else "(CASE WHEN TRIM(c.\"CNOCM1\") ~ '^[0-9]' THEN 2 ELSE 1 END)"
+    )
+
     data_sql = text(f'''
         SELECT 
             c."STSCM1", c."CNOCM1", c."ENMCM1", c."TNMCM1", c."TA1CM1", c."TA2CM1",
@@ -858,8 +867,8 @@ def list_customers(
         LEFT JOIN iszdta."BIKCDE" pt ON pt."CIDCDE" = 'PT' AND TRIM(pt."CNOCDE") = TRIM(x."TPICMX")
         WHERE {where_sql}
         ORDER BY 
-          (CASE WHEN TRIM(c."CNOCM1") ~ '^[0-9]' THEN 2 ELSE 1 END),
-          (CASE WHEN TRIM(c."CNOCM1") ~ '^[0-9]+$' THEN LPAD(TRIM(c."CNOCM1"), 10, '0') ELSE TRIM(c."CNOCM1") END) ASC
+          {order_prefix},
+          (CASE WHEN TRIM(c."CNOCM1") ~ '^[0-9]+$' THEN LPAD(TRIM(c."CNOCM1"), 10, '0') ELSE TRIM(c."CNOCM1") END) {sort_dir}
         LIMIT :limit OFFSET :offset
     ''')
     rows = db.execute(data_sql, {**params, "limit": page_size, "offset": offset}).fetchall()

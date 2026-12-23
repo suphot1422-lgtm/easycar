@@ -3187,7 +3187,7 @@ def list_car_customers(
          AND e."EPNECI" = m."EPNMAS"
          AND (TRIM(COALESCE(e."CDCECI", '')) = '001' OR e."CDCECI" IS NULL)
         WHERE {where_clause}
-        ORDER BY m."EPNMAS" ASC
+        ORDER BY m."EPNMAS" DESC
         LIMIT :limit OFFSET :offset
     """)
 

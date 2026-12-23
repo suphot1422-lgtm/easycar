@@ -184,28 +184,13 @@ export function CustomerModal({
 
             <div className={`md:col-span-3 ${FIELD_CLS}`}>
               <label className={LABEL_CLS}>ประเภท:</label>
-              <div className="flex-1 min-w-0 grid grid-cols-2 gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded border border-slate-300 dark:border-slate-700 h-7">
-                <button
-                  type="button"
-                  disabled={isEditMode}
-                  onClick={() => setForm({ ...form, entity_type: '1', prefix: '1' })}
-                  className={`text-[10.5px] font-semibold rounded-xs transition-all cursor-pointer ${
-                    form.entity_type === '1' ? 'bg-red-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-400'
-                  }`}
-                >
-                  1 — บุคคล
-                </button>
-                <button
-                  type="button"
-                  disabled={isEditMode}
-                  onClick={() => setForm({ ...form, entity_type: '2', prefix: '4' })}
-                  className={`text-[10.5px] font-semibold rounded-xs transition-all cursor-pointer ${
-                    form.entity_type === '2' ? 'bg-red-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-400'
-                  }`}
-                >
-                  2 — นิติบุคคล
-                </button>
-              </div>
+              <input
+                type="text"
+                readOnly
+                disabled
+                value="1 — บุคคลทั่วไป"
+                className={`${INPUT_CLS} ${LOCKED_CLS} font-semibold`}
+              />
             </div>
 
             <div className={`md:col-span-2 ${FIELD_CLS}`}>
