@@ -1963,8 +1963,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "gl-cat-3-item-1",
             "group": "ลงบัญชีประจำวัน",
-            "label": "ลงบัญชีประจำวัน",
-            "fullLabel": "ลงบัญชีประจำวัน (GLM210C)",
+            "label": "บันทึกสมุดรายวัน",
+            "fullLabel": "บันทึกสมุดรายวัน (GLM210C)",
             "code": "GLM210C",
             "href": "/gl/glm210c"
           },
