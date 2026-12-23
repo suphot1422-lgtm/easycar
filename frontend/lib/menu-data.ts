@@ -935,46 +935,52 @@ export const MENU_SYSTEMS: SystemSection[] = [
     "categories": [
       {
         "id": "car_sales-cat-1",
-        "name": "บันทึกรหัสลูกค้า",
+        "name": "กำหนดค่าเริ่มต้น",
         "items": [
           {
             "id": "car_sales-cat-1-item-1",
-            "label": "บันทึก/แก้ไข ประวัติลูกค้า",
+            "group": "บันทึกข้อมูล",
+            "label": "ประวัติลูกค้า",
             "fullLabel": "บันทึก/แก้ไข ประวัติลูกค้า (CRM110C)",
             "code": "CRM110C",
             "href": "/car-sales/crm110c"
           },
           {
             "id": "car_sales-cat-1-item-2",
-            "label": "บันทึก/แก้ไข ประวัติผู้ค้ำประกัน",
+            "group": "บันทึกข้อมูล",
+            "label": "ประวัติผู้ค้ำประกัน",
             "fullLabel": "บันทึก/แก้ไข ประวัติผู้ค้ำประกัน (CRM120C)",
             "code": "CRM120C",
             "href": "/car-sales/crm120c"
           },
           {
             "id": "car_sales-cat-1-item-3",
-            "label": "บันทึก/แก้ไข การจัดของแถมตามสินค้ารถยนต์",
+            "group": "บันทึกข้อมูล",
+            "label": "จัดของแถมตามรุ่นรถ",
             "fullLabel": "บันทึก/แก้ไข การจัดของแถมตามสินค้ารถยนต์ (CRM130C)",
             "code": "CRM130C",
             "href": "/car-sales/crm130c"
           },
           {
             "id": "car_sales-cat-1-item-4",
-            "label": "รายงาน รายละเอียดประวัติลูกค้า",
+            "group": "รายงาน",
+            "label": "ประวัติลูกค้า",
             "fullLabel": "รายงาน รายละเอียดประวัติลูกค้า (CRR110C)",
             "code": "CRR110C",
             "href": "/car-sales/crr110c"
           },
           {
             "id": "car_sales-cat-1-item-5",
-            "label": "รายงาน รายละเอียดประวัติผู้ค้ำประกัน",
+            "group": "รายงาน",
+            "label": "ประวัติผู้ค้ำประกัน",
             "fullLabel": "รายงาน รายละเอียดประวัติผู้ค้ำประกัน (CRR120C)",
             "code": "CRR120C",
             "href": "/car-sales/crr120c"
           },
           {
             "id": "car_sales-cat-1-item-6",
-            "label": "รายงาน สถานะลูกค้า แยกตามประเภท",
+            "group": "รายงาน",
+            "label": "รายงานสถานะประเภทลูกค้า",
             "fullLabel": "รายงาน สถานะลูกค้า แยกตามประเภท (CRR130C)",
             "code": "CRR130C",
             "href": "/car-sales/crr130c"
@@ -987,56 +993,56 @@ export const MENU_SYSTEMS: SystemSection[] = [
         "items": [
           {
             "id": "car_sales-cat-2-item-1",
-            "label": "บันทึก/แก้ไข ใบขอซื้อรถยนต์",
+            "label": "ใบขอซื้อรถยนต์",
             "fullLabel": "บันทึก/แก้ไข ใบขอซื้อรถยนต์ (CRM210C)",
             "code": "CRM210C",
             "href": "/car-sales/crm210c"
           },
           {
             "id": "car_sales-cat-2-item-2",
-            "label": "บันทึก/แก้ไข ใบติดตั้ง/ใบสั่งซื้อ อุปกรณ์ตกแต่ง",
+            "label": "ติดตั้ง/สั่งซื้ออุปกรณ์ตกแต่ง",
             "fullLabel": "บันทึก/แก้ไข ใบติดตั้ง/ใบสั่งซื้อ อุปกรณ์ตกแต่ง (CRM250C)",
             "code": "CRM250C",
             "href": "/car-sales/crm250c"
           },
           {
             "id": "car_sales-cat-2-item-3",
-            "label": "บันทึก/แก้ไข อนุมัติติดตั้งอุปกรณ์ตกแต่ง",
+            "label": "อนุมัติติดตั้งอุปกรณ์ตกแต่ง",
             "fullLabel": "บันทึก/แก้ไข อนุมัติติดตั้งอุปกรณ์ตกแต่ง (CRM260C)",
             "code": "CRM260C",
             "href": "/car-sales/crm260c"
           },
           {
             "id": "car_sales-cat-2-item-4",
-            "label": "บันทึก/แก้ไข เงินรับแทนล่วงหน้า",
+            "label": "เงินรับแทนล่วงหน้า",
             "fullLabel": "บันทึก/แก้ไข เงินรับแทนล่วงหน้า (CRM220C)",
             "code": "CRM220C",
             "href": "/car-sales/crm220c"
           },
           {
             "id": "car_sales-cat-2-item-5",
-            "label": "บันทึก การอนุมัติขายรถยนต์",
+            "label": "การอนุมัติขายรถยนต์",
             "fullLabel": "บันทึก การอนุมัติขายรถยนต์ (CRM230C)",
             "code": "CRM230C",
             "href": "/car-sales/crm230c"
           },
           {
             "id": "car_sales-cat-2-item-6",
-            "label": "บันทึก/แก้ไข รับเงินอื่นๆ",
+            "label": "รับเงินอื่นๆ",
             "fullLabel": "บันทึก/แก้ไข รับเงินอื่นๆ (CRM280C)",
             "code": "CRM280C",
             "href": "/car-sales/crm280c"
           },
           {
             "id": "car_sales-cat-2-item-7",
-            "label": "บันทึก/แก้ไข ตัดคูปองน้ำมันจากใบขอซื้อรถยนต์",
+            "label": "ตัดคูปองน้ำมัน",
             "fullLabel": "บันทึก/แก้ไข ตัดคูปองน้ำมันจากใบขอซื้อรถยนต์ (CRM200C)",
             "code": "CRM200C",
             "href": "/car-sales/crm200c"
           },
           {
             "id": "car_sales-cat-2-item-8",
-            "label": "บันทึก การปล่อยอนุมัติขายรถยนต์ ที่ไม่ผ่านเงื่อนไข",
+            "label": "ขายรถยนต์ไม่ผ่านเงื่อนไข",
             "fullLabel": "บันทึก การปล่อยอนุมัติขายรถยนต์ ที่ไม่ผ่านเงื่อนไข (CRM290C)",
             "code": "CRM290C",
             "href": "/car-sales/crm290c"
@@ -1045,91 +1051,103 @@ export const MENU_SYSTEMS: SystemSection[] = [
       },
       {
         "id": "car_sales-cat-3",
-        "name": "รายงาน",
+        "name": "รายงานตรวจสอบประจำวัน",
         "items": [
           {
             "id": "car_sales-cat-3-item-1",
-            "label": "ใบขอซื้อรถยนต์ประจำวัน",
+            "label": "ใบขอซื้อรถยนต์",
             "fullLabel": "รายงานใบขอซื้อรถยนต์ประจำวัน (CRR210C)",
             "code": "CRR210C",
             "href": "/car-sales/crr210c"
           },
           {
             "id": "car_sales-cat-3-item-2",
-            "label": "การรับ/ยกเลิก เงินมัดจำประจำวัน",
+            "label": "การรับ/ยกเลิก เงินมัดจำ",
             "fullLabel": "รายงานการรับ/ยกเลิก เงินมัดจำประจำวัน (CRR220C)",
             "code": "CRR220C",
             "href": "/car-sales/crr220c"
           },
           {
             "id": "car_sales-cat-3-item-3",
-            "label": "การอนุมัติขายรถยนต์ประจำวัน",
+            "label": "การอนุมัติขายรถยนต์",
             "fullLabel": "รายงานการอนุมัติขายรถยนต์ประจำวัน (CRR240C)",
             "code": "CRR240C",
             "href": "/car-sales/crr240c"
           },
           {
             "id": "car_sales-cat-3-item-4",
-            "label": "ใบแจ้งหนี้/ใบกำกับภาษี ศูนย์บริการประจำวัน",
+            "label": "ใบกำกับ ศูนย์บริการ",
             "fullLabel": "รายงานใบแจ้งหนี้/ใบกำกับภาษี ศูนย์บริการประจำวัน (CRR310C)",
             "code": "CRR310C",
             "href": "/car-sales/crr310c"
-          },
+          }
+        ]
+      },
+      {
+        "id": "car_sales-cat-4",
+        "name": "รายงาน",
+        "items": [
           {
-            "id": "car_sales-cat-3-item-5",
+            "id": "car_sales-cat-4-item-1",
             "label": "ใบขอซื้อรถยนต์คงค้าง",
             "fullLabel": "รายงานใบขอซื้อรถยนต์คงค้าง (CRR250C)",
             "code": "CRR250C",
             "href": "/car-sales/crr250c"
           },
           {
-            "id": "car_sales-cat-3-item-6",
-            "label": "การเคลื่อนไหวใบขอซื้อรถยนต์",
+            "id": "car_sales-cat-4-item-2",
+            "label": "เคลื่อนไหวใบคำขอซื้อรถ",
             "fullLabel": "รายงานการเคลื่อนไหวใบขอซื้อรถยนต์ (CRR260C)",
             "code": "CRR260C",
             "href": "/car-sales/crr260c"
           },
           {
-            "id": "car_sales-cat-3-item-7",
-            "label": "ค่าคอมมิสชั่น ตามพนักงานขาย",
+            "id": "car_sales-cat-4-item-3",
+            "label": "ค่าคอมมิสชั่น พนักงานขาย",
             "fullLabel": "รายงานค่าคอมมิสชั่น ตามพนักงานขาย (CRR270C)",
             "code": "CRR270C",
             "href": "/car-sales/crr270c"
           },
           {
-            "id": "car_sales-cat-3-item-8",
-            "label": "สถานะใบรับเงินล่วงหน้า ก่อนอนุมัติขาย",
-            "fullLabel": "รายงานสถานะใบรับเงินล่วงหน้า ก่อนอนุมัติขาย (CRR280C)",
-            "code": "CRR280C",
-            "href": "/car-sales/crr280c"
-          },
-          {
-            "id": "car_sales-cat-3-item-9",
-            "label": "สถานะใบรับเงินล่วงหน้า หลังอนุมัติขาย",
-            "fullLabel": "รายงานสถานะใบรับเงินล่วงหน้า หลังอนุมัติขาย (CRR281C)",
-            "code": "CRR281C",
-            "href": "/car-sales/crr281c"
-          },
-          {
-            "id": "car_sales-cat-3-item-10",
+            "id": "car_sales-cat-4-item-4",
             "label": "ตรวจสอบบันทึกการขายรถยนต์",
             "fullLabel": "รายงานตรวจสอบบันทึกการขายรถยนต์ (CRR290C)",
             "code": "CRR290C",
             "href": "/car-sales/crr290c"
           },
           {
-            "id": "car_sales-cat-3-item-11",
+            "id": "car_sales-cat-4-item-5",
             "label": "สถานะแคมเปญคงค้าง",
             "fullLabel": "รายงานสถานะแคมเปญคงค้าง (CRR200C)",
             "code": "CRR200C",
             "href": "/car-sales/crr200c"
           },
           {
-            "id": "car_sales-cat-3-item-12",
+            "id": "car_sales-cat-4-item-6",
             "label": "ของแถมจากศูนย์บริการ",
             "fullLabel": "รายงานของแถมจากศูนย์บริการ (CRR330C)",
             "code": "CRR330C",
             "href": "/car-sales/crr330c"
+          }
+        ]
+      },
+      {
+        "id": "car_sales-cat-5",
+        "name": "สถานะใบรับเงินล่วงหน้า",
+        "items": [
+          {
+            "id": "car_sales-cat-5-item-1",
+            "label": "ก่อนอนุมัติขาย",
+            "fullLabel": "รายงานสถานะใบรับเงินล่วงหน้า ก่อนอนุมัติขาย (CRR280C)",
+            "code": "CRR280C",
+            "href": "/car-sales/crr280c"
+          },
+          {
+            "id": "car_sales-cat-5-item-2",
+            "label": "หลังอนุมัติขาย",
+            "fullLabel": "รายงานสถานะใบรับเงินล่วงหน้า หลังอนุมัติขาย (CRR281C)",
+            "code": "CRR281C",
+            "href": "/car-sales/crr281c"
           }
         ]
       }
