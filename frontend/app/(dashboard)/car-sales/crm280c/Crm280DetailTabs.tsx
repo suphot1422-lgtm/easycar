@@ -28,7 +28,7 @@ export function Crm280DetailTabs({ formData, banks }: Crm280DetailTabsProps) {
       ? "923240"
       : formData.customer_code === "2995599"
       ? "931300"
-      : bankAcc
+      : (formData.credit_account_code || "").trim() || "(ตามผังบัญชีลูกค้า)"
   const pfx = `${formData.branch_code || "00"}01`
 
   const previewGl =

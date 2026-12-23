@@ -91,6 +91,10 @@ export function Crm290DetailTabs({ detail, activeTab, onTabChange }: Crm290Detai
             <div className="flex justify-between"><span className="text-slate-500">เงินดาวน์:</span> <span className="font-mono font-semibold">{formatCurrency(detail.down_payment)}</span></div>
             <div className="flex justify-between"><span className="text-slate-500">ยอดจัดไฟแนนซ์:</span> <span className="font-mono">{formatCurrency(detail.net_amount - detail.down_payment)}</span></div>
             <div className="flex justify-between"><span className="text-slate-500">ผ่อนชำระ:</span> <span className="font-mono">{detail.terms_months} งวด · ดอกเบี้ย {detail.interest_rate}% · งวดละ {formatCurrency(detail.monthly_payment)}</span></div>
+            <div className="flex justify-between border-t pt-1">
+              <span className="text-slate-500">ค่าคอมมิชชั่น / ค่าคอม-นำพา:</span>
+              <span className="font-mono">{formatCurrency(detail.commission1 || 0)} / {formatCurrency(detail.commission2 || 0)}</span>
+            </div>
           </div>
         </div>
       )}

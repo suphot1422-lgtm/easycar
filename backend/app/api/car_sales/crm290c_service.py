@@ -218,8 +218,8 @@ def list_orders(
     page: int = 1,
     limit: int = 100,
 ) -> Dict[str, Any]:
-    """List Car Sales Orders from iszdta.BIKOM5 (SEQOM5 = 0) for CRM290C."""
-    conditions = ['o."SEQOM5" = 0']
+    """List Car Sales Orders from iszdta.BIKOM5 (SEQOM5 = 0, DCDOM5 = '102') for CRM290C."""
+    conditions = ['o."SEQOM5" = 0', "TRIM(o.\"DCDOM5\") = '102'"]
     params: Dict[str, Any] = {}
 
     if company_code and company_code != "ALL":

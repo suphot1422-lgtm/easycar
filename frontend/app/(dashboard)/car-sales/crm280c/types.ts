@@ -89,6 +89,8 @@ export interface OtherReceiptFormState {
   bank_name: string
   cheque_no: string
   cheque_date: string
+  service_type_desc?: string
+  credit_account_code?: string
   narration: string
   is_editable: boolean
   is_cancellable: boolean

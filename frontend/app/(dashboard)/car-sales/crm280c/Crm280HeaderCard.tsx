@@ -8,7 +8,6 @@ import { cn } from "@/lib/utils"
 import {
   BRANCH_CASH_BANK,
   BranchOption,
-  COMMON_REMARKS,
   CompanyOption,
   OtherReceiptFormState,
   PAY_CATEGORY_OPTIONS,
@@ -342,7 +341,39 @@ export function Crm280HeaderCard({
           </>
         )}
 
-        <div className={cn("flex items-center gap-2", isChequeOrTransfer ? "md:col-span-4" : "md:col-span-12")}>
+        <div className={cn("flex items-center gap-2", isChequeOrTransfer ? "md:col-span-4" : formData.pay_category === "3" ? "md:col-span-4" : "md:col-span-6")}>
+          <span className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">ประเภทบริการ</span>
+          <Input
+            disabled={isReadOnly}
+            maxLength={50}
+            value={formData.service_type_desc || ""}
+            onChange={(e) => {
+              const val = e.target.value
+              onUpdateField({
+                service_type_desc: val,
+                narration: formData.narration ? formData.narration : val,
+              })
+            }}
+            placeholder="ระบุประเภทบริการ..."
+            className="h-7 flex-1 min-w-0 text-xs"
+          />
+        </div>
+
+        {formData.pay_category === "3" && (
+          <div className="md:col-span-3 flex items-center gap-2">
+            <span className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">บัญชีเครดิต</span>
+            <Input
+              disabled={isReadOnly}
+              maxLength={10}
+              value={formData.credit_account_code || ""}
+              onChange={(e) => onUpdateField({ credit_account_code: e.target.value })}
+              placeholder="รหัสบัญชี 6 หลัก (ถ้ามี)"
+              className="h-7 flex-1 min-w-0 font-mono text-xs"
+            />
+          </div>
+        )}
+
+        <div className={cn("flex items-center gap-2", isChequeOrTransfer ? "md:col-span-12" : formData.pay_category === "3" ? "md:col-span-5" : "md:col-span-6")}>
           <span className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">หมายเหตุ</span>
           <Input
             disabled={isReadOnly}
@@ -352,20 +383,6 @@ export function Crm280HeaderCard({
             placeholder="ระบุรายละเอียดการรับเงิน..."
             className="h-7 flex-1 min-w-0 text-xs"
           />
-          {!isReadOnly && !isChequeOrTransfer && (
-            <div className="hidden xl:flex items-center gap-1 shrink-0">
-              {COMMON_REMARKS.slice(0, 4).map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => onUpdateField({ narration: r })}
-                  className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950 text-[11px] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
-                >
-                  {r}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
       </div>
 

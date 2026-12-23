@@ -370,7 +370,7 @@ def list_other_receipts(
              OR r."NOTRT4" ILIKE :s
              OR CAST(r."RDNRT4" AS TEXT) ILIKE :s
              OR c."TNMCM1" ILIKE :s
-             OR o."SEROT5" ILIKE :s
+             OR o."SEROM5" ILIKE :s
              OR b."TNMCDE" ILIKE :s)
         """)
 
@@ -396,10 +396,10 @@ def list_other_receipts(
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(r."CNORT4") = TRIM(c."CNOCM1")
         LEFT JOIN iszdta."BIKMAS" m ON TRIM(r."CNORT4") = TRIM(m."ETYMAS") || LPAD(CAST(m."EPNMAS" AS TEXT), 6, '0')
         LEFT JOIN iszdta."BIKCDE" p ON p."CIDCDE" = 'PE' AND TRIM(p."CNOCDE") = TRIM(m."PREMAS")
-        LEFT JOIN iszdta."BIKOT5" o ON o."ORDOT5" = r."RDNRT4" AND o."SEQOT5" = 0
-            AND TRIM(o."CMPOT5") = TRIM(r."CMPRT4") AND TRIM(o."BRNOT5") = TRIM(r."BRNRT4")
-            AND TRIM(o."DCDOT5") = '102'
-        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(o."PRDOT5") = TRIM(pm."ITNPM1")
+        LEFT JOIN iszdta."BIKOM5" o ON o."ORDOM5" = r."RDNRT4" AND o."SEQOM5" = 0
+            AND TRIM(o."CMPOM5") = TRIM(r."CMPRT4") AND TRIM(o."BRNOM5") = TRIM(r."BRNRT4")
+            AND TRIM(o."DCDOM5") = '102'
+        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(o."PRDOM5") = TRIM(pm."ITNPM1")
         LEFT JOIN iszdta."BIKCDE" b ON b."CIDCDE" = 'BK' AND TRIM(b."CNOCDE") = TRIM(r."BAKRT4")
         {ym1_join}
     """
@@ -428,8 +428,8 @@ def list_other_receipts(
                ) AS customer_name,
                r."RDNRT4" AS booking_order_no,
                TRIM(COALESCE(r."RDCRT4", '')) AS order_year_code,
-               TRIM(COALESCE(o."SEROT5", '')) AS chassis_no,
-               TRIM(COALESCE(o."PRDOT5", '')) AS model_code,
+               TRIM(COALESCE(o."SEROM5", '')) AS chassis_no,
+               TRIM(COALESCE(o."PRDOM5", '')) AS model_code,
                TRIM(COALESCE(pm."TN1PM1", '')) AS model_name,
                COALESCE(r."AMTRT4", 0) AS amount,
                COALESCE(TRIM(r."NTYRT4"), '1') AS payment_type,
@@ -546,9 +546,9 @@ def get_other_receipt_detail(
                COALESCE(TRIM(c."TA2CM1"), TRIM(m."AD2MAS"), '') AS customer_address2,
                r."RDNRT4" AS booking_order_no,
                TRIM(COALESCE(r."RDCRT4", '')) AS order_year_code,
-               TRIM(COALESCE(o."SEROT5", '')) AS chassis_no,
-               TRIM(COALESCE(o."STYOT5", '')) AS engine_no,
-               TRIM(COALESCE(o."PRDOT5", '')) AS model_code,
+               TRIM(COALESCE(o."SEROM5", '')) AS chassis_no,
+               TRIM(COALESCE(o."STYOM5", '')) AS engine_no,
+               TRIM(COALESCE(o."PRDOM5", '')) AS model_code,
                TRIM(COALESCE(pm."TN1PM1", '')) AS model_name,
                TRIM(COALESCE(col."TNMCDE", '')) AS color_name,
                COALESCE(r."AMTRT4", 0) AS amount,
@@ -567,11 +567,11 @@ def get_other_receipt_detail(
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(r."CNORT4") = TRIM(c."CNOCM1")
         LEFT JOIN iszdta."BIKMAS" m ON TRIM(r."CNORT4") = TRIM(m."ETYMAS") || LPAD(CAST(m."EPNMAS" AS TEXT), 6, '0')
         LEFT JOIN iszdta."BIKCDE" p ON p."CIDCDE" = 'PE' AND TRIM(p."CNOCDE") = TRIM(m."PREMAS")
-        LEFT JOIN iszdta."BIKOT5" o ON o."ORDOT5" = r."RDNRT4" AND o."SEQOT5" = 0
-            AND TRIM(o."CMPOT5") = TRIM(r."CMPRT4") AND TRIM(o."BRNOT5") = TRIM(r."BRNRT4")
-            AND TRIM(o."DCDOT5") = '102'
-        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(o."PRDOT5") = TRIM(pm."ITNPM1")
-        LEFT JOIN iszdta."BIKCDE" col ON col."CIDCDE" = 'IC' AND TRIM(col."CNOCDE") = TRIM(o."COLOT5")
+        LEFT JOIN iszdta."BIKOM5" o ON o."ORDOM5" = r."RDNRT4" AND o."SEQOM5" = 0
+            AND TRIM(o."CMPOM5") = TRIM(r."CMPRT4") AND TRIM(o."BRNOM5") = TRIM(r."BRNRT4")
+            AND TRIM(o."DCDOM5") = '102'
+        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(o."PRDOM5") = TRIM(pm."ITNPM1")
+        LEFT JOIN iszdta."BIKCDE" col ON col."CIDCDE" = 'IC' AND TRIM(col."CNOCDE") = TRIM(o."COLOM5")
         LEFT JOIN iszdta."BIKCDE" b ON b."CIDCDE" = 'BK' AND TRIM(b."CNOCDE") = TRIM(r."BAKRT4")
         WHERE {" AND ".join(conds)}
         ORDER BY r."YARRT4" DESC
