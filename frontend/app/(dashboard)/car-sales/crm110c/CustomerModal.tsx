@@ -1,7 +1,7 @@
 'use client'
 
-import React from 'react'
-import { Loader2, Save, Sparkles } from 'lucide-react'
+import React, { useState, useEffect } from 'react'
+import { AlertCircle, Loader2, Save, Sparkles } from 'lucide-react'
 import {
   AgeYMD,
   CarIdCardItem,
@@ -71,6 +71,24 @@ export function CustomerModal({
   onCopyCurrentToDoc,
   onEnterKeyDown,
 }: CustomerModalProps) {
+  const isSingle = (form.marital_status || 'S') === 'S'
+  const [tabAlert, setTabAlert] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!isOpen) {
+      setTabAlert(null)
+    }
+  }, [isOpen, form.customer_no])
+
+  useEffect(() => {
+    if (!isSingle) {
+      setTabAlert(null)
+    } else if (activeTab === 2) {
+      setActiveTab(1)
+      setTabAlert('สถานะโสด ไม่ต้องป้อนหัวข้อครอบครัว')
+    }
+  }, [isSingle, activeTab, setActiveTab])
+
   if (!isOpen) return null
 
   return (
@@ -130,20 +148,33 @@ export function CustomerModal({
               { id: 5, label: '5. ที่พักอาศัย/ส่งเอกสาร' },
               { id: 6, label: '6. รถที่ใช้/บุคคลอ้างอิง' },
               ...(isEditMode ? [{ id: 7, label: `7. ประวัติสั่งจอง (${ordersHistory.length})` }] : []),
-            ].map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setActiveTab(t.id as 1 | 2 | 3 | 4 | 5 | 6 | 7)}
-                className={`h-7 px-2.5 text-[11px] font-semibold rounded transition-colors whitespace-nowrap cursor-pointer ${
-                  activeTab === t.id
-                    ? 'bg-red-600 text-white shadow-xs'
-                    : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
+            ].map((t) => {
+              const isLockedFamily = t.id === 2 && isSingle
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  aria-disabled={isLockedFamily}
+                  onClick={() => {
+                    if (isLockedFamily) {
+                      setTabAlert('สถานะโสด ไม่ต้องป้อนหัวข้อครอบครัว')
+                      return
+                    }
+                    setTabAlert(null)
+                    setActiveTab(t.id as 1 | 2 | 3 | 4 | 5 | 6 | 7)
+                  }}
+                  className={`h-7 px-2.5 text-[11px] font-semibold rounded transition-colors whitespace-nowrap ${
+                    isLockedFamily
+                      ? 'bg-slate-100 dark:bg-slate-800/60 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700 cursor-not-allowed'
+                      : activeTab === t.id
+                      ? 'bg-red-600 text-white shadow-xs cursor-pointer'
+                      : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 cursor-pointer'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              )
+            })}
           </div>
         </div>
 
@@ -267,8 +298,16 @@ export function CustomerModal({
 
         {/* Form Body & Footer */}
         <form onSubmit={onSave} onKeyDown={onEnterKeyDown} className="p-3 bg-slate-50/60 dark:bg-slate-900/40">
-          {activeTab === 1 && <CustomerTabGeneral form={form} setForm={setForm} lookups={lookups} custAge={custAge} />}
-          {activeTab === 2 && <CustomerTabFamily form={form} setForm={setForm} spouseAge={spouseAge} />}
+          {tabAlert && (
+            <div className="mb-2.5 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>{tabAlert}</span>
+            </div>
+          )}
+          {(activeTab === 1 || (activeTab === 2 && isSingle)) && (
+            <CustomerTabGeneral form={form} setForm={setForm} lookups={lookups} custAge={custAge} />
+          )}
+          {activeTab === 2 && !isSingle && <CustomerTabFamily form={form} setForm={setForm} spouseAge={spouseAge} />}
           {activeTab === 3 && <CustomerTabWork form={form} setForm={setForm} lookups={lookups} workTenure={workTenure} />}
           {activeTab === 4 && (
             <CustomerTabCards form={form} lookups={lookups} onAdd={onAddCard} onRemove={onRemoveCard} onUpdate={onUpdateCard} />
