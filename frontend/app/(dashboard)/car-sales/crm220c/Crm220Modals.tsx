@@ -11,22 +11,23 @@ import { CustomerLookup, DepositDetail, ReceivableLookup } from "./types"
 
 interface CustomerModalProps {
   open: boolean
+  customerType?: "1" | "2"
   onClose: () => void
   onSelect: (c: CustomerLookup) => void
 }
 
-export function Crm220CustomerModal({ open, onClose, onSelect }: CustomerModalProps) {
+export function Crm220CustomerModal({ open, customerType = "1", onClose, onSelect }: CustomerModalProps) {
   const [search, setSearch] = useState("")
-  const [custType, setCustType] = useState<"ALL" | "1" | "2">("ALL")
   const [items, setItems] = useState<CustomerLookup[]>([])
   const [loading, setLoading] = useState(false)
+  const activeType = customerType === "2" ? "2" : "1"
 
   useEffect(() => {
     if (!open) return
     const timer = setTimeout(async () => {
       setLoading(true)
       try {
-        const qs = new URLSearchParams({ customer_type: custType, limit: "50" })
+        const qs = new URLSearchParams({ customer_type: activeType, limit: "50" })
         if (search.trim()) qs.set("search", search.trim())
         const res = await fetch(`/api/car/crm220c/lookups/customers?${qs}`)
         if (res.ok) {
@@ -38,46 +39,26 @@ export function Crm220CustomerModal({ open, onClose, onSelect }: CustomerModalPr
       }
     }, 150)
     return () => clearTimeout(timer)
-  }, [open, search, custType])
+  }, [open, search, activeType])
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-3xl p-0 overflow-hidden">
         <DialogHeader className="px-4 py-3 bg-blue-900 text-white">
-          <DialogTitle className="text-sm font-bold">ค้นหาข้อมูลลูกค้า / ลูกหนี้</DialogTitle>
+          <DialogTitle className="text-sm font-bold">
+            ค้นหาข้อมูลลูกค้า ({activeType === "2" ? "บริษัท / นิติบุคคล" : "บุคคลธรรมดา"})
+          </DialogTitle>
         </DialogHeader>
         <div className="p-3 space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded text-xs">
-              {(
-                [
-                  ["ALL", "ทั้งหมด"],
-                  ["1", "1 — บุคคลธรรมดา"],
-                  ["2", "2 — บริษัท / นิติบุคคล"],
-                ] as const
-              ).map(([val, lbl]) => (
-                <button
-                  key={val}
-                  type="button"
-                  onClick={() => setCustType(val)}
-                  className={`px-2.5 py-1 rounded font-semibold ${
-                    custType === val ? "bg-blue-700 text-white" : "text-slate-600 dark:text-slate-300"
-                  }`}
-                >
-                  {lbl}
-                </button>
-              ))}
-            </div>
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-              <Input
-                autoFocus
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="พิมพ์รหัสลูกค้า หรือชื่อ-นามสกุล..."
-                className="h-7 pl-8 text-xs"
-              />
-            </div>
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <Input
+              autoFocus
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="พิมพ์รหัสลูกค้า หรือชื่อ-นามสกุล..."
+              className="h-7 pl-8 text-xs"
+            />
           </div>
 
           <div className="max-h-[340px] overflow-auto border rounded">

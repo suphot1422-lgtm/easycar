@@ -13,7 +13,9 @@ export interface HeaderFormState {
   company_code: string
   branch_code: string
   department_code: string
+  period: string
   doc_date: string
+  customer_type: "1" | "2"
   customer_code: string
   customer_name: string
   voucher_type: string
@@ -93,6 +95,18 @@ export function Crm220HeaderCard({
         </div>
 
         <div className="flex items-center gap-2">
+          <span className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">งวดบัญชี:</span>
+          <Input
+            readOnly={isReadOnly}
+            value={form.period}
+            onChange={(e) => onChange({ period: e.target.value })}
+            placeholder="ดด/ปป"
+            maxLength={5}
+            className="h-7 w-16 text-xs font-mono text-center"
+          />
+        </div>
+
+        <div className="flex items-center gap-2">
           <span className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">เลขที่เอกสาร:</span>
           <Input
             readOnly
@@ -128,9 +142,28 @@ export function Crm220HeaderCard({
         </div>
       </div>
 
-      {/* แถวที่ 2: ลูกค้า · วิธีรับเงิน · บัญชีธนาคาร */}
+      {/* แถวที่ 2: ประเภทลูกค้า · ลูกค้า · วิธีรับเงิน · บัญชีธนาคาร */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-        <div className="flex items-center gap-2 flex-1 min-w-[340px]">
+        <div className="flex items-center gap-2">
+          <span className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">ประเภทลูกค้า:</span>
+          <select
+            value={form.customer_type}
+            disabled={isReadOnly}
+            onChange={(e) =>
+              onChange({
+                customer_type: e.target.value as "1" | "2",
+                customer_code: "",
+                customer_name: "",
+              })
+            }
+            className="h-7 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs disabled:bg-slate-100"
+          >
+            <option value="1">1 — บุคคลธรรมดา</option>
+            <option value="2">2 — บริษัท / นิติบุคคล</option>
+          </select>
+        </div>
+
+        <div className="flex items-center gap-2 flex-1 min-w-[280px]">
           <span className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">ลูกค้า *:</span>
           <Input
             readOnly

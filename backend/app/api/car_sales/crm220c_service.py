@@ -692,10 +692,19 @@ def get_deposit_detail(
             "debit_amount": float(g["amount"]) if g["drcr"] == "D" else 0.0,
             "credit_amount": float(g["amount"]) if g["drcr"] == "C" else 0.0,
             "cheque_no": g["cheque_no"],
+            "status": "A",
             "narration": g["narration"],
         }
         for g in gl_rows
     ]
+    from app.api.car_sales.crm220c_tax_service import fetch_deposit_tax_wht
+    tax_wht = fetch_deposit_tax_wht(
+        db, data["doc_year"], data["company_code"], data["branch_code"], data["doc_no"], format_as400_date
+    )
+    data["sales_tax"] = tax_wht["sales_tax"]
+    data["wht"] = tax_wht["wht"]
+    s_dt = str(int(data.get("doc_date") or 0)).zfill(6)
+    data["period"] = f"{s_dt[2:4]}/{s_dt[0:2]}" if int(data.get("doc_date") or 0) > 0 else ""
     return data
 
 
@@ -1034,6 +1043,8 @@ def _write_gl_rows(
 
     seq = 1
     for g in gl_entries:
+        if (str(g.get("status") or "A").strip().upper()) == "I":
+            continue
         dbt = round(float(g.get("debit_amount") or 0), 2)
         crt = round(float(g.get("credit_amount") or 0), 2)
         if dbt <= 0 and crt <= 0:
@@ -1043,6 +1054,7 @@ def _write_gl_rows(
         agp, asg, atp, arn = _split_acc(g.get("account_code") or "")
         pfx = str(g.get("prefix") or "0000").strip()[:6]
         nar = str(g.get("narration") or prep["narration"])[:50]
+        line_chq = str(g.get("cheque_no") or prep["cheque_no"] or "").strip()[:10]
 
         for tbl, col_pfx in [("GSKGT1", "GT1"), ("GSKGMM", "GMM")]:
             db.execute(
@@ -1070,7 +1082,7 @@ def _write_gl_rows(
                     "ddt": prep["doc_date"], "nar": nar, "rvc": prep["customer_code"],
                     "rno": str(doc_no).zfill(6), "rdt": prep["doc_date"],
                     "pfx": pfx, "agp": agp, "asg": asg, "atp": atp, "arn": arn,
-                    "drcr": drcr, "amt": amt, "chq": prep["cheque_no"],
+                    "drcr": drcr, "amt": amt, "chq": line_chq,
                     "usr": usr, "udt": prep["doc_date"], "tim": cur_time,
                 },
             )
@@ -1116,6 +1128,8 @@ def create_deposit(db: Session, payload: Dict[str, Any], user_id: str = "WEBSYS"
     doc_no = get_next_biknb1_421(db, prep["company_code"], prep["branch_code"], prep["doc_date"])
     _insert_voucher_rows(db, doc_no, prep, payload.get("gl_entries"))
     _write_gl_rows(db, doc_no, prep, payload.get("gl_entries"), user_id=user_id)
+    from app.api.car_sales.crm220c_tax_service import sync_deposit_tax_wht_and_spool
+    sync_deposit_tax_wht_and_spool(db, payload, prep, doc_no, parse_date_to_as400, user_id=user_id)
     db.commit()
     return {
         "success": True,
@@ -1164,6 +1178,8 @@ def update_deposit(db: Session, doc_no: int, payload: Dict[str, Any], user_id: s
     prep["branch_code"] = brn_code
     _insert_voucher_rows(db, doc_no, prep, payload.get("gl_entries"))
     _write_gl_rows(db, doc_no, prep, payload.get("gl_entries"), user_id=user_id)
+    from app.api.car_sales.crm220c_tax_service import sync_deposit_tax_wht_and_spool
+    sync_deposit_tax_wht_and_spool(db, payload, prep, doc_no, parse_date_to_as400, user_id=user_id)
     db.commit()
     return {
         "success": True,
@@ -1397,6 +1413,8 @@ def cancel_deposit(
     if rev_count == 0:
         db.execute(text('UPDATE iszdta."GSKGT1" SET "STSGT1" = \'I\' WHERE "YARGT1" = :yar AND TRIM("CMPGT1") = :cmp AND TRIM("BRNGT1") = :brn AND "DNOGT1" = :dno AND "DCDGT1" = \'421\''), params)
         db.execute(text('UPDATE iszdta."GSKGMM" SET "STSGMM" = \'I\' WHERE "YARGMM" = :yar AND TRIM("CMPGMM") = :cmp AND TRIM("BRNGMM") = :brn AND "DNOGMM" = :dno AND "DCDGMM" = \'421\''), params)
+    from app.api.car_sales.crm220c_tax_service import void_deposit_tax_wht_and_spool
+    void_deposit_tax_wht_and_spool(db, yar, cmp_code, brn_code, doc_no)
     db.commit()
     return {
         "success": True,

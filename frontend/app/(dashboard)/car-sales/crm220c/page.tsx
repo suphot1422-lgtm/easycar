@@ -31,6 +31,10 @@ import {
   DepositLineItem,
   DepositListItem,
   InitLookups,
+  SalesTaxState,
+  WhtState,
+  createEmptySalesTax,
+  createEmptyWht,
   getDefaultDateRange,
   getTodayDDMMYY,
 } from "./types"
@@ -43,6 +47,7 @@ import {
   Crm220DetailViewModal,
   Crm220ReceivableModal,
 } from "./Crm220Modals"
+import { Crm220GlAccountModal } from "./Crm220GlAccountModal"
 import { Crm220PrintModal } from "./Crm220PrintModal"
 
 const PAGE_SIZE = 10
@@ -56,7 +61,9 @@ function createEmptyForm(companyCode = "99", branchCode = "00"): HeaderFormState
     company_code: companyCode === "ALL" ? "99" : companyCode,
     branch_code: branchCode === "ALL" ? "00" : branchCode,
     department_code: "01",
+    period: `${today.slice(3, 5)}/${today.slice(6, 8)}`,
     doc_date: today,
+    customer_type: "1",
     customer_code: "",
     customer_name: "",
     voucher_type: "1",
@@ -104,7 +111,10 @@ export default function CRM220CPage() {
     { seq: 1, dept_code: "01", ref_year: 0, ref_doc_code: "", ref_doc_no: 0, ref_seq: 0, receipt_type: "01", is_coupon: false, amount: 0 },
   ])
   const [glEntries, setGlEntries] = useState<DepositGlEntry[]>([])
-  const [activeTab, setActiveTab] = useState<"items" | "gl">("items")
+  const [salesTax, setSalesTax] = useState<SalesTaxState>(() => createEmptySalesTax(getTodayDDMMYY()))
+  const [wht, setWht] = useState<WhtState>(() => createEmptyWht(getTodayDDMMYY()))
+  const [activeTab, setActiveTab] = useState<"items" | "gl" | "tax">("items")
+  const [glAccountModalIdx, setGlAccountModalIdx] = useState<number | null>(null)
   const [formError, setFormError] = useState("")
   const [errorField, setErrorField] = useState("")
 
@@ -178,6 +188,8 @@ export default function CRM220CPage() {
       { seq: 1, dept_code: "01", ref_year: 0, ref_doc_code: "", ref_doc_no: 0, ref_seq: 0, receipt_type: "01", is_coupon: false, amount: 0 },
     ])
     setGlEntries([])
+    setSalesTax(createEmptySalesTax(getTodayDDMMYY()))
+    setWht(createEmptyWht(getTodayDDMMYY()))
     setActiveTab("items")
     setFormError("")
     setErrorField("")
@@ -197,7 +209,9 @@ export default function CRM220CPage() {
       company_code: det.company_code,
       branch_code: det.branch_code,
       department_code: det.department_code || "01",
+      period: det.period || `${(det.doc_date_formatted || getTodayDDMMYY()).slice(3, 5)}/${(det.doc_date_formatted || getTodayDDMMYY()).slice(6, 8)}`,
       doc_date: det.doc_date_formatted || getTodayDDMMYY(),
+      customer_type: det.customer_type === "2" ? "2" : "1",
       customer_code: det.customer_code,
       customer_name: det.customer_name,
       voucher_type: det.voucher_type || "1",
@@ -214,6 +228,8 @@ export default function CRM220CPage() {
       { seq: 1, dept_code: "01", ref_year: 0, ref_doc_code: "", ref_doc_no: 0, ref_seq: 0, receipt_type: det.receipt_type || "01", is_coupon: false, amount: det.amount },
     ])
     setGlEntries(det.gl_entries || [])
+    setSalesTax(det.sales_tax || createEmptySalesTax(det.doc_date_formatted || getTodayDDMMYY()))
+    setWht(det.wht || createEmptyWht(det.doc_date_formatted || getTodayDDMMYY()))
     setActiveTab("items")
     setFormError("")
     setErrorField("")
@@ -275,6 +291,8 @@ export default function CRM220CPage() {
           ref_seq: it.ref_seq || 0,
         })),
         gl_entries: glEntries.length > 0 ? glEntries : null,
+        sales_tax: salesTax,
+        wht,
       }
       const url = isEditing ? `/api/car/crm220c/deposits/${form.doc_no}` : "/api/car/crm220c/deposits"
       const method = isEditing ? "PUT" : "POST"
@@ -517,9 +535,14 @@ export default function CRM220CPage() {
             setItems={setLineItems}
             glEntries={glEntries}
             setGlEntries={setGlEntries}
+            salesTax={salesTax}
+            setSalesTax={setSalesTax}
+            wht={wht}
+            setWht={setWht}
             isReadOnly={isReadOnly}
             hasCustomer={Boolean(form.customer_code)}
             onOpenReceivableModal={() => setRecvModalOpen(true)}
+            onOpenGlAccountModal={(idx) => setGlAccountModalIdx(idx)}
             headerAmount={parseFloat(form.amount || "0") || 0}
           />
 
@@ -552,8 +575,25 @@ export default function CRM220CPage() {
 
       <Crm220CustomerModal
         open={custModalOpen}
+        customerType={form.customer_type}
         onClose={() => setCustModalOpen(false)}
         onSelect={(c) => setForm((p) => ({ ...p, customer_code: c.customer_code, customer_name: c.customer_name }))}
+      />
+
+      <Crm220GlAccountModal
+        open={glAccountModalIdx !== null}
+        companyCode={form.company_code}
+        onClose={() => setGlAccountModalIdx(null)}
+        onSelect={(acc) => {
+          if (glAccountModalIdx === null) return
+          setGlEntries((prev) =>
+            prev.map((g, i) =>
+              i === glAccountModalIdx
+                ? { ...g, account_code: acc.account_code, account_name: acc.account_name, narration: g.narration || acc.account_name }
+                : g
+            )
+          )
+        }}
       />
 
       <Crm220ReceivableModal

@@ -11,21 +11,27 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Plus, Trash2, FileSearch } from "lucide-react"
+import { Plus, Trash2, FileSearch, Search } from "lucide-react"
 import { formatCurrency, thaiBahtText } from "@/lib/utils"
-import { DepositGlEntry, DepositLineItem, InitLookups } from "./types"
+import { DepositGlEntry, DepositLineItem, InitLookups, SalesTaxState, WhtState } from "./types"
+import { Crm220TabTaxWht } from "./Crm220TabTaxWht"
 
 interface Crm220DetailTabsProps {
-  activeTab: "items" | "gl"
-  setActiveTab: (t: "items" | "gl") => void
+  activeTab: "items" | "gl" | "tax"
+  setActiveTab: (t: "items" | "gl" | "tax") => void
   lookups: InitLookups | null
   items: DepositLineItem[]
   setItems: (items: DepositLineItem[]) => void
   glEntries: DepositGlEntry[]
   setGlEntries: (gl: DepositGlEntry[]) => void
+  salesTax: SalesTaxState
+  setSalesTax: (st: SalesTaxState) => void
+  wht: WhtState
+  setWht: (w: WhtState) => void
   isReadOnly: boolean
   hasCustomer: boolean
   onOpenReceivableModal: () => void
+  onOpenGlAccountModal: (rowIdx: number) => void
   headerAmount: number
 }
 
@@ -37,9 +43,14 @@ export function Crm220DetailTabs({
   setItems,
   glEntries,
   setGlEntries,
+  salesTax,
+  setSalesTax,
+  wht,
+  setWht,
   isReadOnly,
   hasCustomer,
   onOpenReceivableModal,
+  onOpenGlAccountModal,
   headerAmount,
 }: Crm220DetailTabsProps) {
   const receiptMap = new Map((lookups?.receipt_types || []).map((r) => [r.code, r]))
@@ -90,7 +101,7 @@ export function Crm220DetailTabs({
   const addEmptyGl = () => {
     setGlEntries([
       ...glEntries,
-      { seq: glEntries.length + 1, prefix: "0000", account_code: "", debit_amount: 0, credit_amount: 0, narration: "" },
+      { seq: glEntries.length + 1, prefix: "0000", account_code: "", debit_amount: 0, credit_amount: 0, cheque_no: "", status: "A", narration: "" },
     ])
   }
 
@@ -120,6 +131,17 @@ export function Crm220DetailTabs({
             }`}
           >
             รายการลงบัญชี ({glEntries.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("tax")}
+            className={`px-3 py-1 rounded text-xs font-bold transition-colors ${
+              activeTab === "tax"
+                ? "bg-blue-600 text-white"
+                : "text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800"
+            }`}
+          >
+            ภาษีขาย / หัก ณ ที่จ่าย{salesTax.enabled || wht.enabled ? " •" : ""}
           </button>
         </div>
 
@@ -203,8 +225,32 @@ export function Crm220DetailTabs({
                       ))}
                     </select>
                   </TableCell>
-                  <TableCell className="p-0.5 font-mono text-slate-600 px-1.5">
-                    {it.ref_doc_no > 0 ? `${it.ref_doc_code}-${it.ref_doc_no}/${it.ref_year}` : "-"}
+                  <TableCell className="p-0.5">
+                    <div className="flex items-center gap-1">
+                      <Input
+                        disabled={isReadOnly}
+                        value={it.ref_doc_no ? String(it.ref_doc_no) : ""}
+                        onChange={(e) =>
+                          updateItem(idx, {
+                            ref_doc_no: Number(e.target.value.replace(/\D/g, "")) || 0,
+                            ref_doc_code: it.ref_doc_code || "102",
+                          })
+                        }
+                        placeholder="เลขที่อ้างอิง"
+                        className="h-7 flex-1 text-xs font-mono"
+                      />
+                      <Input
+                        disabled={isReadOnly}
+                        value={it.ref_year ? String(it.ref_year) : ""}
+                        onChange={(e) =>
+                          updateItem(idx, {
+                            ref_year: Number(e.target.value.replace(/\D/g, "").slice(0, 2)) || 0,
+                          })
+                        }
+                        placeholder="ปี"
+                        className="h-7 w-11 text-xs font-mono text-center"
+                      />
+                    </div>
                   </TableCell>
                   <TableCell className="p-0.5 text-center">
                     {it.is_coupon ? (
@@ -237,28 +283,35 @@ export function Crm220DetailTabs({
               ))}
             </TableBody>
           </Table>
-        ) : (
+        ) : activeTab === "gl" ? (
           <Table className="w-full text-xs border-collapse">
             <TableHeader className="bg-slate-100 dark:bg-slate-800 sticky top-0 z-10">
               <TableRow className="divide-x divide-slate-200/70 dark:divide-slate-700/70">
                 <TableHead className="w-8 px-1 h-auto py-1 font-bold text-center">#</TableHead>
-                <TableHead className="h-auto py-1 px-1.5 font-bold w-24">คำนำหน้า</TableHead>
-                <TableHead className="h-auto py-1 px-1.5 font-bold w-32">รหัสบัญชี</TableHead>
+                <TableHead className="h-auto py-1 px-1.5 font-bold w-20">คำนำหน้า</TableHead>
+                <TableHead className="h-auto py-1 px-1.5 font-bold w-40">รหัสบัญชี</TableHead>
                 <TableHead className="h-auto py-1 px-1.5 font-bold">คำอธิบาย</TableHead>
-                <TableHead className="h-auto py-1 px-1.5 font-bold w-32 text-right">เดบิต</TableHead>
-                <TableHead className="h-auto py-1 px-1.5 font-bold w-32 text-right">เครดิต</TableHead>
+                <TableHead className="h-auto py-1 px-1.5 font-bold w-24">เลขที่เช็ค</TableHead>
+                <TableHead className="h-auto py-1 px-1.5 font-bold w-28 text-right">เดบิต</TableHead>
+                <TableHead className="h-auto py-1 px-1.5 font-bold w-28 text-right">เครดิต</TableHead>
+                <TableHead className="h-auto py-1 px-1 font-bold w-16 text-center">สถานะ</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {glEntries.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-6 text-slate-400">
+                  <TableCell colSpan={8} className="text-center py-6 text-slate-400">
                     ระบบจะสร้างรายการลงบัญชีให้อัตโนมัติเมื่อบันทึก (หรือกดเพิ่มบรรทัดบัญชีเองได้)
                   </TableCell>
                 </TableRow>
               ) : (
                 glEntries.map((g, idx) => (
-                  <TableRow key={idx} className="divide-x divide-slate-200/70 dark:divide-slate-700/70">
+                  <TableRow
+                    key={idx}
+                    className={`divide-x divide-slate-200/70 dark:divide-slate-700/70 ${
+                      g.status === "I" ? "opacity-55 bg-slate-50 dark:bg-slate-900/40" : ""
+                    }`}
+                  >
                     <TableCell className="p-0.5 text-center font-mono text-slate-500">{idx + 1}</TableCell>
                     <TableCell className="p-0.5">
                       <Input
@@ -273,16 +326,31 @@ export function Crm220DetailTabs({
                       />
                     </TableCell>
                     <TableCell className="p-0.5">
-                      <Input
-                        readOnly={isReadOnly}
-                        value={g.account_code}
-                        onChange={(e) => {
-                          const next = [...glEntries]
-                          next[idx] = { ...g, account_code: e.target.value }
-                          setGlEntries(next)
-                        }}
-                        className="h-7 text-xs font-mono"
-                      />
+                      <div className="flex items-center gap-1">
+                        <Input
+                          readOnly={isReadOnly}
+                          value={g.account_code}
+                          onChange={(e) => {
+                            const next = [...glEntries]
+                            next[idx] = { ...g, account_code: e.target.value }
+                            setGlEntries(next)
+                          }}
+                          placeholder="รหัสบัญชี..."
+                          className="h-7 text-xs font-mono flex-1 min-w-0"
+                        />
+                        {!isReadOnly && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => onOpenGlAccountModal(idx)}
+                            className="h-7 px-1.5 shrink-0"
+                            title="ค้นหารหัสบัญชี"
+                          >
+                            <Search className="w-3 h-3" />
+                          </Button>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell className="p-0.5">
                       <Input
@@ -294,6 +362,18 @@ export function Crm220DetailTabs({
                           setGlEntries(next)
                         }}
                         className="h-7 text-xs"
+                      />
+                    </TableCell>
+                    <TableCell className="p-0.5">
+                      <Input
+                        readOnly={isReadOnly}
+                        value={g.cheque_no || ""}
+                        onChange={(e) => {
+                          const next = [...glEntries]
+                          next[idx] = { ...g, cheque_no: e.target.value }
+                          setGlEntries(next)
+                        }}
+                        className="h-7 text-xs font-mono"
                       />
                     </TableCell>
                     <TableCell className="p-0.5">
@@ -320,11 +400,38 @@ export function Crm220DetailTabs({
                         className="h-7 text-xs text-right font-mono w-full px-1.5 border border-slate-200 dark:border-slate-700 rounded"
                       />
                     </TableCell>
+                    <TableCell className="p-0.5 text-center">
+                      <button
+                        type="button"
+                        disabled={isReadOnly}
+                        onClick={() => {
+                          const next = [...glEntries]
+                          next[idx] = { ...g, status: g.status === "I" ? "A" : "I" }
+                          setGlEntries(next)
+                        }}
+                        className={`px-1.5 py-0.5 rounded text-[11px] font-semibold ${
+                          g.status === "I"
+                            ? "bg-rose-100 text-rose-700"
+                            : "bg-emerald-100 text-emerald-700"
+                        }`}
+                      >
+                        {g.status === "I" ? "ยกเลิก" : "ปกติ"}
+                      </button>
+                    </TableCell>
                   </TableRow>
                 ))
               )}
             </TableBody>
           </Table>
+        ) : (
+          <Crm220TabTaxWht
+            salesTax={salesTax}
+            onChangeSalesTax={setSalesTax}
+            wht={wht}
+            onChangeWht={setWht}
+            headerAmount={headerAmount}
+            isReadOnly={isReadOnly}
+          />
         )}
       </div>
 

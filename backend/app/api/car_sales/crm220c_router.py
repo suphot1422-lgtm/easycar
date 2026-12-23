@@ -14,6 +14,7 @@ from app.api.car_sales.crm220c_service import (
     search_receivables,
     update_deposit,
 )
+from app.api.car_sales.crm220c_tax_service import search_gl_accounts
 
 router = APIRouter(prefix="/crm220c", tags=["CRM220C"])
 
@@ -46,15 +47,42 @@ class DepositGlPayload(BaseModel):
     account_code: str
     debit_amount: Optional[float] = 0.0
     credit_amount: Optional[float] = 0.0
+    cheque_no: Optional[str] = ""
+    status: Optional[str] = "A"
     narration: Optional[str] = ""
+
+
+class SalesTaxPayload(BaseModel):
+    enabled: bool = False
+    tax_invoice_no: Optional[str] = ""
+    tax_date: Optional[str] = ""
+    tax_base_amount: float = 0.0
+    vat_rate: float = 7.0
+    vat_amount: float = 0.0
+    total_amount: float = 0.0
+    vat_flag: str = "Y"
+    description: Optional[str] = ""
+
+
+class WhtPayload(BaseModel):
+    enabled: bool = False
+    wht_doc_no: Optional[str] = ""
+    wht_date: Optional[str] = ""
+    income_type: Optional[str] = "06"
+    wht_rate: float = 0.0
+    wht_base_amount: float = 0.0
+    wht_amount: float = 0.0
+    payer_name: Optional[str] = ""
 
 
 class DepositSaveRequest(BaseModel):
     company_code: str = "99"
     branch_code: str = "00"
     department_code: Optional[str] = "01"
+    period: Optional[str] = ""
     doc_year: Optional[int] = None
     doc_date: str
+    customer_type: Optional[str] = "1"
     customer_code: str
     customer_name: Optional[str] = ""
     voucher_type: str = "1"
@@ -68,6 +96,8 @@ class DepositSaveRequest(BaseModel):
     narration: Optional[str] = ""
     items: List[DepositLinePayload] = []
     gl_entries: Optional[List[DepositGlPayload]] = None
+    sales_tax: Optional[SalesTaxPayload] = None
+    wht: Optional[WhtPayload] = None
 
 
 @router.get("/lookups/init")
@@ -94,6 +124,16 @@ def api_search_receivables(
     db: Session = Depends(get_db),
 ):
     return {"items": search_receivables(db, customer_code=customer_code, company_code=company_code, branch_code=branch_code, search=search)}
+
+
+@router.get("/lookups/accounts")
+def api_search_gl_accounts(
+    company_code: str = Query("99"),
+    search: Optional[str] = Query(None),
+    limit: int = Query(80, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    return {"items": search_gl_accounts(db, company_code=company_code, search=search, limit=limit)}
 
 
 @router.get("/deposits")

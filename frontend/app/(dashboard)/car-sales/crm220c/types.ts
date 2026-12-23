@@ -108,7 +108,65 @@ export interface DepositGlEntry {
   debit_amount: number
   credit_amount: number
   cheque_no?: string
+  status?: "A" | "I"
   narration?: string
+}
+
+export interface SalesTaxState {
+  enabled: boolean
+  tax_invoice_no: string
+  tax_date: string
+  tax_base_amount: number
+  vat_rate: number
+  vat_amount: number
+  total_amount: number
+  vat_flag: "Y" | "N"
+  description: string
+}
+
+export interface WhtState {
+  enabled: boolean
+  wht_doc_no: string
+  wht_date: string
+  income_type: string
+  wht_rate: number
+  wht_base_amount: number
+  wht_amount: number
+  payer_name: string
+}
+
+export interface GlAccountLookup {
+  account_code: string
+  account_code_raw: string
+  account_name: string
+  account_type: string
+}
+
+export function createEmptySalesTax(defaultDate = ""): SalesTaxState {
+  return {
+    enabled: false,
+    tax_invoice_no: "",
+    tax_date: defaultDate,
+    tax_base_amount: 0,
+    vat_rate: 7,
+    vat_amount: 0,
+    total_amount: 0,
+    vat_flag: "Y",
+    description: "",
+  }
+}
+
+export function createEmptyWht(defaultDate = ""): WhtState {
+  return {
+    enabled: false,
+    wht_doc_no: "",
+    wht_date: defaultDate,
+    income_type: "06",
+    wht_rate: 3,
+    wht_base_amount: 0,
+    wht_amount: 0,
+    payer_name: "",
+  }
 }
 
 export interface DepositDetail extends DepositListItem {
@@ -124,6 +182,9 @@ export interface DepositDetail extends DepositListItem {
   color_name: string
   items: DepositLineItem[]
   gl_entries: DepositGlEntry[]
+  period?: string
+  sales_tax?: SalesTaxState
+  wht?: WhtState
 }
 
 export interface CustomerLookup {
