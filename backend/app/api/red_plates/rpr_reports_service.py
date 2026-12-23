@@ -21,6 +21,14 @@ from app.api.red_plates.red_common import (
 )
 
 
+def _fmt_plate(reg: str, rgn: int) -> str:
+    reg_s = s(reg)
+    if rgn > 0:
+        rgn_s = f"{rgn:04d}"
+        return f"{reg_s}-{rgn_s}" if reg_s else rgn_s
+    return reg_s
+
+
 def _match_search(item: Dict[str, Any], search: str, keys: Tuple[str, ...]) -> bool:
     if not search:
         return True
@@ -132,7 +140,9 @@ def get_rpr310_report(
     as_ymd = ddmmyy_to_yymmdd(as_of_date) or gregorian_ymd_today()
     opt = s(option) or "1"
     show_addr = s(show_address).upper() == "Y"
-    use_en = s(lang) == "2"
+    lang_code = s(lang) if s(lang) in ("1", "2", "3") else "1"
+    use_en = lang_code == "2"
+    use_both = lang_code == "3"
 
     bn_map = load_bikcde_map(db, "BN")
     ac_map = load_bikcde_map(db, "AC")
@@ -140,20 +150,21 @@ def get_rpr310_report(
     resolve_cust = load_customer_cache(db)
     salesman_map = load_salesman_map(db)
 
-    # White plate registration clear lookup (System 10 BIKAM7 where TYPAM7 != '3')
+    # White plate registration clear lookup (AS/400 RPR310.src:240 chains BIKAM7 with CMPAM7='88')
     am7_white: Dict[Tuple[str, str], Tuple[int, str]] = {}
     for r in db.execute(text("""
         SELECT TRIM(COALESCE("BRNAM7", '')), TRIM(COALESCE("SERAM7", '')),
                "DNOAM7", TRIM(COALESCE("RCNAM7", '')), TRIM(COALESCE("RNOAM7", ''))
         FROM iszdta."BIKAM7"
         WHERE TRIM(COALESCE("STSAM7", '')) != 'I'
-          AND TRIM(COALESCE("TYPAM7", '')) != '3'
+          AND TRIM(COALESCE("CMPAM7", '')) = '88'
           AND TRIM(COALESCE("SERAM7", '')) != ''
         ORDER BY "IDTAM7" DESC, "DNOAM7" DESC
     """)).fetchall():
         key = (s(r[0]), s(r[1]))
         if key not in am7_white:
-            reg_white = "-".join(p for p in (s(r[3]), s(r[4])) if p)
+            rno_w = s(r[4]).zfill(4) if s(r[4]).isdigit() else s(r[4])
+            reg_white = "-".join(p for p in (s(r[3]), rno_w) if p)
             am7_white[key] = (i(r[2]), reg_white)
 
     # Movements <= as_ymd ordered chronologically
@@ -212,10 +223,20 @@ def get_rpr310_report(
 
         bn_info = bn_map.get(f"{cmpc}{brnc}", {})
         ac_info = ac_map.get(prv, {})
-        bname = (bn_info.get("enm") or bn_info.get("tnm")) if use_en else (bn_info.get("tnm") or bn_info.get("enm"))
-        pname = (ac_info.get("enm") or ac_info.get("tnm")) if use_en else (ac_info.get("tnm") or ac_info.get("enm"))
+        b_th, b_en = bn_info.get("tnm", ""), bn_info.get("enm", "")
+        p_th, p_en = ac_info.get("tnm", ""), ac_info.get("enm", "")
+        if use_both:
+            bname = f"{b_th} / {b_en}" if (b_th and b_en and b_th != b_en) else (b_th or b_en)
+            pname = f"{p_th} / {p_en}" if (p_th and p_en and p_th != p_en) else (p_th or p_en)
+        elif use_en:
+            bname = b_en or b_th
+            pname = p_en or p_th
+        else:
+            bname = b_th or b_en
+            pname = p_th or p_en
 
-        eng, ser, col, dep_used, co_no_str, co_date_str = "", "", "", dep1, "", ""
+        # RPR313.src:285-291 always shows BIKRM1.DEPRM1 (master dept), while RPR310 shows DEPOM5 when used
+        eng, ser, col, dep_used, co_no_str, co_date_str = "", "", "", (dep1 if (opt == "3" and not show_addr) else ""), "", ""
         cust_code, cust_name, id_card, addr, tel = "", "", "", "", ""
         smn_name, clr_adv_no, reg_white = "", "", ""
 
@@ -226,7 +247,8 @@ def get_rpr310_report(
                 eng = om5["sty"]
                 ser = om5["ser"]
                 col = om5["col"]
-                dep_used = om5["dep"] or dep1
+                if not (opt == "3" and not show_addr):
+                    dep_used = om5["dep"] or dep1
                 co_no_str = fmt_doc(om5["ord"])
                 co_date_str = yymmdd_to_ddmmyy(om5["odt"])
                 smn_code = om5["smn"]
@@ -243,16 +265,22 @@ def get_rpr310_report(
             addr = cust["address"]
             tel = cust["phone"]
 
-        plate_full = f"{reg}-{rgn}" if reg else str(rgn)
+        plate_full = _fmt_plate(reg, rgn)
+        if use_both:
+            sts_lbl = "พร้อมใช้งาน / ON HAND" if avl == "1" else "กำลังใช้งาน / USED"
+        elif use_en:
+            sts_lbl = "ON HAND" if avl == "1" else "USED"
+        else:
+            sts_lbl = "พร้อมใช้งาน" if avl == "1" else "กำลังใช้งาน"
         row_obj = {
             "group_key": f"{cmpc}-{brnc}-{avl}",
             "company_code": cmpc,
             "branch_code": brnc,
             "branch_name": bname or brnc,
             "status_code": avl,
-            "status_label": "คงเหลือ (ว่าง)" if avl == "1" else "ใช้งาน (ยืม)",
+            "status_label": sts_lbl,
             "plate_prefix": reg,
-            "plate_no": str(rgn),
+            "plate_no": f"{rgn:04d}" if rgn > 0 else "",
             "plate_no_num": rgn,
             "plate_no_full": plate_full,
             "province_code": prv,
@@ -305,17 +333,17 @@ def get_rpr310_report(
     }
 
 
-def _norm_plate_bound(raw: Optional[str]) -> Optional[Tuple[str, int]]:
+def _norm_plate_bound(raw: Optional[str], is_upper: bool = False) -> Optional[Tuple[str, int]]:
     if not raw or not raw.strip():
         return None
     t = raw.strip().replace(" ", "-")
     if "-" in t:
         pfx, num_s = t.split("-", 1)
-        num = int(num_s) if num_s.strip().isdigit() else 0
+        num = int(num_s) if num_s.strip().isdigit() else (9999 if is_upper else 0)
         return pfx.strip(), num
     digits = "".join(c for c in t if c.isdigit())
     chars = "".join(c for c in t if not c.isdigit()).strip()
-    return chars, (int(digits) if digits else 0)
+    return chars, (int(digits) if digits else (9999 if is_upper else 0))
 
 
 def get_rpr320_report(
@@ -334,8 +362,8 @@ def get_rpr320_report(
     """
     f_ymd = ddmmyy_to_yymmdd(date_from)
     t_ymd = ddmmyy_to_yymmdd(date_to)
-    p_from = _norm_plate_bound(plate_from)
-    p_to = _norm_plate_bound(plate_to)
+    p_from = _norm_plate_bound(plate_from, is_upper=False)
+    p_to = _norm_plate_bound(plate_to, is_upper=True)
     show_addr = s(show_address).upper() == "Y"
 
     bn_map = load_bikcde_map(db, "BN")
@@ -344,7 +372,7 @@ def get_rpr320_report(
     resolve_cust = load_customer_cache(db)
     salesman_map = load_salesman_map(db)
 
-    # Preload BIKRM2 DCD='424' return records
+    # Preload BIKRM2 DCD='424' return records — keep LAST matching record per AS/400 RPR320.src:312-322
     ret_map: Dict[Tuple[str, str, str, str, int, int], Tuple[int, int]] = {}
     for r2 in db.execute(text("""
         SELECT TRIM(COALESCE("CMPRM2", '')), TRIM(COALESCE("BRNRM2", '')),
@@ -360,8 +388,7 @@ def get_rpr320_report(
             continue
         ror2 = int(s(r2[5])) if s(r2[5]).isdigit() else 0
         key = (s(r2[0]), s(r2[1]), s(r2[2]), s(r2[3]), i(r2[4]), ror2)
-        if key not in ret_map:
-            ret_map[key] = (idt2, i(r2[7]))
+        ret_map[key] = (idt2, i(r2[7]))
 
     conds = ['COALESCE(TRIM("STSRT7"), \'\') != \'I\'', 'TRIM(COALESCE("DCDRT7", \'\')) = \'171\'']
     params: Dict[str, Any] = {}
@@ -392,6 +419,8 @@ def get_rpr320_report(
 
     q = (search or "").strip()
     today_ymd = gregorian_ymd_today()
+    eff_end_ymd = min(t_ymd, today_ymd) if t_ymd else today_ymd
+    last_ret_by_plate: Dict[Tuple[str, str, str, str, int], int] = {}
     items: List[Dict[str, Any]] = []
     tot_amt = 0.0
     for r in rows:
@@ -408,26 +437,33 @@ def get_rpr320_report(
         smn_code = om5["smn"] if om5 else 0
         smn_name = (salesman_map.get(f"{cmpc}:{smn_code}") or salesman_map.get(f":{smn_code}") or "") if smn_code > 0 else ""
 
+        plate_key = (cmpc, brnc, prv, reg, rgn)
         ret = ret_map.get((cmpc, brnc, prv, reg, rgn, ror7))
         if ret:
             ref_ymd, ref_dno = ret
+            last_ret_by_plate[plate_key] = max(last_ret_by_plate.get(plate_key, 0), ref_ymd)
             p_status = "ON HAND"
-            p_status_label = "คืนแล้ว (ว่าง)"
+            p_status_label = "คืนป้ายแล้ว"
             days_used = _days_between_ymd(idt7, ref_ymd)
         else:
             ref_ymd, ref_dno = 0, 0
-            p_status = "ON USED"
-            p_status_label = "กำลังใช้งาน"
-            days_used = _days_between_ymd(idt7, t_ymd or today_ymd)
+            # AS/400 RPR320.src:259-262: ERROR if unreturned row has prior INDT# > OUTDT#
+            if last_ret_by_plate.get(plate_key, 0) > idt7:
+                p_status = "ERROR"
+                p_status_label = "ข้อมูลไม่สมบูรณ์"
+            else:
+                p_status = "ON USED"
+                p_status_label = "กำลังใช้งาน"
+            days_used = _days_between_ymd(idt7, eff_end_ymd)
 
-        plate_full = f"{reg}-{rgn}" if reg else str(rgn)
+        plate_full = _fmt_plate(reg, rgn)
         row_obj = {
-            "group_key": f"{cmpc}-{brnc}-{reg}-{rgn}-{prv}",
+            "group_key": f"{cmpc}-{brnc}-{reg}-{rgn:04d}-{prv}",
             "company_code": cmpc,
             "branch_code": brnc,
             "branch_name": bn_map.get(f"{cmpc}{brnc}", {}).get("tnm", brnc),
             "plate_prefix": reg,
-            "plate_no": str(rgn),
+            "plate_no": f"{rgn:04d}" if rgn > 0 else "",
             "plate_no_full": plate_full,
             "province_code": prv,
             "province_name": ac_map.get(prv, {}).get("tnm", prv),
@@ -510,7 +546,7 @@ def get_rpr330_report(
           AND TRIM(COALESCE("DCDRT7", '')) = '171'
           AND COALESCE("SEQRT7", 1) = 1
     """)).fetchall():
-        plate = f"{s(r7[4])}-{i(r7[5])}" if s(r7[4]) else str(i(r7[5]) or "")
+        plate = _fmt_plate(s(r7[4]), i(r7[5]))
         prv = s(r7[6])
         rt7_by_yar[(i(r7[0]), s(r7[1]), s(r7[2]), i(r7[3]))] = (plate, prv)
         if (s(r7[1]), s(r7[2]), i(r7[3])) not in rt7_plate:
@@ -544,7 +580,8 @@ def get_rpr330_report(
                TRIM(COALESCE("DCDAM6", '423')), "DNOAM6", "SEQAM6", "IDTAM6",
                "RDNAM6", "RDTAM6", TRIM(COALESCE("CNOAM6", '')),
                TRIM(COALESCE("SERAM6", '')), TRIM(COALESCE("STYAM6", '')),
-               COALESCE("ARSAM6", 0), COALESCE("ARGAM6", 0), COALESCE("AOTAM6", 0)
+               COALESCE("ARSAM6", 0), COALESCE("ARGAM6", 0), COALESCE("AOTAM6", 0),
+               COALESCE("ORDAM6", 0)
         FROM iszdta."BIKAM6"
         WHERE {" AND ".join(conds)}
         ORDER BY {order_sql}
@@ -567,7 +604,8 @@ def get_rpr330_report(
     """), {"as_ymd": as_ymd}).fetchall():
         c7, b7, rdn7, rdt7, ser7, dno7, idt7 = s(r7[0]), s(r7[1]), i(r7[2]), i(r7[3]), s(r7[4]), i(r7[5]), i(r7[6])
         amt7 = (f(r7[7]) + f(r7[8])) if (f(r7[7]) + f(r7[8])) != 0 else (f(r7[9]) + f(r7[10]))
-        plate7 = f"{s(r7[13])}-{s(r7[14])}" if s(r7[13]) else s(r7[14])
+        rno7_s = s(r7[14]).zfill(4) if s(r7[14]).isdigit() else s(r7[14])
+        plate7 = f"{s(r7[13])}-{rno7_s}" if s(r7[13]) else rno7_s
         am7_by_ser.add((c7, b7, rdn7, rdt7, ser7))
         am7_by_doc[(c7, b7, rdn7, rdt7)].append({
             "dno": dno7, "idt": idt7, "amt": amt7, "cno": s(r7[11]),
@@ -590,7 +628,7 @@ def get_rpr330_report(
             bname = bn_map.get(f"{cmpc}{brnc}", {}).get("tnm", brnc)
             gkey = f"{yar}-{cmpc}-{brnc}-{dno6}"
 
-            # Representative details for ADV row
+            # Representative details for ADV row (handle multi-car advances cleanly)
             first_r = grp[0]
             rdn_first = i(first_r[7])
             rdt_first = i(first_r[8])
@@ -599,7 +637,17 @@ def get_rpr330_report(
             sty_first = s(first_r[11])
             cust_first = resolve_cust(cno_first, brnc)
             rdt_y = i(str(rdt_first).zfill(6)[:2]) if rdt_first > 0 else yar
-            plate_f, prv_f = rt7_by_yar.get((rdt_y, cmpc, brnc, rdn_first)) or rt7_plate.get((cmpc, brnc, rdn_first)) or ("", "")
+            plate_list: List[str] = []
+            prv_f = ""
+            for gx in grp:
+                g_rdn, g_rdt = i(gx[7]), i(gx[8])
+                g_y = i(str(g_rdt).zfill(6)[:2]) if g_rdt > 0 else yar
+                gp, gpv = rt7_by_yar.get((g_y, cmpc, brnc, g_rdn)) or rt7_plate.get((cmpc, brnc, g_rdn)) or ("", "")
+                if gp and gp not in plate_list:
+                    plate_list.append(gp)
+                if not prv_f and gpv:
+                    prv_f = gpv
+            plate_f = ", ".join(plate_list)
 
             pays_raw = am7_by_doc.get((cmpc, brnc, dno6, idt6), [])
             pay_by_dno: Dict[int, Dict[str, Any]] = {}
@@ -613,8 +661,8 @@ def get_rpr330_report(
 
             pay_sum_u = sum(v["units"] for v in pay_by_dno.values())
             pay_sum_c = sum(v["cr"] for v in pay_by_dno.values())
-            bal_u = adv_units if mode == "3" else (adv_units - pay_sum_u)
-            bal_c = adv_amt if mode == "3" else round(adv_amt - pay_sum_c, 2)
+            bal_u = adv_units - pay_sum_u
+            bal_c = round(adv_amt - pay_sum_c, 2)
 
             grp_rows: List[Dict[str, Any]] = [{
                 "group_key": gkey,
@@ -683,8 +731,8 @@ def get_rpr330_report(
                 "total_advance_amt": round(tot_dr, 2),
                 "total_debit": round(tot_dr, 2),
                 "total_credit": round(tot_cr, 2),
-                "total_balance": round(tot_dr if mode == "3" else (tot_dr - tot_cr), 2),
-                "total_units_balance": tot_adv_u if mode == "3" else (tot_adv_u - tot_pay_u),
+                "total_balance": round(tot_dr - tot_cr, 2),
+                "total_units_balance": tot_adv_u - tot_pay_u,
             },
         }
 
@@ -692,6 +740,7 @@ def get_rpr330_report(
     for r in am6_rows:
         yar, cmpc, brnc, _, dno6, seq6, idt6 = i(r[0]), s(r[1]), s(r[2]), s(r[3]), i(r[4]), i(r[5]), i(r[6])
         rdn6, rdt6, cno6, ser6, sty6 = i(r[7]), i(r[8]), s(r[9]), s(r[10]), s(r[11])
+        ord6 = i(r[15])
         if (cmpc, brnc, dno6, idt6, ser6) in am7_by_ser:
             continue
         om5 = by_ser.get((cmpc, brnc, ser6)) if ser6 else None
@@ -701,6 +750,8 @@ def get_rpr330_report(
         plate_no, prv_cd = rt7_by_yar.get((rdt_y, cmpc, brnc, rdn6)) or rt7_plate.get((cmpc, brnc, rdn6)) or ("", "")
         adv_amt = f(r[12]) or (f(r[13]) + f(r[14]))
         bname = bn_map.get(f"{cmpc}{brnc}", {}).get("tnm", brnc)
+        # C-4: co_no comes from BIKOM5.ORDOM5 (fallback BIKAM6.ORDAM6), NEVER RDNAM6 (120 receipt no.)
+        co_no_val = om5["ord"] if (om5 and om5["ord"] > 0) else ord6
         row_obj = {
             "group_key": f"{yar}-{cmpc}-{brnc}-{idt6}-{dno6}",
             "company_code": cmpc,
@@ -709,7 +760,7 @@ def get_rpr330_report(
             "doc_date": yymmdd_to_ddmmyy(idt6),
             "doc_no": fmt_doc(dno6),
             "seq_no": seq6,
-            "co_no": fmt_doc(om5["ord"]) if om5 else fmt_doc(rdn6),
+            "co_no": fmt_doc(co_no_val),
             "tax_inv_no": fmt_doc(om5["apn"]) if om5 and om5["apn"] > 0 else "",
             "tax_inv_date": yymmdd_to_ddmmyy(om5["apd"]) if om5 else "",
             "product_name": prd_map.get(prd_code, prd_code),

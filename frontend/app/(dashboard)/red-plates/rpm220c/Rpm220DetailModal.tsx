@@ -100,12 +100,10 @@ export function Rpm220DetailModal({
                   "text-[11px]",
                   isCancelled
                     ? "bg-rose-950/60 text-rose-200 border-rose-500"
-                    : detail.is_editable
-                    ? "bg-emerald-950/60 text-emerald-200 border-emerald-500"
-                    : "bg-amber-950/60 text-amber-200 border-amber-500"
+                    : "bg-emerald-950/60 text-emerald-200 border-emerald-500"
                 )}
               >
-                {detail.status_label || (isCancelled ? "ยกเลิก" : detail.is_editable ? "รอเคลียร์" : "เคลียร์แล้ว")}
+                {isCancelled ? "ยกเลิก" : "ปกติ"}
               </Badge>
             </h3>
             <p className="text-xs text-slate-300 mt-0.5">
@@ -140,14 +138,14 @@ export function Rpm220DetailModal({
                   value={cancelReason}
                   onChange={(e) => setCancelReason(e.target.value)}
                   placeholder="ระบุเหตุผลการยกเลิก (ถ้ามี)..."
-                  className="h-8 flex-1 min-w-[220px] bg-white border-rose-300 text-xs"
+                  className="h-7 flex-1 min-w-[220px] bg-white border-rose-300 text-xs"
                 />
                 <Button
                   type="button"
                   size="sm"
                   disabled={cancelling}
                   onClick={handleConfirmCancel}
-                  className="h-8 text-xs bg-rose-700 hover:bg-rose-800 text-white"
+                  className="h-7 text-xs bg-rose-700 hover:bg-rose-800 text-white"
                 >
                   {cancelling ? "กำลังยกเลิก..." : "ยืนยันยกเลิกใบเบิก"}
                 </Button>
@@ -156,7 +154,7 @@ export function Rpm220DetailModal({
                   size="sm"
                   variant="outline"
                   onClick={() => setConfirmCancel(false)}
-                  className="h-8 text-xs bg-white"
+                  className="h-7 text-xs bg-white"
                 >
                   ไม่ยกเลิก
                 </Button>

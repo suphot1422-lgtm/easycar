@@ -99,7 +99,7 @@ export function Rpm210DetailModal({
                       : "bg-emerald-950/60 text-emerald-200 border-emerald-500"
                   )}
                 >
-                  {isCancelled ? "ยกเลิกแล้ว" : "ปกติ"}
+                  {isCancelled ? "ยกเลิก" : "ปกติ"}
                 </Badge>
               </h3>
               <p className="text-xs text-slate-300 mt-0.5">
@@ -135,14 +135,14 @@ export function Rpm210DetailModal({
                   value={cancelReason}
                   onChange={(e) => setCancelReason(e.target.value)}
                   placeholder="ระบุเหตุผลการยกเลิก (ถ้ามี)..."
-                  className="h-8 flex-1 min-w-[220px] bg-white border-rose-300 text-xs"
+                  className="h-7 flex-1 min-w-[220px] bg-white border-rose-300 text-xs"
                 />
                 <Button
                   type="button"
                   size="sm"
                   disabled={cancelling}
                   onClick={handleConfirmCancel}
-                  className="h-8 text-xs bg-rose-700 hover:bg-rose-800 text-white"
+                  className="h-7 text-xs bg-rose-700 hover:bg-rose-800 text-white"
                 >
                   {cancelling ? "กำลังยกเลิก..." : "ยืนยันยกเลิกและพิมพ์รายงาน"}
                 </Button>
@@ -151,7 +151,7 @@ export function Rpm210DetailModal({
                   size="sm"
                   variant="outline"
                   onClick={() => setConfirmCancel(false)}
-                  className="h-8 text-xs bg-white"
+                  className="h-7 text-xs bg-white"
                 >
                   ไม่ยกเลิก
                 </Button>
@@ -308,7 +308,7 @@ export function Rpm210DetailModal({
           </div>
         </div>
 
-        <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+        <div className="px-5 py-2.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             {detail.is_editable && !isCancelled && (
               <Button
@@ -316,7 +316,7 @@ export function Rpm210DetailModal({
                 size="sm"
                 variant="outline"
                 onClick={() => onEdit(detail)}
-                className="h-8 text-xs border-slate-300"
+                className="h-7 text-xs border-slate-300"
               >
                 <Edit2 className="w-3.5 h-3.5 mr-1.5" />
                 แก้ไขใบรับเงิน (F5)
@@ -328,7 +328,7 @@ export function Rpm210DetailModal({
                 size="sm"
                 variant="outline"
                 onClick={() => setConfirmCancel(true)}
-                className="h-8 text-xs border-rose-300 text-rose-700 hover:bg-rose-50"
+                className="h-7 text-xs border-rose-300 text-rose-700 hover:bg-rose-50"
               >
                 <Ban className="w-3.5 h-3.5 mr-1.5" />
                 ยกเลิกใบรับเงิน
@@ -339,13 +339,13 @@ export function Rpm210DetailModal({
             <Button
               type="button"
               size="sm"
-              className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+              className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
               onClick={() => onPrint(detail)}
             >
               <Printer className="w-3.5 h-3.5 mr-1.5" />
               {isCancelled ? "พิมพ์รายงานยกเลิก" : "พิมพ์ใบรับเงินมัดจำ (F8)"}
             </Button>
-            <Button type="button" size="sm" variant="outline" onClick={onClose} className="h-8 text-xs">
+            <Button type="button" size="sm" variant="outline" onClick={onClose} className="h-7 text-xs">
               ปิดหน้าต่าง (F12)
             </Button>
           </div>

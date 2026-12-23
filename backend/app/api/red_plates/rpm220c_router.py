@@ -19,6 +19,7 @@ class AdvanceSelectItem(BaseModel):
     dcd: str = "120"
     doc_no: int
     seq: int = 0
+    pay_amount: Optional[float] = None
 
 
 class Rpm220SaveRequest(BaseModel):
@@ -45,11 +46,13 @@ class Rpm220PrintChequeRequest(BaseModel):
 def list_rpm220c_advances(
     company_code: Optional[str] = Query("ALL"),
     branch_code: Optional[str] = Query("ALL"),
+    department: Optional[str] = Query("ALL"),
     date_from: Optional[str] = Query(None),
     date_to: Optional[str] = Query(None),
     from_date: Optional[str] = Query(None),
     to_date: Optional[str] = Query(None),
     status_filter: Optional[str] = Query("ALL"),
+    action_filter: Optional[str] = Query("ALL"),
     search: Optional[str] = Query(None),
     limit: int = Query(500, ge=1, le=2000),
     offset: int = Query(0, ge=0),
@@ -59,9 +62,11 @@ def list_rpm220c_advances(
         db,
         company_code=company_code,
         branch_code=branch_code,
+        department=department,
         date_from=date_from or from_date,
         date_to=date_to or to_date,
         status_filter=status_filter,
+        action_filter=action_filter,
         search=search,
         limit=limit,
         offset=offset,

@@ -5,10 +5,8 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowLeft,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  LogOut,
   RefreshCw,
   RotateCcw,
   Search,
@@ -26,31 +24,42 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
-import { fmtThaiMoney, getTodayDmy, RED_API_BASE } from "../_shared/redUtils"
+import { fmtThaiMoney, getMonthStartDmy, getTodayDmy, RED_API_BASE } from "../_shared/redUtils"
 import {
+  BranchOption,
   CancelClearResponse,
   ClearedChequeItem,
   getClearedKey,
-  isValidMonthOrDmy,
   LookupOption,
 } from "./types"
 
-const PAGE_SIZE = 14
+const PAGE_SIZE = 10
 
 interface Props {
   companyCode: string
   branchCode: string
+  companies: LookupOption[]
+  branches: BranchOption[]
   banks: LookupOption[]
-  onExit: () => void
+  onChangeCompany: (code: string) => void
+  onChangeBranch: (code: string) => void
+  onBack: () => void
+  onSaved: (message: string) => void
 }
 
 export function Rpm240CancelView({
   companyCode,
   branchCode,
+  companies,
+  branches,
   banks,
-  onExit,
+  onChangeCompany,
+  onChangeBranch,
+  onBack,
+  onSaved,
 }: Props) {
-  const [chequeDateFilter, setChequeDateFilter] = useState(getTodayDmy)
+  const [dateFrom, setDateFrom] = useState(getMonthStartDmy)
+  const [dateTo, setDateTo] = useState(getTodayDmy)
   const [bankCode, setBankCode] = useState("ALL")
   const [search, setSearch] = useState("")
   const [items, setItems] = useState<ClearedChequeItem[]>([])
@@ -62,25 +71,17 @@ export function Rpm240CancelView({
   const [step, setStep] = useState<"select" | "preview">("select")
 
   const [formError, setFormError] = useState<string | null>(null)
-  const [dateError, setDateError] = useState(false)
-  const [successResult, setSuccessResult] = useState<CancelClearResponse | null>(null)
 
   const fetchCleared = useCallback(async () => {
-    const cleanDate = chequeDateFilter.trim()
-    if (cleanDate && !isValidMonthOrDmy(cleanDate)) {
-      setDateError(true)
-      setFormError("รูปแบบวันที่เช็คไม่ถูกต้อง กรุณาระบุ วว/ดด/ปป หรือ ดด/ปป เช่น 14/12/26 หรือ 12/26")
-      return
-    }
-    setDateError(false)
     setFormError(null)
     setLoading(true)
     try {
-      const qs = new URLSearchParams()
+      const qs = new URLSearchParams({ status_filter: "ACTIVE" })
       if (companyCode !== "ALL") qs.set("company_code", companyCode)
       if (branchCode !== "ALL") qs.set("branch_code", branchCode)
       if (bankCode !== "ALL") qs.set("bank_code", bankCode)
-      if (cleanDate) qs.set("cheque_date", cleanDate)
+      if (dateFrom.trim()) qs.set("date_from", dateFrom.trim())
+      if (dateTo.trim()) qs.set("date_to", dateTo.trim())
       if (search.trim()) qs.set("search", search.trim())
       const res = await fetch(`${RED_API_BASE}/rpm240c/cleared?${qs.toString()}`)
       if (!res.ok) {
@@ -103,7 +104,7 @@ export function Rpm240CancelView({
     } finally {
       setLoading(false)
     }
-  }, [companyCode, branchCode, bankCode, chequeDateFilter, search])
+  }, [companyCode, branchCode, bankCode, dateFrom, dateTo, search])
 
   useEffect(() => {
     setStep("select")
@@ -155,7 +156,6 @@ export function Rpm240CancelView({
 
   const handleEnterPreview = useCallback(() => {
     setFormError(null)
-    setSuccessResult(null)
     if (selectedItems.length === 0) {
       setFormError("กรุณาเลือกเช็คที่ต้องการยกเลิกการตัดบัญชีอย่างน้อย 1 รายการ")
       return
@@ -194,16 +194,21 @@ export function Rpm240CancelView({
       if (!res.ok) {
         throw new Error(data?.detail || "ยกเลิกการตัดบัญชีเช็คไม่สำเร็จ")
       }
-      setSuccessResult(data as CancelClearResponse)
+      const resData = data as CancelClearResponse
+      const msg =
+        resData.message ||
+        `ยกเลิกการตัดบัญชีเช็คจำนวน ${resData.cancelled_count} ฉบับ ยอดรวม ${fmtThaiMoney(
+          resData.total_amount
+        )} บาท คืนสถานะรอหักบัญชีเรียบร้อยแล้ว`
       setSelectedKeys({})
       setStep("select")
-      await fetchCleared()
+      onSaved(msg)
     } catch (e: unknown) {
       setFormError(e instanceof Error ? e.message : "เกิดข้อผิดพลาดในการยกเลิกการตัดบัญชี")
     } finally {
       setSubmitting(false)
     }
-  }, [submitting, selectedItems, fetchCleared])
+  }, [submitting, selectedItems, onSaved])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -211,62 +216,105 @@ export function Rpm240CancelView({
         e.preventDefault()
         if (step === "select") handleEnterPreview()
         else handleConfirmCancel()
-      } else if (e.key === "F3") {
-        e.preventDefault()
-        onExit()
       } else if (e.key === "F5") {
         e.preventDefault()
         if (step === "select") fetchCleared()
-      } else if (e.key === "F12") {
+      } else if (e.key === "F12" || e.key === "Escape") {
         e.preventDefault()
         if (step === "preview") {
           setStep("select")
           setFormError(null)
         } else {
-          setSelectedKeys({})
-          setFormError(null)
-          setSuccessResult(null)
+          onBack()
         }
       }
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [step, handleEnterPreview, handleConfirmCancel, fetchCleared, onExit])
+  }, [step, handleEnterPreview, handleConfirmCancel, fetchCleared, onBack])
 
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-      {/* Filter Bar */}
-      <div className="shrink-0 mx-3 mt-2.5 bg-white rounded-lg border border-slate-200 shadow-sm px-3.5 py-2 space-y-2 text-xs">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <div className="flex items-center gap-2">
-            <label className="text-slate-700 font-semibold whitespace-nowrap">
-              วันที่เช็ค / เดือน-ปี:
-            </label>
-            <div className="w-36">
-              <AS400DatePicker
-                value={chequeDateFilter}
-                disabled={step === "preview"}
-                onChange={(v) => {
-                  setChequeDateFilter(v)
-                  setDateError(false)
-                  setFormError(null)
-                  setPage(1)
-                }}
-                placeholder="วว/ดด/ปป หรือ ดด/ปป"
-                inputClassName={cn(
-                  "h-7 text-xs bg-white border-slate-300",
-                  dateError &&
-                    "!bg-rose-50 !border-rose-400 ring-1 ring-rose-300 text-rose-700"
-                )}
-              />
-            </div>
-            <span className="text-[11px] text-slate-400 hidden sm:inline">
-              (กรองตามเดือน/ปีของวันที่เช็ค)
-            </span>
+      {/* Clean White Header + Inline Horizontal Filter Bar (h-7) */}
+      <div className="shrink-0 bg-white border-b border-slate-200 px-4 py-2.5 space-y-2 text-xs">
+        <div className="flex items-center gap-2.5">
+          <div className="p-1.5 rounded-lg bg-rose-50 text-rose-700">
+            <RotateCcw className="w-4 h-4" />
+          </div>
+          <div>
+            <h2 className="text-sm font-bold text-slate-900 leading-tight">
+              ยกเลิกการตัดบัญชีเช็คแบบกลุ่ม
+            </h2>
+            <p className="text-[11px] text-slate-500">
+              เลือกรายการเช็คที่ต้องการยกเลิกการตัดบัญชี ระบบจะคืนสถานะเป็นรอหักบัญชีและยกเลิกใบสำคัญลงบัญชีให้อัตโนมัติ
+            </p>
+          </div>
+        </div>
+
+        <div className="pt-2 border-t border-slate-100 grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+          <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">บริษัท:</label>
+            <select
+              value={companyCode}
+              disabled={step === "preview"}
+              onChange={(e) => onChangeCompany(e.target.value)}
+              className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 bg-white text-xs"
+            >
+              <option value="ALL">ทั้งหมด</option>
+              {companies.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.code} — {c.name}
+                </option>
+              ))}
+            </select>
           </div>
 
-          <div className="flex items-center gap-2">
-            <label className="text-slate-600 font-medium whitespace-nowrap">ธนาคาร:</label>
+          <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">สาขา:</label>
+            <select
+              value={branchCode}
+              disabled={step === "preview"}
+              onChange={(e) => onChangeBranch(e.target.value)}
+              className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 bg-white text-xs"
+            >
+              <option value="ALL">ทั้งหมด</option>
+              {branches.map((b) => (
+                <option key={`${b.company_code}-${b.code}`} value={b.code}>
+                  {b.code} — {b.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="md:col-span-4 flex items-center gap-1.5 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ช่วงวันที่:</label>
+            <div className="flex-1 min-w-[92px]">
+              <AS400DatePicker
+                value={dateFrom}
+                disabled={step === "preview"}
+                onChange={(v) => {
+                  setDateFrom(v)
+                  setPage(1)
+                }}
+                inputClassName="h-7"
+              />
+            </div>
+            <span className="text-slate-400 shrink-0">ถึง</span>
+            <div className="flex-1 min-w-[92px]">
+              <AS400DatePicker
+                value={dateTo}
+                disabled={step === "preview"}
+                onChange={(v) => {
+                  setDateTo(v)
+                  setPage(1)
+                }}
+                inputClassName="h-7"
+              />
+            </div>
+          </div>
+
+          <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ธนาคาร:</label>
             <select
               value={bankCode}
               disabled={step === "preview"}
@@ -274,7 +322,7 @@ export function Rpm240CancelView({
                 setBankCode(e.target.value)
                 setPage(1)
               }}
-              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs max-w-[220px]"
+              className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 bg-white text-xs"
             >
               <option value="ALL">ทั้งหมด</option>
               {banks.map((b) => (
@@ -285,8 +333,8 @@ export function Rpm240CancelView({
             </select>
           </div>
 
-          <div className="flex items-center gap-1.5 ml-auto">
-            <div className="relative w-60">
+          <div className="md:col-span-2 flex items-center gap-1 min-w-0">
+            <div className="relative flex-1 min-w-0">
               <Search className="w-3.5 h-3.5 absolute left-2 top-1/2 -translate-y-1/2 text-slate-400" />
               <Input
                 value={search}
@@ -295,7 +343,7 @@ export function Rpm240CancelView({
                   setSearch(e.target.value)
                   setPage(1)
                 }}
-                placeholder="ค้นหาเลขเช็ค, ใบสำคัญตัดบัญชี, ลูกค้า..."
+                placeholder="ค้นหา..."
                 className="h-7 pl-7 text-xs bg-white border-slate-300"
               />
             </div>
@@ -303,12 +351,12 @@ export function Rpm240CancelView({
               type="button"
               size="sm"
               variant="outline"
-              className="h-7 text-xs gap-1"
+              className="h-7 px-2 text-xs shrink-0"
               onClick={fetchCleared}
               disabled={loading || step === "preview"}
+              title="โหลดใหม่ (F5)"
             >
               <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
-              โหลดใหม่ (F5)
             </Button>
           </div>
         </div>
@@ -317,18 +365,6 @@ export function Rpm240CancelView({
           <div className="rounded border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs text-rose-700 font-semibold flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
             <span>{formError}</span>
-          </div>
-        )}
-
-        {successResult && (
-          <div className="rounded border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800 font-semibold flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>
-              {successResult.message ||
-                `ยกเลิกการตัดบัญชีเช็คจำนวน ${successResult.cancelled_count} ฉบับ ยอดรวม ${fmtThaiMoney(
-                  successResult.total_amount
-                )} บาท คืนสถานะรอหักบัญชีเรียบร้อยแล้ว`}
-            </span>
           </div>
         )}
 
@@ -366,27 +402,30 @@ export function Rpm240CancelView({
                   </TableHead>
                 )}
                 <TableHead className="w-11 text-center font-bold text-slate-700">#</TableHead>
+                <TableHead className="w-20 text-center font-bold text-slate-700">สถานะ</TableHead>
                 <TableHead className="w-24 text-center font-bold text-slate-700">วันที่เช็ค</TableHead>
-                <TableHead className="w-28 text-center font-bold text-slate-700">ธนาคาร</TableHead>
-                <TableHead className="w-28 text-center font-bold text-slate-700">เลขที่เช็ค</TableHead>
+                <TableHead className="w-24 text-center font-bold text-slate-700">ธนาคาร</TableHead>
+                <TableHead className="w-24 text-center font-bold text-slate-700">เลขที่เช็ค</TableHead>
+                <TableHead className="w-24 text-center font-bold text-slate-700">เลขที่ใบสำคัญ</TableHead>
+                <TableHead className="w-24 text-center font-bold text-slate-700">วันที่ใบสำคัญ</TableHead>
                 <TableHead className="font-bold text-slate-700">ลูกค้า</TableHead>
-                <TableHead className="w-36 font-bold text-slate-700">เลขตัวถัง</TableHead>
-                <TableHead className="w-28 text-right font-bold text-slate-700">จำนวนเงิน</TableHead>
-                <TableHead className="w-28 text-center font-bold text-slate-700">เลขที่ใบสำคัญตัดบัญชี</TableHead>
+                <TableHead className="w-32 font-bold text-slate-700">เลขตัวถัง</TableHead>
+                <TableHead className="w-24 text-right font-bold text-slate-700">จำนวนเงิน</TableHead>
+                <TableHead className="w-28 text-center font-bold text-slate-700">ใบสำคัญตัดบัญชี</TableHead>
                 <TableHead className="w-24 text-center font-bold text-slate-700">วันที่ตัดบัญชี</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={step === "select" ? 10 : 9} className="h-32 text-center text-slate-400">
+                  <TableCell colSpan={step === "select" ? 13 : 12} className="h-32 text-center text-slate-400">
                     <RefreshCw className="w-4 h-4 animate-spin inline mr-2" />
                     กำลังโหลดรายการเช็คที่ตัดบัญชีแล้ว...
                   </TableCell>
                 </TableRow>
               ) : (step === "preview" ? selectedItems : pagedItems).length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={step === "select" ? 10 : 9} className="h-32 text-center text-slate-400">
+                  <TableCell colSpan={step === "select" ? 13 : 12} className="h-32 text-center text-slate-400">
                     ไม่พบรายการเช็คที่ตัดบัญชีแล้วตามเงื่อนไขที่เลือก
                   </TableCell>
                 </TableRow>
@@ -417,6 +456,14 @@ export function Rpm240CancelView({
                         </TableCell>
                       )}
                       <TableCell className="text-center font-mono text-slate-500">{rowNum}</TableCell>
+                      <TableCell className="text-center">
+                        <Badge
+                          variant="outline"
+                          className="text-[11px] font-semibold bg-emerald-50 text-emerald-700 border-emerald-300"
+                        >
+                          ปกติ
+                        </Badge>
+                      </TableCell>
                       <TableCell className="text-center font-mono">{it.cheque_date || "-"}</TableCell>
                       <TableCell className="text-center">
                         <span className="font-mono font-semibold">{it.bank_code || "-"}</span>
@@ -424,6 +471,8 @@ export function Rpm240CancelView({
                       <TableCell className="text-center font-mono font-bold text-slate-900">
                         {it.cheque_no || "-"}
                       </TableCell>
+                      <TableCell className="text-center font-mono">{it.doc_no || "-"}</TableCell>
+                      <TableCell className="text-center font-mono">{it.doc_date || "-"}</TableCell>
                       <TableCell className="font-medium text-slate-800">
                         {it.customer_code ? `${it.customer_code} — ` : ""}
                         {it.customer_name || "-"}
@@ -499,14 +548,11 @@ export function Rpm240CancelView({
                 type="button"
                 size="sm"
                 variant="outline"
-                className="h-7 text-xs gap-1"
-                onClick={() => {
-                  setSelectedKeys({})
-                  setFormError(null)
-                  setSuccessResult(null)
-                }}
+                className="h-7 text-xs gap-1 border-slate-300"
+                onClick={onBack}
               >
-                ล้างที่เลือก (F12)
+                <ArrowLeft className="w-3.5 h-3.5" />
+                กลับหน้ารายการ (F12)
               </Button>
               <Button
                 type="button"
@@ -550,16 +596,6 @@ export function Rpm240CancelView({
               </Button>
             </>
           )}
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="h-7 text-xs px-3 gap-1 border-slate-300 text-slate-700"
-            onClick={onExit}
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            ออก (F3)
-          </Button>
         </div>
       </div>
     </div>

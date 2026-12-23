@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useEffect, useMemo, useState } from "react"
+import React, { useCallback, useEffect, useMemo, useState } from "react"
 import {
   AlertCircle,
   ArrowLeft,
@@ -8,11 +8,16 @@ import {
   CheckCircle2,
   Plus,
   Save,
-  Search,
   Trash2,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
+import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import {
+  AS400LiveSearchInput,
+  AS400LiveSearchOption,
+} from "@/components/ui/as400-live-search-input"
 import {
   Table,
   TableBody,
@@ -23,8 +28,8 @@ import {
 } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
 import { fmtThaiMoney, parseMoneyInput, RED_API_BASE } from "../_shared/redUtils"
-import { GlAccountLookupModal } from "../_shared/RedPlateLookupModals"
-import { HeaderDraftState, ReceiptGlLine, ReceiptPlateLine } from "./types"
+import { GlAccountLookupItem, GlAccountLookupModal } from "../_shared/RedPlateLookupModals"
+import { HeaderDraftState, ReceiptGlLine, ReceiptPlateLine, TaxLinkDraft } from "./types"
 
 interface Props {
   isEdit: boolean
@@ -57,6 +62,45 @@ export function Rpm210GlStep({
   const [invalidRowIdx, setInvalidRowIdx] = useState<number | null>(null)
   const [saving, setSaving] = useState(false)
   const [lookupRowIdx, setLookupRowIdx] = useState<number | null>(null)
+
+  const [taxDraft, setTaxDraft] = useState<TaxLinkDraft>(() => ({
+    enabled: false,
+    doc_no: header.doc_no_fmt || "",
+    doc_date: header.receipt_date || "",
+    tax_code: header.customer_code || "",
+    tax_name: header.customer_name || "",
+    tax_id: header.customer_tax_id || "",
+    branch_no: "00000",
+    tax_type: "2",
+    gross_amount: parseMoneyInput(header.amount_str),
+    vat_rate: 7,
+    vat_amount: Math.round((parseMoneyInput(header.amount_str) - parseMoneyInput(header.amount_str) / 1.07) * 100) / 100,
+    wht_amount: 0,
+    remark: header.remark || "",
+    acct_code: "542000",
+    acct_name: "ภาษีมูลค่าเพิ่ม - ภาษีขาย",
+  }))
+
+  const hasTaxLinkedRow = useMemo(
+    () => glLines.some((l) => l.status !== "I" && (l.tax_link === "1" || l.tax_link === "2")),
+    [glLines]
+  )
+
+  const fetchGlLiveOptions = useCallback(
+    async (q: string): Promise<AS400LiveSearchOption<GlAccountLookupItem>[]> => {
+      const qs = new URLSearchParams({ company_code: header.company_code, limit: "30", search: q })
+      const res = await fetch(`${RED_API_BASE}/lookup/gl-accounts?${qs.toString()}`)
+      const data = res.ok ? await res.json() : { items: [] }
+      return ((data.items || []) as GlAccountLookupItem[]).map((item, idx) => ({
+        key: `${item.acct_code}-${idx}`,
+        code: item.acct_code,
+        label: item.thai_name || item.eng_name || "",
+        sublabel: item.acct_type || "",
+        raw: item,
+      }))
+    },
+    [header.company_code]
+  )
 
   const totals = useMemo(() => {
     let dr = 0
@@ -184,6 +228,24 @@ export function Rpm210GlStep({
           status: l.status || "A",
           tax_link: l.tax_link || "N",
         })),
+        tax_link_item: hasTaxLinkedRow
+          ? {
+              doc_no: taxDraft.doc_no.trim() || header.doc_no_fmt,
+              doc_date: taxDraft.doc_date.trim() || header.receipt_date,
+              tax_code: taxDraft.tax_code.trim() || header.customer_code,
+              tax_name: taxDraft.tax_name.trim() || header.customer_name,
+              tax_id: taxDraft.tax_id.trim(),
+              branch_no: taxDraft.branch_no.trim() || "00000",
+              tax_type: taxDraft.tax_type || "2",
+              gross_amount: Number(taxDraft.gross_amount || 0),
+              vat_rate: Number(taxDraft.vat_rate || 7),
+              vat_amount: Number(taxDraft.vat_amount || 0),
+              wht_amount: Number(taxDraft.wht_amount || 0),
+              remark: taxDraft.remark.trim(),
+              acct_code: taxDraft.acct_code || "",
+              acct_name: taxDraft.acct_name || "",
+            }
+          : null,
       }
       const url =
         isEdit && editYar && header.doc_no
@@ -231,20 +293,20 @@ export function Rpm210GlStep({
   }, [lookupRowIdx, glLines.length, onBack])
 
   return (
-    <div className="space-y-4">
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="px-5 py-3 bg-slate-900 text-white flex items-center justify-between">
+    <div className="flex-1 min-h-0 flex flex-col">
+      <div className="flex-1 min-h-0 flex flex-col bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="shrink-0 px-4 py-2 bg-white border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-rose-400" />
-            <h2 className="text-sm font-bold">ขั้นตอนที่ 3: ตรวจสอบและแก้ไขรายการลงบัญชีแยกประเภท</h2>
+            <BookOpen className="w-4 h-4 text-rose-600" />
+            <h2 className="text-xs font-bold text-slate-900">ขั้นตอนที่ 3: ตรวจสอบและแก้ไขรายการลงบัญชีแยกประเภท</h2>
           </div>
-          <span className="text-xs text-slate-300 font-mono">
-            เลขที่ใบรับเงิน: {header.doc_no_fmt} · ลูกค้า {header.customer_code}
+          <span className="text-xs text-slate-600 font-mono">
+            เลขที่ใบรับเงิน: <strong className="text-rose-700">{header.doc_no_fmt}</strong> · ลูกค้า {header.customer_code}
           </span>
         </div>
 
-        <div className="p-4 space-y-4 text-xs">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 bg-slate-50 border border-slate-200 rounded-lg p-3">
+        <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3 text-xs">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 bg-slate-50 border border-slate-200 rounded-lg p-2.5">
             <div>
               <span className="text-[11px] text-slate-500 block">ป้ายแดงที่จัดสรร</span>
               <span className="font-mono font-bold text-rose-700">
@@ -291,19 +353,20 @@ export function Rpm210GlStep({
           </div>
 
           <div className="border border-slate-200 rounded-lg overflow-x-auto">
-            <Table>
+            <Table className="border-collapse">
               <TableHeader className="bg-slate-100">
-                <TableRow className="h-8">
-                  <TableHead className="w-10 text-center text-xs">#</TableHead>
-                  <TableHead className="w-20 text-center text-xs">หน่วยงาน</TableHead>
-                  <TableHead className="w-36 text-xs">รหัสบัญชี</TableHead>
-                  <TableHead className="min-w-[160px] text-xs">ชื่อบัญชี</TableHead>
-                  <TableHead className="w-28 text-xs">เลขที่เช็ค</TableHead>
-                  <TableHead className="w-28 text-right text-xs">เดบิต</TableHead>
-                  <TableHead className="w-28 text-right text-xs">เครดิต</TableHead>
-                  <TableHead className="min-w-[180px] text-xs">คำอธิบาย</TableHead>
-                  <TableHead className="w-20 text-center text-xs">สถานะ</TableHead>
-                  <TableHead className="w-14 text-center text-xs">ลบ</TableHead>
+                <TableRow className="h-7 divide-x divide-slate-200 border-b border-slate-200">
+                  <TableHead className="w-8 px-1 text-center text-[11px]">#</TableHead>
+                  <TableHead className="w-20 px-1 text-center text-[11px]">หน่วยงาน</TableHead>
+                  <TableHead className="w-32 px-1 text-[11px]">รหัสบัญชี</TableHead>
+                  <TableHead className="min-w-[140px] px-2 text-[11px]">ชื่อบัญชี</TableHead>
+                  <TableHead className="w-24 px-1 text-[11px]">เลขที่เช็ค</TableHead>
+                  <TableHead className="w-28 px-1 text-right text-[11px]">เดบิต</TableHead>
+                  <TableHead className="w-28 px-1 text-right text-[11px]">เครดิต</TableHead>
+                  <TableHead className="min-w-[150px] px-1 text-[11px]">คำอธิบาย</TableHead>
+                  <TableHead className="w-24 px-1 text-center text-[11px]">เชื่อมภาษี</TableHead>
+                  <TableHead className="w-20 px-1 text-center text-[11px]">สถานะ</TableHead>
+                  <TableHead className="w-10 px-1 text-center text-[11px]">ลบ</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -312,10 +375,13 @@ export function Rpm210GlStep({
                   return (
                     <TableRow
                       key={idx}
-                      className={cn("text-xs", line.status === "I" && "bg-slate-50 opacity-60")}
+                      className={cn(
+                        "text-xs divide-x divide-slate-200 border-b border-slate-200",
+                        line.status === "I" && "bg-slate-50 opacity-60"
+                      )}
                     >
-                      <TableCell className="py-1.5 text-center font-mono text-slate-500">{idx + 1}</TableCell>
-                      <TableCell className="py-1.5">
+                      <TableCell className="p-0.5 text-center font-mono text-slate-500">{idx + 1}</TableCell>
+                      <TableCell className="p-0.5">
                         <Input
                           maxLength={6}
                           value={line.prefix}
@@ -323,31 +389,32 @@ export function Rpm210GlStep({
                           className="h-7 text-xs font-mono text-center border-slate-300"
                         />
                       </TableCell>
-                      <TableCell className="py-1.5">
-                        <div className="flex items-center gap-1">
-                          <Input
-                            maxLength={7}
-                            value={line.acct_code}
-                            onChange={(e) => updateLine(idx, { acct_code: e.target.value })}
-                            className={cn(
-                              "h-7 text-xs font-mono font-bold",
-                              isRowErr ? "border-rose-400 bg-rose-50" : "border-slate-300"
-                            )}
-                          />
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            title="ค้นหารหัสบัญชี (F2)"
-                            className="h-7 w-7 p-0 shrink-0 border-slate-300"
-                            onClick={() => setLookupRowIdx(idx)}
-                          >
-                            <Search className="w-3 h-3" />
-                          </Button>
-                        </div>
+                      <TableCell className="p-0.5">
+                        <AS400LiveSearchInput<GlAccountLookupItem>
+                          value={line.acct_code}
+                          onChange={(val) => updateLine(idx, { acct_code: val })}
+                          onSelect={(opt) =>
+                            updateLine(idx, {
+                              acct_code: opt.raw.acct_code,
+                              acct_name: opt.raw.thai_name || opt.raw.eng_name || "",
+                            })
+                          }
+                          fetchOptions={fetchGlLiveOptions}
+                          onOpenLookup={() => setLookupRowIdx(idx)}
+                          maxLength={7}
+                          placeholder="รหัสบัญชี"
+                          buttonStyle="inline-icon"
+                          buttonTitle="ค้นหารหัสบัญชี (F4)"
+                          inputClassName={cn(
+                            "h-7 text-xs font-mono font-bold",
+                            isRowErr ? "border-rose-400 bg-rose-50" : "border-slate-300"
+                          )}
+                        />
                       </TableCell>
-                      <TableCell className="py-1.5 text-slate-700">{line.acct_name || "-"}</TableCell>
-                      <TableCell className="py-1.5">
+                      <TableCell className="px-2 py-0.5 text-slate-700 truncate max-w-[180px]" title={line.acct_name}>
+                        {line.acct_name || "-"}
+                      </TableCell>
+                      <TableCell className="p-0.5">
                         <Input
                           maxLength={12}
                           value={line.cheque_no}
@@ -355,35 +422,31 @@ export function Rpm210GlStep({
                           className="h-7 text-xs font-mono border-slate-300"
                         />
                       </TableCell>
-                      <TableCell className="py-1.5">
-                        <Input
-                          value={line.debit_amount ? String(line.debit_amount) : ""}
-                          onChange={(e) => {
-                            const v = parseMoneyInput(e.target.value)
+                      <TableCell className="p-0.5">
+                        <AS400AmountInput
+                          value={Number(line.debit_amount || 0)}
+                          onChange={(v) =>
                             updateLine(idx, {
                               debit_amount: v,
                               credit_amount: v > 0 ? 0 : line.credit_amount,
                             })
-                          }}
-                          placeholder="0.00"
-                          className="h-7 text-xs text-right font-mono border-slate-300"
+                          }
+                          className="h-7 text-xs border-slate-300"
                         />
                       </TableCell>
-                      <TableCell className="py-1.5">
-                        <Input
-                          value={line.credit_amount ? String(line.credit_amount) : ""}
-                          onChange={(e) => {
-                            const v = parseMoneyInput(e.target.value)
+                      <TableCell className="p-0.5">
+                        <AS400AmountInput
+                          value={Number(line.credit_amount || 0)}
+                          onChange={(v) =>
                             updateLine(idx, {
                               credit_amount: v,
                               debit_amount: v > 0 ? 0 : line.debit_amount,
                             })
-                          }}
-                          placeholder="0.00"
-                          className="h-7 text-xs text-right font-mono border-slate-300"
+                          }
+                          className="h-7 text-xs border-slate-300"
                         />
                       </TableCell>
-                      <TableCell className="py-1.5">
+                      <TableCell className="p-0.5">
                         <Input
                           maxLength={60}
                           value={line.narration}
@@ -391,7 +454,30 @@ export function Rpm210GlStep({
                           className="h-7 text-xs border-slate-300"
                         />
                       </TableCell>
-                      <TableCell className="py-1.5">
+                      <TableCell className="p-0.5">
+                        <select
+                          value={line.tax_link || "N"}
+                          onChange={(e) => {
+                            const tl = e.target.value
+                            updateLine(idx, { tax_link: tl })
+                            if (tl === "1" || tl === "2") {
+                              setTaxDraft((prev) => ({
+                                ...prev,
+                                enabled: true,
+                                tax_type: tl,
+                                acct_code: line.acct_code || prev.acct_code,
+                                acct_name: line.acct_name || prev.acct_name,
+                              }))
+                            }
+                          }}
+                          className="h-7 w-full px-1 rounded border border-slate-300 bg-white text-xs"
+                        >
+                          <option value="N">ไม่เชื่อม</option>
+                          <option value="1">ภาษีซื้อ</option>
+                          <option value="2">ภาษีขาย</option>
+                        </select>
+                      </TableCell>
+                      <TableCell className="p-0.5">
                         <select
                           value={line.status}
                           onChange={(e) => updateLine(idx, { status: e.target.value })}
@@ -401,7 +487,7 @@ export function Rpm210GlStep({
                           <option value="I">ยกเลิก</option>
                         </select>
                       </TableCell>
-                      <TableCell className="py-1.5 text-center">
+                      <TableCell className="p-0.5 text-center">
                         <Button
                           type="button"
                           size="sm"
@@ -420,16 +506,94 @@ export function Rpm210GlStep({
             </Table>
           </div>
 
+          {hasTaxLinkedRow && (
+            <div className="border border-amber-300 bg-amber-50/50 rounded-lg p-3 space-y-2">
+              <div className="font-bold text-amber-900 text-xs">
+                ข้อมูลเชื่อมโยงรายการภาษีเพิ่มเติม ({taxDraft.tax_type === "1" ? "ภาษีซื้อ" : "ภาษีขาย"})
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+                <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">เลขที่ใบกำกับ</label>
+                  <Input
+                    value={taxDraft.doc_no}
+                    onChange={(e) => setTaxDraft((p) => ({ ...p, doc_no: e.target.value }))}
+                    className="h-7 flex-1 min-w-0 text-xs font-mono bg-white border-slate-300"
+                  />
+                </div>
+                <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">วันที่ใบกำกับ</label>
+                  <div className="flex-1 min-w-0">
+                    <AS400DatePicker
+                      value={taxDraft.doc_date}
+                      onChange={(v) => setTaxDraft((p) => ({ ...p, doc_date: v }))}
+                      inputClassName="h-7 text-xs bg-white border-slate-300"
+                    />
+                  </div>
+                </div>
+                <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">เลขผู้เสียภาษี</label>
+                  <Input
+                    maxLength={13}
+                    value={taxDraft.tax_id}
+                    onChange={(e) => setTaxDraft((p) => ({ ...p, tax_id: e.target.value }))}
+                    className="h-7 flex-1 min-w-0 text-xs font-mono bg-white border-slate-300"
+                  />
+                </div>
+                <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">สาขา</label>
+                  <Input
+                    maxLength={5}
+                    value={taxDraft.branch_no}
+                    onChange={(e) => setTaxDraft((p) => ({ ...p, branch_no: e.target.value }))}
+                    className="h-7 flex-1 min-w-0 text-xs font-mono bg-white border-slate-300"
+                  />
+                </div>
+                <div className="md:col-span-4 flex items-center gap-1.5 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ชื่อผู้เสียภาษี</label>
+                  <Input
+                    value={taxDraft.tax_name}
+                    onChange={(e) => setTaxDraft((p) => ({ ...p, tax_name: e.target.value }))}
+                    className="h-7 flex-1 min-w-0 text-xs bg-white border-slate-300"
+                  />
+                </div>
+                <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ยอดก่อนภาษี</label>
+                  <AS400AmountInput
+                    value={taxDraft.gross_amount}
+                    onChange={(v) => setTaxDraft((p) => ({ ...p, gross_amount: v }))}
+                    className="h-7 flex-1 min-w-0 text-xs bg-white border-slate-300"
+                  />
+                </div>
+                <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ภาษี</label>
+                  <AS400AmountInput
+                    value={taxDraft.vat_amount}
+                    onChange={(v) => setTaxDraft((p) => ({ ...p, vat_amount: v }))}
+                    className="h-7 flex-1 min-w-0 text-xs bg-white border-slate-300"
+                  />
+                </div>
+                <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">หมายเหตุ</label>
+                  <Input
+                    value={taxDraft.remark}
+                    onChange={(e) => setTaxDraft((p) => ({ ...p, remark: e.target.value }))}
+                    className="h-7 flex-1 min-w-0 text-xs bg-white border-slate-300"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
           {formError && (
-            <div className="rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-2 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+            <div className="rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
               <span>{formError}</span>
             </div>
           )}
         </div>
 
-        <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
-          <Button type="button" size="sm" variant="outline" onClick={onBack} className="h-8 text-xs">
+        <div className="shrink-0 px-4 py-2 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+          <Button type="button" size="sm" variant="outline" onClick={onBack} className="h-7 text-xs">
             <ArrowLeft className="w-3.5 h-3.5 mr-1.5" />
             ย้อนกลับขั้นตอนที่ 2 (F12)
           </Button>
@@ -438,7 +602,7 @@ export function Rpm210GlStep({
             size="sm"
             disabled={saving || !totals.isBalanced}
             onClick={handleSubmit}
-            className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+            className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
           >
             <Save className="w-3.5 h-3.5 mr-1.5" />
             {saving ? "กำลังบันทึก..." : "ยืนยันบันทึกใบรับเงินมัดจำ"}

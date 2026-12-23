@@ -1,14 +1,23 @@
 "use client"
 
 import React, { useCallback, useEffect, useMemo, useState } from "react"
-import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, Search, Wallet } from "lucide-react"
+import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, Wallet } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { AS400DatePicker, parseAS400Date } from "@/components/ui/as400-date-picker"
+import {
+  AS400LiveSearchInput,
+  AS400LiveSearchOption,
+} from "@/components/ui/as400-live-search-input"
 import { cn } from "@/lib/utils"
 import { dmyToApiYymmdd, parseMoneyInput, RED_API_BASE } from "../_shared/redUtils"
-import { BankLookupModal, OrderCustomerLookupModal } from "../_shared/RedPlateLookupModals"
+import {
+  BankLookupItem,
+  BankLookupModal,
+  OrderCustomerLookupItem,
+  OrderCustomerLookupModal,
+} from "../_shared/RedPlateLookupModals"
 import {
   ERR_INPUT_CLS,
   HeaderDraftState,
@@ -54,6 +63,43 @@ export function Rpm210HeaderCard({ isEdit, options, draft, onChange, onCancel, o
     setFormError(null)
     setInvalidField(null)
   }, [])
+
+  const fetchOrderLiveOptions = useCallback(
+    async (q: string): Promise<AS400LiveSearchOption<OrderCustomerLookupItem>[]> => {
+      const qs = new URLSearchParams({ limit: "25", search: q })
+      if (draft.company_code && draft.company_code !== "ALL") qs.set("company_code", draft.company_code)
+      if (draft.branch_code && draft.branch_code !== "ALL") qs.set("branch_code", draft.branch_code)
+      const res = await fetch(`${RED_API_BASE}/lookup/chassis?${qs.toString()}`)
+      const data = res.ok ? await res.json() : { items: [] }
+      return ((data.items || []) as OrderCustomerLookupItem[]).map((item, idx) => {
+        const ordFmt = item.order_no ? String(item.order_no).padStart(6, "0") : ""
+        return {
+          key: `${item.order_year || ""}-${item.order_no || ""}-${item.chassis_no || idx}`,
+          code: item.order_year ? `${item.order_year}/${ordFmt}` : ordFmt,
+          label: item.customer_name || item.customer_code || "-",
+          sublabel: item.chassis_no || item.product_name || "",
+          raw: item,
+        }
+      })
+    },
+    [draft.company_code, draft.branch_code]
+  )
+
+  const fetchBankLiveOptions = useCallback(
+    async (q: string): Promise<AS400LiveSearchOption<BankLookupItem>[]> => {
+      const qs = new URLSearchParams({ search: q })
+      const res = await fetch(`${RED_API_BASE}/lookup/banks?${qs.toString()}`)
+      const data = res.ok ? await res.json() : { items: [] }
+      return ((data.items || []) as BankLookupItem[]).map((b, idx) => ({
+        key: `${b.code}-${idx}`,
+        code: b.code,
+        label: b.name || b.eng_name || "",
+        sublabel: b.abb || "",
+        raw: b,
+      }))
+    },
+    []
+  )
 
   const branchChoices = useMemo(() => {
     const matched = options.branches.filter((b) => b.company_code === draft.company_code)
@@ -190,9 +236,9 @@ export function Rpm210HeaderCard({ isEdit, options, draft, onChange, onCancel, o
       return setFormError("วันที่รับเงินต้องตรงกับงวดบัญชีที่ระบุ")
     }
     const ymdNum = parseInt(dmyToApiYymmdd(draft.receipt_date) || "0", 10)
-    if (lockDateYmd > 0 && ymdNum <= lockDateYmd) {
+    if (lockDateYmd > 0 && ymdNum < lockDateYmd) {
       setInvalidField("receipt_date")
-      return setFormError(`วันที่รับเงินอยู่ในช่วงที่ปิดงวดบัญชีแล้ว (ปิดงวดถึง ${lockDateStr})`)
+      return setFormError(`วันที่รับเงินอยู่ในช่วงที่ปิดงวดบัญชีแล้ว (ห้ามน้อยกว่าวันที่ ${lockDateStr})`)
     }
     if (!draft.order_year.trim() || !draft.order_no.trim() || !draft.customer_code.trim()) {
       setInvalidField("order_no")
@@ -242,201 +288,197 @@ export function Rpm210HeaderCard({ isEdit, options, draft, onChange, onCancel, o
   const isTransferOrCheque = draft.payment_method === "2" || draft.payment_method === "3"
 
   return (
-    <div className="space-y-4">
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="px-5 py-3 bg-slate-900 text-white flex items-center justify-between">
+    <div className="flex-1 min-h-0 flex flex-col">
+      <div className="flex-1 min-h-0 flex flex-col bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="shrink-0 px-4 py-2 bg-white border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Wallet className="w-4 h-4 text-rose-400" />
-            <h2 className="text-sm font-bold">
+            <Wallet className="w-4 h-4 text-rose-600" />
+            <h2 className="text-xs font-bold text-slate-900">
               ขั้นตอนที่ 1: {isEdit ? "แก้ไขข้อมูลหัวใบรับเงินมัดจำป้ายแดง" : "บันทึกข้อมูลหัวใบรับเงินมัดจำป้ายแดง"}
             </h2>
           </div>
-          <span className="text-xs text-slate-300 font-mono">
-            เลขที่ใบรับเงิน: {draft.doc_no_fmt || "รอกำหนดเลขที่"}
+          <span className="text-xs text-slate-600 font-mono font-semibold">
+            เลขที่ใบรับเงิน: <span className="text-rose-700">{draft.doc_no_fmt || "รอกำหนดเลขที่"}</span>
           </span>
         </div>
 
-        <div className="p-5 space-y-4 text-xs">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 bg-slate-50 border border-slate-200 rounded-lg p-3.5">
-            <div className="md:col-span-3">
-              <Label className="text-xs font-semibold text-slate-700">บริษัท *</Label>
-              <select
-                disabled={isEdit}
-                value={draft.company_code}
-                onChange={(e) => {
-                  const cmp = e.target.value
-                  const matched = options.branches.filter((b) => b.company_code === cmp)
-                  const nextBrn = matched.length > 0 ? matched[0].code : "00"
-                  onChange((prev) => ({ ...prev, company_code: cmp, branch_code: nextBrn }))
-                  clearErr()
-                }}
-                className={cn(
-                  "mt-1 h-8 w-full px-2 rounded border bg-white text-slate-900 disabled:bg-slate-100 disabled:text-slate-600",
-                  invalidField === "company" ? ERR_INPUT_CLS : "border-slate-300"
-                )}
-              >
-                {options.companies.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.code} — {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="md:col-span-3">
-              <Label className="text-xs font-semibold text-slate-700">สาขา *</Label>
-              <select
-                disabled={isEdit}
-                value={draft.branch_code}
-                onChange={(e) => {
-                  onChange((prev) => ({ ...prev, branch_code: e.target.value }))
-                  clearErr()
-                }}
-                className={cn(
-                  "mt-1 h-8 w-full px-2 rounded border bg-white text-slate-900 disabled:bg-slate-100 disabled:text-slate-600",
-                  invalidField === "branch" ? ERR_INPUT_CLS : "border-slate-300"
-                )}
-              >
-                {branchChoices.map((b) => (
-                  <option key={`${b.company_code}-${b.code}`} value={b.code}>
-                    {b.code} — {b.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="md:col-span-2">
-              <Label className="text-xs font-semibold text-slate-700">งวดบัญชี (ดด/ปป) *</Label>
-              <div className="mt-1 flex items-center gap-1">
-                <Input
+        <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3 text-xs">
+          <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+              <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+                <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">บริษัท *</label>
+                <select
                   disabled={isEdit}
-                  maxLength={2}
-                  value={draft.period_mm}
+                  value={draft.company_code}
                   onChange={(e) => {
-                    onChange((prev) => ({ ...prev, period_mm: e.target.value.replace(/\D/g, "") }))
+                    const cmp = e.target.value
+                    const matched = options.branches.filter((b) => b.company_code === cmp)
+                    const nextBrn = matched.length > 0 ? matched[0].code : "00"
+                    onChange((prev) => ({ ...prev, company_code: cmp, branch_code: nextBrn }))
                     clearErr()
                   }}
-                  placeholder="ดด"
                   className={cn(
-                    "h-8 text-center font-mono disabled:bg-slate-100",
-                    invalidField === "period" ? ERR_INPUT_CLS : "border-slate-300"
+                    "h-7 flex-1 min-w-0 px-2 rounded border bg-white text-xs text-slate-900 disabled:bg-slate-100 disabled:text-slate-600",
+                    invalidField === "company" ? ERR_INPUT_CLS : "border-slate-300"
                   )}
-                />
-                <span className="text-slate-400 font-bold">/</span>
-                <Input
+                >
+                  {options.companies.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.code} — {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+                <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">สาขา *</label>
+                <select
                   disabled={isEdit}
-                  maxLength={2}
-                  value={draft.period_yy}
+                  value={draft.branch_code}
                   onChange={(e) => {
-                    onChange((prev) => ({ ...prev, period_yy: e.target.value.replace(/\D/g, "") }))
+                    onChange((prev) => ({ ...prev, branch_code: e.target.value }))
                     clearErr()
                   }}
-                  placeholder="ปป"
                   className={cn(
-                    "h-8 text-center font-mono disabled:bg-slate-100",
-                    invalidField === "period" ? ERR_INPUT_CLS : "border-slate-300"
+                    "h-7 flex-1 min-w-0 px-2 rounded border bg-white text-xs text-slate-900 disabled:bg-slate-100 disabled:text-slate-600",
+                    invalidField === "branch" ? ERR_INPUT_CLS : "border-slate-300"
                   )}
-                />
-              </div>
-            </div>
-
-            <div className="md:col-span-2">
-              <Label className="text-xs font-semibold text-slate-700">เลขที่ใบรับเงิน</Label>
-              <Input
-                readOnly
-                value={draft.doc_no_fmt || "-"}
-                className="mt-1 h-8 font-mono font-bold text-center bg-slate-100 border-slate-200 text-rose-700"
-              />
-            </div>
-
-            <div className="md:col-span-2">
-              <Label className="text-xs font-semibold text-slate-700">วันที่รับเงิน (วว/ดด/ปป) *</Label>
-              <div className="mt-1">
-                <AS400DatePicker
-                  value={draft.receipt_date}
-                  onChange={(val) => {
-                    onChange((prev) => ({ ...prev, receipt_date: val }))
-                    clearErr()
-                  }}
-                  inputClassName={cn(
-                    "h-8",
-                    invalidField === "receipt_date" ? ERR_INPUT_CLS : "border-slate-300"
-                  )}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-            <div className="md:col-span-5">
-              <Label className="text-xs font-semibold text-slate-700">อ้างอิงเลขที่ใบคำขอซื้อรถยนต์ (ปี / เลขที่ใบคำขอ) *</Label>
-              <div className="mt-1 flex items-center gap-1.5">
-                <Input
-                  maxLength={2}
-                  value={draft.order_year}
-                  onChange={(e) => {
-                    onChange((prev) => ({ ...prev, order_year: e.target.value.replace(/\D/g, "") }))
-                    clearErr()
-                  }}
-                  placeholder="ปี"
-                  className={cn(
-                    "h-8 w-14 text-center font-mono",
-                    invalidField === "order_no" ? ERR_INPUT_CLS : "border-slate-300"
-                  )}
-                />
-                <span className="text-slate-400 font-bold">/</span>
-                <Input
-                  maxLength={6}
-                  value={draft.order_no}
-                  onChange={(e) => {
-                    onChange((prev) => ({ ...prev, order_no: e.target.value.replace(/\D/g, "") }))
-                    clearErr()
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault()
-                      fetchOrderDetail(draft.order_year, draft.order_no)
-                    }
-                  }}
-                  placeholder="เลขที่ใบคำขอ 6 หลัก"
-                  className={cn(
-                    "h-8 flex-1 font-mono font-semibold",
-                    invalidField === "order_no" ? ERR_INPUT_CLS : "border-slate-300"
-                  )}
-                />
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={loadingOrder}
-                  onClick={() => fetchOrderDetail(draft.order_year, draft.order_no)}
-                  className="h-8 px-2.5 text-xs border-slate-300 shrink-0"
                 >
-                  {loadingOrder ? "กำลังดึง..." : "ดึงข้อมูล"}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  className="h-8 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
-                  onClick={() => setOpenOrderModal(true)}
-                >
-                  <Search className="w-3.5 h-3.5 mr-1" />
-                  ค้นหาใบจอง
-                </Button>
+                  {branchChoices.map((b) => (
+                    <option key={`${b.company_code}-${b.code}`} value={b.code}>
+                      {b.code} — {b.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+                <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">เลขที่ใบรับเงิน</label>
+                <Input
+                  readOnly
+                  value={draft.doc_no_fmt || "-"}
+                  className="h-7 flex-1 min-w-0 text-xs font-mono font-bold text-center bg-slate-100 border-slate-200 text-rose-700"
+                />
               </div>
             </div>
 
-            <div className="md:col-span-7">
-              {orderNotice && (
-                <div className="rounded border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800 font-medium flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span>{orderNotice}</span>
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+              <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+                <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">งวด (ดด/ปป) *</label>
+                <div className="flex items-center gap-1 flex-1 min-w-0">
+                  <Input
+                    disabled={isEdit}
+                    maxLength={2}
+                    value={draft.period_mm}
+                    onChange={(e) => {
+                      onChange((prev) => ({ ...prev, period_mm: e.target.value.replace(/\D/g, "") }))
+                      clearErr()
+                    }}
+                    placeholder="ดด"
+                    className={cn(
+                      "h-7 w-14 text-xs text-center font-mono disabled:bg-slate-100",
+                      invalidField === "period" ? ERR_INPUT_CLS : "border-slate-300"
+                    )}
+                  />
+                  <span className="text-slate-400 font-bold">/</span>
+                  <Input
+                    disabled={isEdit}
+                    maxLength={2}
+                    value={draft.period_yy}
+                    onChange={(e) => {
+                      onChange((prev) => ({ ...prev, period_yy: e.target.value.replace(/\D/g, "") }))
+                      clearErr()
+                    }}
+                    placeholder="ปป"
+                    className={cn(
+                      "h-7 w-14 text-xs text-center font-mono disabled:bg-slate-100",
+                      invalidField === "period" ? ERR_INPUT_CLS : "border-slate-300"
+                    )}
+                  />
                 </div>
-              )}
+              </div>
+
+              <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+                <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">วันที่รับเงิน *</label>
+                <div className="flex-1 min-w-0">
+                  <AS400DatePicker
+                    value={draft.receipt_date}
+                    onChange={(val) => {
+                      onChange((prev) => ({ ...prev, receipt_date: val }))
+                      clearErr()
+                    }}
+                    inputClassName={cn(
+                      "h-7 text-xs",
+                      invalidField === "receipt_date" ? ERR_INPUT_CLS : "border-slate-300"
+                    )}
+                  />
+                </div>
+              </div>
+
+              <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+                <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ใบคำขอ (ปี/เลข) *</label>
+                <div className="flex items-center gap-1 flex-1 min-w-0">
+                  <Input
+                    maxLength={2}
+                    value={draft.order_year}
+                    onChange={(e) => {
+                      onChange((prev) => ({ ...prev, order_year: e.target.value.replace(/\D/g, "") }))
+                      clearErr()
+                    }}
+                    placeholder="ปี"
+                    className={cn(
+                      "h-7 w-11 text-xs text-center font-mono shrink-0",
+                      invalidField === "order_no" ? ERR_INPUT_CLS : "border-slate-300"
+                    )}
+                  />
+                  <span className="text-slate-400 font-bold">/</span>
+                  <AS400LiveSearchInput<OrderCustomerLookupItem>
+                    value={draft.order_no}
+                    onChange={(val) => {
+                      onChange((prev) => ({ ...prev, order_no: val.replace(/\D/g, "") }))
+                      clearErr()
+                    }}
+                    onSelect={(opt) => {
+                      const y = String(opt.raw.order_year || draft.order_year || draft.period_yy || "")
+                      const n = String(opt.raw.order_no || "")
+                      fetchOrderDetail(y, n)
+                    }}
+                    fetchOptions={fetchOrderLiveOptions}
+                    onOpenLookup={() => setOpenOrderModal(true)}
+                    maxLength={6}
+                    placeholder="เลขที่ 6 หลัก"
+                    buttonStyle="button"
+                    buttonLabel="ค้นหา"
+                    buttonTitle="ค้นหาใบคำขอ (F4)"
+                    wrapperClassName="flex-1 min-w-0"
+                    inputClassName={cn(
+                      "h-7 text-xs font-mono font-semibold",
+                      invalidField === "order_no" ? ERR_INPUT_CLS : "border-slate-300"
+                    )}
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={loadingOrder}
+                    onClick={() => fetchOrderDetail(draft.order_year, draft.order_no)}
+                    className="h-7 px-2 text-xs border-slate-300 shrink-0"
+                  >
+                    {loadingOrder ? "..." : "ดึง"}
+                  </Button>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 bg-slate-50 border border-slate-200 rounded-lg p-3">
+          {orderNotice && (
+            <div className="rounded border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800 font-medium flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <span>{orderNotice}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 bg-slate-50 border border-slate-200 rounded-lg p-2.5">
             <div>
               <span className="text-[11px] text-slate-500 block">รหัสลูกค้า / ชื่อลูกค้า</span>
               <span className="font-semibold text-slate-900">
@@ -475,11 +517,11 @@ export function Rpm210HeaderCard({ isEdit, options, draft, onChange, onCancel, o
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-            <div className="md:col-span-3">
-              <Label className="text-xs font-semibold text-slate-700">
-                แบบการจ่าย * {isEdit && <span className="text-[11px] text-amber-700">(ล็อกเมื่อแก้ไข)</span>}
-              </Label>
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+            <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">
+                แบบการจ่าย *
+              </label>
               <select
                 disabled={isEdit}
                 value={draft.payment_method}
@@ -495,7 +537,7 @@ export function Rpm210HeaderCard({ isEdit, options, draft, onChange, onCancel, o
                   clearErr()
                 }}
                 className={cn(
-                  "mt-1 h-8 w-full px-2 rounded border bg-white text-slate-900 disabled:bg-slate-100 disabled:text-slate-600",
+                  "h-7 flex-1 min-w-0 px-2 rounded border bg-white text-xs text-slate-900 disabled:bg-slate-100 disabled:text-slate-600",
                   invalidField === "payment_method" ? ERR_INPUT_CLS : "border-slate-300"
                 )}
               >
@@ -507,64 +549,71 @@ export function Rpm210HeaderCard({ isEdit, options, draft, onChange, onCancel, o
               </select>
             </div>
 
-            <div className="md:col-span-3">
-              <Label className="text-xs font-semibold text-slate-700">
-                จำนวนเงินรับ (บาท) * {isEdit && <span className="text-[11px] text-amber-700">(ล็อกเมื่อแก้ไข)</span>}
-              </Label>
-              <Input
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">
+                จำนวนเงิน *
+              </label>
+              <AS400AmountInput
                 disabled={isEdit}
-                value={draft.amount_str}
-                onChange={(e) => {
-                  onChange((prev) => ({ ...prev, amount_str: e.target.value }))
+                value={parseMoneyInput(draft.amount_str)}
+                onChange={(val) => {
+                  onChange((prev) => ({ ...prev, amount_str: val.toFixed(2) }))
                   clearErr()
                 }}
-                placeholder="3000.00"
                 className={cn(
-                  "mt-1 h-8 text-right font-mono font-bold disabled:bg-slate-100 disabled:text-slate-700",
+                  "h-7 flex-1 min-w-0 text-xs font-bold disabled:bg-slate-100 disabled:text-slate-700",
                   invalidField === "amount" ? ERR_INPUT_CLS : "border-slate-300"
                 )}
               />
             </div>
 
-            <div className="md:col-span-6">
-              <Label className="text-xs font-semibold text-slate-700">รหัสธนาคาร / บัญชีเงินฝาก *</Label>
-              <div className="mt-1 flex items-center gap-1.5">
-                <Input
-                  maxLength={3}
+            <div className="md:col-span-5 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">
+                ธนาคาร *
+              </label>
+              <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                <AS400LiveSearchInput<BankLookupItem>
                   value={draft.bank_code}
-                  onChange={(e) => {
-                    const code = e.target.value.toUpperCase()
+                  onChange={(val) => {
+                    const code = val.toUpperCase()
                     const found = options.banks.find((b) => b.code.toUpperCase() === code)
                     onChange((prev) => ({ ...prev, bank_code: code, bank_name: found?.name || "" }))
                     clearErr()
                   }}
-                  placeholder="เช่น SSR"
-                  className={cn(
-                    "h-8 w-20 text-center font-mono font-bold",
+                  onSelect={(opt) => {
+                    onChange((prev) => ({
+                      ...prev,
+                      bank_code: opt.code.toUpperCase(),
+                      bank_name: opt.raw.name || opt.raw.eng_name || opt.label || "",
+                    }))
+                    clearErr()
+                  }}
+                  fetchOptions={fetchBankLiveOptions}
+                  onOpenLookup={() => setOpenBankModal(true)}
+                  maxLength={3}
+                  uppercase
+                  placeholder="รหัส"
+                  buttonStyle="button"
+                  buttonLabel="F2"
+                  buttonTitle="ค้นหาธนาคาร (F2)"
+                  wrapperClassName="w-28 shrink-0"
+                  inputClassName={cn(
+                    "h-7 text-xs text-center font-mono font-bold",
                     invalidField === "bank_code" ? ERR_INPUT_CLS : "border-slate-300"
                   )}
                 />
                 <Input
                   readOnly
                   value={draft.bank_name || (draft.bank_code ? "ไม่พบรหัสธนาคาร" : "")}
-                  className="h-8 flex-1 bg-slate-100 border-slate-200 text-slate-700"
+                  className="h-7 flex-1 min-w-0 text-xs bg-slate-100 border-slate-200 text-slate-700"
                 />
-                <Button
-                  type="button"
-                  size="sm"
-                  className="h-8 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
-                  onClick={() => setOpenBankModal(true)}
-                >
-                  <Search className="w-3.5 h-3.5 mr-1" />
-                  ค้นหา (F2)
-                </Button>
               </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-            <div className="md:col-span-3">
-              <Label className="text-xs font-semibold text-slate-700">ประเภทเช็ค / โอน</Label>
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ประเภทเช็ค/โอน</label>
               <select
                 disabled={!isTransferOrCheque}
                 value={draft.pay_in_type}
@@ -573,18 +622,18 @@ export function Rpm210HeaderCard({ isEdit, options, draft, onChange, onCancel, o
                   clearErr()
                 }}
                 className={cn(
-                  "mt-1 h-8 w-full px-2 rounded border bg-white text-slate-900 disabled:bg-slate-100 disabled:text-slate-400",
+                  "h-7 flex-1 min-w-0 px-2 rounded border bg-white text-xs text-slate-900 disabled:bg-slate-100 disabled:text-slate-400",
                   invalidField === "pay_in_type" ? ERR_INPUT_CLS : "border-slate-300"
                 )}
               >
                 <option value="">-- ไม่ระบุ --</option>
-                <option value="L">L — ในเขต (สาขาระยอง/ใกล้เคียง)</option>
-                <option value="U">U — ต่างจังหวัด / ต่างเขต</option>
+                <option value="L">ในเขต</option>
+                <option value="U">ต่างจังหวัด</option>
               </select>
             </div>
 
-            <div className="md:col-span-3">
-              <Label className="text-xs font-semibold text-slate-700">เลขที่เช็ค / เลขอ้างอิง</Label>
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">เลขที่เช็ค/อ้างอิง</label>
               <Input
                 disabled={!isTransferOrCheque}
                 maxLength={8}
@@ -593,17 +642,17 @@ export function Rpm210HeaderCard({ isEdit, options, draft, onChange, onCancel, o
                   onChange((prev) => ({ ...prev, cheque_no: e.target.value }))
                   clearErr()
                 }}
-                placeholder={isTransferOrCheque ? "กรอกเลขที่เช็ค/อ้างอิง" : "เฉพาะเงินโอน/เช็ค"}
+                placeholder={isTransferOrCheque ? "เลขที่เช็ค/โอน" : "-"}
                 className={cn(
-                  "mt-1 h-8 font-mono disabled:bg-slate-100",
+                  "h-7 flex-1 min-w-0 text-xs font-mono disabled:bg-slate-100",
                   invalidField === "cheque_no" ? ERR_INPUT_CLS : "border-slate-300"
                 )}
               />
             </div>
 
-            <div className="md:col-span-2">
-              <Label className="text-xs font-semibold text-slate-700">วันที่หน้าเช็ค / ครบกำหนด</Label>
-              <div className="mt-1">
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">วันที่ครบกำหนด</label>
+              <div className="flex-1 min-w-0">
                 <AS400DatePicker
                   disabled={!isTransferOrCheque}
                   value={draft.cheque_date}
@@ -612,15 +661,15 @@ export function Rpm210HeaderCard({ isEdit, options, draft, onChange, onCancel, o
                     clearErr()
                   }}
                   inputClassName={cn(
-                    "h-8",
+                    "h-7 text-xs",
                     invalidField === "cheque_date" ? ERR_INPUT_CLS : "border-slate-300"
                   )}
                 />
               </div>
             </div>
 
-            <div className="md:col-span-4">
-              <Label className="text-xs font-semibold text-slate-700">รายละเอียด / หมายเหตุ</Label>
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">หมายเหตุ</label>
               <Input
                 maxLength={50}
                 value={draft.remark}
@@ -629,21 +678,21 @@ export function Rpm210HeaderCard({ isEdit, options, draft, onChange, onCancel, o
                   clearErr()
                 }}
                 placeholder="รับเงินมัดจำป้ายแดง..."
-                className="mt-1 h-8 border-slate-300"
+                className="h-7 flex-1 min-w-0 text-xs border-slate-300"
               />
             </div>
           </div>
 
           {formError && (
-            <div className="rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-2 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+            <div className="rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
               <span>{formError}</span>
             </div>
           )}
         </div>
 
-        <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
-          <Button type="button" size="sm" variant="outline" onClick={onCancel} className="h-8 text-xs">
+        <div className="shrink-0 px-4 py-2 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+          <Button type="button" size="sm" variant="outline" onClick={onCancel} className="h-7 text-xs">
             <ArrowLeft className="w-3.5 h-3.5 mr-1.5" />
             กลับหน้ารายการ (F12)
           </Button>
@@ -651,7 +700,7 @@ export function Rpm210HeaderCard({ isEdit, options, draft, onChange, onCancel, o
             type="button"
             size="sm"
             onClick={handleValidateAndNext}
-            className="h-8 text-xs bg-rose-700 hover:bg-rose-800 text-white"
+            className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
           >
             ถัดไป: จัดสรรทะเบียนป้ายแดง
             <ArrowRight className="w-3.5 h-3.5 ml-1.5" />

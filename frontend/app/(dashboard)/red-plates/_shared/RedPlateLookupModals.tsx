@@ -96,6 +96,8 @@ interface LookupShellProps<T> {
   columns: ColumnDef<T>[]
   onSelect: (row: T) => void
   maxWidthClass?: string
+  filterBar?: React.ReactNode
+  headerClassName?: string
 }
 
 function LookupModalShell<T>({
@@ -108,6 +110,8 @@ function LookupModalShell<T>({
   columns,
   onSelect,
   maxWidthClass = "max-w-2xl",
+  filterBar,
+  headerClassName = "bg-slate-900 text-white",
 }: LookupShellProps<T>) {
   const [query, setQuery] = useState("")
   const [items, setItems] = useState<T[]>([])
@@ -135,7 +139,7 @@ function LookupModalShell<T>({
 
   useEffect(() => {
     if (open) setPage(1)
-  }, [open, query])
+  }, [open, query, fetchItems])
 
   useEffect(() => {
     if (!open) return
@@ -163,18 +167,19 @@ function LookupModalShell<T>({
         showClose={false}
         className={`${maxWidthClass} p-0 overflow-hidden rounded-xl bg-white border border-slate-300 shadow-2xl text-slate-900`}
       >
-        <DialogHeader className="px-5 py-3 bg-slate-900 text-white">
+        <DialogHeader className={`px-5 py-3 ${headerClassName}`}>
           <DialogTitle className="text-sm font-bold text-white">{title}</DialogTitle>
         </DialogHeader>
 
-        <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200">
+        <div className="px-4 py-2 bg-slate-50 border-b border-slate-200 space-y-2">
+          {filterBar}
           <div className="relative">
-            <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={searchPlaceholder}
-              className="h-8 pl-8 text-xs bg-white border-slate-300"
+              className="h-7 pl-8 text-xs bg-white border-slate-300"
               autoFocus
             />
           </div>
@@ -434,13 +439,45 @@ export function CustomerLookupModal({
   onOpenChange: (open: boolean) => void
   onSelect: (item: CustomerLookupItem) => void
 }) {
-  const fetchItems = useCallback(async (q: string) => {
-    const qs = new URLSearchParams({ limit: "80" })
-    if (q) qs.set("search", q)
-    const res = await fetch(`${RED_API_BASE}/lookup/customers?${qs.toString()}`)
-    const data = res.ok ? await res.json() : { items: [] }
-    return (data.items || []) as CustomerLookupItem[]
-  }, [])
+  const [customerGroup, setCustomerGroup] = useState<"ALL" | "1" | "2">("ALL")
+
+  const fetchItems = useCallback(
+    async (q: string) => {
+      const qs = new URLSearchParams({ limit: "80" })
+      if (q) qs.set("search", q)
+      if (customerGroup !== "ALL") qs.set("customer_group", customerGroup)
+      const res = await fetch(`${RED_API_BASE}/lookup/customers?${qs.toString()}`)
+      const data = res.ok ? await res.json() : { items: [] }
+      return (data.items || []) as CustomerLookupItem[]
+    },
+    [customerGroup]
+  )
+
+  const groupTabs = (
+    <div className="flex items-center gap-1.5 flex-wrap">
+      <span className="text-[11px] font-semibold text-slate-600 mr-1">ประเภทลูกค้า:</span>
+      {(
+        [
+          { value: "ALL", label: "ทั้งหมด" },
+          { value: "1", label: "1 — บุคคลธรรมดา" },
+          { value: "2", label: "2 — บริษัท / นิติบุคคล" },
+        ] as const
+      ).map((opt) => (
+        <button
+          key={opt.value}
+          type="button"
+          onClick={() => setCustomerGroup(opt.value)}
+          className={`h-7 px-2.5 rounded text-xs font-semibold border transition-colors ${
+            customerGroup === opt.value
+              ? "bg-blue-700 text-white border-blue-700"
+              : "bg-white text-slate-700 border-slate-300 hover:bg-slate-100"
+          }`}
+        >
+          {opt.label}
+        </button>
+      ))}
+    </div>
+  )
 
   return (
     <LookupModalShell
@@ -452,6 +489,8 @@ export function CustomerLookupModal({
       getRowKey={(r, i) => `${r.customer_code}-${i}`}
       onSelect={onSelect}
       maxWidthClass="max-w-3xl"
+      headerClassName="bg-blue-900 text-white"
+      filterBar={groupTabs}
       columns={[
         {
           header: "รหัสลูกค้า",
@@ -459,7 +498,7 @@ export function CustomerLookupModal({
           render: (r) => r.customer_code_formatted || r.customer_code,
         },
         { header: "ชื่อลูกค้า", className: "font-medium text-slate-800", render: (r) => r.customer_name || "-" },
-        { header: "ประเภท", className: "w-32 text-center text-slate-600", render: (r) => r.customer_group_label || "-" },
+        { header: "ประเภท", className: "w-36 text-center text-slate-600", render: (r) => r.customer_group_label || "-" },
       ]}
     />
   )

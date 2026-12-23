@@ -53,7 +53,7 @@ import {
   YearModeFilter,
 } from "./types"
 
-const PAGE_SIZE = 12
+const PAGE_SIZE = 10
 
 function buildEmptyDraft(companyCode: string, branchCode: string): EntryDraftState {
   return {
@@ -85,9 +85,12 @@ export default function RPM230CPage() {
 
   const [companyCode, setCompanyCode] = useState("99")
   const [branchCode, setBranchCode] = useState("ALL")
+  const [department, setDepartment] = useState("ALL")
   const [dateFrom, setDateFrom] = useState(getMonthStartDmy)
   const [dateTo, setDateTo] = useState(getTodayDmy)
   const [yearModeFilter, setYearModeFilter] = useState<YearModeFilter>("ALL")
+  const [statusFilter, setStatusFilter] = useState("ALL")
+  const [actionFilter, setActionFilter] = useState("ALL")
   const [search, setSearch] = useState("")
   const [page, setPage] = useState(1)
 
@@ -134,10 +137,12 @@ export default function RPM230CPage() {
       const qs = new URLSearchParams({
         company_code: companyCode,
         branch_code: branchCode,
+        department,
         date_from: dateFrom,
         date_to: dateTo,
         year_mode: yearModeFilter,
-        status_filter: "WITH_CANCELLED",
+        status_filter: statusFilter,
+        action_filter: actionFilter,
         limit: "500",
         offset: "0",
       })
@@ -154,7 +159,7 @@ export default function RPM230CPage() {
     } finally {
       setLoading(false)
     }
-  }, [companyCode, branchCode, dateFrom, dateTo, yearModeFilter, search])
+  }, [companyCode, branchCode, department, dateFrom, dateTo, yearModeFilter, statusFilter, actionFilter, search])
 
   useEffect(() => {
     if (screen === "list") {
@@ -319,14 +324,7 @@ export default function RPM230CPage() {
           e.preventDefault()
           handleOpenPrint(selectedRow)
         }
-      } else if (e.key === "F12") {
-        e.preventDefault()
-        if (selectedRow && selectedRow.is_cancellable && selectedRow.status_flag !== "I") {
-          loadDetailAndOpen(selectedRow, "cancel")
-        } else {
-          setSelectedRow(null)
-        }
-      } else if (e.key === "Escape") {
+      } else if (e.key === "F12" || e.key === "Escape") {
         e.preventDefault()
         setSelectedRow(null)
       }
@@ -374,7 +372,7 @@ export default function RPM230CPage() {
       ],
       rows: items.map((r, i) => [
         i + 1,
-        r.status_label || (r.status_flag === "I" ? "ยกเลิกแล้ว" : "คืนเงินทดรองแล้ว"),
+        r.status_flag === "I" ? "ยกเลิก" : "ปกติ",
         r.doc_no_fmt,
         r.doc_date,
         r.adv_doc_no_fmt || "-",
@@ -388,7 +386,7 @@ export default function RPM230CPage() {
 
   if (screen === "entry") {
     return (
-      <div className="p-5 max-w-7xl mx-auto space-y-4">
+      <div className="h-[calc(100vh-3.5rem)] flex flex-col overflow-hidden bg-slate-50 text-slate-800">
         <Rpm230EntryView
           isEdit={isEdit}
           options={options}
@@ -424,74 +422,120 @@ export default function RPM230CPage() {
           </div>
         </div>
 
-        <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2 text-xs">
-          <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-slate-600">บริษัท:</span>
-            <select
-              value={companyCode}
-              onChange={(e) => {
-                setCompanyCode(e.target.value)
-                setBranchCode("ALL")
-              }}
-              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
-            >
-              <option value="ALL">ทั้งหมด</option>
-              {options.companies.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.code} — {c.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-slate-600">สาขา:</span>
-            <select
-              value={branchCode}
-              onChange={(e) => setBranchCode(e.target.value)}
-              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
-            >
-              <option value="ALL">ทั้งหมด</option>
-              {filteredBranches.map((b) => (
-                <option key={`${b.company_code}-${b.code}`} value={b.code}>
-                  {b.code} — {b.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-slate-600">วันที่คืน:</span>
-            <div className="w-28">
-              <AS400DatePicker value={dateFrom} onChange={setDateFrom} inputClassName="h-7" />
+        <div className="pt-2 border-t border-slate-100 space-y-2 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">บริษัท:</label>
+              <select
+                value={companyCode}
+                onChange={(e) => {
+                  setCompanyCode(e.target.value)
+                  setBranchCode("ALL")
+                }}
+                className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
+              >
+                <option value="ALL">ทั้งหมด</option>
+                {options.companies.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.code} — {c.name}
+                  </option>
+                ))}
+              </select>
             </div>
-            <span className="text-slate-400">ถึง</span>
-            <div className="w-28">
-              <AS400DatePicker value={dateTo} onChange={setDateTo} inputClassName="h-7" />
+
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">สาขา:</label>
+              <select
+                value={branchCode}
+                onChange={(e) => setBranchCode(e.target.value)}
+                className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
+              >
+                <option value="ALL">ทั้งหมด</option>
+                {filteredBranches.map((b) => (
+                  <option key={`${b.company_code}-${b.code}`} value={b.code}>
+                    {b.code} — {b.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">แผนก:</label>
+              <select
+                value={department}
+                onChange={(e) => setDepartment(e.target.value)}
+                className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
+              >
+                <option value="ALL">ทั้งหมด</option>
+                {options.departments.map((d) => (
+                  <option key={d.code} value={d.code}>
+                    {d.code} — {d.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="md:col-span-4 flex items-center gap-1.5 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">วันที่คืน:</label>
+              <div className="flex-1 min-w-[96px]">
+                <AS400DatePicker value={dateFrom} onChange={setDateFrom} inputClassName="h-7" />
+              </div>
+              <span className="text-slate-400 shrink-0">ถึง</span>
+              <div className="flex-1 min-w-[96px]">
+                <AS400DatePicker value={dateTo} onChange={setDateTo} inputClassName="h-7" />
+              </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-slate-600">ประเภทปี:</span>
-            <select
-              value={yearModeFilter}
-              onChange={(e) => setYearModeFilter(e.target.value as YearModeFilter)}
-              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
-            >
-              <option value="ALL">ทั้งหมด</option>
-              <option value="ge19">ปี พ.ศ. 2562 เป็นต้นไป</option>
-              <option value="le18">ปี พ.ศ. 2561 ลงไป</option>
-            </select>
-          </div>
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ประเภทปี:</label>
+              <select
+                value={yearModeFilter}
+                onChange={(e) => setYearModeFilter(e.target.value as YearModeFilter)}
+                className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
+              >
+                <option value="ALL">ทั้งหมด</option>
+                <option value="ge19">ปี พ.ศ. 2562 เป็นต้นไป</option>
+                <option value="le18">ปี พ.ศ. 2561 ลงไป</option>
+              </select>
+            </div>
 
-          <div className="relative flex-1 min-w-[200px]">
-            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="ค้นหาเลขที่ใบคืน อ้างอิงใบเบิก ป้ายแดง ชื่อลูกค้า..."
-              className="h-7 pl-8 text-xs bg-white border-slate-300"
-            />
+            <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">สถานะเอกสาร:</label>
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
+              >
+                <option value="ALL">ทั้งหมด</option>
+                <option value="ACTIVE">ปกติ</option>
+                <option value="CANCELLED">ยกเลิก</option>
+              </select>
+            </div>
+
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">การจัดการ:</label>
+              <select
+                value={actionFilter}
+                onChange={(e) => setActionFilter(e.target.value)}
+                className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
+              >
+                <option value="ALL">ทั้งหมด</option>
+                <option value="EDITABLE">แก้ไขได้</option>
+                <option value="VIEW_ONLY">ดูข้อมูลอย่างเดียว</option>
+              </select>
+            </div>
+
+            <div className="md:col-span-4 relative min-w-0">
+              <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="ค้นหาเลขที่ใบคืน อ้างอิงใบเบิก ป้ายแดง ชื่อลูกค้า..."
+                className="h-7 pl-8 text-xs bg-white border-slate-300"
+              />
+            </div>
           </div>
         </div>
 
@@ -569,7 +613,7 @@ export default function RPM230CPage() {
                               : "bg-emerald-50 text-emerald-700 border-emerald-300"
                           )}
                         >
-                          {row.status_label || (isCancelled ? "ยกเลิกแล้ว" : "คืนเงินทดรองแล้ว")}
+                          {isCancelled ? "ยกเลิก" : "ปกติ"}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-center font-mono font-bold text-slate-900">
@@ -642,7 +686,7 @@ export default function RPM230CPage() {
                               type="button"
                               size="sm"
                               variant="outline"
-                              title="ยกเลิกใบคืนทดรอง (F12)"
+                              title="ยกเลิกใบคืนทดรอง"
                               className="h-6 px-2 text-[11px] text-rose-700 border-rose-200 hover:bg-rose-50"
                               onClick={() => loadDetailAndOpen(row, "cancel")}
                             >
@@ -706,7 +750,7 @@ export default function RPM230CPage() {
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
           <div className="text-[11px] text-slate-500">
-            คลิกเลือกแถวแล้วกด F5 เพื่อแก้ไข · กด F8 เพื่อพิมพ์ใบเคลียร์/ใบลดหนี้ · กด F12 เพื่อยกเลิก · ดับเบิลคลิกที่แถวเพื่อดูรายละเอียด
+            คลิกเลือกแถวแล้วกด F5 เพื่อแก้ไข · กด F8 เพื่อพิมพ์ใบเคลียร์/ใบลดหนี้ · กด F12 เพื่อยกเลิกการเลือก · ดับเบิลคลิกที่แถวเพื่อดูรายละเอียด
           </div>
           <div className="flex items-center gap-2">
             <Button
@@ -723,7 +767,7 @@ export default function RPM230CPage() {
             <Button
               type="button"
               size="sm"
-              className="h-7 text-xs bg-rose-700 hover:bg-rose-800 text-white gap-1"
+              className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
               onClick={handleOpenCreate}
             >
               <Plus className="w-3.5 h-3.5" />

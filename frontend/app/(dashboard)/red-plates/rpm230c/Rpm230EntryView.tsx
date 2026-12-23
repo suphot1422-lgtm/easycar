@@ -6,7 +6,6 @@ import {
   ArrowLeft,
   CheckCircle2,
   FileCheck2,
-  MapPin,
   RefreshCw,
   Save,
   Search,
@@ -14,9 +13,12 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { AS400DatePicker, parseAS400Date } from "@/components/ui/as400-date-picker"
+import {
+  AS400LiveSearchInput,
+  AS400LiveSearchOption,
+} from "@/components/ui/as400-live-search-input"
 import {
   Table,
   TableBody,
@@ -235,11 +237,24 @@ export function Rpm230EntryView({
     [draft.year_mode, totalSelectedAmount, vatBasePreview]
   )
 
+  const voucherIdOf = (it: PendingAdvanceItem) => `${it.yar}-${it.adv_no}`
+  const activeSelectedVoucherId = useMemo(() => {
+    const first = selectedItems[0]
+    return first ? voucherIdOf(first) : null
+  }, [selectedItems])
+
   const allFilteredSelected =
     filteredRows.length > 0 && filteredRows.every((r) => Boolean(selectedMap[pendingAdvanceKey(r)]))
 
   const toggleRow = (row: PendingAdvanceItem) => {
     const k = pendingAdvanceKey(row)
+    if (!selectedMap[k] && activeSelectedVoucherId && voucherIdOf(row) !== activeSelectedVoucherId) {
+      setInvalidField("items")
+      setFormError(
+        `ใบคืนเงินทดรองจ่าย 1 ฉบับ สามารถอ้างอิงได้เพียง 1 ใบเบิกทดรองเท่านั้น (กำลังเลือกใบเบิก ${selectedItems[0].yar}-${selectedItems[0].adv_no_fmt} อยู่)`
+      )
+      return
+    }
     setSelectedMap((prev) => {
       const next = { ...prev }
       if (next[k]) delete next[k]
@@ -251,13 +266,33 @@ export function Rpm230EntryView({
   }
 
   const toggleAllFiltered = () => {
+    if (allFilteredSelected) {
+      setSelectedMap((prev) => {
+        const next = { ...prev }
+        for (const r of filteredRows) delete next[pendingAdvanceKey(r)]
+        return next
+      })
+      setConfirmReady(false)
+      clearErr()
+      return
+    }
+    const distinctVouchers = new Set(filteredRows.map(voucherIdOf))
+    if (distinctVouchers.size > 1) {
+      setInvalidField("items")
+      setFormError(
+        "พบรายการค้างคืนจากหลายใบเบิกทดรอง กรุณาเลือกอ้างอิงใบเบิกทดรองจากช่องด้านบนก่อนเลือกทั้งหมด (1 ใบคืนต่อ 1 ใบเบิก)"
+      )
+      return
+    }
+    const targetVoucher = filteredRows[0] ? voucherIdOf(filteredRows[0]) : null
+    if (activeSelectedVoucherId && targetVoucher && activeSelectedVoucherId !== targetVoucher) {
+      setInvalidField("items")
+      setFormError("ไม่สามารถเลือกรายการข้ามใบเบิกทดรองได้ กรุณาล้างรายการที่เลือกก่อน")
+      return
+    }
     setSelectedMap((prev) => {
       const next = { ...prev }
-      if (allFilteredSelected) {
-        for (const r of filteredRows) delete next[pendingAdvanceKey(r)]
-      } else {
-        for (const r of filteredRows) next[pendingAdvanceKey(r)] = r
-      }
+      for (const r of filteredRows) next[pendingAdvanceKey(r)] = r
       return next
     })
     setConfirmReady(false)
@@ -311,6 +346,12 @@ export function Rpm230EntryView({
     if (selectedItems.length === 0) {
       setInvalidField("items")
       setFormError("กรุณาเลือกรายการเบิกเงินทดรองจ่ายที่ค้างคืนอย่างน้อย 1 รายการ")
+      return false
+    }
+    const distinctVouchers = new Set(selectedItems.map(voucherIdOf))
+    if (distinctVouchers.size > 1) {
+      setInvalidField("items")
+      setFormError("ใบคืนเงินทดรองจ่าย 1 ฉบับ สามารถอ้างอิงได้เพียง 1 ใบเบิกทดรองเท่านั้น")
       return false
     }
     return true
@@ -380,43 +421,34 @@ export function Rpm230EntryView({
 
   return (
     <>
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="px-5 py-3 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Wallet className="w-4 h-4 text-rose-400" />
-            <h2 className="text-sm font-bold">
-              {isEdit
-                ? `แก้ไขใบคืนเงินทดรองจ่าย เลขที่ ${draft.doc_no_fmt}`
-                : "บันทึกใบคืนเงินทดรองจ่าย เงินมัดจำป้ายแดง"}
-            </h2>
-          </div>
-          <span className="text-xs text-slate-300 font-mono">
-            เลขที่ใบคืนทดรอง: {draft.doc_no_fmt || "รอกำหนดเลขที่"}
-          </span>
-        </div>
-
-        <div className="p-5 space-y-4 text-xs">
-          <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-3.5 space-y-2">
-            <div className="font-semibold text-slate-800">
-              เลือกประเภทปีของรายการเบิกทดรอง {isEdit && <span className="text-amber-700 font-normal">(ล็อกตามเอกสารเดิม)</span>}
+      <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+        {/* Clean White Header + Inline Horizontal Form (h-7) */}
+        <div className="shrink-0 bg-white border-b border-slate-200 px-4 py-2 space-y-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="p-1.5 rounded-lg bg-rose-50 text-rose-700">
+                <Wallet className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-sm font-bold text-slate-900 leading-tight">
+                  {isEdit
+                    ? `แก้ไขใบคืนเงินทดรองจ่าย เลขที่ ${draft.doc_no_fmt}`
+                    : "บันทึกใบคืนเงินทดรองจ่าย เงินมัดจำป้ายแดง"}
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  เลือกประเภทปี ระบุหัวเอกสาร และติ๊กเลือกรายการค้างคืนจากใบเบิกทดรองเดียวกัน (1 ใบคืนต่อ 1 ใบเบิก)
+                </p>
+              </div>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              {(
-                [
-                  {
-                    value: "ge19" as YearMode,
-                    title: "ปี พ.ศ. 2562 เป็นต้นไป — แยกภาษีมูลค่าเพิ่มและออกใบลดหนี้",
-                    desc: "แยกยอดก่อนภาษี 7% ลงบัญชีและสร้างใบลดหนี้คืนเงินมัดจำป้ายแดงอัตโนมัติ",
-                  },
-                  {
-                    value: "le18" as YearMode,
-                    title: "ปี พ.ศ. 2561 ลงไป",
-                    desc: "สำหรับรายการเบิกเงินทดรองก่อนปี พ.ศ. 2562 (ไม่แยกภาษีมูลค่าเพิ่มและไม่ออกใบลดหนี้)",
-                  },
-                ] as const
-              ).map((opt) => {
-                const active = draft.year_mode === opt.value
-                return (
+
+            <div className="flex items-center gap-2">
+              <div className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 p-0.5 text-[11px]">
+                {(
+                  [
+                    { value: "ge19" as YearMode, label: "ปี 2562+ (มี VAT/ใบลดหนี้)" },
+                    { value: "le18" as YearMode, label: "ปี 2561 ลงไป" },
+                  ] as const
+                ).map((opt) => (
                   <button
                     key={opt.value}
                     type="button"
@@ -434,33 +466,26 @@ export function Rpm230EntryView({
                       clearErr()
                     }}
                     className={cn(
-                      "text-left rounded-lg border p-2.5 transition-colors disabled:opacity-75",
-                      active
-                        ? "border-rose-600 bg-rose-50/70 ring-1 ring-rose-300"
-                        : "border-slate-200 bg-white hover:bg-slate-50"
+                      "px-2.5 py-1 rounded font-semibold transition-colors disabled:opacity-75",
+                      draft.year_mode === opt.value
+                        ? "bg-emerald-600 text-white shadow-sm"
+                        : "text-slate-600 hover:text-slate-900"
                     )}
                   >
-                    <div className="flex items-center gap-2 font-bold text-slate-900">
-                      <span
-                        className={cn(
-                          "w-3.5 h-3.5 rounded-full border flex items-center justify-center",
-                          active ? "border-rose-700" : "border-slate-400"
-                        )}
-                      >
-                        {active && <span className="w-2 h-2 rounded-full bg-rose-700" />}
-                      </span>
-                      <span>{opt.title}</span>
-                    </div>
-                    <p className="text-[11px] text-slate-600 mt-0.5 pl-5">{opt.desc}</p>
+                    {opt.label}
                   </button>
-                )
-              })}
+                ))}
+              </div>
+              <Badge variant="outline" className="font-mono text-xs font-bold bg-rose-50 text-rose-700 border-rose-200">
+                เลขที่: {draft.doc_no_fmt || "รอกำหนด"}
+              </Badge>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 bg-slate-50 border border-slate-200 rounded-lg p-3.5">
-            <div className="md:col-span-3">
-              <Label className="text-xs font-semibold text-slate-700">บริษัท *</Label>
+          {/* Row 1: Header Fields (Inline Horizontal h-7) */}
+          <div className="pt-1.5 border-t border-slate-100 grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">บริษัท *:</label>
               <select
                 disabled={isEdit}
                 value={draft.company_code}
@@ -480,7 +505,7 @@ export function Rpm230EntryView({
                   clearErr()
                 }}
                 className={cn(
-                  "mt-1 h-8 w-full px-2 rounded border bg-white text-slate-900 disabled:bg-slate-100 disabled:text-slate-600",
+                  "h-7 flex-1 min-w-0 px-2 rounded border bg-white text-xs text-slate-900 disabled:bg-slate-100 disabled:text-slate-600",
                   invalidField === "company" ? ERR_INPUT_CLS : "border-slate-300"
                 )}
               >
@@ -492,8 +517,8 @@ export function Rpm230EntryView({
               </select>
             </div>
 
-            <div className="md:col-span-3">
-              <Label className="text-xs font-semibold text-slate-700">สาขา *</Label>
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">สาขา *:</label>
               <select
                 disabled={isEdit}
                 value={draft.branch_code}
@@ -509,7 +534,7 @@ export function Rpm230EntryView({
                   clearErr()
                 }}
                 className={cn(
-                  "mt-1 h-8 w-full px-2 rounded border bg-white text-slate-900 disabled:bg-slate-100 disabled:text-slate-600",
+                  "h-7 flex-1 min-w-0 px-2 rounded border bg-white text-xs text-slate-900 disabled:bg-slate-100 disabled:text-slate-600",
                   invalidField === "branch" ? ERR_INPUT_CLS : "border-slate-300"
                 )}
               >
@@ -521,8 +546,8 @@ export function Rpm230EntryView({
               </select>
             </div>
 
-            <div className="md:col-span-2">
-              <Label className="text-xs font-semibold text-slate-700">แผนก *</Label>
+            <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">แผนก *:</label>
               <select
                 value={draft.department}
                 onChange={(e) => {
@@ -530,7 +555,7 @@ export function Rpm230EntryView({
                   clearErr()
                 }}
                 className={cn(
-                  "mt-1 h-8 w-full px-2 rounded border bg-white text-slate-900",
+                  "h-7 flex-1 min-w-0 px-2 rounded border bg-white text-xs text-slate-900",
                   invalidField === "department" ? ERR_INPUT_CLS : "border-slate-300"
                 )}
               >
@@ -542,11 +567,9 @@ export function Rpm230EntryView({
               </select>
             </div>
 
-            <div className="md:col-span-2">
-              <Label className="text-xs font-semibold text-slate-700">
-                วันที่คืน (วว/ดด/ปป) * {isEdit && <span className="text-[11px] text-amber-700">(ล็อก)</span>}
-              </Label>
-              <div className="mt-1">
+            <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">วันที่คืน *:</label>
+              <div className="flex-1 min-w-0">
                 <AS400DatePicker
                   disabled={isEdit}
                   value={draft.doc_date}
@@ -556,28 +579,29 @@ export function Rpm230EntryView({
                     clearErr()
                   }}
                   inputClassName={cn(
-                    "h-8",
+                    "h-7",
                     invalidField === "doc_date" ? ERR_INPUT_CLS : "border-slate-300"
                   )}
                 />
               </div>
             </div>
 
-            <div className="md:col-span-2">
-              <Label className="text-xs font-semibold text-slate-700">เลขที่ใบคืนทดรอง</Label>
+            <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">เลขที่:</label>
               <Input
                 readOnly
                 value={draft.doc_no_fmt || "-"}
-                className="mt-1 h-8 font-mono font-bold text-center bg-slate-100 border-slate-200 text-rose-700"
+                className="h-7 flex-1 min-w-0 font-mono font-bold text-center text-xs bg-slate-100 border-slate-200 text-rose-700"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 bg-slate-50 border border-slate-200 rounded-lg p-3.5 items-end">
-            <div className="md:col-span-5">
-              <Label className="text-xs font-semibold text-slate-700">
-                เลือกอ้างอิงใบเบิกเงินทดรองจ่าย (ไม่บังคับ)
-              </Label>
+          {/* Row 2: Advance Voucher Filter & Search (Inline Horizontal h-7) */}
+          <div className="pt-1.5 border-t border-slate-100 grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+            <div className="md:col-span-5 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">
+                อ้างอิงใบเบิก:
+              </label>
               <select
                 value={selectedVoucherKey}
                 onChange={(e) => {
@@ -590,22 +614,22 @@ export function Rpm230EntryView({
                   }
                   clearErr()
                 }}
-                className="mt-1 h-8 w-full px-2 rounded border border-slate-300 bg-white text-xs text-slate-900"
+                className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 bg-white text-xs text-slate-900"
               >
-                <option value="">-- แสดงรายการค้างคืนจากทุกใบเบิกทดรอง --</option>
+                <option value="">-- ทุกใบเบิกทดรองที่ค้างคืน ({fmtThaiInt(voucherList.length)} ใบ) --</option>
                 {voucherList.map((v) => {
                   const vKey = `${v.yar}-${String(v.adv_no).padStart(6, "0")}`
                   return (
                     <option key={vKey} value={vKey}>
-                      ใบเบิก {v.yar}-{v.adv_no_fmt} (วันที่ {v.adv_date} · {fmtThaiInt(v.item_count)} คัน · {fmtThaiMoney(v.total_amount)} บ.)
+                      ใบเบิก {v.yar}-{v.adv_no_fmt} ({v.adv_date} · {fmtThaiInt(v.item_count)} คัน · {fmtThaiMoney(v.total_amount)} บ.)
                     </option>
                   )
                 })}
               </select>
             </div>
 
-            <div className="md:col-span-2">
-              <Label className="text-xs font-semibold text-slate-700">ปีใบเบิก (2 หลัก)</Label>
+            <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ปี:</label>
               <Input
                 value={draft.adv_year}
                 maxLength={2}
@@ -615,13 +639,13 @@ export function Rpm230EntryView({
                     adv_year: e.target.value.replace(/\D/g, ""),
                   }))
                 }
-                placeholder="เช่น 26"
-                className="mt-1 h-8 font-mono text-center bg-white border-slate-300"
+                placeholder="26"
+                className="h-7 flex-1 min-w-0 font-mono text-center text-xs bg-white border-slate-300"
               />
             </div>
 
-            <div className="md:col-span-2">
-              <Label className="text-xs font-semibold text-slate-700">เลขที่ใบเบิก</Label>
+            <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">เลขใบเบิก:</label>
               <Input
                 value={draft.adv_no}
                 maxLength={6}
@@ -631,261 +655,228 @@ export function Rpm230EntryView({
                     adv_no: e.target.value.replace(/\D/g, ""),
                   }))
                 }
-                placeholder="เช่น 030001"
-                className="mt-1 h-8 font-mono text-center bg-white border-slate-300"
+                placeholder="030001"
+                className="h-7 flex-1 min-w-0 font-mono text-center text-xs bg-white border-slate-300"
               />
             </div>
 
-            <div className="md:col-span-3">
-              <Label className="text-xs font-semibold text-slate-700">ค้นหาในตาราง</Label>
-              <div className="relative mt-1">
+            <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
+              <div className="relative flex-1 min-w-0">
                 <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
                 <Input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="ลูกค้า เลขเครื่อง ตัวถัง ป้ายแดง..."
-                  className="h-8 pl-8 text-xs bg-white border-slate-300"
+                  placeholder="ลูกค้า เครื่อง ตัวถัง ป้ายแดง..."
+                  className="h-7 pl-8 text-xs bg-white border-slate-300"
                 />
               </div>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div className="font-bold text-slate-900 text-xs">
-                รายการเบิกเงินทดรองจ่ายที่ค้างคืน ({fmtThaiInt(filteredRows.length)} รายการ)
-              </div>
-              <div className="text-[11px] text-slate-500">
-                ติ๊กเลือกรายการที่ได้รับเงินคืน / ป้ายแดงคืนคลังเรียบร้อยแล้ว (สามารถเปลี่ยนจังหวัดป้ายแดงได้จากปุ่มค้นหาในแถว)
-              </div>
-            </div>
-            {(draft.adv_year || draft.adv_no) && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => onChangeDraft((prev) => ({ ...prev, adv_year: "", adv_no: "" }))}
-                className="h-7 text-[11px]"
-              >
-                ล้างตัวกรองใบเบิก
-              </Button>
-            )}
-          </div>
-
-          <div
-            className={cn(
-              "border rounded-lg overflow-hidden",
-              invalidField === "items" ? "border-rose-400 ring-1 ring-rose-300" : "border-slate-200"
-            )}
-          >
-            <div className="max-h-[360px] overflow-auto">
-              <Table>
-                <TableHeader className="sticky top-0 bg-slate-100 z-10">
-                  <TableRow className="h-8 border-b border-slate-200">
-                    <TableHead className="w-10 text-center">
-                      <input
-                        type="checkbox"
-                        checked={allFilteredSelected}
-                        onChange={toggleAllFiltered}
-                        title="เลือกทั้งหมดในตาราง"
-                        className="h-3.5 w-3.5 accent-rose-700 cursor-pointer"
-                      />
-                    </TableHead>
-                    <TableHead className="text-center text-xs font-semibold text-slate-700">อ้างอิงใบเบิก</TableHead>
-                    <TableHead className="text-left text-xs font-semibold text-slate-700">ชื่อลูกค้า</TableHead>
-                    <TableHead className="text-center text-xs font-semibold text-slate-700">เลขเครื่อง</TableHead>
-                    <TableHead className="text-center text-xs font-semibold text-slate-700">เลขตัวถัง</TableHead>
-                    <TableHead className="text-center text-xs font-semibold text-slate-700">เลขใบจอง</TableHead>
-                    <TableHead className="text-center text-xs font-semibold text-slate-700">ทะเบียนป้ายแดง</TableHead>
-                    <TableHead className="text-center text-xs font-semibold text-slate-700">ใบรับมัดจำ / วันที่</TableHead>
-                    <TableHead className="text-right text-xs font-semibold text-slate-700">จำนวนเงิน</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {loadingPending ? (
-                    <TableRow>
-                      <TableCell colSpan={9} className="h-28 text-center text-xs text-slate-400">
-                        <RefreshCw className="w-4 h-4 animate-spin inline mr-2" />
-                        กำลังโหลดรายการเงินทดรองจ่ายที่ค้างคืน...
-                      </TableCell>
-                    </TableRow>
-                  ) : filteredRows.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={9} className="h-28 text-center text-xs text-slate-400">
-                        ไม่พบรายการเงินทดรองจ่ายที่รอคืนตามเงื่อนไขที่เลือก
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    filteredRows.map((row) => {
-                      const key = pendingAdvanceKey(row)
-                      const checked = Boolean(selectedMap[key])
-                      return (
-                        <TableRow
-                          key={key}
-                          onClick={() => toggleRow(row)}
-                          className={cn(
-                            "cursor-pointer text-xs border-b border-slate-100 transition-colors",
-                            checked ? "bg-rose-50/80 font-medium" : "hover:bg-slate-50"
-                          )}
-                        >
-                          <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() => toggleRow(row)}
-                              className="h-3.5 w-3.5 accent-rose-700 cursor-pointer"
-                            />
-                          </TableCell>
-                          <TableCell className="text-center font-mono font-semibold text-slate-900">
-                            {row.yar}-{row.adv_no_fmt}
-                            {row.is_existing_in_voucher && (
-                              <Badge
-                                variant="outline"
-                                className="ml-1.5 text-[10px] bg-amber-50 text-amber-800 border-amber-300"
-                              >
-                                เดิม
-                              </Badge>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-slate-800">
-                            <div>{row.customer_name || "-"}</div>
-                            {row.customer_code && (
-                              <div className="text-[11px] font-mono text-slate-500">{row.customer_code}</div>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-center font-mono text-slate-700">{row.engine_no || "-"}</TableCell>
-                          <TableCell className="text-center font-mono text-slate-700">{row.chassis_no || "-"}</TableCell>
-                          <TableCell className="text-center font-mono text-slate-700">
-                            {row.order_no_fmt ? `${row.order_year}-${row.order_no_fmt}` : "-"}
-                          </TableCell>
-                          <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
-                            <div className="inline-flex items-center gap-1">
-                              <span className="font-mono font-bold text-rose-700">{row.red_plate || "-"}</span>
-                              <button
-                                type="button"
-                                title="เลือกจังหวัดป้ายแดง"
-                                onClick={() => setProvinceTargetKey(key)}
-                                className="px-1.5 py-0.5 rounded border border-slate-200 bg-white hover:bg-slate-100 text-[10px] text-slate-600 inline-flex items-center gap-0.5"
-                              >
-                                <MapPin className="w-2.5 h-2.5 text-slate-500" />
-                                {row.province_name || row.province_code || "จังหวัด"}
-                              </button>
-                            </div>
-                          </TableCell>
-                          <TableCell className="text-center font-mono text-slate-700">
-                            <div>{row.adv_rec_no_fmt || "-"}</div>
-                            {row.adv_rec_date && (
-                              <div className="text-[11px] text-slate-500">{row.adv_rec_date}</div>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-right font-mono font-bold text-emerald-700">
-                            {fmtThaiMoney(row.amount)}
-                          </TableCell>
-                        </TableRow>
-                      )
-                    })
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-          </div>
-
-          <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-6">
-              <div>
-                <span className="text-[11px] text-slate-500 block">จำนวนคันที่เลือก</span>
-                <span className="font-mono font-bold text-base text-slate-900">
-                  {fmtThaiInt(selectedItems.length)} คัน
-                </span>
-              </div>
-              {draft.year_mode === "ge19" && (
-                <>
-                  <div>
-                    <span className="text-[11px] text-slate-500 block">มูลค่าก่อนภาษีมูลค่าเพิ่ม</span>
-                    <span className="font-mono font-semibold text-sm text-slate-800">
-                      {fmtThaiMoney(vatBasePreview)} บาท
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[11px] text-slate-500 block">ภาษีมูลค่าเพิ่ม 7%</span>
-                    <span className="font-mono font-semibold text-sm text-slate-800">
-                      {fmtThaiMoney(vatAmtPreview)} บาท
-                    </span>
-                  </div>
-                </>
-              )}
-              <div>
-                <span className="text-[11px] text-slate-500 block">ยอดรวมคืนทดรอง</span>
-                <span className="font-mono font-bold text-base text-rose-700">
-                  {fmtThaiMoney(totalSelectedAmount)} บาท
-                </span>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {draft.year_mode === "ge19" && selectedItems.length > 0 && (
-                <Badge variant="outline" className="bg-sky-50 text-sky-800 border-sky-300 text-[11px]">
-                  ออกใบลดหนี้อัตโนมัติ
-                </Badge>
-              )}
-              {selectedItems.slice(0, 4).map((it) => (
-                <Badge
-                  key={pendingAdvanceKey(it)}
+              {(draft.adv_year || draft.adv_no) && (
+                <Button
+                  type="button"
+                  size="sm"
                   variant="outline"
-                  className="bg-white font-mono text-[11px] text-rose-700 border-rose-200"
+                  onClick={() => onChangeDraft((prev) => ({ ...prev, adv_year: "", adv_no: "" }))}
+                  className="h-7 px-2 text-[11px] shrink-0"
                 >
-                  {it.red_plate || it.adv_no_fmt}
-                </Badge>
-              ))}
-              {selectedItems.length > 4 && (
-                <Badge variant="outline" className="bg-white text-[11px] text-slate-600">
-                  +{selectedItems.length - 4} คัน
-                </Badge>
+                  ล้าง
+                </Button>
               )}
             </div>
           </div>
 
           {formError && (
-            <div className="rounded border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-700 font-semibold flex items-center gap-2">
+            <div className="rounded border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs text-rose-700 font-semibold flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
               <span>{formError}</span>
             </div>
           )}
+        </div>
 
+        {/* Scrollable Table Body */}
+        <div className="flex-1 min-h-0 overflow-hidden p-3 flex flex-col">
+          <div
+            className={cn(
+              "flex-1 min-h-0 bg-white rounded-lg border shadow-sm overflow-auto",
+              invalidField === "items" ? "border-rose-400 ring-1 ring-rose-300" : "border-slate-200"
+            )}
+          >
+            <Table>
+              <TableHeader className="sticky top-0 bg-slate-100 z-10">
+                <TableRow className="h-8 border-b border-slate-200">
+                  <TableHead className="w-10 text-center">
+                    <input
+                      type="checkbox"
+                      checked={allFilteredSelected}
+                      onChange={toggleAllFiltered}
+                      title="เลือกทั้งหมดในตาราง"
+                      className="h-3.5 w-3.5 accent-emerald-700 cursor-pointer"
+                    />
+                  </TableHead>
+                  <TableHead className="text-center text-xs font-semibold text-slate-700">อ้างอิงใบเบิก</TableHead>
+                  <TableHead className="text-left text-xs font-semibold text-slate-700">ชื่อลูกค้า</TableHead>
+                  <TableHead className="text-center text-xs font-semibold text-slate-700">เลขเครื่อง</TableHead>
+                  <TableHead className="text-center text-xs font-semibold text-slate-700">เลขตัวถัง</TableHead>
+                  <TableHead className="text-center text-xs font-semibold text-slate-700">เลขใบจอง</TableHead>
+                  <TableHead className="text-center text-xs font-semibold text-slate-700">ทะเบียนป้ายแดง</TableHead>
+                  <TableHead className="w-44 text-center text-xs font-semibold text-slate-700">จังหวัดป้ายแดง</TableHead>
+                  <TableHead className="text-center text-xs font-semibold text-slate-700">ใบรับมัดจำ / วันที่</TableHead>
+                  <TableHead className="text-right text-xs font-semibold text-slate-700">จำนวนเงิน</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loadingPending ? (
+                  <TableRow>
+                    <TableCell colSpan={10} className="h-28 text-center text-xs text-slate-400">
+                      <RefreshCw className="w-4 h-4 animate-spin inline mr-2" />
+                      กำลังโหลดรายการเงินทดรองจ่ายที่ค้างคืน...
+                    </TableCell>
+                  </TableRow>
+                ) : filteredRows.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={10} className="h-28 text-center text-xs text-slate-400">
+                      ไม่พบรายการเงินทดรองจ่ายที่รอคืนตามเงื่อนไขที่เลือก
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filteredRows.map((row) => {
+                    const key = pendingAdvanceKey(row)
+                    const checked = Boolean(selectedMap[key])
+                    const differentVoucher =
+                      Boolean(activeSelectedVoucherId) && voucherIdOf(row) !== activeSelectedVoucherId
+                    return (
+                      <TableRow
+                        key={key}
+                        onClick={() => toggleRow(row)}
+                        className={cn(
+                          "cursor-pointer text-xs border-b border-slate-100 transition-colors",
+                          checked
+                            ? "bg-emerald-50/70 font-medium"
+                            : differentVoucher
+                            ? "opacity-60 hover:bg-slate-50"
+                            : "hover:bg-slate-50"
+                        )}
+                      >
+                        <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleRow(row)}
+                            className="h-3.5 w-3.5 accent-emerald-700 cursor-pointer"
+                          />
+                        </TableCell>
+                        <TableCell className="text-center font-mono font-semibold text-slate-900">
+                          {row.yar}-{row.adv_no_fmt}
+                          {row.is_existing_in_voucher && (
+                            <Badge
+                              variant="outline"
+                              className="ml-1.5 text-[10px] bg-amber-50 text-amber-800 border-amber-300"
+                            >
+                              เดิม
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-slate-800">
+                          <div>{row.customer_name || "-"}</div>
+                          {row.customer_code && (
+                            <div className="text-[11px] font-mono text-slate-500">{row.customer_code}</div>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-center font-mono text-slate-700">{row.engine_no || "-"}</TableCell>
+                        <TableCell className="text-center font-mono text-slate-700">{row.chassis_no || "-"}</TableCell>
+                        <TableCell className="text-center font-mono text-slate-700">
+                          {row.order_no_fmt ? `${row.order_year}-${row.order_no_fmt}` : "-"}
+                        </TableCell>
+                        <TableCell className="text-center font-mono font-bold text-rose-700">
+                          {row.red_plate || "-"}
+                        </TableCell>
+                        <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
+                          <div className="w-40 mx-auto">
+                            <AS400LiveSearchInput
+                              value={row.province_code || ""}
+                              displayValue={
+                                row.province_name
+                                  ? `${row.province_code} — ${row.province_name}`
+                                  : row.province_code || ""
+                              }
+                              maxLength={2}
+                              placeholder="รหัสจังหวัด"
+                              inputClassName="h-7 text-xs"
+                              onChange={(val) => updateRowProvince(key, val.toUpperCase(), "")}
+                              onSelect={(opt: AS400LiveSearchOption) =>
+                                updateRowProvince(key, opt.code, opt.label)
+                              }
+                              onOpenLookup={() => setProvinceTargetKey(key)}
+                              fetchOptions={async (q) => {
+                                const res = await fetch(
+                                  `${RED_API_BASE}/lookup/provinces?search=${encodeURIComponent(q)}&limit=12`
+                                )
+                                if (!res.ok) return []
+                                const d = await res.json()
+                                return (d.items || []).map(
+                                  (p: { code: string; name?: string; eng_name?: string }) => ({
+                                    key: p.code,
+                                    code: p.code,
+                                    label: p.name || p.eng_name || p.code,
+                                    raw: p,
+                                  })
+                                )
+                              }}
+                            />
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-center font-mono text-slate-700">
+                          <div>{row.adv_rec_no_fmt || "-"}</div>
+                          {row.adv_rec_date && (
+                            <div className="text-[11px] text-slate-500">{row.adv_rec_date}</div>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right font-mono font-bold text-emerald-700">
+                          {fmtThaiMoney(row.amount)}
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </div>
+
+        {/* Pinned Sticky Footer */}
+        <div className="shrink-0 bg-white border-t border-slate-200 px-4 py-2 space-y-2 text-xs select-none">
           {confirmReady && (
-            <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-4 space-y-3">
+            <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-start gap-2 text-emerald-900 font-semibold">
                 <FileCheck2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
                 <div>
                   <div>
-                    กรุณายืนยันการ{isEdit ? "แก้ไข" : "บันทึก"}ใบคืนเงินทดรองจ่าย เลขที่ {draft.doc_no_fmt || "-"}
+                    ยืนยันการ{isEdit ? "แก้ไข" : "บันทึก"}ใบคืนเงินทดรองจ่าย เลขที่ {draft.doc_no_fmt || "-"}
                   </div>
-                  <div className="text-[11px] font-normal text-emerald-800 mt-0.5">
-                    วันที่คืน {draft.doc_date} · แผนก {draft.department} · จำนวนที่เลือก{" "}
-                    <strong className="font-mono">{fmtThaiInt(selectedItems.length)}</strong> คัน · ยอดรวมคืนทดรอง{" "}
-                    <strong className="font-mono">{fmtThaiMoney(totalSelectedAmount)}</strong> บาท (ระบบจะคืนสถานะป้ายแดงเข้าคลัง
-                    {draft.year_mode === "ge19" ? " แยกภาษีมูลค่าเพิ่ม 7% ออกใบลดหนี้ " : " "}
-                    ลงบัญชีแยกประเภท และเปิดหน้าพิมพ์เอกสารอัตโนมัติ)
+                  <div className="text-[11px] font-normal text-emerald-800">
+                    วันที่คืน {draft.doc_date} · แผนก {draft.department} · จำนวน{" "}
+                    <strong className="font-mono">{fmtThaiInt(selectedItems.length)}</strong> คัน · ยอดรวม{" "}
+                    <strong className="font-mono">{fmtThaiMoney(totalSelectedAmount)}</strong> บาท
+                    {draft.year_mode === "ge19" ? " (แยก VAT 7% และออกใบลดหนี้อัตโนมัติ)" : ""}
                   </div>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2 justify-end">
+              <div className="flex items-center gap-2">
                 <Button
                   type="button"
                   size="sm"
                   variant="outline"
                   disabled={submitting}
                   onClick={() => setConfirmReady(false)}
-                  className="h-8 text-xs bg-white"
+                  className="h-7 text-xs bg-white"
                 >
-                  ย้อนกลับแก้ไขรายการ
+                  ย้อนกลับแก้ไข
                 </Button>
                 <Button
                   type="button"
                   size="sm"
                   disabled={submitting}
                   onClick={handleSubmit}
-                  className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                  className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
                   {submitting ? "กำลังบันทึก..." : "ยืนยันบันทึกใบคืนทดรอง"}
@@ -894,28 +885,57 @@ export function Rpm230EntryView({
             </div>
           )}
 
-          <div className="flex items-center justify-between pt-2 border-t border-slate-200">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={onCancel}
-              className="h-8 text-xs border-slate-300"
-            >
-              <ArrowLeft className="w-3.5 h-3.5 mr-1.5" />
-              ยกเลิกและกลับหน้ารายการ (F12)
-            </Button>
-            {!confirmReady && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-4 text-slate-600">
+              <span>
+                เลือกแล้ว <strong className="font-mono text-slate-900">{fmtThaiInt(selectedItems.length)}</strong> คัน
+              </span>
+              {draft.year_mode === "ge19" && (
+                <>
+                  <span>
+                    ก่อนภาษี <strong className="font-mono text-slate-800">{fmtThaiMoney(vatBasePreview)}</strong>
+                  </span>
+                  <span>
+                    ภาษี 7% <strong className="font-mono text-slate-800">{fmtThaiMoney(vatAmtPreview)}</strong>
+                  </span>
+                </>
+              )}
+              <span>
+                ยอดรวมคืนทดรอง{" "}
+                <strong className="font-mono text-sm text-rose-700">
+                  {fmtThaiMoney(totalSelectedAmount)} บาท
+                </strong>
+              </span>
+              {draft.year_mode === "ge19" && selectedItems.length > 0 && (
+                <Badge variant="outline" className="bg-sky-50 text-sky-800 border-sky-300 text-[10px]">
+                  ออกใบลดหนี้อัตโนมัติ
+                </Badge>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
               <Button
                 type="button"
                 size="sm"
-                onClick={handleRequestConfirm}
-                className="h-8 text-xs bg-rose-700 hover:bg-rose-800 text-white"
+                variant="outline"
+                onClick={onCancel}
+                className="h-7 text-xs border-slate-300"
               >
-                <Save className="w-3.5 h-3.5 mr-1.5" />
-                ตรวจสอบและยืนยันบันทึก
+                <ArrowLeft className="w-3.5 h-3.5 mr-1.5" />
+                กลับหน้ารายการ (F12)
               </Button>
-            )}
+              {!confirmReady && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleRequestConfirm}
+                  className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                >
+                  <Save className="w-3.5 h-3.5 mr-1.5" />
+                  ตรวจสอบและยืนยันบันทึก
+                </Button>
+              )}
+            </div>
           </div>
         </div>
       </div>

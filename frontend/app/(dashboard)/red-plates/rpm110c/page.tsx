@@ -19,6 +19,10 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import {
+  AS400LiveSearchInput,
+  AS400LiveSearchOption,
+} from "@/components/ui/as400-live-search-input"
+import {
   Table,
   TableBody,
   TableCell,
@@ -29,7 +33,7 @@ import {
 import { cn } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
 import { fmtThaiInt, fmtThaiMoney, RED_API_BASE } from "../_shared/redUtils"
-import { ProvinceLookupModal } from "../_shared/RedPlateLookupModals"
+import { ProvinceLookupItem, ProvinceLookupModal } from "../_shared/RedPlateLookupModals"
 import { Rpm110Modal } from "./Rpm110Modal"
 import {
   RedPlateItem,
@@ -37,7 +41,7 @@ import {
   Rpm110LookupOptions,
 } from "./types"
 
-const PAGE_SIZE = 12
+const PAGE_SIZE = 10
 
 export default function RPM110CPage() {
   const router = useRouter()
@@ -154,6 +158,22 @@ export default function RPM110CPage() {
     setOpenModal(true)
   }, [])
 
+  const fetchProvinceOptions = useCallback(
+    async (q: string): Promise<AS400LiveSearchOption<ProvinceLookupItem>[]> => {
+      const qs = new URLSearchParams()
+      if (q) qs.set("search", q)
+      const res = await fetch(`${RED_API_BASE}/lookup/provinces?${qs.toString()}`)
+      const data = res.ok ? await res.json() : { items: [] }
+      return ((data.items || []) as ProvinceLookupItem[]).map((p) => ({
+        key: p.code,
+        code: p.code,
+        label: p.name || p.eng_name || "",
+        raw: p,
+      }))
+    },
+    []
+  )
+
   useEffect(() => {
     if (openModal || openProvFilter) return
     const onKey = (e: KeyboardEvent) => {
@@ -204,6 +224,7 @@ export default function RPM110CPage() {
       },
       headers: [
         "ลำดับ",
+        "สถานะ",
         "ทะเบียนป้ายแดง",
         "จังหวัด",
         "แผนก",
@@ -213,10 +234,10 @@ export default function RPM110CPage() {
         "เลขที่ใบอนุญาต",
         "วันที่ใบอนุญาต",
         "สถานะใช้งาน",
-        "สถานะรายการ",
       ],
       rows: items.map((r, i) => [
         i + 1,
+        r.status_flag === "I" ? "ยกเลิก" : "ปกติ",
         r.full_plate_number,
         r.province_name ? `${r.province_code} ${r.province_name}` : r.province_code,
         r.department || "-",
@@ -226,7 +247,6 @@ export default function RPM110CPage() {
         r.license_no || r.book_no || "-",
         r.license_date || r.purchase_date || "-",
         r.available_flag === "Y" ? "ว่าง (พร้อมใช้งาน)" : "ถูกใช้งาน (ยืม)",
-        r.status_flag === "I" ? "ยกเลิก" : "ปกติ",
       ]),
     })
   }, [items, companyCode, branchCode, provinceFilter])
@@ -288,33 +308,28 @@ export default function RPM110CPage() {
             </select>
           </div>
 
-          <div className="flex items-center gap-1">
-            <span className="font-semibold text-slate-600">จังหวัด:</span>
-            <select
+          <div className="flex items-center gap-1.5">
+            <span className="font-semibold text-slate-600 shrink-0">จังหวัด:</span>
+            <AS400LiveSearchInput<ProvinceLookupItem>
               value={provinceFilter}
-              onChange={(e) => {
-                setProvinceFilter(e.target.value)
+              onChange={(val) => {
+                setProvinceFilter(val)
                 setPage(1)
               }}
-              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
-            >
-              <option value="">ทั้งหมด</option>
-              {options.provinces.map((p) => (
-                <option key={p.code} value={p.code}>
-                  {p.code} — {p.name}
-                </option>
-              ))}
-            </select>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-7 px-2 text-xs border-slate-300"
-              onClick={() => setOpenProvFilter(true)}
-            >
-              <Search className="w-3 h-3 mr-1" />
-              ค้นหา (F2)
-            </Button>
+              onSelect={(opt) => {
+                setProvinceFilter(opt.code)
+                setPage(1)
+              }}
+              fetchOptions={fetchProvinceOptions}
+              onOpenLookup={() => setOpenProvFilter(true)}
+              maxLength={2}
+              placeholder="ทั้งหมด"
+              buttonStyle="button"
+              buttonLabel="F2"
+              buttonTitle="ค้นหาจังหวัด (F2)"
+              wrapperClassName="w-36"
+              inputClassName="h-7 text-xs font-mono bg-white border-slate-300"
+            />
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -382,9 +397,10 @@ export default function RPM110CPage() {
           <Table>
             <TableHeader className="sticky top-0 bg-slate-100 z-10">
               <TableRow className="h-8 border-b border-slate-200">
-                <TableHead className="w-12 text-center text-xs font-semibold text-slate-700">ลำดับ</TableHead>
+                <TableHead className="w-12 text-center text-xs font-semibold text-slate-700">#</TableHead>
+                <TableHead className="w-20 text-center text-xs font-semibold text-slate-700">สถานะ</TableHead>
                 <TableHead className="w-28 text-center text-xs font-semibold text-slate-700">ทะเบียนป้ายแดง</TableHead>
-                <TableHead className="w-32 text-xs font-semibold text-slate-700">จังหวัด</TableHead>
+                <TableHead className="w-36 text-xs font-semibold text-slate-700">จังหวัด</TableHead>
                 <TableHead className="w-20 text-center text-xs font-semibold text-slate-700">แผนก</TableHead>
                 <TableHead className="w-28 text-right text-xs font-semibold text-slate-700">ค่าใบเสร็จ/มัดจำ</TableHead>
                 <TableHead className="w-24 text-right text-xs font-semibold text-slate-700">ค่าอื่นๆ</TableHead>
@@ -392,21 +408,19 @@ export default function RPM110CPage() {
                 <TableHead className="w-32 text-center text-xs font-semibold text-slate-700">เลขที่ใบอนุญาต</TableHead>
                 <TableHead className="w-28 text-center text-xs font-semibold text-slate-700">วันที่ใบอนุญาต</TableHead>
                 <TableHead className="w-28 text-center text-xs font-semibold text-slate-700">สถานะใช้งาน</TableHead>
-                <TableHead className="w-24 text-center text-xs font-semibold text-slate-700">สถานะรายการ</TableHead>
-                <TableHead className="w-24 text-center text-xs font-semibold text-slate-700">จัดการ</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={12} className="h-32 text-center text-xs text-slate-400">
+                  <TableCell colSpan={11} className="h-32 text-center text-xs text-slate-400">
                     <RefreshCw className="w-4 h-4 animate-spin inline mr-2" />
                     กำลังโหลดข้อมูลทะเบียนป้ายแดง...
                   </TableCell>
                 </TableRow>
               ) : pagedItems.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={12} className="h-32 text-center text-xs text-slate-400">
+                  <TableCell colSpan={11} className="h-32 text-center text-xs text-slate-400">
                     ไม่พบข้อมูลทะเบียนป้ายแดงตามเงื่อนไขที่เลือก
                   </TableCell>
                 </TableRow>
@@ -428,6 +442,19 @@ export default function RPM110CPage() {
                     >
                       <TableCell className="text-center font-mono text-slate-500">
                         {(page - 1) * PAGE_SIZE + idx + 1}
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "text-[11px] font-semibold",
+                            isInactive
+                              ? "bg-rose-50 text-rose-700 border-rose-300"
+                              : "bg-emerald-50 text-emerald-700 border-emerald-300"
+                          )}
+                        >
+                          {isInactive ? "ยกเลิก" : "ปกติ"}
+                        </Badge>
                       </TableCell>
                       <TableCell className="text-center font-mono font-bold text-rose-700">
                         {row.full_plate_number}
@@ -465,34 +492,6 @@ export default function RPM110CPage() {
                         >
                           {isAvail ? "ว่าง" : "ถูกใช้งาน"}
                         </Badge>
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            "text-[11px] font-semibold",
-                            isInactive
-                              ? "bg-rose-50 text-rose-700 border-rose-300"
-                              : "bg-slate-50 text-slate-700 border-slate-300"
-                          )}
-                        >
-                          {isInactive ? "ยกเลิก" : "ปกติ"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="h-6 px-2 text-xs text-slate-700 border-slate-300 hover:bg-slate-100"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            handleOpenEdit(row)
-                          }}
-                        >
-                          <Edit2 className="w-3 h-3 mr-1" />
-                          แก้ไข
-                        </Button>
                       </TableCell>
                     </TableRow>
                   )
@@ -555,6 +554,27 @@ export default function RPM110CPage() {
               type="button"
               size="sm"
               variant="outline"
+              className="h-7 text-xs gap-1 border-slate-300 text-slate-700"
+              onClick={fetchPlates}
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              รีเฟรช
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 text-xs gap-1 border-slate-300 text-slate-700"
+              disabled={!selectedRow}
+              onClick={() => selectedRow && handleOpenEdit(selectedRow)}
+            >
+              <Edit2 className="w-3.5 h-3.5" />
+              แก้ไข (F5)
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
               className="h-7 text-xs gap-1.5 border-emerald-300 text-emerald-700 hover:bg-emerald-50"
               onClick={handleExportExcel}
               disabled={items.length === 0}
@@ -565,7 +585,7 @@ export default function RPM110CPage() {
             <Button
               type="button"
               size="sm"
-              className="h-7 text-xs bg-rose-700 hover:bg-rose-800 text-white gap-1"
+              className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
               onClick={handleOpenAdd}
             >
               <Plus className="w-3.5 h-3.5" />

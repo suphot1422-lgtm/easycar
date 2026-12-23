@@ -140,19 +140,27 @@ def list_advances(
     *,
     company_code: Optional[str] = "ALL",
     branch_code: Optional[str] = "ALL",
+    department: Optional[str] = "ALL",
     date_from: Optional[str] = None,
     date_to: Optional[str] = None,
     status_filter: Optional[str] = "ALL",
+    action_filter: Optional[str] = "ALL",
     search: Optional[str] = None,
     limit: int = 500,
     offset: int = 0,
 ) -> Dict[str, Any]:
-    """List advance vouchers from BIKAM6 (DCD='423', TYP='3', STS!='I') grouped by voucher."""
+    """List advance vouchers from BIKAM6 (DCD='423', TYP='3') grouped by voucher."""
+    st_f = s(status_filter).upper() or "ALL"
+    act_f = s(action_filter).upper() or "ALL"
     conds = [
         'TRIM(COALESCE("DCDAM6", \'\')) = \'423\'',
         'TRIM(COALESCE("TYPAM6", \'\')) = \'3\'',
-        'COALESCE(TRIM("STSAM6"), \'\') != \'I\'',
     ]
+    if st_f in ("ACTIVE", "A", "EDITABLE", "PENDING", "Y", "CLEARED", "N", "WITH_CHEQUE", "NO_CHEQUE"):
+        conds.append('COALESCE(TRIM("STSAM6"), \'\') != \'I\'')
+    elif st_f in ("CANCELLED", "I"):
+        conds.append('TRIM(COALESCE("STSAM6", \'\')) = \'I\'')
+
     params: Dict[str, Any] = {}
     if company_code and company_code.upper() not in ("ALL", ""):
         conds.append('TRIM("CMPAM6") = :cmp')
@@ -160,6 +168,9 @@ def list_advances(
     if branch_code and branch_code.upper() not in ("ALL", ""):
         conds.append('TRIM("BRNAM6") = :brn')
         params["brn"] = s(branch_code)
+    if department and department.upper() not in ("ALL", ""):
+        conds.append('TRIM(COALESCE("DEPAM6", \'01\')) = :dep')
+        params["dep"] = s(department)
     f_ymd = _parse_filter_date(date_from)
     t_ymd = _parse_filter_date(date_to)
     if f_ymd:
@@ -176,7 +187,7 @@ def list_advances(
                TRIM(COALESCE("PRTAM6", '')) AS prt, TRIM(COALESCE("CNOAM6", '')) AS cno,
                "RDNAM6" AS rdn, "RDTAM6" AS rdt, COALESCE("ARGAM6", "ARSAM6", 0) AS amt,
                TRIM(COALESCE("SERAM6", '')) AS ser, TRIM(COALESCE("STYAM6", '')) AS sty,
-               "ORDAM6" AS ord_no
+               "ORDAM6" AS ord_no, COALESCE(TRIM("STSAM6"), '') AS sts
         FROM iszdta."BIKAM6"
         WHERE {" AND ".join(conds)}
         ORDER BY "IDTAM6" DESC, "DNOAM6" DESC, "SEQAM6" ASC
@@ -195,17 +206,20 @@ def list_advances(
     ym5_map = _load_ym5_175_map(db)
 
     q = s(search).lower()
-    st_f = s(status_filter).upper() or "ALL"
     all_items: List[Dict[str, Any]] = []
     edit_cnt = cleared_cnt = chq_cnt = 0
     tot_amt = 0.0
 
     for (yar, cmp_c, brn_c, dno), grp in grouped.items():
-        h = grp[0]
-        is_editable = all(s(x["prt"]) == "Y" for x in grp)
-        is_cancellable = is_editable
+        active_rows = [x for x in grp if s(x["sts"]) != "I"]
+        is_active = len(active_rows) > 0
+        calc_grp = active_rows if is_active else grp
+        h = calc_grp[0]
         ym5 = ym5_map.get((yar, cmp_c, brn_c, dno))
         has_cheque = ym5 is not None
+        chq_cleared = has_cheque and (s(ym5["prt_flag"]) != "Y" or s(ym5["prc_flag"]) != "U")
+        is_editable = is_active and all(s(x["prt"]) == "Y" for x in calc_grp) and not chq_cleared
+        is_cancellable = is_editable
         if st_f in ("EDITABLE", "PENDING", "Y") and not is_editable:
             continue
         if st_f in ("CLEARED", "N") and is_editable:
@@ -214,12 +228,16 @@ def list_advances(
             continue
         if st_f == "NO_CHEQUE" and has_cheque:
             continue
+        if act_f == "EDITABLE" and not is_editable:
+            continue
+        if act_f == "VIEW_ONLY" and is_editable:
+            continue
 
         plates: List[str] = []
         cust_names: List[str] = []
         search_parts: List[str] = [str(dno), fmt_doc(dno)]
         sum_amt = 0.0
-        for x in grp:
+        for x in calc_grp:
             sum_amt = round(sum_amt + f(x["amt"]), 2)
             rdt_yar = i(x["rdt"]) // 10000 if i(x["rdt"]) > 0 else yar
             pl = rt7_plate_map.get((rdt_yar, cmp_c, brn_c, i(x["rdn"])), "")
@@ -272,12 +290,14 @@ def list_advances(
             "doc_date_ymd": i(h["idt"]),
             "department": dep,
             "department_name": dp_map.get(dep, {}).get("tnm", dep),
-            "item_count": len(grp),
+            "item_count": len(calc_grp),
             "plate_summary": plate_summary,
             "customer_summary": customer_summary,
             "total_amount": sum_amt,
-            "status_flag": "A",
-            "status_label": "ยังไม่คืนทดรอง (แก้ไขได้)" if is_editable else "คืนทดรองแล้ว (ล็อก)",
+            "status_flag": "A" if is_active else "I",
+            "status_text": "ปกติ" if is_active else "ยกเลิก",
+            "status_label": "ปกติ" if is_active else "ยกเลิก",
+            "process_label": "ยังไม่คืนทดรอง" if is_editable else ("ยกเลิก" if not is_active else ("เช็คหักบัญชีแล้ว" if chq_cleared else "คืนทดรองแล้ว")),
             "is_editable": is_editable,
             "is_cancellable": is_cancellable,
             "has_cheque": has_cheque,
@@ -556,11 +576,16 @@ def get_advance_detail(
 
     items = _enrich_advance_rows(db, rows, yar, cmp_c, brn_c)
     tot_amt = round(sum(it["amount"] for it in items), 2)
-    is_editable = all(s(x["prt"]) == "Y" for x in rows)
-    is_cancellable = is_editable
-    lock_reason = "" if is_editable else "เอกสารนี้ถูกนำไปคืนเงินทดรองหรือตัดยอดแล้ว ไม่สามารถแก้ไขหรือยกเลิกได้"
-
     ym5 = _load_ym5_175_map(db).get((yar, cmp_c, brn_c, dno))
+    chq_cleared = ym5 is not None and (s(ym5["prt_flag"]) != "Y" or s(ym5["prc_flag"]) != "U")
+    is_editable = all(s(x["prt"]) == "Y" for x in rows) and not chq_cleared
+    is_cancellable = is_editable
+    if chq_cleared:
+        lock_reason = "เช็คของใบเบิกนี้ถูกหักบัญชีแล้ว ไม่สามารถแก้ไขหรือยกเลิกได้"
+    elif not is_editable:
+        lock_reason = "เอกสารนี้ถูกนำไปคืนเงินทดรองหรือตัดยอดแล้ว ไม่สามารถแก้ไขหรือยกเลิกได้"
+    else:
+        lock_reason = ""
     cheque = None
     if ym5:
         bnk = ym5["bank_code"]
@@ -617,7 +642,8 @@ def get_advance_detail(
         "item_count": len(items),
         "total_amount": tot_amt,
         "status_flag": "A",
-        "status_label": "ยังไม่คืนทดรอง (แก้ไขได้)" if is_editable else "คืนทดรองแล้ว (ล็อก)",
+        "status_text": "ปกติ",
+        "status_label": "ปกติ",
         "is_editable": is_editable,
         "is_cancellable": is_cancellable,
         "lock_reason": lock_reason,
@@ -712,12 +738,13 @@ def _write_advance_voucher(
     dno: int,
     cmp_c: str,
     brn_c: str,
+    dep: str = "01",
     doc_ymd: int,
     doc_yy: int,
     doc_mm: int,
     items: List[Dict[str, Any]],
-) -> Tuple[float, int]:
-    """Lock selected BIKYM4 rows, write BIKAM6('423'), update BIKYM4('P'), and post Dual GL."""
+) -> Tuple[float, int, str, str]:
+    """Lock selected BIKYM4 rows, write BIKAM6('423'), update BIKYM4, and post Dual GL."""
     if not items:
         raise HTTPException(status_code=400, detail="กรุณาเลือกรายการรับเงินมัดจำอย่างน้อย 1 รายการ")
 
@@ -726,6 +753,8 @@ def _write_advance_voucher(
     tot_amt = 0.0
     last_rdn = 0
     last_idt = doc_ymd
+    first_cno = ""
+    first_ser = ""
     cnt = 0
 
     for seq_idx, item in enumerate(items, start=1):
@@ -760,6 +789,16 @@ def _write_advance_voucher(
         if bal_amt <= 0:
             raise HTTPException(status_code=400, detail=f"ใบรับเงินมัดจำเลขที่ {fmt_doc(y_dno)} มียอดคงเหลือ 0")
 
+        req_pay = item.get("pay_amount")
+        pay_amt = bal_amt if req_pay is None else round(f(req_pay), 2)
+        if pay_amt <= 0 or pay_amt > bal_amt:
+            raise HTTPException(
+                status_code=400,
+                detail=f"ยอดเบิกทดรองของใบรับเงินมัดจำเลขที่ {fmt_doc(y_dno)} ต้องมากกว่า 0 และไม่เกินยอดคงเหลือ ({bal_amt:,.2f} บาท)",
+            )
+        rem_amt = round(bal_amt - pay_amt, 2)
+        next_prc = "P" if rem_amt == 0 else "U"
+
         idt_ym4 = i(ym4[0])
         cno = s(ym4[1])
         ord_no = i(ym4[2])
@@ -767,6 +806,9 @@ def _write_advance_voucher(
         om = om_by_ord.get((cmp_c, brn_c, cno, ord_no)) or om_by_ser.get((cmp_c, brn_c, ser_ym4)) or {}
         ser_val = ser_ym4 or om.get("chassis_no", "")
         sty_val = om.get("engine_no", "")
+        if seq_idx == 1:
+            first_cno = cno
+            first_ser = ser_val
 
         db.execute(text("""
             INSERT INTO iszdta."BIKAM6" (
@@ -776,25 +818,26 @@ def _write_advance_voucher(
                 "FLGAM6","ORDAM6","ABBAM6","SERAM6","STYAM6","TYPAM6"
             ) VALUES (
                 'A', :yar, :cno, :cmp, :brn, :idt, '423', :dno, :seq,
-                :rcd, :rdn, :rsq, :rdt, '01', 'Y', 'U', 'C',
-                'BHT', 1, :amt, 0, :amt, 0, 0, 0,
+                :rcd, :rdn, :rsq, :rdt, :dep, 'Y', 'U', 'C',
+                'BHT', 1, :amt, :rem, :amt, :rem, 0, 0,
                 'N', :ord, '', :ser, :sty, '3'
             )
         """), {
             "yar": doc_yy, "cno": cno[:7], "cmp": cmp_c[:2], "brn": brn_c[:2],
             "idt": doc_ymd, "dno": dno, "seq": seq_idx,
             "rcd": y_dcd[:3], "rdn": y_dno, "rsq": y_seq, "rdt": idt_ym4,
-            "amt": bal_amt, "ord": ord_no, "ser": ser_val[:20], "sty": sty_val[:20],
+            "dep": (dep or "01")[:2], "amt": pay_amt, "rem": rem_amt,
+            "ord": ord_no, "ser": ser_val[:20], "sty": sty_val[:20],
         })
 
         db.execute(text("""
             UPDATE iszdta."BIKYM4"
-            SET "BALYM4" = 0, "BCYYM4" = 0, "PRCYM4" = 'P'
+            SET "BALYM4" = :rem, "BCYYM4" = :rem, "PRCYM4" = :prc
             WHERE "YARYM4" = :yar AND TRIM("CMPYM4") = :cmp AND TRIM("BRNYM4") = :brn
               AND TRIM("DCDYM4") = :dcd AND "DNOYM4" = :dno AND COALESCE("SEQYM4", 0) = :seq
-        """), {"yar": y_yar, "cmp": y_cmp, "brn": y_brn, "dcd": y_dcd, "dno": y_dno, "seq": y_seq})
+        """), {"rem": rem_amt, "prc": next_prc, "yar": y_yar, "cmp": y_cmp, "brn": y_brn, "dcd": y_dcd, "dno": y_dno, "seq": y_seq})
 
-        tot_amt = round(tot_amt + bal_amt, 2)
+        tot_amt = round(tot_amt + pay_amt, 2)
         last_rdn = y_dno
         last_idt = idt_ym4
         cnt = seq_idx
@@ -820,14 +863,14 @@ def _write_advance_voucher(
                 nar=nar,
                 rvc="49995  ",
                 rcd="115",
-                rno=str(last_rdn),
-                rsq=cnt,
+                rno=fmt_doc(last_rdn),
+                rsq=seq_gl,
                 rdt=last_idt,
                 chq="",
                 vat="N",
                 lnk="N",
             )
-    return tot_amt, cnt
+    return tot_amt, cnt, first_cno, first_ser
 
 
 def create_advance(
@@ -840,14 +883,14 @@ def create_advance(
     items: List[Dict[str, Any]],
 ) -> Dict[str, Any]:
     """Create new RPM220C advance voucher with BIKNB1('423') monthly numbering."""
-    cmp_c, brn_c, _, doc_ymd, doc_yy, doc_mm = _validate_header_and_date(
+    cmp_c, brn_c, dep, doc_ymd, doc_yy, doc_mm = _validate_header_and_date(
         db, company_code, branch_code, department, doc_date
     )
     if not items:
         raise HTTPException(status_code=400, detail="กรุณาเลือกรายการรับเงินมัดจำอย่างน้อย 1 รายการ")
     dno = next_biknb1_doc_no(db, doc_yy, cmp_c, brn_c, "423", doc_mm, commit_increment=True)
-    tot_amt, cnt = _write_advance_voucher(
-        db, dno=dno, cmp_c=cmp_c, brn_c=brn_c,
+    tot_amt, cnt, _, _ = _write_advance_voucher(
+        db, dno=dno, cmp_c=cmp_c, brn_c=brn_c, dep=dep,
         doc_ymd=doc_ymd, doc_yy=doc_yy, doc_mm=doc_mm, items=items,
     )
     db.commit()
@@ -897,19 +940,41 @@ def update_advance(
     if any(s(r[1]) != "Y" for r in existing):
         raise HTTPException(status_code=400, detail="เอกสารนี้ถูกนำไปคืนเงินทดรองหรือตัดยอดแล้ว ไม่สามารถแก้ไขได้")
 
+    ym5_row = db.execute(text("""
+        SELECT TRIM(COALESCE("PRTYM5", '')), TRIM(COALESCE("PRCYM5", ''))
+        FROM iszdta."BIKYM5"
+        WHERE "YARYM5" = :yar AND TRIM("CMPYM5") = :cmp AND TRIM("BRNYM5") = :brn
+          AND TRIM("DCDYM5") = '175' AND "DNOYM5" = :dno AND COALESCE("SEQYM5", 1) = 1
+          AND COALESCE(TRIM("STSYM5"), '') != 'I'
+        FOR UPDATE
+    """), {"yar": yar, "cmp": cmp_c, "brn": brn_c, "dno": dno}).fetchone()
+    if ym5_row and (s(ym5_row[0]) != "Y" or s(ym5_row[1]) != "U"):
+        raise HTTPException(status_code=400, detail="เช็คของใบเบิกนี้ถูกหักบัญชีแล้ว ไม่สามารถแก้ไขใบเบิกได้")
+
     orig_ymd = i(existing[0][0])
     use_date = yymmdd_to_ddmmyy(orig_ymd) if orig_ymd > 0 else doc_date
-    _, _, _, doc_ymd, doc_yy, doc_mm = _validate_header_and_date(
+    _, _, dep, doc_ymd, doc_yy, doc_mm = _validate_header_and_date(
         db, cmp_c, brn_c, department, use_date
     )
     if doc_yy != yar:
         raise HTTPException(status_code=400, detail="ไม่สามารถแก้ไขเอกสารข้ามปีบัญชีได้")
 
     _reverse_advance_voucher(db, yar, cmp_c, brn_c, dno)
-    tot_amt, cnt = _write_advance_voucher(
-        db, dno=dno, cmp_c=cmp_c, brn_c=brn_c,
+    tot_amt, cnt, first_cno, first_ser = _write_advance_voucher(
+        db, dno=dno, cmp_c=cmp_c, brn_c=brn_c, dep=dep,
         doc_ymd=doc_ymd, doc_yy=doc_yy, doc_mm=doc_mm, items=items,
     )
+    if ym5_row:
+        db.execute(text("""
+            UPDATE iszdta."BIKYM5"
+            SET "CNOYM5" = :cno, "DEPYM5" = :dep, "SERYM5" = :ser,
+                "ACYYM5" = :amt, "BCYYM5" = :amt, "AMTYM5" = :amt, "BALYM5" = :amt
+            WHERE "YARYM5" = :yar AND TRIM("CMPYM5") = :cmp AND TRIM("BRNYM5") = :brn
+              AND TRIM("DCDYM5") = '175' AND "DNOYM5" = :dno AND COALESCE("SEQYM5", 1) = 1
+        """), {
+            "cno": first_cno[:7], "dep": dep[:2], "ser": first_ser[:20], "amt": tot_amt,
+            "yar": yar, "cmp": cmp_c, "brn": brn_c, "dno": dno,
+        })
     db.commit()
     return {
         "success": True,
@@ -947,6 +1012,8 @@ def cancel_advance(
         raise HTTPException(status_code=404, detail="ไม่พบใบเบิกเงินทดรองจ่ายที่ต้องการยกเลิก")
     if any(s(r[1]) != "Y" for r in existing):
         raise HTTPException(status_code=400, detail="เอกสารนี้ถูกนำไปคืนเงินทดรองหรือตัดยอดแล้ว ไม่สามารถยกเลิกได้")
+    if i(existing[0][0]) > 0:
+        check_lock_date(db, i(existing[0][0]), dcd="423", inclusive=False)
 
     ym5_row = db.execute(text("""
         SELECT TRIM(COALESCE("PRTYM5", '')), TRIM(COALESCE("PRCYM5", ''))
@@ -1016,8 +1083,6 @@ def _upsert_cheque_ym5(
     if not bnk or bnk not in load_bikcde_map(db, "BK"):
         raise HTTPException(status_code=400, detail="ไม่พบรหัสธนาคารในระบบ")
     cqno = s(cheque_no)[:8]
-    if not cqno:
-        raise HTTPException(status_code=400, detail="กรุณาระบุเลขที่เช็ค")
 
     existing = db.execute(text("""
         SELECT TRIM(COALESCE("PRCYM5", '')), COALESCE(TRIM("STSYM5"), '')
@@ -1100,6 +1165,7 @@ def build_print_payload(
     items = _enrich_advance_rows(db, rows, yar, cmp_c, brn_c)
     tot_amt = round(sum(it["amount"] for it in items), 2)
     h = rows[0]
+    first_item = items[0]
     last_item = items[-1]
 
     if cheque_date and s(cheque_date):
@@ -1108,7 +1174,7 @@ def build_print_payload(
         _upsert_cheque_ym5(
             db, yar=yar, cmp_c=cmp_c, brn_c=brn_c, dno=dno,
             doc_ymd=i(h["idt"]), dep=s(h["dep"]) or "01",
-            last_cno=last_item["customer_code"], last_ser=last_item["chassis_no"],
+            last_cno=first_item["customer_code"], last_ser=first_item["chassis_no"],
             tot_amt=tot_amt, cheque_date=cheque_date,
             pay_in_type=pay_in_type or "L", bank_code=bank_code or "",
             cheque_no=cheque_no or "",
@@ -1117,6 +1183,7 @@ def build_print_payload(
     cm_map = load_bikcde_map(db, "CM")
     bn_map = load_bikcde_map(db, "BN")
     bk_map = load_bikcde_map(db, "BK")
+    resolve_cust = load_customer_cache(db)
     ym5 = _load_ym5_175_map(db).get((yar, cmp_c, brn_c, dno))
 
     cheque_payload = None
@@ -1127,7 +1194,10 @@ def build_print_payload(
         c_dd = c_ymd % 100
         m_name = _resolve_thai_month(db, c_mm)
         thai_date = f"{c_dd:02d} {m_name} {2500 + c_yy + 43}" if m_name else ym5["cheque_date"]
-        raw_payee = last_item["customer_name"] or last_item["customer_code"]
+        c_info = resolve_cust(last_item["customer_code"], brn_c)
+        raw_payee = (
+            c_info.get("short_name") if last_item["customer_code"].startswith("1") else c_info.get("name")
+        ) or last_item["customer_name"] or last_item["customer_code"]
         bnk = ym5["bank_code"]
         cheque_payload = {
             "has_cheque": True,

@@ -191,7 +191,8 @@ def _fetch_biknb1_counter(
             detail=f"ไม่พบข้อมูลตั้งค่าเลขที่เอกสาร ปี {yy:02d} บริษัท {cmp_code} สาขา {brn_code}",
         )
     cur_val = i(row[0])
-    return cur_val + 1 if cur_val > 0 else month * 10000 + 1
+    base = month * 10000
+    return (cur_val + 1) if cur_val >= base else (base + 1)
 
 
 def peek_biknb1_doc_no(
@@ -524,21 +525,30 @@ def load_customer_cache(db: Session) -> Callable[[str, str], Dict[str, str]]:
     for r in db.execute(text("""
         SELECT TRIM(COALESCE("DIVMAS", '')), TRIM(COALESCE("ETYMAS", '')), "EPNMAS",
                TRIM(COALESCE("PREMAS", '')), TRIM(COALESCE("FNMMAS", '')), TRIM(COALESCE("LNMMAS", '')),
-               TRIM(COALESCE("PHNMAS", '')), TRIM(COALESCE("AD1MAS", '')), TRIM(COALESCE("AD2MAS", ''))
+               TRIM(COALESCE("PHNMAS", '')), TRIM(COALESCE("AD1MAS", '')), TRIM(COALESCE("AD2MAS", '')),
+               TRIM(COALESCE("DA1MAS", '')), TRIM(COALESCE("DA2MAS", '')), TRIM(COALESCE("DZPMAS", '')),
+               TRIM(COALESCE("DTLMAS", ''))
         FROM iszdta."BIKMAS"
         WHERE "EPNMAS" IS NOT NULL
     """)).fetchall():
         epn = i(r[2])
         ety = s(r[1])
         div = s(r[0])
-        pre = pe_map.get(s(r[3]), {}).get("tnm", "")
-        full_name = " ".join(p for p in (pre, s(r[4]), s(r[5])) if p).strip()
-        short_name = f"{s(r[4])} {s(r[5])}".strip()
+        pre = " ".join(pe_map.get(s(r[3]), {}).get("tnm", "").split())
+        fnm = " ".join(s(r[4]).split())
+        lnm = " ".join(s(r[5]).split())
+        full_name = " ".join(p for p in (pre, fnm, lnm) if p)
+        short_name = " ".join(p for p in (fnm, lnm) if p)
+        da_street = " ".join(p for p in (s(r[9]), s(r[10])) if p)
+        ad_street = " ".join(p for p in (s(r[7]), s(r[8])) if p)
+        base_addr = da_street or ad_street
+        dzp = s(r[11])
+        addr = " ".join(p for p in (base_addr, dzp if dzp and dzp not in base_addr else "") if p)
         info = {
             "name": full_name or short_name,
             "short_name": short_name,
-            "phone": s(r[6]),
-            "address": f"{s(r[7])} {s(r[8])}".strip(),
+            "phone": s(r[12]) or s(r[6]),
+            "address": " ".join(addr.split()),
             "id_card": eci_map.get((ety, epn), ""),
         }
         mas_by_div[(div, ety, epn)] = info
@@ -632,7 +642,9 @@ def resolve_customer(db: Session, cno: str, brn: str = "") -> Dict[str, str]:
         epn = int(code[1:])
         row = db.execute(text("""
             SELECT TRIM(COALESCE("PREMAS", '')), TRIM(COALESCE("FNMMAS", '')), TRIM(COALESCE("LNMMAS", '')),
-                   TRIM(COALESCE("PHNMAS", '')), TRIM(COALESCE("AD1MAS", '')), TRIM(COALESCE("AD2MAS", ''))
+                   TRIM(COALESCE("PHNMAS", '')), TRIM(COALESCE("AD1MAS", '')), TRIM(COALESCE("AD2MAS", '')),
+                   TRIM(COALESCE("DA1MAS", '')), TRIM(COALESCE("DA2MAS", '')), TRIM(COALESCE("DZPMAS", '')),
+                   TRIM(COALESCE("DTLMAS", ''))
             FROM iszdta."BIKMAS"
             WHERE "EPNMAS" = :epn AND TRIM(COALESCE("ETYMAS", '')) = '1'
             ORDER BY (CASE WHEN TRIM(COALESCE("DIVMAS", '')) = :brn THEN 0 ELSE 1 END) ASC
@@ -648,13 +660,21 @@ def resolve_customer(db: Session, cno: str, brn: str = "") -> Dict[str, str]:
                 WHERE "EPNECI" = :epn AND TRIM(COALESCE("ETYECI", '')) = '1'
                   AND TRIM(COALESCE("CDCECI", '')) = '001' LIMIT 1
             """), {"epn": epn}).scalar() or ""
-            short_nm = f"{s(row[1])} {s(row[2])}".strip()
-            full_nm = " ".join(p for p in (s(pre_tnm), s(row[1]), s(row[2])) if p).strip()
+            pre_clean = " ".join(s(pre_tnm).split())
+            fnm_clean = " ".join(s(row[1]).split())
+            lnm_clean = " ".join(s(row[2]).split())
+            short_nm = " ".join(p for p in (fnm_clean, lnm_clean) if p)
+            full_nm = " ".join(p for p in (pre_clean, fnm_clean, lnm_clean) if p)
+            da_street = " ".join(p for p in (s(row[6]), s(row[7])) if p)
+            ad_street = " ".join(p for p in (s(row[4]), s(row[5])) if p)
+            base_addr = da_street or ad_street
+            dzp = s(row[8])
+            addr = " ".join(p for p in (base_addr, dzp if dzp and dzp not in base_addr else "") if p)
             return {
                 "name": full_nm or short_nm,
                 "short_name": short_nm,
-                "phone": s(row[3]),
-                "address": f"{s(row[4])} {s(row[5])}".strip(),
+                "phone": s(row[9]) or s(row[3]),
+                "address": " ".join(addr.split()),
                 "id_card": s(id_card),
             }
     row = db.execute(text("""

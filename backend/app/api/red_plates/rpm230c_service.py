@@ -150,16 +150,19 @@ def list_returns(
     *,
     company_code: Optional[str] = "ALL",
     branch_code: Optional[str] = "ALL",
+    department: Optional[str] = "ALL",
     date_from: Optional[str] = None,
     date_to: Optional[str] = None,
     year_mode: Optional[str] = "ALL",
-    status_filter: Optional[str] = "ACTIVE",
+    status_filter: Optional[str] = "ALL",
+    action_filter: Optional[str] = "ALL",
     search: Optional[str] = None,
     limit: int = 500,
     offset: int = 0,
 ) -> Dict[str, Any]:
     """List RPM230C return vouchers from BIKAM7 (DCD='424', TYP='3') grouped per voucher."""
-    st_f = s(status_filter).upper() or "ACTIVE"
+    st_f = s(status_filter).upper() or "ALL"
+    act_f = s(action_filter).upper() or "ALL"
     conds = [
         'TRIM(COALESCE("DCDAM7", \'\')) = \'424\'',
         'TRIM(COALESCE("TYPAM7", \'\')) = \'3\'',
@@ -176,6 +179,9 @@ def list_returns(
     if branch_code and branch_code.upper() not in ("ALL", ""):
         conds.append('TRIM("BRNAM7") = :brn')
         params["brn"] = s(branch_code)
+    if department and department.upper() not in ("ALL", ""):
+        conds.append('TRIM(COALESCE("DEPAM7", \'01\')) = :dep')
+        params["dep"] = s(department)
     f_ymd = _parse_filter_date(date_from)
     t_ymd = _parse_filter_date(date_to)
     if f_ymd:
@@ -246,6 +252,10 @@ def list_returns(
             continue
 
         is_active = raw_sts == "A"
+        if act_f == "EDITABLE" and not is_active:
+            continue
+        if act_f == "VIEW_ONLY" and is_active:
+            continue
         if v_ym == "ge19":
             ge19_cnt += 1
         else:
@@ -280,7 +290,8 @@ def list_returns(
             "total_amount": sum_amt,
             "has_credit_note": v_ym == "ge19",
             "status_flag": raw_sts,
-            "status_label": "คืนเงินทดรองแล้ว" if is_active else "ยกเลิกแล้ว",
+            "status_text": "ปกติ" if is_active else "ยกเลิก",
+            "status_label": "ปกติ" if is_active else "ยกเลิก",
             "is_editable": is_active,
             "is_cancellable": is_active,
             "can_reprint": is_active,
@@ -724,7 +735,8 @@ def get_return_detail(
         "vat_base_amount": vat_base,
         "vat_amount": vat_amt,
         "status_flag": "A" if is_active else "I",
-        "status_label": "คืนเงินทดรองแล้ว" if is_active else "ยกเลิกแล้ว",
+        "status_text": "ปกติ" if is_active else "ยกเลิก",
+        "status_label": "ปกติ" if is_active else "ยกเลิก",
         "is_editable": is_active,
         "is_cancellable": is_active,
         "lock_reason": "" if is_active else "เอกสารนี้ถูกยกเลิกแล้ว ไม่สามารถแก้ไขได้",
@@ -901,6 +913,7 @@ def _write_return_voucher(
     """), {"yar": doc_yy, "cmp": cmp_c, "brn": brn_c, "prd": doc_mm, "dno": dno}).scalar())
 
     seen = set()
+    ref_adv_voucher: Optional[Tuple[int, str, str, str, int]] = None
     tot_amt = 0.0
     last_reg_disp = ""
     last_cno = ""
@@ -917,6 +930,14 @@ def _write_return_voucher(
         a_seq = i(item.get("seq") or 1)
         if a_cmp != cmp_c or a_brn != brn_c:
             raise HTTPException(status_code=400, detail="ไม่สามารถคืนเงินทดรองข้ามบริษัทหรือสาขาได้")
+        adv_voucher_key = (a_yar, a_cmp, a_brn, a_dcd, a_dno)
+        if ref_adv_voucher is None:
+            ref_adv_voucher = adv_voucher_key
+        elif ref_adv_voucher != adv_voucher_key:
+            raise HTTPException(
+                status_code=400,
+                detail="ใบคืนเงินทดรองจ่าย 1 ใบ สามารถเลือกอ้างอิงได้เฉพาะรายการจากใบเบิกทดรองเลขที่เดียวกันเท่านั้น",
+            )
         key = (a_yar, a_cmp, a_brn, a_dcd, a_dno, a_seq)
         if key in seen:
             raise HTTPException(status_code=400, detail=f"เลือกรายการใบเบิกทดรอง {fmt_doc(a_dno)} ลำดับ {a_seq} ซ้ำกัน")
@@ -946,9 +967,15 @@ def _write_return_voucher(
         sty = s(am6[6])
         amt = round(f(am6[7]), 2)
         if year_mode == "ge19" and rdt_am6 < 190000:
-            raise HTTPException(status_code=400, detail=f"ใบเบิกทดรอง {fmt_doc(a_dno)} เป็นรายการก่อนปี 2019 ไม่ตรงกับโหมด >=2019")
+            raise HTTPException(
+                status_code=400,
+                detail=f"ใบเบิกทดรอง {fmt_doc(a_dno)} เป็นรายการปี พ.ศ. 2561 ลงไป ไม่ตรงกับช่วงปี พ.ศ. 2562 เป็นต้นไป",
+            )
         if year_mode == "le18" and rdt_am6 >= 190000:
-            raise HTTPException(status_code=400, detail=f"ใบเบิกทดรอง {fmt_doc(a_dno)} เป็นรายการตั้งแต่ปี 2019 ไม่ตรงกับโหมด <=2018")
+            raise HTTPException(
+                status_code=400,
+                detail=f"ใบเบิกทดรอง {fmt_doc(a_dno)} เป็นรายการตั้งแต่ปี พ.ศ. 2562 ไม่ตรงกับช่วงปี พ.ศ. 2561 ลงไป",
+            )
 
         rdt_yar = rdt_am6 // 10000 if rdt_am6 > 0 else a_yar
         rt7 = rt7_by_doc.get((rdt_yar, cmp_c, brn_c, rdn_am6)) or rt7_by_doc.get((a_yar, cmp_c, brn_c, rdn_am6)) or {}
@@ -1026,7 +1053,7 @@ def _write_return_voucher(
             "yar": doc_yy, "cmp": cmp_c[:2], "brn": brn_c[:2], "reg": reg[:2],
             "rgn": rgn, "prv": prv[:2], "idt": doc_ymd, "dno": dno, "seq": rm2_seq,
             "dep": dep[:2], "whs": whs, "cst": pat_amt, "amt": amt,
-            "ord": ord_no, "cno": cno[:7],
+            "ord": fmt_doc(ord_no) if ord_no > 0 else "", "cno": cno[:7],
         })
 
         db.execute(text("""
@@ -1065,7 +1092,7 @@ def _write_return_voucher(
         last_reg_disp = _fmt_plate(reg, rno_str) or ""
         last_cno = cno
         last_cust_name = resolve_cust(cno, brn_c).get("short_name", "") or resolve_cust(cno, brn_c).get("name", "") or cno
-        last_inv_ref = f"{rdt_yar}-{ord_no}" if ord_no > 0 else ""
+        last_inv_ref = f"{rdt_yar:02d}-{fmt_doc(ord_no)}" if ord_no > 0 else ""
         cnt = idx
 
     if tot_amt != 0:
@@ -1159,7 +1186,7 @@ def update_return(
         raise HTTPException(status_code=400, detail="กรุณาเลือกรายการใบเบิกเงินทดรองอย่างน้อย 1 รายการ")
 
     existing = db.execute(text("""
-        SELECT "IDTAM7", "RDTAM7"
+        SELECT "IDTAM7", "RDTAM7", "RDNAM7", COALESCE("RSQAM7", 1)
         FROM iszdta."BIKAM7"
         WHERE "YARAM7" = :yar AND TRIM("CMPAM7") = :cmp AND TRIM("BRNAM7") = :brn
           AND TRIM(COALESCE("DCDAM7", '')) = '424'
@@ -1179,7 +1206,14 @@ def update_return(
     if doc_yy != yar:
         raise HTTPException(status_code=400, detail="ไม่สามารถแก้ไขเอกสารข้ามปีบัญชีได้")
 
-    ym = _normalize_year_mode(year_mode, default=_infer_year_mode(i(existing[0][1]), yar))
+    am6_ref_yar = i(existing[0][1]) // 10000 if i(existing[0][1]) > 0 else yar
+    am6_rdt = db.execute(text("""
+        SELECT "RDTAM6" FROM iszdta."BIKAM6"
+        WHERE "YARAM6" = :yar AND TRIM("CMPAM6") = :cmp AND TRIM("BRNAM6") = :brn
+          AND TRIM("DCDAM6") = '423' AND "DNOAM6" = :dno AND "SEQAM6" = :seq
+        LIMIT 1
+    """), {"yar": am6_ref_yar, "cmp": cmp_c, "brn": brn_c, "dno": i(existing[0][2]), "seq": i(existing[0][3])}).scalar()
+    ym = _normalize_year_mode(year_mode, default=_infer_year_mode(i(am6_rdt) or i(existing[0][1]), yar))
     _reverse_return_voucher(db, yar, cmp_c, brn_c, dno)
     tot_amt, cnt = _write_return_voucher(
         db, dno=dno, cmp_c=cmp_c, brn_c=brn_c, dep=dep,
@@ -1225,6 +1259,18 @@ def cancel_return(
     """), {"yar": yar, "cmp": cmp_c, "brn": brn_c, "dno": dno}).fetchall()
     if not existing:
         raise HTTPException(status_code=404, detail="ไม่พบใบคืนเงินทดรองจ่ายที่ต้องการยกเลิก")
+    if i(existing[0][0]) > 0:
+        check_lock_date(db, i(existing[0][0]), dcd="423", inclusive=False)
+    sv1_posted = db.execute(text("""
+        SELECT COUNT(*) FROM iszdta."BIKSV1"
+        WHERE "YARSV1" = :yar AND TRIM("CMPSV1") = :cmp AND TRIM("BRNSV1") = :brn
+          AND TRIM(COALESCE("RCDSV1", '')) = '115'
+          AND TRIM(COALESCE("RNOSV1", '')) = :rno
+          AND TRIM(COALESCE("VUPSV1", '')) = 'Y'
+          AND COALESCE(TRIM("STSSV1"), '') != 'I'
+    """), {"yar": yar, "cmp": cmp_c, "brn": brn_c, "rno": f"424/{fmt_doc(dno)}"}).scalar() or 0
+    if sv1_posted > 0:
+        raise HTTPException(status_code=400, detail="ใบลดหนี้ของเอกสารนี้ถูกประมวลผลภาษีขายแล้ว ไม่สามารถยกเลิกได้")
 
     _reverse_return_voucher(db, yar, cmp_c, brn_c, dno)
     db.commit()
@@ -1398,7 +1444,7 @@ def _build_rpm231p_payload(
         "title_th": "ใบลดหนี้คืนเงินมัดจำป้ายแดง",
         "doc_no": dno,
         "doc_no_fmt": fmt_doc(dno),
-        "doc_no_display": f"{prefix}424-C-{fmt_doc(dno)}",
+        "doc_no_display": f"424-C-{fmt_doc(dno)}",
         "doc_date": yymmdd_to_ddmmyy(idt_ymd),
         "warehouse": f"W{brn_c}",
         "company_name_th": comp_nm,

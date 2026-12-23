@@ -56,7 +56,7 @@ import {
   Rpm210LookupOptions,
 } from "./types"
 
-const PAGE_SIZE = 12
+const PAGE_SIZE = 10
 
 function buildEmptyHeader(companyCode: string, branchCode: string): HeaderDraftState {
   const today = getTodayDmy()
@@ -89,7 +89,7 @@ function buildEmptyHeader(companyCode: string, branchCode: string): HeaderDraftS
     color_name: "",
     payment_method: "1",
     amount_str: "3000.00",
-    bank_code: "SSR",
+    bank_code: "",
     bank_name: "",
     pay_in_type: "",
     cheque_no: "",
@@ -121,6 +121,7 @@ export default function RPM210CPage() {
   const [dateFrom, setDateFrom] = useState(getMonthStartDmy)
   const [dateTo, setDateTo] = useState(getTodayDmy)
   const [statusFilter, setStatusFilter] = useState("ALL")
+  const [actionFilter, setActionFilter] = useState("ALL")
   const [paymentFilter, setPaymentFilter] = useState("ALL")
   const [search, setSearch] = useState("")
   const [page, setPage] = useState(1)
@@ -178,6 +179,7 @@ export default function RPM210CPage() {
         date_from: dateFrom,
         date_to: dateTo,
         status_filter: statusFilter,
+        action_filter: actionFilter,
         payment_method: paymentFilter,
         limit: "500",
         offset: "0",
@@ -195,7 +197,7 @@ export default function RPM210CPage() {
     } finally {
       setLoading(false)
     }
-  }, [companyCode, branchCode, dateFrom, dateTo, statusFilter, paymentFilter, search])
+  }, [companyCode, branchCode, dateFrom, dateTo, statusFilter, actionFilter, paymentFilter, search])
 
   useEffect(() => {
     if (screen === "list") {
@@ -223,8 +225,11 @@ export default function RPM210CPage() {
     setPageError(null)
     setPageMsg(null)
     const empty = buildEmptyHeader(companyCode, branchCode)
-    const bankMatch = options.banks.find((b) => b.code.toUpperCase() === empty.bank_code)
-    if (bankMatch) empty.bank_name = bankMatch.name
+    const bankMatch = options.banks.find((b) => b.code.toUpperCase() === "SSR")
+    if (bankMatch) {
+      empty.bank_code = bankMatch.code
+      empty.bank_name = bankMatch.name
+    }
     setHeaderDraft(empty)
     setOriginalPlates([])
     setAllocPlates([])
@@ -405,15 +410,20 @@ export default function RPM210CPage() {
 
   if (screen === "entry") {
     return (
-      <div className="p-5 max-w-7xl mx-auto space-y-4">
-        <div className="border-b border-slate-200 pb-3 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-lg font-bold text-slate-900">
-              {isEdit ? "แก้ไขใบรับเงินมัดจำป้ายแดง" : "บันทึกใบรับเงินมัดจำป้ายแดงใหม่"}
-            </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
-              กรอกข้อมูลหัวเอกสาร จัดสรรทะเบียนป้ายแดงเข้าใบคำขอ และตรวจสอบการลงบัญชีแยกประเภท
-            </p>
+      <div className="h-[calc(100vh-3.5rem)] flex flex-col overflow-hidden bg-slate-50 text-slate-800">
+        <div className="shrink-0 bg-white border-b border-slate-200 px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="p-1.5 rounded-lg bg-rose-50 text-rose-700">
+              <Receipt className="w-4 h-4" />
+            </div>
+            <div>
+              <h1 className="text-sm font-bold text-slate-900 leading-tight">
+                {isEdit ? "แก้ไขใบรับเงินมัดจำป้ายแดง" : "บันทึกใบรับเงินมัดจำป้ายแดงใหม่"}
+              </h1>
+              <p className="text-[11px] text-slate-500">
+                กรอกข้อมูลหัวเอกสาร จัดสรรทะเบียนป้ายแดงเข้าใบคำขอ และตรวจสอบการลงบัญชีแยกประเภท
+              </p>
+            </div>
           </div>
           <div className="flex items-center gap-1.5 text-xs">
             {[
@@ -424,7 +434,7 @@ export default function RPM210CPage() {
               <div
                 key={s.n}
                 className={cn(
-                  "px-3 py-1.5 rounded-full font-semibold border",
+                  "px-2.5 py-1 rounded-full font-semibold border text-[11px]",
                   entryStep === s.n
                     ? "bg-rose-700 text-white border-rose-700"
                     : entryStep > s.n
@@ -438,50 +448,52 @@ export default function RPM210CPage() {
           </div>
         </div>
 
-        {entryStep === 1 && (
-          <Rpm210HeaderCard
-            isEdit={isEdit}
-            options={options}
-            draft={headerDraft}
-            onChange={setHeaderDraft}
-            onCancel={() => setScreen("list")}
-            onNext={() => setEntryStep(2)}
-          />
-        )}
+        <div className="flex-1 min-h-0 overflow-hidden p-3 flex flex-col">
+          {entryStep === 1 && (
+            <Rpm210HeaderCard
+              isEdit={isEdit}
+              options={options}
+              draft={headerDraft}
+              onChange={setHeaderDraft}
+              onCancel={() => setScreen("list")}
+              onNext={() => setEntryStep(2)}
+            />
+          )}
 
-        {entryStep === 2 && (
-          <Rpm210PlateStep
-            isEdit={isEdit}
-            options={options}
-            header={headerDraft}
-            originalPlates={originalPlates}
-            plates={allocPlates}
-            onChangePlates={setAllocPlates}
-            onBack={() => setEntryStep(1)}
-            onProceedGl={(lines) => {
-              setGlLines(lines)
-              setEntryStep(3)
-            }}
-          />
-        )}
+          {entryStep === 2 && (
+            <Rpm210PlateStep
+              isEdit={isEdit}
+              options={options}
+              header={headerDraft}
+              originalPlates={originalPlates}
+              plates={allocPlates}
+              onChangePlates={setAllocPlates}
+              onBack={() => setEntryStep(1)}
+              onProceedGl={(lines) => {
+                setGlLines(lines)
+                setEntryStep(3)
+              }}
+            />
+          )}
 
-        {entryStep === 3 && (
-          <Rpm210GlStep
-            isEdit={isEdit}
-            editYar={editYar}
-            header={headerDraft}
-            plates={allocPlates}
-            glLines={glLines}
-            onChangeGl={setGlLines}
-            onBack={() => setEntryStep(2)}
-            onSaved={(saved) => {
-              setScreen("list")
-              setPageMsg(saved.message)
-              fetchReceipts()
-              handlePrintReceipt(saved, false)
-            }}
-          />
-        )}
+          {entryStep === 3 && (
+            <Rpm210GlStep
+              isEdit={isEdit}
+              editYar={editYar}
+              header={headerDraft}
+              plates={allocPlates}
+              glLines={glLines}
+              onChangeGl={setGlLines}
+              onBack={() => setEntryStep(2)}
+              onSaved={(saved) => {
+                setScreen("list")
+                setPageMsg(saved.message)
+                fetchReceipts()
+                handlePrintReceipt(saved, false)
+              }}
+            />
+          )}
+        </div>
       </div>
     )
   }
@@ -503,90 +515,107 @@ export default function RPM210CPage() {
           </div>
         </div>
 
-        <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2 text-xs">
-          <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-slate-600">บริษัท:</span>
-            <select
-              value={companyCode}
-              onChange={(e) => {
-                setCompanyCode(e.target.value)
-                setBranchCode("ALL")
-              }}
-              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
-            >
-              <option value="ALL">ทั้งหมด</option>
-              {options.companies.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.code} — {c.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-slate-600">สาขา:</span>
-            <select
-              value={branchCode}
-              onChange={(e) => setBranchCode(e.target.value)}
-              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
-            >
-              <option value="ALL">ทั้งหมด</option>
-              {filteredBranches.map((b) => (
-                <option key={`${b.company_code}-${b.code}`} value={b.code}>
-                  {b.code} — {b.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-slate-600">วันที่:</span>
-            <div className="w-28">
-              <AS400DatePicker value={dateFrom} onChange={setDateFrom} inputClassName="h-7" />
+        <div className="pt-2 border-t border-slate-100 space-y-1.5 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-1.5 items-center">
+            <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">บริษัท:</label>
+              <select
+                value={companyCode}
+                onChange={(e) => {
+                  setCompanyCode(e.target.value)
+                  setBranchCode("ALL")
+                }}
+                className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
+              >
+                <option value="ALL">ทั้งหมด</option>
+                {options.companies.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.code} — {c.name}
+                  </option>
+                ))}
+              </select>
             </div>
-            <span className="text-slate-400">ถึง</span>
-            <div className="w-28">
-              <AS400DatePicker value={dateTo} onChange={setDateTo} inputClassName="h-7" />
+
+            <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">สาขา:</label>
+              <select
+                value={branchCode}
+                onChange={(e) => setBranchCode(e.target.value)}
+                className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
+              >
+                <option value="ALL">ทั้งหมด</option>
+                {filteredBranches.map((b) => (
+                  <option key={`${b.company_code}-${b.code}`} value={b.code}>
+                    {b.code} — {b.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">แบบการจ่าย:</label>
+              <select
+                value={paymentFilter}
+                onChange={(e) => setPaymentFilter(e.target.value)}
+                className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
+              >
+                <option value="ALL">ทั้งหมด</option>
+                {PAYMENT_METHODS.map((m) => (
+                  <option key={m.code} value={m.code}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-slate-600">สถานะ:</span>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
-            >
-              <option value="ALL">ทั้งหมด</option>
-              <option value="A">ปกติ</option>
-              <option value="I">ยกเลิก</option>
-            </select>
-          </div>
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-1.5 items-center">
+            <div className="md:col-span-4 flex items-center gap-1.5 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ช่วงวันที่:</label>
+              <div className="flex-1 min-w-[100px]">
+                <AS400DatePicker value={dateFrom} onChange={setDateFrom} inputClassName="h-7" />
+              </div>
+              <span className="text-slate-400 shrink-0">ถึง</span>
+              <div className="flex-1 min-w-[100px]">
+                <AS400DatePicker value={dateTo} onChange={setDateTo} inputClassName="h-7" />
+              </div>
+            </div>
 
-          <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-slate-600">แบบการจ่าย:</span>
-            <select
-              value={paymentFilter}
-              onChange={(e) => setPaymentFilter(e.target.value)}
-              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
-            >
-              <option value="ALL">ทั้งหมด</option>
-              {PAYMENT_METHODS.map((m) => (
-                <option key={m.code} value={m.code}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-          </div>
+            <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">สถานะ:</label>
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
+              >
+                <option value="ALL">ทั้งหมด</option>
+                <option value="A">ปกติ</option>
+                <option value="I">ยกเลิก</option>
+              </select>
+            </div>
 
-          <div className="relative flex-1 min-w-[200px]">
-            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="ค้นหาเลขที่ใบรับเงิน ใบจอง ชื่อลูกค้า หรือป้ายแดง..."
-              className="h-7 pl-8 text-xs bg-white border-slate-300"
-            />
+            <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">การจัดการ:</label>
+              <select
+                value={actionFilter}
+                onChange={(e) => setActionFilter(e.target.value)}
+                className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
+              >
+                <option value="ALL">ทั้งหมด</option>
+                <option value="EDITABLE">แก้ไขได้</option>
+                <option value="VIEW_ONLY">ดูอย่างเดียว</option>
+              </select>
+            </div>
+
+            <div className="md:col-span-4 relative min-w-0">
+              <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="ค้นหาเลขที่ใบรับเงิน ใบจอง ชื่อลูกค้า หรือป้ายแดง..."
+                className="h-7 pl-8 text-xs bg-white border-slate-300"
+              />
+            </div>
           </div>
         </div>
 
@@ -799,6 +828,49 @@ export default function RPM210CPage() {
               type="button"
               size="sm"
               variant="outline"
+              className="h-7 text-xs gap-1 border-slate-300 text-slate-700"
+              onClick={fetchReceipts}
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              รีเฟรช
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 text-xs gap-1 border-slate-300 text-slate-700"
+              disabled={!selectedRow}
+              onClick={() => selectedRow && loadDetailAndOpen(selectedRow, "view")}
+            >
+              <Eye className="w-3.5 h-3.5" />
+              ดูรายละเอียด
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 text-xs gap-1 border-slate-300 text-slate-700"
+              disabled={!selectedRow || !selectedRow.is_editable || selectedRow.status_flag === "I"}
+              onClick={() => selectedRow && loadDetailAndOpen(selectedRow, "edit")}
+            >
+              <Edit2 className="w-3.5 h-3.5" />
+              แก้ไข (F5)
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 text-xs gap-1 border-slate-300 text-slate-700"
+              disabled={!selectedRow}
+              onClick={() => selectedRow && handlePrintReceipt(selectedRow, true)}
+            >
+              <Printer className="w-3.5 h-3.5" />
+              พิมพ์ซ้ำ (F8)
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
               className="h-7 text-xs gap-1.5 border-emerald-300 text-emerald-700 hover:bg-emerald-50"
               onClick={handleExportExcel}
               disabled={items.length === 0}
@@ -809,7 +881,7 @@ export default function RPM210CPage() {
             <Button
               type="button"
               size="sm"
-              className="h-7 text-xs bg-rose-700 hover:bg-rose-800 text-white gap-1"
+              className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
               onClick={handleOpenCreate}
             >
               <Plus className="w-3.5 h-3.5" />

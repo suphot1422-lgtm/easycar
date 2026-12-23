@@ -21,6 +21,7 @@ from app.api.red_plates.red_common import (
 from app.api.red_plates.rpr_reports_service import (
     _finalize_groups,
     _find_om5,
+    _fmt_plate,
     _load_bikom5_cache,
     _match_search,
 )
@@ -40,7 +41,7 @@ def _load_rt7_plate_maps(db: Session) -> Tuple[
           AND TRIM(COALESCE("DCDRT7", '')) = '171'
           AND COALESCE("SEQRT7", 1) = 1
     """)).fetchall():
-        plate = f"{s(r7[4])}-{i(r7[5])}" if s(r7[4]) else str(i(r7[5]) or "")
+        plate = _fmt_plate(s(r7[4]), i(r7[5]))
         prv = s(r7[6])
         by_yar[(i(r7[0]), s(r7[1]), s(r7[2]), i(r7[3]))] = (plate, prv)
         if (s(r7[1]), s(r7[2]), i(r7[3])) not in by_doc:
@@ -131,8 +132,8 @@ def get_rpr340_report(
     """), {"as_ymd": as_ymd}).fetchall()
 
     q = (search or "").strip()
-    pass1_rows: List[Dict[str, Any]] = []
-    pass2_rows: List[Dict[str, Any]] = []
+    by_brn_p1: Dict[Tuple[str, str], List[Dict[str, Any]]] = defaultdict(list)
+    by_brn_p2: Dict[Tuple[str, str], List[Dict[str, Any]]] = defaultdict(list)
 
     for r in ym4_rows:
         yar, cmpc, brnc, dno4, seq4, idt4 = i(r[0]), s(r[1]), s(r[2]), i(r[3]), i(r[4]), i(r[5])
@@ -172,25 +173,41 @@ def get_rpr340_report(
             continue
 
         if not advs and sts_flt in ("ALL", "1"):
-            pass1_rows.append({
+            by_brn_p1[(cmpc, brnc)].append({
                 **base_row,
                 "status_code": "1",
                 "status_label": "รอเบิกเงินทดรอง",
-                "group_key": f"1-{cmpc}-{brnc}",
+                "group_key": f"{cmpc}-{brnc}-1",
             })
         elif advs and sts_flt in ("ALL", "2"):
             if om5 and om5["app"] == "Y" and om5["apd"] <= as_ymd:
                 has_unclear = any((cmpc, brnc, a["dno"], a["idt"], a["ser"] or base_row["chassis_no"]) not in am7_cleared for a in advs)
                 if has_unclear:
-                    pass2_rows.append({
+                    by_brn_p2[(cmpc, brnc)].append({
                         **base_row,
                         "status_code": "2",
                         "status_label": "รอเคลียร์เงินทดรอง",
-                        "group_key": f"2-{cmpc}-{brnc}",
+                        "group_key": f"{cmpc}-{brnc}-2",
                     })
 
-    items = pass1_rows + pass2_rows
+    # C-7: Order per-branch Status 1 -> Status 2 per AS/400 RPR340.src:204-215
+    items: List[Dict[str, Any]] = []
+    pass1_rows: List[Dict[str, Any]] = []
+    pass2_rows: List[Dict[str, Any]] = []
+    for bk in sorted(set(by_brn_p1.keys()) | set(by_brn_p2.keys())):
+        p1 = by_brn_p1.get(bk, [])
+        p2 = by_brn_p2.get(bk, [])
+        pass1_rows.extend(p1)
+        pass2_rows.extend(p2)
+        items.extend(p1)
+        items.extend(p2)
+
+    grp_sums: Dict[str, float] = defaultdict(float)
+    for it in items:
+        grp_sums[it["group_key"]] += it["amount"]
     _finalize_groups(items)
+    for it in items:
+        it["group_net_total"] = round(grp_sums[it["group_key"]], 2) if it["is_last_in_group"] else None
     w_adv_amt = round(sum(it["amount"] for it in pass1_rows), 2)
     w_clr_amt = round(sum(it["amount"] for it in pass2_rows), 2)
     return {
@@ -302,7 +319,7 @@ def get_rpr350_report(
 
     q = (search or "").strip()
     items: List[Dict[str, Any]] = []
-    tot_dr, tot_cr, tot_receipts = 0.0, 0.0, 0
+    tot_dr, tot_adv, tot_cr, tot_var, tot_receipts = 0.0, 0.0, 0.0, 0.0, 0
 
     for r in ym4_rows:
         yar, cmpc, brnc, dno4, idt4 = i(r[0]), s(r[1]), s(r[2]), i(r[3]), i(r[4])
@@ -347,11 +364,14 @@ def get_rpr350_report(
             "dr_amt": round(amt4, 2),
             "cr_amt": 0.0,
             "balance_amt": None,
+            "variance_amt": None,
         }]
         g_dr = amt4
+        g_adv = 0.0
         g_cr = 0.0
 
         for a in am6_map.get((cmpc, brnc, cno4, dno4), []):
+            g_adv += a["amt"]
             grp_rows.append({
                 **base_info,
                 "row_kind": "Adv",
@@ -362,9 +382,10 @@ def get_rpr350_report(
                 "dr_amt": 0.0,
                 "cr_amt": 0.0,
                 "balance_amt": None,
+                "variance_amt": None,
             })
             for p in am7_map.get((cmpc, brnc, a["dno"], a["idt"], a["ser"] or base_info["chassis_no"]), []):
-                cr = p["amt"] if a["atp"] == "C" else 0.0
+                cr = p["amt"]
                 g_cr += cr
                 grp_rows.append({
                     **base_info,
@@ -376,16 +397,21 @@ def get_rpr350_report(
                     "dr_amt": 0.0,
                     "cr_amt": round(cr, 2),
                     "balance_amt": None,
+                    "variance_amt": None,
                 })
 
         if q and not any(_match_search(rw, q, ("receipt_no", "co_no", "customer_code", "customer_name", "chassis_no", "engine_no", "plate_no", "move_doc_no")) for rw in grp_rows):
             continue
 
+        g_var = round(g_adv - g_cr, 2) if g_cr > 0 else 0.0
         grp_rows[-1]["balance_amt"] = round(g_dr - g_cr, 2)
+        grp_rows[-1]["variance_amt"] = g_var
         items.extend(grp_rows)
         tot_receipts += 1
         tot_dr += g_dr
+        tot_adv += g_adv
         tot_cr += g_cr
+        tot_var += g_var
 
     _finalize_groups(items)
     return {
@@ -395,8 +421,10 @@ def get_rpr350_report(
             "total_records": len(items),
             "total_receipts": tot_receipts,
             "total_dr": round(tot_dr, 2),
+            "total_adv": round(tot_adv, 2),
             "total_cr": round(tot_cr, 2),
             "total_balance": round(tot_dr - tot_cr, 2),
+            "total_variance": round(tot_var, 2),
         },
     }
 
@@ -421,26 +449,32 @@ def get_rpr370_report(
     mode = s(select_mode) or "1"
 
     bn_map = load_bikcde_map(db, "BN")
+    bk_map = load_bikcde_map(db, "BK")
     _, _, by_ser = _load_bikom5_cache(db)
     resolve_cust = load_customer_cache(db)
     salesman_map = load_salesman_map(db)
 
-    # Preload BIKAM6 (DCD='423', TYP='3', SEQ=1)
+    # C-6: Preload BIKAM6 (DCD='423', SEQ=1) without extra TYPAM6='3' filter + cross-year fallback
     am6_map: Dict[Tuple[int, str, str, int], Dict[str, Any]] = {}
+    am6_fallback: Dict[Tuple[str, str, int], Dict[str, Any]] = {}
     for r6 in db.execute(text("""
         SELECT "YARAM6", TRIM(COALESCE("CMPAM6", '')), TRIM(COALESCE("BRNAM6", '')),
                "DNOAM6", "IDTAM6", "RDNAM6", "RDTAM6",
                TRIM(COALESCE("SERAM6", '')), TRIM(COALESCE("STYAM6", ''))
         FROM iszdta."BIKAM6"
         WHERE COALESCE(TRIM("STSAM6"), '') != 'I'
-          AND TRIM(COALESCE("TYPAM6", '')) = '3'
           AND TRIM(COALESCE("DCDAM6", '')) = '423'
           AND COALESCE("SEQAM6", 1) = 1
+        ORDER BY "YARAM6" DESC, "IDTAM6" DESC
     """)).fetchall():
-        am6_map[(i(r6[0]), s(r6[1]), s(r6[2]), i(r6[3]))] = {
+        info6 = {
             "dno": i(r6[3]), "idt": i(r6[4]), "rdn": i(r6[5]), "rdt": i(r6[6]),
             "ser": s(r6[7]), "sty": s(r6[8]),
         }
+        am6_map[(i(r6[0]), s(r6[1]), s(r6[2]), i(r6[3]))] = info6
+        fb_key = (s(r6[1]), s(r6[2]), i(r6[3]))
+        if fb_key not in am6_fallback:
+            am6_fallback[fb_key] = info6
 
     conds = ['COALESCE(TRIM("STSRT7"), \'\') != \'I\'', 'TRIM(COALESCE("DCDRT7", \'\')) = \'175\'']
     params: Dict[str, Any] = {}
@@ -483,7 +517,7 @@ def get_rpr370_report(
         yar, cmpc, brnc, idt7, rgd7, dno7 = i(r[0]), s(r[1]), s(r[2]), i(r[3]), i(r[4]), i(r[5])
         cno7, bak7, not7, amt7, ddt7 = s(r[6]), s(r[7]), s(r[8]), f(r[9]), i(r[10])
 
-        am6 = am6_map.get((yar, cmpc, brnc, dno7))
+        am6 = am6_map.get((yar, cmpc, brnc, dno7)) or am6_fallback.get((cmpc, brnc, dno7))
         ser = am6["ser"] if am6 else ""
         om5 = by_ser.get((cmpc, brnc, ser)) if ser else None
         eng = om5["sty"] if om5 else (am6["sty"] if am6 else "")
@@ -491,9 +525,12 @@ def get_rpr370_report(
         smn_name = (salesman_map.get(f"{cmpc}:{smn_code}") or salesman_map.get(f":{smn_code}") or "") if smn_code > 0 else ""
         cust = resolve_cust(cno7, brnc)
         bname = bn_map.get(f"{cmpc}{brnc}", {}).get("tnm", brnc)
+        bk_name = bk_map.get(bak7, {}).get("tnm", "")
 
+        # C-2: group_key includes clear_date (idt7) so hideOnRepeat ONLY hides duplicate clear dates
         row_obj = {
-            "group_key": f"{cmpc}-{brnc}",
+            "group_key": f"{cmpc}-{brnc}-{idt7}",
+            "branch_group_key": f"{cmpc}-{brnc}",
             "company_code": cmpc,
             "branch_code": brnc,
             "branch_name": bname,
@@ -508,6 +545,7 @@ def get_rpr370_report(
             "engine_no": eng,
             "chassis_no": ser,
             "bank_code": bak7,
+            "bank_name": bk_name,
             "cheque_no": not7,
             "amount": round(amt7, 2),
             "receipt_no": fmt_doc(am6["rdn"]) if am6 else "",
@@ -516,17 +554,22 @@ def get_rpr370_report(
         if _match_search(
             row_obj,
             q,
-            ("clear_no", "adv_no", "customer_code", "customer_name", "salesman_name", "engine_no", "chassis_no", "bank_code", "cheque_no", "receipt_no"),
+            ("clear_no", "adv_no", "customer_code", "customer_name", "salesman_name", "engine_no", "chassis_no", "bank_code", "bank_name", "cheque_no", "receipt_no"),
         ):
             items.append(row_obj)
             tot_amt += amt7
 
     grp_sums: Dict[str, float] = defaultdict(float)
+    brn_sums: Dict[str, float] = defaultdict(float)
     for it in items:
         grp_sums[it["group_key"]] += it["amount"]
+        brn_sums[it["branch_group_key"]] += it["amount"]
     _finalize_groups(items)
-    for it in items:
+    for idx, it in enumerate(items):
         it["group_net_total"] = round(grp_sums[it["group_key"]], 2) if it["is_last_in_group"] else None
+        is_last_brn = idx == len(items) - 1 or items[idx + 1]["branch_group_key"] != it["branch_group_key"]
+        it["is_last_in_branch"] = is_last_brn
+        it["branch_net_total"] = round(brn_sums[it["branch_group_key"]], 2) if is_last_brn else None
 
     return {
         "items": items,

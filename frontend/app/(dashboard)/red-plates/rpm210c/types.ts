@@ -65,6 +65,7 @@ export interface ReceiptListItem {
   balance_amount: number
   remark: string
   status_flag: "A" | "I" | string
+  status_text?: string
   status_label: string
   plates_summary: string
   plate_count: number
@@ -234,6 +235,24 @@ export interface PrintReceiptData {
   remark: string
 }
 
+export interface TaxLinkDraft {
+  enabled: boolean
+  doc_no: string
+  doc_date: string
+  tax_code: string
+  tax_name: string
+  tax_id: string
+  branch_no: string
+  tax_type: string
+  gross_amount: number
+  vat_rate: number
+  vat_amount: number
+  wht_amount: number
+  remark: string
+  acct_code?: string
+  acct_name?: string
+}
+
 export interface PrintCancelData {
   form_type: "CRM222P"
   report_title: string
@@ -252,6 +271,8 @@ export interface PrintCancelData {
   order_date: string
   bank_code: string
   bank_name: string
+  bank_account_no?: string
+  receipt_type_code?: string
   receipt_type_name: string
   remark: string
   items: {

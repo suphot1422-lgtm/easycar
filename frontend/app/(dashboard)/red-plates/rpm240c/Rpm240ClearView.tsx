@@ -7,7 +7,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  LogOut,
+  CreditCard,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -27,6 +27,7 @@ import {
 import { cn } from "@/lib/utils"
 import { fmtThaiMoney, getTodayDmy, RED_API_BASE } from "../_shared/redUtils"
 import {
+  BranchOption,
   ClearChequeResponse,
   getPendingKey,
   isValidDmyDate,
@@ -34,22 +35,30 @@ import {
   PendingChequeItem,
 } from "./types"
 
-const PAGE_SIZE = 14
+const PAGE_SIZE = 10
 
 interface Props {
   companyCode: string
   branchCode: string
+  companies: LookupOption[]
+  branches: BranchOption[]
   banks: LookupOption[]
-  onExit: () => void
-  onSwitchCancel: () => void
+  onChangeCompany: (code: string) => void
+  onChangeBranch: (code: string) => void
+  onBack: () => void
+  onSaved: (message: string) => void
 }
 
 export function Rpm240ClearView({
   companyCode,
   branchCode,
+  companies,
+  branches,
   banks,
-  onExit,
-  onSwitchCancel,
+  onChangeCompany,
+  onChangeBranch,
+  onBack,
+  onSaved,
 }: Props) {
   const [clearDate, setClearDate] = useState(getTodayDmy)
   const [bankCode, setBankCode] = useState("ALL")
@@ -201,16 +210,21 @@ export function Rpm240ClearView({
       if (!res.ok) {
         throw new Error(data?.detail || "บันทึกตัดเช็คหักบัญชีธนาคารไม่สำเร็จ")
       }
-      setSuccessResult(data as ClearChequeResponse)
+      const resData = data as ClearChequeResponse
+      const msg =
+        resData.message ||
+        `บันทึกตัดเช็คหักบัญชีจำนวน ${resData.cleared_count} ฉบับ ยอดรวม ${fmtThaiMoney(
+          resData.total_amount
+        )} บาท เรียบร้อยแล้ว`
       setSelectedKeys({})
       setStep("select")
-      await fetchPending()
+      onSaved(msg)
     } catch (e: unknown) {
       setFormError(e instanceof Error ? e.message : "เกิดข้อผิดพลาดในการบันทึกตัดบัญชี")
     } finally {
       setSubmitting(false)
     }
-  }, [submitting, clearDate, selectedItems, fetchPending])
+  }, [submitting, clearDate, selectedItems, onSaved])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -218,38 +232,78 @@ export function Rpm240ClearView({
         e.preventDefault()
         if (step === "select") handleEnterPreview()
         else handleConfirmClear()
-      } else if (e.key === "F3") {
-        e.preventDefault()
-        onExit()
-      } else if (e.key === "F5") {
-        e.preventDefault()
-        if (step === "select") onSwitchCancel()
-      } else if (e.key === "F12") {
+      } else if (e.key === "F12" || e.key === "Escape") {
         e.preventDefault()
         if (step === "preview") {
           setStep("select")
           setFormError(null)
         } else {
-          setSelectedKeys({})
-          setFormError(null)
-          setSuccessResult(null)
+          onBack()
         }
       }
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [step, handleEnterPreview, handleConfirmClear, onExit, onSwitchCancel])
+  }, [step, handleEnterPreview, handleConfirmClear, onBack])
 
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-      {/* Filter & Clear Date Bar */}
-      <div className="shrink-0 mx-3 mt-2.5 bg-white rounded-lg border border-slate-200 shadow-sm px-3.5 py-2 space-y-2 text-xs">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <div className="flex items-center gap-2">
-            <label className="text-slate-700 font-semibold whitespace-nowrap">
+      {/* Clean White Header + Inline Horizontal Form (h-7) */}
+      <div className="shrink-0 bg-white border-b border-slate-200 px-4 py-2.5 space-y-2 text-xs">
+        <div className="flex items-center gap-2.5">
+          <div className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700">
+            <CreditCard className="w-4 h-4" />
+          </div>
+          <div>
+            <h2 className="text-sm font-bold text-slate-900 leading-tight">
+              บันทึกตัดเช็คหักบัญชีธนาคาร ตามเลขที่เช็ค
+            </h2>
+            <p className="text-[11px] text-slate-500">
+              ระบุวันที่หักบัญชีและเลือกรายการเช็ครอหักบัญชี ระบบจะออกใบสำคัญลงบัญชีและกลับหน้ารายการให้อัตโนมัติ
+            </p>
+          </div>
+        </div>
+
+        <div className="pt-2 border-t border-slate-100 grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+          <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">บริษัท:</label>
+            <select
+              value={companyCode}
+              disabled={step === "preview"}
+              onChange={(e) => onChangeCompany(e.target.value)}
+              className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 bg-white text-xs"
+            >
+              <option value="ALL">ทั้งหมด</option>
+              {companies.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.code} — {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">สาขา:</label>
+            <select
+              value={branchCode}
+              disabled={step === "preview"}
+              onChange={(e) => onChangeBranch(e.target.value)}
+              className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 bg-white text-xs"
+            >
+              <option value="ALL">ทั้งหมด</option>
+              {branches.map((b) => (
+                <option key={`${b.company_code}-${b.code}`} value={b.code}>
+                  {b.code} — {b.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-700 shrink-0 whitespace-nowrap">
               วันที่หักบัญชี <span className="text-rose-600">*</span>:
             </label>
-            <div className="w-32">
+            <div className="flex-1 min-w-[100px]">
               <AS400DatePicker
                 value={clearDate}
                 disabled={step === "preview"}
@@ -268,8 +322,8 @@ export function Rpm240ClearView({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <label className="text-slate-600 font-medium whitespace-nowrap">ธนาคาร:</label>
+          <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ธนาคาร:</label>
             <select
               value={bankCode}
               disabled={step === "preview"}
@@ -277,7 +331,7 @@ export function Rpm240ClearView({
                 setBankCode(e.target.value)
                 setPage(1)
               }}
-              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs max-w-[220px]"
+              className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 bg-white text-xs"
             >
               <option value="ALL">ทั้งหมด</option>
               {banks.map((b) => (
@@ -288,8 +342,8 @@ export function Rpm240ClearView({
             </select>
           </div>
 
-          <div className="flex items-center gap-1.5 ml-auto">
-            <div className="relative w-60">
+          <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
+            <div className="relative flex-1 min-w-0">
               <Search className="w-3.5 h-3.5 absolute left-2 top-1/2 -translate-y-1/2 text-slate-400" />
               <Input
                 value={search}
@@ -298,7 +352,7 @@ export function Rpm240ClearView({
                   setSearch(e.target.value)
                   setPage(1)
                 }}
-                placeholder="ค้นหาเลขเช็ค, เลขใบสำคัญ, ลูกค้า, ตัวถัง..."
+                placeholder="เลขเช็ค ใบสำคัญ ลูกค้า ตัวถัง..."
                 className="h-7 pl-7 text-xs bg-white border-slate-300"
               />
             </div>
@@ -306,12 +360,12 @@ export function Rpm240ClearView({
               type="button"
               size="sm"
               variant="outline"
-              className="h-7 text-xs gap-1"
+              className="h-7 px-2 text-xs shrink-0"
               onClick={fetchPending}
               disabled={loading || step === "preview"}
+              title="โหลดใหม่"
             >
               <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
-              โหลดใหม่
             </Button>
           </div>
         </div>
@@ -385,6 +439,7 @@ export function Rpm240ClearView({
                   </TableHead>
                 )}
                 <TableHead className="w-11 text-center font-bold text-slate-700">#</TableHead>
+                <TableHead className="w-20 text-center font-bold text-slate-700">สถานะ</TableHead>
                 <TableHead className="w-24 text-center font-bold text-slate-700">วันที่เช็ค</TableHead>
                 <TableHead className="w-28 text-center font-bold text-slate-700">ธนาคาร</TableHead>
                 <TableHead className="w-28 text-center font-bold text-slate-700">เลขที่เช็ค</TableHead>
@@ -398,14 +453,14 @@ export function Rpm240ClearView({
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={step === "select" ? 10 : 9} className="h-32 text-center text-slate-400">
+                  <TableCell colSpan={step === "select" ? 11 : 10} className="h-32 text-center text-slate-400">
                     <RefreshCw className="w-4 h-4 animate-spin inline mr-2" />
                     กำลังโหลดรายการเช็ครอหักบัญชี...
                   </TableCell>
                 </TableRow>
               ) : (step === "preview" ? selectedItems : pagedItems).length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={step === "select" ? 10 : 9} className="h-32 text-center text-slate-400">
+                  <TableCell colSpan={step === "select" ? 11 : 10} className="h-32 text-center text-slate-400">
                     ไม่พบรายการเช็ครอหักบัญชีตามเงื่อนไขที่เลือก
                   </TableCell>
                 </TableRow>
@@ -436,6 +491,14 @@ export function Rpm240ClearView({
                         </TableCell>
                       )}
                       <TableCell className="text-center font-mono text-slate-500">{rowNum}</TableCell>
+                      <TableCell className="text-center">
+                        <Badge
+                          variant="outline"
+                          className="text-[11px] font-semibold bg-emerald-50 text-emerald-700 border-emerald-300"
+                        >
+                          ปกติ
+                        </Badge>
+                      </TableCell>
                       <TableCell className="text-center font-mono">{it.cheque_date || "-"}</TableCell>
                       <TableCell className="text-center">
                         <span className="font-mono font-semibold">{it.bank_code || "-"}</span>
@@ -516,19 +579,16 @@ export function Rpm240ClearView({
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="h-7 text-xs gap-1"
-                  onClick={() => {
-                    setSelectedKeys({})
-                    setFormError(null)
-                    setSuccessResult(null)
-                  }}
+                  className="h-7 text-xs gap-1 border-slate-300"
+                  onClick={onBack}
                 >
-                  ล้างที่เลือก (F12)
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  กลับหน้ารายการ (F12)
                 </Button>
                 <Button
                   type="button"
                   size="sm"
-                  className="h-7 text-xs bg-emerald-700 hover:bg-emerald-800 text-white gap-1"
+                  className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
                   onClick={handleEnterPreview}
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
@@ -554,7 +614,7 @@ export function Rpm240ClearView({
                 <Button
                   type="button"
                   size="sm"
-                  className="h-7 text-xs bg-emerald-700 hover:bg-emerald-800 text-white gap-1"
+                  className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
                   disabled={submitting}
                   onClick={handleConfirmClear}
                 >
@@ -567,16 +627,6 @@ export function Rpm240ClearView({
                 </Button>
               </>
             )}
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-7 text-xs px-3 gap-1 border-slate-300 text-slate-700"
-              onClick={onExit}
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              ออก (F3)
-            </Button>
           </div>
         </div>
       </div>

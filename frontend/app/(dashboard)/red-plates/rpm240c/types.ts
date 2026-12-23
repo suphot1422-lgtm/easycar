@@ -62,7 +62,56 @@ export interface ClearedChequeItem {
   gl_doc_date_ymd: number
   gl_yar: number
   gl_prd: number
+  status_flag?: string
+  status_text?: string
   status_label: string
+  is_cancellable?: boolean
+}
+
+export interface ClearedGlLine {
+  seq: number
+  prefix: string
+  acct_code: string
+  acct_name: string
+  dcr: "D" | "C" | string
+  debit_amount: number
+  credit_amount: number
+  narration: string
+  status: string
+}
+
+export interface ClearedChequeDetail {
+  yar: number
+  company_code: string
+  company_name: string
+  branch_code: string
+  branch_name: string
+  doc_code: string
+  doc_no: string
+  doc_no_num: number
+  seq_no: number
+  doc_date: string
+  cheque_date: string
+  clear_date: string
+  bank_code: string
+  bank_name: string
+  cheque_no: string
+  nty_code: string
+  pay_in_type: string
+  customer_code: string
+  customer_name: string
+  chassis_no: string
+  amount: number
+  gl_doc_no: string
+  gl_doc_no_num: number
+  gl_doc_date: string
+  gl_doc_date_ymd: number
+  gl_yar: number
+  gl_prd: number
+  status_flag: string
+  status_text: string
+  is_cancellable: boolean
+  gl_lines: ClearedGlLine[]
 }
 
 export interface ClearChequeItemResult {
@@ -88,6 +137,7 @@ export interface CancelClearResponse {
   message: string
 }
 
+export type Rpm240Screen = "list" | "clear" | "cancel"
 export type Rpm240Tab = "clear" | "cleared" | "cancel"
 
 export function isValidDmyDate(value: string): boolean {

@@ -76,8 +76,12 @@ def list_rpm240c_cleared(
     company_code: Optional[str] = Query("ALL"),
     branch_code: Optional[str] = Query("ALL"),
     bank_code: Optional[str] = Query("ALL"),
+    date_from: Optional[str] = Query(None),
+    date_to: Optional[str] = Query(None),
     cheque_date: Optional[str] = Query(None),
     month_year: Optional[str] = Query(None),
+    status_filter: Optional[str] = Query("ALL"),
+    action_filter: Optional[str] = Query("ALL"),
     search: Optional[str] = Query(None),
     db: Session = Depends(get_db),
 ):
@@ -86,10 +90,26 @@ def list_rpm240c_cleared(
         company_code=company_code,
         branch_code=branch_code,
         bank_code=bank_code,
+        date_from=date_from,
+        date_to=date_to,
         cheque_date=cheque_date,
         month_year=month_year,
+        status_filter=status_filter,
+        action_filter=action_filter,
         search=search,
     )
+
+
+@router.get("/rpm240c/cleared/{yar}/{cmp}/{brn}/{dno}")
+def get_rpm240c_cleared_detail(
+    yar: int,
+    cmp: str,
+    brn: str,
+    dno: int,
+    seq: int = Query(1),
+    db: Session = Depends(get_db),
+):
+    return svc.get_cleared_cheque_detail(db, yar=yar, cmp_c=cmp, brn_c=brn, dno=dno, seq=seq)
 
 
 @router.post("/rpm240c/clear")

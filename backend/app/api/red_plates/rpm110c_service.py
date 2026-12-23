@@ -65,7 +65,10 @@ def _validate_plate_fields(
     available_flag: str,
     status_flag: str,
 ) -> Dict[str, Any]:
-    pfx = s(plate_prefix)[:2]
+    pfx_raw = s(plate_prefix)
+    if len(pfx_raw) > 2:
+        raise HTTPException(status_code=400, detail="หมวดอักษรป้ายแดงต้องไม่เกิน 2 ตัวอักษร")
+    pfx = pfx_raw[:2]
     num = i(plate_no)
     if not pfx or num <= 0 or num > 9999:
         raise HTTPException(status_code=400, detail="กรุณาระบุหมวดและเลขทะเบียนป้ายแดงให้ถูกต้อง (1–9999)")
@@ -80,10 +83,10 @@ def _validate_plate_fields(
 
     dep_amt = round(f(deposit_amount), 2)
     oth_amt = round(f(other_amount), 2)
-    if dep_amt <= 0:
-        raise HTTPException(status_code=400, detail="กรุณาระบุค่าใบเสร็จ / เงินมัดจำป้ายแดงมากกว่า 0")
-    if oth_amt < 0:
-        raise HTTPException(status_code=400, detail="ค่าใช้จ่ายอื่นต้องไม่ติดลบ")
+    if dep_amt <= 0 or dep_amt > 9_999_999.99:
+        raise HTTPException(status_code=400, detail="กรุณาระบุค่าใบเสร็จ / เงินมัดจำป้ายแดงให้ถูกต้อง (มากกว่า 0 และไม่เกิน 9,999,999.99)")
+    if oth_amt < 0 or oth_amt > 9_999_999.99:
+        raise HTTPException(status_code=400, detail="ค่าใช้จ่ายอื่นต้องไม่ติดลบและไม่เกิน 9,999,999.99")
 
     sts = s(status_flag).upper() or "A"
     if sts not in ("A", "I"):
@@ -187,7 +190,7 @@ def list_plates(
                    "PMDRM1" AS pmd
             FROM iszdta."BIKRM1"
             WHERE {where_sql}
-            ORDER BY TRIM("CMPRM1") ASC, TRIM("BRNRM1") ASC,
+            ORDER BY TRIM("CMPRM1") ASC, TRIM("BRNRM1") ASC, TRIM("PRVRM1") ASC,
                      (CASE WHEN TRIM("REGRM1") ~ '^[0-9]' THEN 2 ELSE 1 END),
                      TRIM("REGRM1") ASC, "RGNRM1" ASC
             LIMIT :limit OFFSET :offset
@@ -238,6 +241,7 @@ def list_plates(
             "available_flag": avl_flag,
             "is_available": avl_flag == "Y",
             "status_flag": sts_flag,
+            "status_text": "ยกเลิก" if sts_flag == "I" else "ปกติ",
             "status_label": "ยกเลิก" if sts_flag == "I" else "ปกติ",
             "status": status_text,
             "remark": s(r["nar"]),

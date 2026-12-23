@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useEffect, useMemo, useState } from "react"
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   Dialog,
   DialogContent,
@@ -10,12 +10,16 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { AS400DatePicker, parseAS400Date } from "@/components/ui/as400-date-picker"
-import { AlertCircle, ArrowLeft, CheckCircle2, Search } from "lucide-react"
+import {
+  AS400LiveSearchInput,
+  AS400LiveSearchOption,
+} from "@/components/ui/as400-live-search-input"
+import { AlertCircle, ArrowLeft, CheckCircle2 } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { fmtThaiMoney, getTodayDmy, parseMoneyInput, RED_API_BASE } from "../_shared/redUtils"
-import { ProvinceLookupModal } from "../_shared/RedPlateLookupModals"
+import { fmtThaiMoney, getTodayDmy, RED_API_BASE } from "../_shared/redUtils"
+import { ProvinceLookupItem, ProvinceLookupModal } from "../_shared/RedPlateLookupModals"
 import {
   BranchOption,
   CompanyOption,
@@ -73,8 +77,8 @@ export function Rpm110Modal({
   const [plateNo, setPlateNo] = useState("")
   const [provinceCode, setProvinceCode] = useState("01")
   const [department, setDepartment] = useState("01")
-  const [depositStr, setDepositStr] = useState("3000")
-  const [otherStr, setOtherStr] = useState("0")
+  const [depositVal, setDepositVal] = useState(3000)
+  const [otherVal, setOtherVal] = useState(0)
   const [licenseNo, setLicenseNo] = useState("")
   const [licenseDate, setLicenseDate] = useState(getTodayDmy())
   const [availableFlag, setAvailableFlag] = useState<"Y" | "N">("Y")
@@ -84,6 +88,7 @@ export function Rpm110Modal({
   const [formError, setFormError] = useState<string | null>(null)
   const [invalidField, setInvalidField] = useState<InvalidKey>(null)
   const [submitting, setSubmitting] = useState(false)
+  const submittingRef = useRef(false)
   const [openProvinceLookup, setOpenProvinceLookup] = useState(false)
 
   useEffect(() => {
@@ -98,8 +103,8 @@ export function Rpm110Modal({
       setPlateNo(String(editItem.plate_no ?? ""))
       setProvinceCode(editItem.province_code || "01")
       setDepartment(editItem.department || "")
-      setDepositStr(String(editItem.deposit_amount ?? 0))
-      setOtherStr(String(editItem.other_amount ?? editItem.fee_amount ?? 0))
+      setDepositVal(Number(editItem.deposit_amount ?? 0))
+      setOtherVal(Number(editItem.other_amount ?? editItem.fee_amount ?? 0))
       setLicenseNo((editItem.license_no || editItem.book_no || "").replace(/^-$/, ""))
       setLicenseDate(editItem.license_date || editItem.purchase_date || getTodayDmy())
       setAvailableFlag(editItem.available_flag === "N" ? "N" : "Y")
@@ -114,8 +119,8 @@ export function Rpm110Modal({
       setPlateNo("")
       setProvinceCode("01")
       setDepartment("01")
-      setDepositStr("3000")
-      setOtherStr("0")
+      setDepositVal(3000)
+      setOtherVal(0)
       setLicenseNo("")
       setLicenseDate(getTodayDmy())
       setAvailableFlag("Y")
@@ -142,14 +147,28 @@ export function Rpm110Modal({
     return branchOptions.find((b) => b.code === branchCode)?.name || ""
   }, [branchOptions, branchCode])
 
-  const depositVal = parseMoneyInput(depositStr)
-  const otherVal = parseMoneyInput(otherStr)
-  const totalVal = depositVal + otherVal
+  const totalVal = Math.round((depositVal + otherVal) * 100) / 100
 
-  const clearErr = () => {
-    if (formError) setFormError(null)
-    if (invalidField) setInvalidField(null)
-  }
+  const clearErr = useCallback(() => {
+    setFormError(null)
+    setInvalidField(null)
+  }, [])
+
+  const fetchProvinceOptions = useCallback(
+    async (q: string): Promise<AS400LiveSearchOption<ProvinceLookupItem>[]> => {
+      const qs = new URLSearchParams()
+      if (q) qs.set("search", q)
+      const res = await fetch(`${RED_API_BASE}/lookup/provinces?${qs.toString()}`)
+      const data = res.ok ? await res.json() : { items: [] }
+      return ((data.items || []) as ProvinceLookupItem[]).map((p) => ({
+        key: p.code,
+        code: p.code,
+        label: p.name || p.eng_name || "",
+        raw: p,
+      }))
+    },
+    []
+  )
 
   const validateAndProceed = () => {
     const pfx = platePrefix.trim().toUpperCase()
@@ -168,9 +187,9 @@ export function Rpm110Modal({
       setFormError("กรุณาเลือกรหัสสาขา")
       return
     }
-    if (!pfx) {
+    if (!pfx || pfx.length > 2) {
       setInvalidField("prefix")
-      setFormError("กรุณากรอกหมวดอักษรป้ายแดง")
+      setFormError("กรุณากรอกหมวดอักษรป้ายแดง (ไม่เกิน 2 ตัวอักษร)")
       return
     }
     if (!plateNo.trim() || !Number.isInteger(num) || num <= 0 || num > 9999) {
@@ -188,14 +207,14 @@ export function Rpm110Modal({
       setFormError("ไม่พบรหัสแผนกในระบบ")
       return
     }
-    if (depositVal <= 0) {
+    if (depositVal <= 0 || depositVal > 9999999.99) {
       setInvalidField("deposit")
-      setFormError("กรุณากรอกค่าใบเสร็จ / มัดจำ มากกว่า 0.00 บาท")
+      setFormError("กรุณากรอกค่าใบเสร็จ / มัดจำ มากกว่า 0.00 และไม่เกิน 9,999,999.99 บาท")
       return
     }
-    if (otherVal < 0) {
+    if (otherVal < 0 || otherVal > 9999999.99) {
       setInvalidField("other")
-      setFormError("ค่าอื่นๆ ต้องไม่ติดลบ")
+      setFormError("ค่าอื่นๆ ต้องอยู่ระหว่าง 0.00 ถึง 9,999,999.99 บาท")
       return
     }
     if (!lic) {
@@ -214,14 +233,16 @@ export function Rpm110Modal({
     setStep("confirm")
   }
 
-  const handleConfirmSave = async () => {
+  const handleConfirmSave = useCallback(async () => {
+    if (submittingRef.current) return
+    submittingRef.current = true
     setSubmitting(true)
     setFormError(null)
     try {
       const payload = {
         company_code: companyCode.trim(),
         branch_code: branchCode.trim(),
-        department: department.trim() || "01",
+        department: department.trim(),
         plate_prefix: platePrefix.trim().toUpperCase(),
         plate_no: parseInt(plateNo.trim(), 10),
         province_code: provinceCode.trim(),
@@ -251,9 +272,27 @@ export function Rpm110Modal({
       setStep("edit")
       setFormError("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์")
     } finally {
+      submittingRef.current = false
       setSubmitting(false)
     }
-  }
+  }, [
+    companyCode,
+    branchCode,
+    department,
+    platePrefix,
+    plateNo,
+    provinceCode,
+    depositVal,
+    otherVal,
+    licenseNo,
+    licenseDate,
+    availableFlag,
+    statusFlag,
+    remark,
+    isEdit,
+    onOpenChange,
+    onSuccess,
+  ])
 
   useEffect(() => {
     if (!open || openProvinceLookup) return
@@ -261,7 +300,7 @@ export function Rpm110Modal({
       if (e.key === "F2" && step === "edit" && !isEdit) {
         e.preventDefault()
         setOpenProvinceLookup(true)
-      } else if (e.key === "Enter" && step === "confirm" && !submitting) {
+      } else if (e.key === "Enter" && step === "confirm" && !submittingRef.current) {
         const tag = (e.target as HTMLElement)?.tagName
         if (tag !== "BUTTON") {
           e.preventDefault()
@@ -278,7 +317,7 @@ export function Rpm110Modal({
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [open, openProvinceLookup, step, isEdit, onOpenChange])
+  }, [open, openProvinceLookup, step, isEdit, onOpenChange, handleConfirmSave])
 
   return (
     <>
@@ -301,10 +340,12 @@ export function Rpm110Modal({
           </DialogHeader>
 
           {step === "edit" ? (
-            <div className="p-5 space-y-3.5 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <Label className="text-xs font-semibold text-slate-700">บริษัท *</Label>
+            <div className="p-4 space-y-2.5 text-xs">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+                <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-16">
+                    บริษัท *
+                  </label>
                   <select
                     disabled={isEdit}
                     value={companyCode}
@@ -318,7 +359,7 @@ export function Rpm110Modal({
                       clearErr()
                     }}
                     className={cn(
-                      "mt-1 h-8 w-full px-2.5 text-xs rounded border bg-white text-slate-900 disabled:bg-slate-100 disabled:text-slate-600",
+                      "h-7 flex-1 min-w-0 px-2 text-xs rounded border bg-white text-slate-900 disabled:bg-slate-100 disabled:text-slate-600",
                       invalidField === "company" ? errInputCls : "border-slate-300"
                     )}
                   >
@@ -329,8 +370,10 @@ export function Rpm110Modal({
                     ))}
                   </select>
                 </div>
-                <div>
-                  <Label className="text-xs font-semibold text-slate-700">สาขา *</Label>
+                <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-16">
+                    สาขา *
+                  </label>
                   <select
                     disabled={isEdit}
                     value={branchCode}
@@ -339,7 +382,7 @@ export function Rpm110Modal({
                       clearErr()
                     }}
                     className={cn(
-                      "mt-1 h-8 w-full px-2.5 text-xs rounded border bg-white text-slate-900 disabled:bg-slate-100 disabled:text-slate-600",
+                      "h-7 flex-1 min-w-0 px-2 text-xs rounded border bg-white text-slate-900 disabled:bg-slate-100 disabled:text-slate-600",
                       invalidField === "branch" ? errInputCls : "border-slate-300"
                     )}
                   >
@@ -352,26 +395,30 @@ export function Rpm110Modal({
                 </div>
               </div>
 
-              <div className="grid grid-cols-12 gap-3">
-                <div className="col-span-3">
-                  <Label className="text-xs font-semibold text-slate-700">หมวดอักษร *</Label>
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+                <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-16">
+                    หมวดอักษร *
+                  </label>
                   <Input
                     value={platePrefix}
                     disabled={isEdit}
-                    maxLength={3}
+                    maxLength={2}
                     onChange={(e) => {
                       setPlatePrefix(e.target.value.toUpperCase())
                       clearErr()
                     }}
                     className={cn(
-                      "mt-1 h-8 text-xs font-mono font-bold text-center disabled:bg-slate-100 disabled:text-rose-700",
+                      "h-7 flex-1 min-w-0 text-xs font-mono font-bold text-center disabled:bg-slate-100 disabled:text-rose-700",
                       invalidField === "prefix" ? errInputCls : "border-slate-300"
                     )}
                     autoFocus={!isEdit}
                   />
                 </div>
-                <div className="col-span-3">
-                  <Label className="text-xs font-semibold text-slate-700">เลขทะเบียน (4 หลัก) *</Label>
+                <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">
+                    เลขป้าย *
+                  </label>
                   <Input
                     value={plateNo}
                     disabled={isEdit}
@@ -380,52 +427,70 @@ export function Rpm110Modal({
                       setPlateNo(e.target.value.replace(/\D/g, ""))
                       clearErr()
                     }}
-                    placeholder="เช่น 0001"
+                    placeholder="0001"
                     className={cn(
-                      "mt-1 h-8 text-xs font-mono font-bold text-center disabled:bg-slate-100 disabled:text-rose-700",
+                      "h-7 flex-1 min-w-0 text-xs font-mono font-bold text-center disabled:bg-slate-100 disabled:text-rose-700",
                       invalidField === "plate_no" ? errInputCls : "border-slate-300"
                     )}
                   />
                 </div>
-                <div className="col-span-6">
-                  <Label className="text-xs font-semibold text-slate-700">จังหวัด *</Label>
-                  <div className="mt-1 flex items-center gap-1.5">
-                    <Input
-                      value={provinceCode}
-                      disabled={isEdit}
-                      maxLength={2}
-                      onChange={(e) => {
-                        setProvinceCode(e.target.value)
-                        clearErr()
-                      }}
-                      className={cn(
-                        "h-8 w-14 text-xs font-mono text-center disabled:bg-slate-100 disabled:text-slate-700",
-                        invalidField === "province" ? errInputCls : "border-slate-300"
-                      )}
-                    />
-                    <Input
-                      value={provinceName || (provinceCode ? "ไม่พบรหัสจังหวัด" : "")}
-                      readOnly
-                      className="h-8 flex-1 text-xs bg-slate-100 border-slate-200 text-slate-700"
-                    />
-                    {!isEdit && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        className="h-8 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
-                        onClick={() => setOpenProvinceLookup(true)}
-                      >
-                        <Search className="w-3.5 h-3.5 mr-1" />
-                        ค้นหา (F2)
-                      </Button>
-                    )}
-                  </div>
+                <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-16">
+                    จังหวัด *
+                  </label>
+                  {isEdit ? (
+                    <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                      <Input
+                        value={provinceCode}
+                        disabled
+                        className="h-7 w-14 text-xs font-mono text-center bg-slate-100 text-slate-700"
+                      />
+                      <Input
+                        value={provinceName || "-"}
+                        readOnly
+                        className="h-7 flex-1 min-w-0 text-xs bg-slate-100 border-slate-200 text-slate-700"
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                      <AS400LiveSearchInput<ProvinceLookupItem>
+                        value={provinceCode}
+                        onChange={(val) => {
+                          setProvinceCode(val)
+                          clearErr()
+                        }}
+                        onSelect={(opt) => {
+                          setProvinceCode(opt.code)
+                          clearErr()
+                        }}
+                        fetchOptions={fetchProvinceOptions}
+                        onOpenLookup={() => setOpenProvinceLookup(true)}
+                        maxLength={2}
+                        placeholder="01"
+                        buttonStyle="button"
+                        buttonLabel="F2"
+                        buttonTitle="ค้นหาจังหวัด (F2)"
+                        wrapperClassName="w-28 shrink-0"
+                        inputClassName={cn(
+                          "h-7 text-xs font-mono text-center",
+                          invalidField === "province" ? errInputCls : "border-slate-300"
+                        )}
+                      />
+                      <Input
+                        value={provinceName || (provinceCode ? "ไม่พบรหัสจังหวัด" : "")}
+                        readOnly
+                        className="h-7 flex-1 min-w-0 text-xs bg-slate-100 border-slate-200 text-slate-700"
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
 
-              <div className="grid grid-cols-12 gap-3">
-                <div className="col-span-4">
-                  <Label className="text-xs font-semibold text-slate-700">แผนก</Label>
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+                <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-16">
+                    แผนก
+                  </label>
                   <select
                     value={department}
                     onChange={(e) => {
@@ -433,7 +498,7 @@ export function Rpm110Modal({
                       clearErr()
                     }}
                     className={cn(
-                      "mt-1 h-8 w-full px-2.5 text-xs rounded border bg-white text-slate-900",
+                      "h-7 flex-1 min-w-0 px-2 text-xs rounded border bg-white text-slate-900",
                       invalidField === "department" ? errInputCls : "border-slate-300"
                     )}
                   >
@@ -445,8 +510,10 @@ export function Rpm110Modal({
                     ))}
                   </select>
                 </div>
-                <div className="col-span-4">
-                  <Label className="text-xs font-semibold text-slate-700">เลขที่ใบอนุญาต *</Label>
+                <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">
+                    ใบอนุญาต *
+                  </label>
                   <Input
                     value={licenseNo}
                     maxLength={10}
@@ -455,14 +522,16 @@ export function Rpm110Modal({
                       clearErr()
                     }}
                     className={cn(
-                      "mt-1 h-8 text-xs font-mono",
+                      "h-7 flex-1 min-w-0 text-xs font-mono",
                       invalidField === "license_no" ? errInputCls : "border-slate-300"
                     )}
                   />
                 </div>
-                <div className="col-span-4">
-                  <Label className="text-xs font-semibold text-slate-700">วันที่ใบอนุญาต *</Label>
-                  <div className="mt-1">
+                <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">
+                    วันที่อนุญาต *
+                  </label>
+                  <div className="flex-1 min-w-0">
                     <AS400DatePicker
                       value={licenseDate}
                       onChange={(val) => {
@@ -470,7 +539,7 @@ export function Rpm110Modal({
                         clearErr()
                       }}
                       inputClassName={cn(
-                        "h-8 text-xs",
+                        "h-7 text-xs",
                         invalidField === "license_date" ? errInputCls : ""
                       )}
                     />
@@ -478,69 +547,73 @@ export function Rpm110Modal({
                 </div>
               </div>
 
-              <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 grid grid-cols-3 gap-3">
-                <div>
-                  <Label className="text-[11px] font-semibold text-slate-700">ค่าใบเสร็จ / มัดจำ *</Label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    value={depositStr}
-                    onChange={(e) => {
-                      setDepositStr(e.target.value)
+              <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200 grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+                <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">
+                    ค่ามัดจำ *
+                  </label>
+                  <AS400AmountInput
+                    value={depositVal}
+                    onChange={(val) => {
+                      setDepositVal(val)
                       clearErr()
                     }}
-                    onFocus={(e) => e.target.select()}
                     className={cn(
-                      "mt-1 h-8 text-xs font-mono text-right bg-white",
+                      "h-7 flex-1 min-w-0 text-xs bg-white",
                       invalidField === "deposit" ? errInputCls : "border-slate-300"
                     )}
                   />
                 </div>
-                <div>
-                  <Label className="text-[11px] font-semibold text-slate-700">ค่าอื่นๆ</Label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    value={otherStr}
-                    onChange={(e) => {
-                      setOtherStr(e.target.value)
+                <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">
+                    ค่าอื่นๆ
+                  </label>
+                  <AS400AmountInput
+                    value={otherVal}
+                    onChange={(val) => {
+                      setOtherVal(val)
                       clearErr()
                     }}
-                    onFocus={(e) => e.target.select()}
                     className={cn(
-                      "mt-1 h-8 text-xs font-mono text-right bg-white",
+                      "h-7 flex-1 min-w-0 text-xs bg-white",
                       invalidField === "other" ? errInputCls : "border-slate-300"
                     )}
                   />
                 </div>
-                <div>
-                  <Label className="text-[11px] font-semibold text-slate-700">ยอดรวม (บาท)</Label>
+                <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">
+                    ยอดรวม
+                  </label>
                   <Input
                     value={fmtThaiMoney(totalVal)}
                     readOnly
-                    className="mt-1 h-8 text-xs font-mono text-right font-bold text-rose-700 bg-slate-100 border-slate-200"
+                    className="h-7 flex-1 min-w-0 text-xs font-mono text-right font-bold text-rose-700 bg-slate-100 border-slate-200"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <Label className="text-xs font-semibold text-slate-700">สถานะใช้งาน</Label>
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+                <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-20">
+                    สถานะใช้งาน
+                  </label>
                   <select
                     value={availableFlag}
                     onChange={(e) => setAvailableFlag(e.target.value === "N" ? "N" : "Y")}
-                    className="mt-1 h-8 w-full px-2.5 text-xs rounded border border-slate-300 bg-white text-slate-900"
+                    className="h-7 flex-1 min-w-0 px-2 text-xs rounded border border-slate-300 bg-white text-slate-900"
                   >
                     <option value="Y">ว่าง (พร้อมใช้งาน)</option>
                     <option value="N">ถูกใช้งาน (ยืม)</option>
                   </select>
                 </div>
-                <div>
-                  <Label className="text-xs font-semibold text-slate-700">สถานะรายการ</Label>
+                <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-20">
+                    สถานะรายการ
+                  </label>
                   <select
                     value={statusFlag}
                     onChange={(e) => setStatusFlag(e.target.value === "I" ? "I" : "A")}
-                    className="mt-1 h-8 w-full px-2.5 text-xs rounded border border-slate-300 bg-white text-slate-900"
+                    className="h-7 flex-1 min-w-0 px-2 text-xs rounded border border-slate-300 bg-white text-slate-900"
                   >
                     <option value="A">ปกติ</option>
                     <option value="I">ยกเลิก</option>
@@ -548,15 +621,19 @@ export function Rpm110Modal({
                 </div>
               </div>
 
-              <div>
-                <Label className="text-xs font-semibold text-slate-700">หมายเหตุ</Label>
-                <Input
-                  value={remark}
-                  maxLength={60}
-                  onChange={(e) => setRemark(e.target.value)}
-                  placeholder="ระบุหมายเหตุเพิ่มเติม (ถ้ามี)..."
-                  className="mt-1 h-8 text-xs border-slate-300"
-                />
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+                <div className="md:col-span-12 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-20">
+                    หมายเหตุ
+                  </label>
+                  <Input
+                    value={remark}
+                    maxLength={60}
+                    onChange={(e) => setRemark(e.target.value)}
+                    placeholder="ระบุหมายเหตุเพิ่มเติม (ถ้ามี)..."
+                    className="h-7 flex-1 min-w-0 text-xs border-slate-300"
+                  />
+                </div>
               </div>
 
               {formError && (
@@ -620,23 +697,23 @@ export function Rpm110Modal({
             </div>
           )}
 
-          <DialogFooter className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between sm:justify-between">
+          <DialogFooter className="px-5 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between sm:justify-between">
             {step === "confirm" ? (
               <>
-                <Button type="button" variant="outline" size="sm" className="h-8 text-xs gap-1" onClick={() => setStep("edit")} disabled={submitting}>
+                <Button type="button" variant="outline" size="sm" className="h-7 text-xs gap-1" onClick={() => setStep("edit")} disabled={submitting}>
                   <ArrowLeft className="w-3.5 h-3.5" />
                   กลับไปแก้ไข (F12)
                 </Button>
-                <Button type="button" size="sm" className="h-8 text-xs bg-emerald-700 hover:bg-emerald-800 text-white" disabled={submitting} onClick={handleConfirmSave}>
+                <Button type="button" size="sm" className="h-7 text-xs bg-emerald-700 hover:bg-emerald-800 text-white" disabled={submitting} onClick={handleConfirmSave}>
                   {submitting ? "กำลังบันทึก..." : "ยืนยันบันทึกข้อมูล"}
                 </Button>
               </>
             ) : (
               <>
-                <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => onOpenChange(false)}>
+                <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => onOpenChange(false)}>
                   ยกเลิก (F12)
                 </Button>
-                <Button type="button" size="sm" className="h-8 text-xs bg-rose-700 hover:bg-rose-800 text-white" onClick={validateAndProceed}>
+                <Button type="button" size="sm" className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white" onClick={validateAndProceed}>
                   ตรวจสอบและบันทึก
                 </Button>
               </>

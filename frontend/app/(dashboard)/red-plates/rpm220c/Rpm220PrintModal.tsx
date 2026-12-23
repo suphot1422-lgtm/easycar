@@ -7,13 +7,15 @@ import {
   CreditCard,
   FileText,
   Printer,
-  Search,
   X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { AS400DatePicker, parseAS400Date } from "@/components/ui/as400-date-picker"
+import {
+  AS400LiveSearchInput,
+  AS400LiveSearchOption,
+} from "@/components/ui/as400-live-search-input"
 import { cn } from "@/lib/utils"
 import { fmtThaiMoney, getTodayDmy, RED_API_BASE } from "../_shared/redUtils"
 import { BankLookupModal } from "../_shared/RedPlateLookupModals"
@@ -117,7 +119,9 @@ function ApprovalListingBody({ data }: { data: PrintAdvanceData }) {
           </div>
         </div>
         <div className="text-right font-mono space-y-0.5 text-[11px]">
-          <div className="font-bold text-xs">เลขที่ใบสำคัญจ่าย: {data.doc_no_fmt}</div>
+          <div className="font-bold text-xs">
+            เลขที่ใบสำคัญจ่าย: {data.voucher_no_display || data.doc_no_fmt}
+          </div>
           <div>วันที่เบิก: {data.doc_date}</div>
           <div className="text-slate-600">
             พิมพ์วันที่: {data.print_date} {data.print_time}
@@ -342,11 +346,6 @@ export function Rpm220PrintModal({ open, yar, data, onClose, onUpdated }: Props)
       setFormError("กรุณาระบุรหัสธนาคารสำหรับออกเช็ค")
       return
     }
-    if (!chequeNo.trim()) {
-      setInvalidField("cheque_no")
-      setFormError("กรุณาระบุเลขที่เช็ค")
-      return
-    }
 
     setSavingCheque(true)
     try {
@@ -481,10 +480,12 @@ export function Rpm220PrintModal({ open, yar, data, onClose, onUpdated }: Props)
                 )}
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-                <div className="md:col-span-3">
-                  <Label className="text-xs font-semibold text-slate-700">วันที่เช็ค (วว/ดด/ปป) *</Label>
-                  <div className="mt-1">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+                <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">
+                    วันที่เช็ค *:
+                  </label>
+                  <div className="flex-1 min-w-0">
                     <AS400DatePicker
                       disabled={chequeLocked}
                       value={chequeDate}
@@ -493,15 +494,17 @@ export function Rpm220PrintModal({ open, yar, data, onClose, onUpdated }: Props)
                         clearErr()
                       }}
                       inputClassName={cn(
-                        "h-8",
+                        "h-7",
                         invalidField === "cheque_date" ? ERR_INPUT_CLS : "border-slate-300"
                       )}
                     />
                   </div>
                 </div>
 
-                <div className="md:col-span-2">
-                  <Label className="text-xs font-semibold text-slate-700">ประเภทเช็ค *</Label>
+                <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">
+                    ประเภทเช็ค *:
+                  </label>
                   <select
                     disabled={chequeLocked}
                     value={payInType}
@@ -510,52 +513,65 @@ export function Rpm220PrintModal({ open, yar, data, onClose, onUpdated }: Props)
                       clearErr()
                     }}
                     className={cn(
-                      "mt-1 h-8 w-full px-2 rounded border bg-white text-slate-900 disabled:bg-slate-100",
+                      "h-7 flex-1 min-w-0 px-2 rounded border bg-white text-xs text-slate-900 disabled:bg-slate-100",
                       invalidField === "pay_in_type" ? ERR_INPUT_CLS : "border-slate-300"
                     )}
                   >
-                    <option value="L">L — เช็คในเขต</option>
-                    <option value="U">U — เช็คต่างจังหวัด</option>
+                    <option value="L">เช็คในเขต</option>
+                    <option value="U">เช็คต่างจังหวัด</option>
                   </select>
                 </div>
 
-                <div className="md:col-span-4">
-                  <Label className="text-xs font-semibold text-slate-700">รหัสธนาคาร *</Label>
-                  <div className="mt-1 flex items-center gap-1.5">
-                    <Input
-                      disabled={chequeLocked}
-                      maxLength={3}
-                      value={bankCode}
-                      onChange={(e) => {
-                        setBankCode(e.target.value.toUpperCase())
-                        setBankName("")
-                        clearErr()
-                      }}
-                      placeholder="รหัสธนาคาร"
-                      className={cn(
-                        "h-8 w-24 font-mono font-bold uppercase disabled:bg-slate-100",
-                        invalidField === "bank_code" ? ERR_INPUT_CLS : "border-slate-300"
-                      )}
-                    />
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={chequeLocked}
-                      onClick={() => setOpenBankModal(true)}
-                      className="h-8 px-2.5 text-xs shrink-0"
-                    >
-                      <Search className="w-3.5 h-3.5 mr-1" />
-                      ค้นหา (F2)
-                    </Button>
-                    {bankName && (
-                      <span className="text-[11px] text-slate-600 truncate">{bankName}</span>
-                    )}
+                <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">
+                    ธนาคาร *:
+                  </label>
+                  <div className="flex-1 min-w-0 flex items-center gap-1.5">
+                    <div className="flex-1 min-w-0">
+                      <AS400LiveSearchInput
+                        value={bankCode}
+                        displayValue={bankName ? `${bankCode} — ${bankName}` : bankCode}
+                        disabled={chequeLocked}
+                        maxLength={3}
+                        uppercase
+                        placeholder="รหัสธนาคาร"
+                        inputClassName={cn(
+                          "h-7 font-mono text-xs",
+                          invalidField === "bank_code" ? ERR_INPUT_CLS : "border-slate-300"
+                        )}
+                        onChange={(val) => {
+                          setBankCode(val.toUpperCase())
+                          setBankName("")
+                          clearErr()
+                        }}
+                        onSelect={(opt: AS400LiveSearchOption) => {
+                          setBankCode(opt.code)
+                          setBankName(opt.label)
+                          clearErr()
+                        }}
+                        onOpenLookup={() => setOpenBankModal(true)}
+                        fetchOptions={async (q) => {
+                          const res = await fetch(
+                            `${RED_API_BASE}/lookup/banks?search=${encodeURIComponent(q)}&limit=12`
+                          )
+                          if (!res.ok) return []
+                          const d = await res.json()
+                          return (d.items || []).map((b: { code: string; name?: string }) => ({
+                            key: b.code,
+                            code: b.code,
+                            label: b.name || b.code,
+                            raw: b,
+                          }))
+                        }}
+                      />
+                    </div>
                   </div>
                 </div>
 
-                <div className="md:col-span-3">
-                  <Label className="text-xs font-semibold text-slate-700">เลขที่เช็ค *</Label>
+                <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">
+                    เลขที่เช็ค:
+                  </label>
                   <Input
                     disabled={chequeLocked}
                     maxLength={8}
@@ -564,9 +580,9 @@ export function Rpm220PrintModal({ open, yar, data, onClose, onUpdated }: Props)
                       setChequeNo(e.target.value)
                       clearErr()
                     }}
-                    placeholder="เลขที่เช็ค"
+                    placeholder="ไม่บังคับ"
                     className={cn(
-                      "mt-1 h-8 font-mono font-semibold disabled:bg-slate-100",
+                      "h-7 flex-1 min-w-0 font-mono font-semibold text-xs disabled:bg-slate-100",
                       invalidField === "cheque_no" ? ERR_INPUT_CLS : "border-slate-300"
                     )}
                   />
@@ -587,7 +603,7 @@ export function Rpm220PrintModal({ open, yar, data, onClose, onUpdated }: Props)
                     size="sm"
                     variant="outline"
                     onClick={() => setShowChequeForm(false)}
-                    className="h-8 text-xs bg-white"
+                    className="h-7 text-xs bg-white"
                   >
                     ยกเลิก
                   </Button>
@@ -596,7 +612,7 @@ export function Rpm220PrintModal({ open, yar, data, onClose, onUpdated }: Props)
                     size="sm"
                     disabled={savingCheque}
                     onClick={handleSaveCheque}
-                    className="h-8 text-xs bg-rose-700 hover:bg-rose-800 text-white"
+                    className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
                   >
                     {savingCheque ? "กำลังบันทึกเช็ค..." : "บันทึกข้อมูลเช็คและแสดงเช็ค"}
                   </Button>

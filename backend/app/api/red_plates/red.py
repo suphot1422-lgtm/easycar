@@ -106,7 +106,6 @@ def lookup_chassis(
     conds = [
         'TRIM(COALESCE(o."DCDOM5", \'\')) = \'102\'',
         'COALESCE(o."SEQOM5", 0) = 0',
-        'TRIM(COALESCE(o."SEROM5", \'\')) != \'\'',
     ]
     params: Dict[str, Any] = {"limit": limit}
     if company_code and company_code not in ("ALL", ""):
@@ -118,8 +117,11 @@ def lookup_chassis(
     if search and isinstance(search, str) and search.strip():
         params["s"] = f"%{search.strip()}%"
         conds.append(
-            '(TRIM(o."SEROM5") ILIKE :s OR TRIM(o."STYOM5") ILIKE :s '
-            'OR TRIM(o."CNOOM5") ILIKE :s OR CAST(o."ORDOM5" AS TEXT) ILIKE :s)'
+            '(TRIM(COALESCE(o."SEROM5", \'\')) ILIKE :s '
+            'OR TRIM(COALESCE(o."STYOM5", \'\')) ILIKE :s '
+            'OR TRIM(COALESCE(o."CNOOM5", \'\')) ILIKE :s '
+            'OR CAST(o."ORDOM5" AS TEXT) ILIKE :s '
+            'OR LPAD(CAST(o."ORDOM5" AS TEXT), 6, \'0\') ILIKE :s)'
         )
     rows = db.execute(text(f"""
         SELECT TRIM(o."CMPOM5") AS cmp, TRIM(o."BRNOM5") AS brn, o."YAROM5" AS yar,
@@ -230,14 +232,30 @@ def get_red_plate_kpis(db: Session = Depends(get_db)):
     """Live DB Metrics for System 11 Hub Page."""
     p_row = db.execute(text("""
         SELECT COUNT(*) AS total_plates,
-               COUNT(CASE WHEN "AVLRM1" = 'Y' THEN 1 END) AS available_plates,
-               COUNT(CASE WHEN "AVLRM1" = 'N' THEN 1 END) AS borrowed_plates,
+               COUNT(CASE WHEN TRIM(COALESCE("AVLRM1", '')) = 'Y' THEN 1 END) AS available_plates,
+               COUNT(CASE WHEN TRIM(COALESCE("AVLRM1", '')) = 'N' THEN 1 END) AS borrowed_plates,
                COALESCE(SUM("PATRM1"), 0) AS total_deposit_value
         FROM iszdta."BIKRM1"
+        WHERE COALESCE(TRIM("STSRM1"), '') != 'I'
     """)).mappings().first()
-    d_cnt, d_sum = db.execute(text('SELECT COUNT(*), COALESCE(SUM("AMTYM4"), 0) FROM iszdta."BIKYM4"')).fetchone() or (0, 0)
-    m_cnt, m_sum = db.execute(text('SELECT COUNT(*), COALESCE(SUM("AMTYM5"), 0) FROM iszdta."BIKYM5"')).fetchone() or (0, 0)
-    c_cnt, c_sum = db.execute(text('SELECT COUNT(*), COALESCE(SUM("AMTRT7"), 0) FROM iszdta."BIKRT7"')).fetchone() or (0, 0)
+    d_cnt, d_sum = db.execute(text("""
+        SELECT COUNT(*), COALESCE(SUM("AMTYM4"), 0)
+        FROM iszdta."BIKYM4"
+        WHERE COALESCE(TRIM("STSYM4"), '') != 'I'
+          AND TRIM(COALESCE("DCDYM4", '')) = '120'
+    """)).fetchone() or (0, 0)
+    m_cnt, m_sum = db.execute(text("""
+        SELECT COUNT(*), COALESCE(SUM("AMTYM5"), 0)
+        FROM iszdta."BIKYM5"
+        WHERE COALESCE(TRIM("STSYM5"), '') != 'I'
+          AND TRIM(COALESCE("DCDYM5", '')) = '175'
+    """)).fetchone() or (0, 0)
+    c_cnt, c_sum = db.execute(text("""
+        SELECT COUNT(*), COALESCE(SUM("AMTRT7"), 0)
+        FROM iszdta."BIKRT7"
+        WHERE COALESCE(TRIM("STSRT7"), '') != 'I'
+          AND TRIM(COALESCE("DCDRT7", '')) = '175'
+    """)).fetchone() or (0, 0)
     return {
         "total_plates": int(p_row["total_plates"] if p_row else 0),
         "available_plates": int(p_row["available_plates"] if p_row else 0),

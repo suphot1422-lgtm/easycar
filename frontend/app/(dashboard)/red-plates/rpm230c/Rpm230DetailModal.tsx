@@ -104,7 +104,7 @@ export function Rpm230DetailModal({
                     : "bg-emerald-950/60 text-emerald-200 border-emerald-500"
                 )}
               >
-                {detail.status_label || (isCancelled ? "ยกเลิก" : "ปกติ")}
+                {isCancelled ? "ยกเลิก" : "ปกติ"}
               </Badge>
               <Badge
                 variant="outline"
@@ -150,14 +150,14 @@ export function Rpm230DetailModal({
                   value={cancelReason}
                   onChange={(e) => setCancelReason(e.target.value)}
                   placeholder="ระบุเหตุผลการยกเลิก (ถ้ามี)..."
-                  className="h-8 flex-1 min-w-[220px] bg-white border-rose-300 text-xs"
+                  className="h-7 flex-1 min-w-[220px] bg-white border-rose-300 text-xs"
                 />
                 <Button
                   type="button"
                   size="sm"
                   disabled={cancelling}
                   onClick={handleConfirmCancel}
-                  className="h-8 text-xs bg-rose-700 hover:bg-rose-800 text-white"
+                  className="h-7 text-xs bg-rose-700 hover:bg-rose-800 text-white"
                 >
                   {cancelling ? "กำลังยกเลิก..." : "ยืนยันยกเลิกใบคืนทดรอง"}
                 </Button>
@@ -166,7 +166,7 @@ export function Rpm230DetailModal({
                   size="sm"
                   variant="outline"
                   onClick={() => setConfirmCancel(false)}
-                  className="h-8 text-xs bg-white"
+                  className="h-7 text-xs bg-white"
                 >
                   ไม่ยกเลิก
                 </Button>

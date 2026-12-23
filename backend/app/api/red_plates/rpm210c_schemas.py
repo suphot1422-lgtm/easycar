@@ -13,8 +13,8 @@ PAYMENT_METHOD_LABELS = {
 }
 
 PAY_IN_LABELS = {
-    "L": "ในเขต (L)",
-    "U": "ต่างจังหวัด (U)",
+    "L": "ในเขต",
+    "U": "ต่างจังหวัด",
 }
 
 
@@ -46,7 +46,13 @@ class Rpm210TaxLinkInput(BaseModel):
     tax_inv_date: str = ""
     division: str = "00"
     department: str = "01"
+    acct_code: str = ""
+    acct_name: str = ""
+    currency_code: str = "BHT"
+    currency_rate: float = 1.0
     amount: float = 0.0
+    vat_flag: str = "Y"
+    vat_type: str = "1"
     vat_amount: float = 0.0
     description: str = ""
     chassis_no: str = ""

@@ -50,6 +50,7 @@ export interface RedPlateItem {
   available_flag: "Y" | "N" | string
   is_available: boolean
   status_flag: "A" | "I" | string
+  status_text?: string
   status_label?: string
   status?: string
   remark?: string

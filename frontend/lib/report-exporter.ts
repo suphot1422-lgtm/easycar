@@ -3,13 +3,49 @@
  * Standardized across all 18 systems per agents.md
  */
 
+export const DEFAULT_REPORT_COMPANY_NAME = "บริษัท ระยองอีซูซุเซลส์ จำกัด"
+
+export interface ReportExportColumn {
+  header: string
+  isInteger?: boolean
+}
+
 export interface ReportExportOptions {
   reportCode: string
   reportTitle: string
+  companyName?: string
   params: Record<string, string>
-  headers: string[]
+  headers: (string | ReportExportColumn)[]
   rows: (string | number | null | undefined)[][]
   summary?: Record<string, string | number>
+  columns?: { isInteger?: boolean }[]
+}
+
+function isIntegerLabel(label: string): boolean {
+  const t = (label || "").trim()
+  if (!t) return false
+  if (/\((คัน|วัน|ป้าย|รายการ|ใบ|ชิ้น|หน่วย|ครั้ง|ฉบับ|แผ่น)\)/.test(t)) return true
+  if (/(เงิน|บาท|มูลค่า|ราคา|ยอด|เดบิต|เครดิต|คงเหลือ|ภาษี|ส่วนต่าง|มัดจำ|ค่า|ต้นทุน|กำไร|อัตรา|baht|amount|price|debit|credit|vat|balance)/i.test(t)) {
+    return false
+  }
+  if (/^(#|no\.?|seq\.?|ลำดับ|ลำดับที่|รายการ|รายการที่|งวด|ปี|ครั้งที่|ทั้งหมด|พร้อมใช้งาน|กำลังใช้งาน|คืนป้ายแล้ว|รอเบิกเงินทดรอง|รอเคลียร์เงินทดรอง)$/i.test(t)) {
+    return true
+  }
+  return /(ลำดับ|จำนวนคัน|จำนวนวัน|จำนวนรายการ|จำนวนใบ|จำนวนเช็ค|จำนวนป้าย|จำนวนแผ่น|จำนวนครั้ง|จำนวนงวด|จำนวนหน่วย|จำนวนชิ้น|รายการ|คัน|วัน|ป้าย|หน่วย|ชิ้น|ฉบับ|แผ่น|units?|days?|qty|count)/i.test(t)
+}
+
+function resolveHeaderMeta(
+  headers: (string | ReportExportColumn)[],
+  columns?: { isInteger?: boolean }[]
+): { label: string; isInteger: boolean }[] {
+  return headers.map((h, idx) => {
+    const label = typeof h === "string" ? h : h.header
+    const explicit = typeof h === "string" ? columns?.[idx]?.isInteger : h.isInteger ?? columns?.[idx]?.isInteger
+    return {
+      label,
+      isInteger: explicit !== undefined ? explicit : isIntegerLabel(label),
+    }
+  })
 }
 
 function fmt2Dec(val: any): string {
@@ -18,21 +54,29 @@ function fmt2Dec(val: any): string {
   return isNaN(num) ? String(val) : num.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
+function fmtInt(val: number): string {
+  return Number.isInteger(val) ? String(val) : val.toFixed(2)
+}
+
 /**
  * Export data to Excel (.csv format with UTF-8 BOM for perfect Thai font compatibility)
  */
 export function exportReportToExcel({
   reportCode,
   reportTitle,
+  companyName,
   params,
   headers,
   rows,
   summary,
+  columns,
 }: ReportExportOptions): void {
   const lines: string[] = []
+  const colMeta = resolveHeaderMeta(headers, columns)
+  const resolvedCompany = (companyName || "").trim() || DEFAULT_REPORT_COMPANY_NAME
 
   // 1. Company and Report Header
-  lines.push(`"บริษัท โตโยต้า บิ๊ก จำกัด / บริษัท อีซูซุอันดามันเซลส์ จำกัด"`)
+  lines.push(`"${resolvedCompany.replace(/"/g, '""')}"`)
   lines.push(`"${reportCode} — ${reportTitle}"`)
   lines.push(`"วันที่พิมพ์: ${new Date().toLocaleDateString('th-TH')} ${new Date().toLocaleTimeString('th-TH')}"`)
   lines.push("")
@@ -40,7 +84,7 @@ export function exportReportToExcel({
   // 2. Report Parameters
   const paramEntries = Object.entries(params)
   if (paramEntries.length > 0) {
-    lines.push(`"เงื่อนไขรายงาน (Parameters):"`)
+    lines.push(`"เงื่อนไขรายงาน:"`)
     for (const [key, val] of paramEntries) {
       lines.push(`"${key}","${val}"`)
     }
@@ -48,14 +92,14 @@ export function exportReportToExcel({
   }
 
   // 3. Column Headers
-  lines.push(headers.map((h) => `"${h.replace(/"/g, '""')}"`).join(","))
+  lines.push(colMeta.map((c) => `"${c.label.replace(/"/g, '""')}"`).join(","))
 
   // 4. Data Rows
   for (const row of rows) {
-    const formattedRow = row.map((cell) => {
+    const formattedRow = row.map((cell, idx) => {
       if (cell === null || cell === undefined) return '""'
       if (typeof cell === "number") {
-        return cell.toFixed(2)
+        return colMeta[idx]?.isInteger ? fmtInt(cell) : cell.toFixed(2)
       }
       return `"${String(cell).replace(/"/g, '""')}"`
     })
@@ -65,9 +109,10 @@ export function exportReportToExcel({
   // 5. Summary / Totals
   if (summary && Object.keys(summary).length > 0) {
     lines.push("")
-    lines.push(`"สรุปยอดรวม (Summary Totals):"`)
+    lines.push(`"สรุปยอดรวม:"`)
     for (const [k, v] of Object.entries(summary)) {
-      lines.push(`"${k}","${typeof v === 'number' ? v.toFixed(2) : v}"`)
+      const formattedVal = typeof v === "number" ? (isIntegerLabel(k) ? fmtInt(v) : v.toFixed(2)) : v
+      lines.push(`"${k}","${formattedVal}"`)
     }
   }
 
@@ -91,17 +136,21 @@ export function exportReportToExcel({
 export function exportReportToPDF({
   reportCode,
   reportTitle,
+  companyName,
   params,
   headers,
   rows,
   summary,
+  columns,
 }: ReportExportOptions): void {
   const printWindow = window.open("", "_blank")
   if (!printWindow) {
-    alert("กรุณาอนุญาตให้เบราว์เซอร์เปิดหน้าต่างใหม่ (Pop-up) เพื่อพิมพ์รายงาน PDF")
+    console.warn("กรุณาอนุญาตให้เบราว์เซอร์เปิดหน้าต่างใหม่ (Pop-up) เพื่อพิมพ์รายงาน PDF")
     return
   }
 
+  const colMeta = resolveHeaderMeta(headers, columns)
+  const resolvedCompany = (companyName || "").trim() || DEFAULT_REPORT_COMPANY_NAME
   const todayStr = new Date().toLocaleDateString("th-TH")
   const timeStr = new Date().toLocaleTimeString("th-TH")
 
@@ -109,10 +158,10 @@ export function exportReportToPDF({
     .map(([k, v]) => `<span><strong>${k}:</strong> ${v}</span>`)
     .join("&nbsp;&nbsp;|&nbsp;&nbsp;")
 
-  const tableHeaderHtml = headers
-    .map((h, i) => {
-      const isNum = i >= headers.length - 3
-      return `<th style="border-bottom: 2px solid #333; padding: 6px 8px; text-align: ${isNum ? 'right' : 'left'}; font-size: 11px;">${h}</th>`
+  const tableHeaderHtml = colMeta
+    .map((c, i) => {
+      const isNum = i >= colMeta.length - 3
+      return `<th style="border-bottom: 2px solid #333; padding: 6px 8px; text-align: ${isNum ? 'right' : 'left'}; font-size: 11px;">${c.label}</th>`
     })
     .join("")
 
@@ -120,8 +169,13 @@ export function exportReportToPDF({
     .map((row) => {
       const cells = row
         .map((c, i) => {
-          const isNum = typeof c === "number" || (!isNaN(Number(c)) && typeof c === "string" && c.trim() !== "" && i >= headers.length - 3)
-          const formatted = typeof c === "number" ? fmt2Dec(c) : c
+          const isNum = typeof c === "number" || (!isNaN(Number(c)) && typeof c === "string" && c.trim() !== "" && i >= colMeta.length - 3)
+          const formatted =
+            typeof c === "number"
+              ? colMeta[i]?.isInteger && Number.isInteger(c)
+                ? c.toLocaleString("th-TH")
+                : fmt2Dec(c)
+              : c
           return `<td style="padding: 4px 8px; border-bottom: 1px dashed #ccc; text-align: ${isNum ? 'right' : 'left'}; font-family: ${isNum ? 'monospace' : 'inherit'}; font-size: 10.5px;">${formatted ?? "-"}</td>`
         })
         .join("")
@@ -133,7 +187,15 @@ export function exportReportToPDF({
     ? `
       <div style="margin-top: 15px; padding: 8px 12px; background: #f8f9fa; border: 1px solid #ddd; border-radius: 4px; display: flex; justify-content: flex-end; gap: 24px; font-family: monospace; font-size: 13px;">
         ${Object.entries(summary)
-          .map(([k, v]) => `<div><strong>${k}:</strong> <span style="font-weight: bold; color: #b91c1c;">${typeof v === 'number' ? fmt2Dec(v) : v}</span></div>`)
+          .map(([k, v]) => {
+            const valStr =
+              typeof v === "number"
+                ? isIntegerLabel(k) && Number.isInteger(v)
+                  ? v.toLocaleString("th-TH")
+                  : fmt2Dec(v)
+                : v
+            return `<div><strong>${k}:</strong> <span style="font-weight: bold; color: #b91c1c;">${valStr}</span></div>`
+          })
           .join("")}
       </div>
     `
@@ -212,8 +274,8 @@ export function exportReportToPDF({
 
       <div class="header">
         <div class="header-top">
-          <span class="company-name">บริษัท โตโยต้า บิ๊ก จำกัด / บริษัท อีซูซุอันดามันเซลส์ จำกัด</span>
-          <span style="font-family: monospace; font-weight: bold;">PROGRAM: ${reportCode}P</span>
+          <span class="company-name">${resolvedCompany}</span>
+          <span style="font-family: monospace; font-weight: bold;">${reportCode}</span>
         </div>
         <div class="report-title">${reportTitle}</div>
         <div class="params-bar">
@@ -335,7 +397,7 @@ export function exportSSR200VoucherExcel(v: SSR200VoucherData): void {
 export function exportSSR200VoucherPDF(v: SSR200VoucherData): void {
   const printWindow = window.open("", "_blank")
   if (!printWindow) {
-    alert("กรุณาอนุญาตให้เบราว์เซอร์เปิดหน้าต่างใหม่ (Pop-up) เพื่อพิมพ์เอกสาร / บันทึก PDF")
+    console.warn("กรุณาอนุญาตให้เบราว์เซอร์เปิดหน้าต่างใหม่ (Pop-up) เพื่อพิมพ์เอกสาร / บันทึก PDF")
     return
   }
 

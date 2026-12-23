@@ -57,6 +57,7 @@ export interface ReturnListItem {
   total_amount: number
   has_credit_note: boolean
   status_flag: string
+  status_text?: string
   status_label: string
   is_editable: boolean
   is_cancellable: boolean
@@ -195,6 +196,7 @@ export interface ReturnDetail {
   vat_base_amount: number
   vat_amount: number
   status_flag: string
+  status_text?: string
   status_label: string
   is_editable: boolean
   is_cancellable: boolean

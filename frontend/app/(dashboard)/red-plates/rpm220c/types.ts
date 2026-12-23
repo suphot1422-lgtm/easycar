@@ -48,7 +48,9 @@ export interface AdvanceListItem {
   customer_summary: string
   total_amount: number
   status_flag: string
+  status_text?: string
   status_label: string
+  process_label?: string
   is_editable: boolean
   is_cancellable: boolean
   has_cheque: boolean
@@ -94,6 +96,7 @@ export interface PendingDepositItem {
   full_plate: string
   deposit_amount: number
   balance_amount: number
+  pay_amount?: number
   is_existing_in_voucher?: boolean
 }
 
@@ -161,6 +164,7 @@ export interface AdvanceDetail {
   item_count: number
   total_amount: number
   status_flag: string
+  status_text?: string
   status_label: string
   is_editable: boolean
   is_cancellable: boolean

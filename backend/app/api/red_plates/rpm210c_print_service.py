@@ -54,8 +54,11 @@ def resolve_customer_extended(db: Session, cno: str, brn: str = "") -> Dict[str,
         row = db.execute(text("""
             SELECT TRIM(COALESCE("PREMAS", '')), TRIM(COALESCE("FNMMAS", '')), TRIM(COALESCE("LNMMAS", '')),
                    TRIM(COALESCE("PHNMAS", '')), TRIM(COALESCE("AD1MAS", '')), TRIM(COALESCE("AD2MAS", '')),
-                   TRIM(COALESCE("PA1MAS", '')), TRIM(COALESCE("PA2MAS", '')), TRIM(COALESCE("PTLMAS", '')),
-                   TRIM(COALESCE("RA1MAS", '')), TRIM(COALESCE("RA2MAS", '')), TRIM(COALESCE("RTLMAS", ''))
+                   TRIM(COALESCE("DA1MAS", '')), TRIM(COALESCE("DA2MAS", '')), TRIM(COALESCE("DZPMAS", '')),
+                   TRIM(COALESCE("DTLMAS", '')),
+                   TRIM(COALESCE("RA1MAS", '')), TRIM(COALESCE("RA2MAS", '')), TRIM(COALESCE("RZPMAS", '')),
+                   TRIM(COALESCE("RTLMAS", '')),
+                   TRIM(COALESCE("PA1MAS", '')), TRIM(COALESCE("PA2MAS", '')), TRIM(COALESCE("PTLMAS", ''))
             FROM iszdta."BIKMAS"
             WHERE "EPNMAS" = :epn AND TRIM(COALESCE("ETYMAS", '')) = '1'
             ORDER BY (CASE WHEN TRIM(COALESCE("DIVMAS", '')) = :brn THEN 0 ELSE 1 END) ASC
@@ -71,20 +74,22 @@ def resolve_customer_extended(db: Session, cno: str, brn: str = "") -> Dict[str,
                 WHERE "EPNECI" = :epn AND TRIM(COALESCE("ETYECI", '')) = '1'
                   AND TRIM(COALESCE("CDCECI", '')) = '001' LIMIT 1
             """), {"epn": epn}).scalar() or ""
-            short_nm = f"{s(row[1])} {s(row[2])}".strip()
+            short_nm = " ".join(p for p in (s(row[1]), s(row[2])) if p).strip()
             full_nm = " ".join(p for p in (s(pre_tnm), s(row[1]), s(row[2])) if p).strip()
-            base_addr = f"{s(row[4])} {s(row[5])}".strip()
-            pres_addr = f"{s(row[6])} {s(row[7])}".strip() or base_addr
-            reg_addr = f"{s(row[9])} {s(row[10])}".strip() or base_addr
+            base_addr = " ".join(p for p in (s(row[4]), s(row[5])) if p).strip()
+            da_addr = " ".join(p for p in (s(row[6]), s(row[7]), s(row[8])) if p).strip()
+            pa_addr = " ".join(p for p in (s(row[14]), s(row[15])) if p).strip()
+            pres_addr = da_addr or pa_addr or base_addr
+            reg_addr = " ".join(p for p in (s(row[10]), s(row[11]), s(row[12])) if p).strip() or base_addr
             return {
                 "name": full_nm or short_nm,
                 "short_name": short_nm,
                 "phone": s(row[3]),
                 "address": base_addr or pres_addr,
                 "present_address": pres_addr,
-                "present_phone": s(row[8]) or s(row[3]),
+                "present_phone": s(row[9]) or s(row[16]) or s(row[3]),
                 "reg_address": reg_addr,
-                "reg_phone": s(row[11]) or s(row[3]),
+                "reg_phone": s(row[13]) or s(row[3]),
                 "tax_id": s(id_card),
             }
     row = db.execute(text("""
@@ -93,7 +98,8 @@ def resolve_customer_extended(db: Session, cno: str, brn: str = "") -> Dict[str,
     """), {"cno": code}).fetchone()
     if row and s(row[0]):
         am3 = db.execute(text("""
-            SELECT TRIM(COALESCE("DTLAM3", '')), COALESCE("CRLAM3", 0), COALESCE("BFIAM3", 0)
+            SELECT TRIM(COALESCE("DTLAM3", '')), COALESCE("CRLAM3", 0),
+                   COALESCE("BFIAM3", 0), TRIM(COALESCE("AMPAM3", ''))
             FROM iszdta."BIKAM3" WHERE TRIM("CNOAM3") = :cno
             ORDER BY (CASE WHEN TRIM(COALESCE("ACCAM3", ''))='0000' THEN 0 ELSE 1 END) ASC LIMIT 1
         """), {"cno": code}).fetchone()
@@ -103,17 +109,34 @@ def resolve_customer_extended(db: Session, cno: str, brn: str = "") -> Dict[str,
             FROM iszdta."BIKCMX" WHERE TRIM("CNOCMX") = :cno LIMIT 1
         """), {"cno": code}).fetchone()
         tax_id = ""
-        if am3 and (s(am3[0]) or i(am3[1]) > 0):
-            tax_id = f"{s(am3[0])}{i(am3[1]):09d}" if i(am3[1]) > 0 else s(am3[0])
-        elif cmx and s(cmx[0]):
+        branch_suffix = ""
+        if am3:
+            if s(am3[0]) or i(am3[1]) > 0:
+                tax_id = f"{s(am3[0])}{i(am3[1]):09d}" if i(am3[1]) > 0 else s(am3[0])
+            if tax_id == "00000000":
+                tax_id = ""
+            amp_c = s(am3[3])
+            bfi_n = i(am3[2])
+            if amp_c:
+                if bfi_n > 0:
+                    branch_suffix = f"สาขาที่ {bfi_n:05d}"
+                else:
+                    cq_tnm = db.execute(text("""
+                        SELECT TRIM(COALESCE("TNMCDE", '')) FROM iszdta."BIKCDE"
+                        WHERE TRIM("FMTCDE")='1' AND TRIM("CIDCDE")='CQ' AND TRIM("CNOCDE")=:cno LIMIT 1
+                    """), {"cno": amp_c}).scalar() or ""
+                    branch_suffix = s(cq_tnm)
+        if not tax_id and cmx and s(cmx[0]):
             tax_id = s(cmx[0])
         addr = f"{s(row[1])} {s(row[2])}".strip()
         if not addr and cmx:
             addr = f"{s(cmx[2])} {s(cmx[3])}".strip()
         phone = s(cmx[1]) if cmx else ""
+        base_nm = s(row[0])
+        full_nm = f"{base_nm} {branch_suffix}".strip() if branch_suffix and branch_suffix not in base_nm else base_nm
         return {
-            "name": s(row[0]),
-            "short_name": s(row[0]),
+            "name": full_nm,
+            "short_name": base_nm,
             "phone": phone,
             "address": addr,
             "present_address": addr,
@@ -142,9 +165,11 @@ def resolve_order_vehicle(
     order_year: int,
     order_no: int,
     customer_code: str = "",
+    strict_year: bool = False,
 ) -> Dict[str, Any]:
     """Fetch order/vehicle info from BIKOM5 (or fallback BIKOT5) + BIKPM1 + BIKCDE(BD/IC)."""
-    om = db.execute(text("""
+    yr_cond = ' AND o."YAROM5" = :yar' if strict_year else ""
+    om = db.execute(text(f"""
         SELECT o."YAROM5", o."ORDOM5", o."ODTOM5", TRIM(COALESCE(o."CNOOM5", '')),
                COALESCE(o."SMNOM5", 0), TRIM(COALESCE(o."SEROM5", '')),
                TRIM(COALESCE(o."STYOM5", '')), TRIM(COALESCE(o."PRDOM5", '')),
@@ -152,10 +177,11 @@ def resolve_order_vehicle(
         FROM iszdta."BIKOM5" o
         WHERE TRIM(o."CMPOM5") = :cmp AND TRIM(o."BRNOM5") = :brn
           AND TRIM(o."DCDOM5") = '102' AND o."ORDOM5" = :ord AND COALESCE(o."SEQOM5", 0) = 0
+          {yr_cond}
         ORDER BY (CASE WHEN o."YAROM5" = :yar THEN 0 ELSE 1 END) ASC, o."YAROM5" DESC
         LIMIT 1
     """), {"cmp": s(cmp_code), "brn": s(brn_code), "ord": i(order_no), "yar": i(order_year)}).fetchone()
-    if not om:
+    if not om and not strict_year:
         om = db.execute(text("""
             SELECT o."YAROT5", o."ORDOT5", o."ODTOT5", TRIM(COALESCE(o."CNOOT5", '')),
                    COALESCE(o."SMNOT5", 0), TRIM(COALESCE(o."SEROT5", '')),
@@ -191,7 +217,7 @@ def resolve_order_vehicle(
         "engine_no": s(om[6]),
         "product_code": prd_code,
         "product_name": s(pm1[0]) if pm1 and s(pm1[0]) else prd_code,
-        "brand_name": bd_map.get(brd_code, {}).get("tnm", ""),
+        "brand_name": bd_map.get(brd_code, {}).get("enm") or bd_map.get(brd_code, {}).get("tnm", ""),
         "color_code": col_code,
         "color_name": ic_map.get(col_code, {}).get("tnm", col_code),
     }
@@ -214,9 +240,9 @@ def lookup_order(
     if not cmp_c or not brn_c or ord_n <= 0:
         raise HTTPException(status_code=400, detail="กรุณาระบุบริษัท สาขา และเลขที่ใบคำขอให้ครบถ้วน")
 
-    ov = resolve_order_vehicle(db, cmp_c, brn_c, ord_y, ord_n)
+    ov = resolve_order_vehicle(db, cmp_c, brn_c, ord_y, ord_n, strict_year=True)
     if not ov:
-        raise HTTPException(status_code=404, detail=f"ไม่พบเลขที่ใบคำขอขายรถยนต์ {ord_n}")
+        raise HTTPException(status_code=404, detail=f"ไม่พบเลขที่ใบคำขอขายรถยนต์ {ord_y:02d}/{ord_n:06d}")
 
     cno = ov["customer_code"]
     cust = resolve_customer_extended(db, cno, brn_c)
@@ -263,8 +289,8 @@ def lookup_order(
     }
 
 
-def _select_latest_rt7_batch(rows: List[Any]) -> List[Any]:
-    """From all BIKRT7 rows of a doc, return active rows if any; otherwise latest cancelled batch."""
+def select_latest_rt7_batch(rows: List[Any]) -> List[Any]:
+    """From all BIKRT7 rows of a doc, return active rows if any; otherwise latest cancelled generation."""
     active = [r for r in rows if s(r["sts"]) != "I"]
     if active:
         return active
@@ -272,6 +298,12 @@ def _select_latest_rt7_batch(rows: List[Any]) -> List[Any]:
         return []
     max_ddt = max(i(r["ddt"]) for r in rows)
     latest = [r for r in rows if i(r["ddt"]) == max_ddt]
+    hdr_seqs = [i(r["seq"]) for r in latest if s(r["dcd"]) == "176"]
+    if hdr_seqs:
+        min_gen_seq = max(hdr_seqs)
+        gen_rows = [r for r in latest if i(r["seq"]) >= min_gen_seq]
+        if gen_rows:
+            return gen_rows
     return latest if latest else rows
 
 
@@ -300,10 +332,19 @@ def build_crm222_payload(
     if not rows:
         raise HTTPException(status_code=404, detail="ไม่พบเอกสารรับเงินมัดจำป้ายแดง")
 
-    batch = _select_latest_rt7_batch(rows)
+    batch = select_latest_rt7_batch(rows)
     hdrs = [r for r in batch if s(r["dcd"]) == "176"]
     dtls = [r for r in batch if s(r["dcd"]) == "171"]
     h = hdrs[0] if hdrs else batch[0]
+
+    rt4_rows = db.execute(text("""
+        SELECT TRIM(COALESCE("TYPRT4", '')) AS typ, TRIM(COALESCE("RDCRT4", '')) AS rdc,
+               "RDNRT4" AS rdn, "RDTRT4" AS rdt
+        FROM iszdta."BIKRT4"
+        WHERE "YARRT4" = :yar AND TRIM("CMPRT4") = :cmp AND TRIM("BRNRT4") = :brn
+          AND "DNORT4" = :dno AND TRIM("DCDRT4") = '171'
+        ORDER BY "SEQRT4" DESC LIMIT 1
+    """), {"yar": yar, "cmp": cmp_c, "brn": brn_c, "dno": dno}).mappings().first()
 
     cm_map = load_bikcde_map(db, "CM")
     bn_map = load_bikcde_map(db, "BN")
@@ -314,6 +355,23 @@ def build_crm222_payload(
     cno = s(h["cno"])
     cust = resolve_customer_extended(db, cno, brn_c)
     ov = resolve_order_vehicle(db, cmp_c, brn_c, yar, i(h["ror"]), cno)
+    bank_account_no = ""
+    if rt4_rows and i(rt4_rows["rdn"]) > 0:
+        am5 = db.execute(text("""
+            SELECT TRIM(COALESCE("BNKAM5", '')), TRIM(COALESCE("NTEAM5", '')),
+                   TRIM(COALESCE("SERAM5", ''))
+            FROM iszdta."BIKAM5"
+            WHERE TRIM("CMPAM5") = :cmp AND TRIM("BRNAM5") = :brn
+              AND TRIM("CNOAM5") = :cno AND TRIM("RDCAM5") = :rdc
+              AND TRIM("RDNAM5") = :rdn AND "RDTAM5" = :rdt
+            LIMIT 1
+        """), {
+            "cmp": cmp_c, "brn": brn_c, "cno": cno,
+            "rdc": s(rt4_rows["rdc"]), "rdn": str(i(rt4_rows["rdn"])), "rdt": i(rt4_rows["rdt"]),
+        }).fetchone()
+        if am5 and (s(am5[0]) or s(am5[1]) or s(am5[2])):
+            bank_account_no = f"{s(am5[0])}/{s(am5[1])}{s(am5[2])}".strip("/")
+    typ_code = s(rt4_rows["typ"]) if rt4_rows and s(rt4_rows["typ"]) else "98"
     now = datetime.now()
     tot_amt = round(f(h["amt"]), 2)
     items = []
@@ -348,7 +406,9 @@ def build_crm222_payload(
         "order_date": ov.get("order_date", ""),
         "bank_code": bak,
         "bank_name": bk_map.get(bak, {}).get("tnm", bak),
-        "receipt_type_name": tr_map.get("98", {}).get("tnm", "เงินมัดจำป้ายแดง"),
+        "bank_account_no": bank_account_no,
+        "receipt_type_code": typ_code,
+        "receipt_type_name": tr_map.get(typ_code, {}).get("tnm", "เงินมัดจำป้ายแดง"),
         "remark": s(h["nar"]),
         "items": items,
         "total_amount": tot_amt,
@@ -407,6 +467,9 @@ def build_print_payload(
     receipt_prefix = f"RP {brn_pfx}" if is_modern else brn_pfx
     brn_tax = "สำนักงานใหญ่" if brn_c == "00" else ("สาขา 00001" if brn_c == "01" else bn_map.get(f"{cmp_c}{brn_c}", {}).get("tnm", brn_c))
 
+    va_map = load_bikcde_map(db, "VA")
+    vat_pct = f(va_map.get("5", {}).get("va2")) or 7.0
+    vat_div = 1.0 + (vat_pct / 100.0)
     tot_amt = round(f(h["amt"]), 2)
     lines: List[Dict[str, Any]] = []
     sum_ex_vat = 0.0
@@ -417,14 +480,12 @@ def build_print_payload(
         plate_str = f"{s(d['reg'])}-{i(d['rgn'])}" if s(d["reg"]) or i(d["rgn"]) else ""
         desc = f"รับเงินมัดจำป้ายแดง หมายเลข {plate_str} {prv_nm}".strip()
         if is_modern:
-            ex_vat = round(line_amt / 1.07, 2)
+            ex_vat = round(line_amt / vat_div, 2)
             sum_ex_vat = round(sum_ex_vat + ex_vat, 2)
             lines.append({"description": desc, "amount": ex_vat})
         else:
             lines.append({"description": desc, "amount": line_amt})
     vat_amt = round(tot_amt - sum_ex_vat, 2) if is_modern else 0.0
-    if is_modern:
-        lines.append({"description": "ภาษีมูลค่าเพิ่ม 7 %", "amount": vat_amt})
 
     now = datetime.now()
     nty = s(h["nty"]) or "1"

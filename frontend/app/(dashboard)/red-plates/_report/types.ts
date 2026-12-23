@@ -1,6 +1,8 @@
 export interface LookupOption {
   code: string
   name: string
+  eng_name?: string
+  abb?: string
 }
 
 export interface BranchOption extends LookupOption {
@@ -11,6 +13,7 @@ export interface RedReportOptions {
   companies: LookupOption[]
   branches: BranchOption[]
   provinces: LookupOption[]
+  banks: LookupOption[]
 }
 
 export interface RedReportColumn {
@@ -46,12 +49,15 @@ export interface RedFilterState {
   showAddress: string
   lang: string
   selectMode: string
+  statusFilter: string
+  bankCode: string
   search: string
 }
 
 export interface RedReportConfig {
   id: string
   title: string
+  englishTitle?: string
   endpoint: string
   excelPrefix: string
   defaultCompanyCode?: string
@@ -72,9 +78,35 @@ export interface RedReportConfig {
   useLang?: boolean
   modeLabel?: string
   modes?: SelectOptionDef[]
+  useStatusFilter?: boolean
+  statusFilterLabel?: string
+  statusFilterOptions?: SelectOptionDef[]
+  useBankFilter?: boolean
   useGroupShading?: boolean
   getColumns: (filter: RedFilterState) => RedReportColumn[]
   summaryDefs: RedSummaryDef[]
+  getSummaryDefs?: (filter: RedFilterState) => RedSummaryDef[]
+}
+
+export const BADGE_THAI_MAP: Record<string, string> = {
+  "ON HAND": "พร้อมใช้งาน",
+  "ON USED": "กำลังใช้งาน",
+  USED: "กำลังใช้งาน",
+  "คงเหลือ (ว่าง)": "พร้อมใช้งาน",
+  "ใช้งาน (ยืม)": "กำลังใช้งาน",
+  "คืนแล้ว (ว่าง)": "คืนป้ายแล้ว",
+  ADV: "เบิกทดรอง",
+  Adv: "เบิกทดรอง",
+  PAY: "คืนทดรอง",
+  Pay: "คืนทดรอง",
+  RV: "รับเงินมัดจำ",
+  Rec: "รับเงิน",
+  ERROR: "ข้อมูลไม่สมบูรณ์",
+}
+
+export function translateBadgeLabel(rawVal: string, preserveEnglish = false): string {
+  if (preserveEnglish) return rawVal
+  return BADGE_THAI_MAP[rawVal] || rawVal
 }
 
 export function fmtMoney(val: unknown): string {

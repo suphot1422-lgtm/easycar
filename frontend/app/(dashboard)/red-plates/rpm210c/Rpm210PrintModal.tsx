@@ -84,7 +84,7 @@ function printA4Portrait(elementId: string, title: string): void {
 
 function ReceiptDocumentBody({ data }: { data: PrintReceiptData }) {
   const isVatSplit = data.form_type === "RPM211PT"
-  const docCode = `${data.receipt_prefix || ""}${data.receipt_no || data.doc_no_fmt}`
+  const docCode = data.receipt_no || `${data.receipt_prefix || ""}${data.doc_no_fmt}`
 
   return (
     <div className="bg-white text-black p-7 border border-slate-300 shadow-sm space-y-4 text-xs leading-relaxed">
@@ -307,6 +307,7 @@ function CancelReportBody({ data }: { data: PrintCancelData }) {
           <span className="font-bold">บัญชีธนาคาร: </span>
           <span>
             {data.bank_code} {data.bank_name ? `— ${data.bank_name}` : ""}
+            {data.bank_account_no ? ` (${data.bank_account_no})` : ""}
           </span>
         </div>
         {data.remark && (
@@ -402,7 +403,7 @@ export function Rpm210PrintModal({ open, data, onClose }: Props) {
             <Button
               type="button"
               size="sm"
-              className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+              className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
               onClick={() => printA4Portrait(elementId, titleText)}
             >
               <Printer className="w-3.5 h-3.5 mr-1.5" />
@@ -429,7 +430,7 @@ export function Rpm210PrintModal({ open, data, onClose }: Props) {
         </div>
 
         <div className="px-5 py-2.5 bg-slate-50 border-t border-slate-200 flex justify-end">
-          <Button type="button" size="sm" variant="outline" onClick={onClose} className="h-8 text-xs">
+          <Button type="button" size="sm" variant="outline" onClick={onClose} className="h-7 text-xs">
             ปิดหน้าต่าง (F12)
           </Button>
         </div>

@@ -1,11 +1,12 @@
 """
 Router for Red Plates System Reports (RPR310C, RPR320C, RPR330C, RPR340C, RPR350C, RPR370C).
 """
-from typing import Optional
+from typing import Any, Dict, Optional
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.database import get_db
-from app.api.red_plates.red_common import get_red_plate_options
+from app.api.red_plates.red_common import get_red_plate_options, i, load_bikcde_map, s
 from app.api.red_plates.rpr_reports_service import (
     get_rpr310_report,
     get_rpr320_report,
@@ -23,6 +24,57 @@ router = APIRouter()
 @router.get("/reports/options")
 def get_red_reports_options(db: Session = Depends(get_db)):
     return get_red_plate_options(db)
+
+
+@router.get("/reports/lookup-plates")
+def lookup_all_red_plates(
+    search: Optional[str] = Query(None),
+    company_code: Optional[str] = Query("ALL"),
+    branch_code: Optional[str] = Query("ALL"),
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    """ค้นหาเลขที่ป้ายแดงทั้งหมดใน BIKRM1 สำหรับตัวกรองช่วงป้ายแดง (RPR320C)"""
+    conds = ['COALESCE(TRIM("STSRM1"), \'\') != \'I\'']
+    params: Dict[str, Any] = {"limit": limit}
+    if company_code and company_code not in ("ALL", ""):
+        conds.append('TRIM("CMPRM1") = :cmp')
+        params["cmp"] = s(company_code)
+    if branch_code and branch_code not in ("ALL", ""):
+        conds.append('TRIM("BRNRM1") = :brn')
+        params["brn"] = s(branch_code)
+    if search and search.strip():
+        q_raw = search.strip()
+        params["q"] = f"%{q_raw}%"
+        conds.append(
+            '(TRIM("REGRM1") || \'-\' || LPAD(CAST("RGNRM1" AS TEXT), 4, \'0\') ILIKE :q '
+            'OR TRIM("REGRM1") || \'-\' || CAST("RGNRM1" AS TEXT) ILIKE :q '
+            'OR CAST("RGNRM1" AS TEXT) ILIKE :q '
+            'OR TRIM("REGRM1") ILIKE :q)'
+        )
+    rows = db.execute(text(f"""
+        SELECT TRIM(COALESCE("CMPRM1", '')), TRIM(COALESCE("BRNRM1", '')),
+               TRIM(COALESCE("REGRM1", '')), "RGNRM1", TRIM(COALESCE("PRVRM1", '')),
+               TRIM(COALESCE("AVLRM1", ''))
+        FROM iszdta."BIKRM1"
+        WHERE {" AND ".join(conds)}
+        ORDER BY TRIM("REGRM1") ASC, "RGNRM1" ASC
+        LIMIT :limit
+    """), params).fetchall()
+    ac_map = load_bikcde_map(db, "AC")
+    items = []
+    for r in rows:
+        reg, rgn, prv = s(r[2]), i(r[3]), s(r[4])
+        full = f"{reg}-{rgn:04d}" if reg else f"{rgn:04d}"
+        items.append({
+            "company_code": s(r[0]),
+            "branch_code": s(r[1]),
+            "plate_no_full": full,
+            "province_code": prv,
+            "province_name": ac_map.get(prv, {}).get("tnm", prv),
+            "status_label": "พร้อมใช้งาน" if s(r[5]) == "Y" else "กำลังใช้งาน",
+        })
+    return {"items": items, "total": len(items)}
 
 
 @router.get("/reports/rpr310")

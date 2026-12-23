@@ -13,7 +13,11 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
+import {
+  AS400LiveSearchInput,
+  AS400LiveSearchOption,
+} from "@/components/ui/as400-live-search-input"
 import {
   Table,
   TableBody,
@@ -27,6 +31,7 @@ import { fmtThaiMoney, parseMoneyInput, RED_API_BASE } from "../_shared/redUtils
 import {
   AvailablePlateLookupItem,
   AvailablePlateLookupModal,
+  ProvinceLookupItem,
   ProvinceLookupModal,
 } from "../_shared/RedPlateLookupModals"
 import {
@@ -75,9 +80,7 @@ export function Rpm210PlateStep({
   const [provinceCode, setProvinceCode] = useState("01")
   const [platePrefix, setPlatePrefix] = useState("")
   const [plateNo, setPlateNo] = useState("")
-  const [allocAmountStr, setAllocAmountStr] = useState(() =>
-    remainingBefore > 0 ? remainingBefore.toFixed(2) : "0.00"
-  )
+  const [allocVal, setAllocVal] = useState(() => (remainingBefore > 0 ? remainingBefore : 0))
 
   const [formError, setFormError] = useState<string | null>(null)
   const [invalidField, setInvalidField] = useState<InvalidKey>(null)
@@ -90,8 +93,24 @@ export function Rpm210PlateStep({
     setInvalidField(null)
   }, [])
 
+  const fetchProvinceOptions = useCallback(
+    async (q: string): Promise<AS400LiveSearchOption<ProvinceLookupItem>[]> => {
+      const qs = new URLSearchParams()
+      if (q) qs.set("search", q)
+      const res = await fetch(`${RED_API_BASE}/lookup/provinces?${qs.toString()}`)
+      const data = res.ok ? await res.json() : { items: [] }
+      return ((data.items || []) as ProvinceLookupItem[]).map((p) => ({
+        key: p.code,
+        code: p.code,
+        label: p.name || p.eng_name || "",
+        raw: p,
+      }))
+    },
+    []
+  )
+
   useEffect(() => {
-    setAllocAmountStr(remainingBefore > 0 ? remainingBefore.toFixed(2) : "0.00")
+    setAllocVal(remainingBefore > 0 ? remainingBefore : 0)
   }, [remainingBefore])
 
   const loadAvailablePlates = useCallback(async () => {
@@ -143,7 +162,6 @@ export function Rpm210PlateStep({
     return options.provinces.find((p) => p.code === provinceCode.trim())?.name || ""
   }, [options.provinces, provinceCode])
 
-  const allocVal = parseMoneyInput(allocAmountStr)
   const remainingAfter = Math.round((remainingBefore - allocVal) * 100) / 100
 
   const pickPlateFromStock = (p: AvailablePlateLookupItem) => {
@@ -157,7 +175,7 @@ export function Rpm210PlateStep({
           ? Math.min(remainingBefore, p.deposit_amount)
           : remainingBefore
         : 0
-    setAllocAmountStr(suggested.toFixed(2))
+    setAllocVal(Math.round(suggested * 100) / 100)
   }
 
   const handleAddPlate = () => {
@@ -291,19 +309,19 @@ export function Rpm210PlateStep({
   const isBalanced = plates.length > 0 && Math.abs(allocatedSum - targetAmount) <= 0.005
 
   return (
-    <div className="space-y-4">
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="px-5 py-3 bg-slate-900 text-white flex items-center justify-between">
+    <div className="flex-1 min-h-0 flex flex-col">
+      <div className="flex-1 min-h-0 flex flex-col bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="shrink-0 px-4 py-2 bg-white border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Tag className="w-4 h-4 text-rose-400" />
-            <h2 className="text-sm font-bold">ขั้นตอนที่ 2: จัดสรรทะเบียนป้ายแดงและยอดเงินมัดจำ</h2>
+            <Tag className="w-4 h-4 text-rose-600" />
+            <h2 className="text-xs font-bold text-slate-900">ขั้นตอนที่ 2: จัดสรรทะเบียนป้ายแดงและยอดเงินมัดจำ</h2>
           </div>
-          <span className="text-xs text-slate-300 font-mono">
-            เลขที่ใบรับเงิน: {header.doc_no_fmt} · วันที่ {header.receipt_date}
+          <span className="text-xs text-slate-600 font-mono">
+            เลขที่ใบรับเงิน: <strong className="text-rose-700">{header.doc_no_fmt}</strong> · วันที่ {header.receipt_date}
           </span>
         </div>
 
-        <div className="p-4 space-y-4 text-xs">
+        <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3 text-xs">
           <div className="grid grid-cols-2 md:grid-cols-6 gap-2.5 bg-slate-50 border border-slate-200 rounded-lg p-3">
             <div>
               <span className="text-[11px] text-slate-500 block">ใบคำขอ / วันที่</span>
@@ -419,12 +437,12 @@ export function Rpm210PlateStep({
               </div>
             </div>
 
-            <div className="lg:col-span-6 space-y-3">
-              <div className="border border-slate-200 rounded-lg p-3.5 bg-slate-50/70 space-y-3">
+            <div className="lg:col-span-6 space-y-2.5">
+              <div className="border border-slate-200 rounded-lg p-3 bg-slate-50/70 space-y-2.5">
                 <div className="font-bold text-slate-800">ระบุข้อมูลป้ายแดงที่ต้องการจัดสรร</div>
-                <div className="grid grid-cols-12 gap-2.5">
-                  <div className="col-span-5">
-                    <Label className="text-xs font-semibold text-slate-700">แผนก *</Label>
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-2 items-center">
+                  <div className="md:col-span-5 flex items-center gap-1.5 min-w-0">
+                    <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">แผนก *</label>
                     <select
                       value={department}
                       onChange={(e) => {
@@ -432,7 +450,7 @@ export function Rpm210PlateStep({
                         clearErr()
                       }}
                       className={cn(
-                        "mt-1 h-8 w-full px-2 rounded border bg-white text-slate-900",
+                        "h-7 flex-1 min-w-0 px-2 rounded border bg-white text-xs text-slate-900",
                         invalidField === "department" ? ERR_INPUT_CLS : "border-slate-300"
                       )}
                     >
@@ -443,44 +461,43 @@ export function Rpm210PlateStep({
                       ))}
                     </select>
                   </div>
-                  <div className="col-span-7">
-                    <Label className="text-xs font-semibold text-slate-700">จังหวัด *</Label>
-                    <div className="mt-1 flex items-center gap-1">
-                      <Input
-                        maxLength={2}
-                        value={provinceCode}
-                        onChange={(e) => {
-                          setProvinceCode(e.target.value)
-                          clearErr()
-                        }}
-                        className={cn(
-                          "h-8 w-12 text-center font-mono",
-                          invalidField === "province" ? ERR_INPUT_CLS : "border-slate-300"
-                        )}
-                      />
-                      <Input
-                        readOnly
-                        value={provinceName || (provinceCode ? "ไม่พบจังหวัด" : "")}
-                        className="h-8 flex-1 bg-slate-100 border-slate-200 text-slate-700"
-                      />
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="h-8 px-2 text-xs border-slate-300"
-                        onClick={() => setOpenProvModal(true)}
-                      >
-                        <Search className="w-3 h-3" />
-                      </Button>
-                    </div>
+                  <div className="md:col-span-7 flex items-center gap-1.5 min-w-0">
+                    <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">จังหวัด *</label>
+                    <AS400LiveSearchInput<ProvinceLookupItem>
+                      value={provinceCode}
+                      onChange={(val) => {
+                        setProvinceCode(val)
+                        clearErr()
+                      }}
+                      onSelect={(opt) => {
+                        setProvinceCode(opt.code)
+                        clearErr()
+                      }}
+                      fetchOptions={fetchProvinceOptions}
+                      onOpenLookup={() => setOpenProvModal(true)}
+                      maxLength={2}
+                      placeholder="01"
+                      buttonStyle="inline-icon"
+                      buttonTitle="ค้นหาจังหวัด (F4)"
+                      wrapperClassName="w-16 shrink-0"
+                      inputClassName={cn(
+                        "h-7 text-xs text-center font-mono",
+                        invalidField === "province" ? ERR_INPUT_CLS : "border-slate-300"
+                      )}
+                    />
+                    <Input
+                      readOnly
+                      value={provinceName || (provinceCode ? "ไม่พบจังหวัด" : "")}
+                      className="h-7 flex-1 min-w-0 text-xs bg-slate-100 border-slate-200 text-slate-700"
+                    />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-12 gap-2.5 items-end">
-                  <div className="col-span-3">
-                    <Label className="text-xs font-semibold text-slate-700">หมวดอักษร *</Label>
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-2 items-center">
+                  <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
+                    <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">หมวด *</label>
                     <Input
-                      maxLength={3}
+                      maxLength={2}
                       value={platePrefix}
                       onChange={(e) => {
                         setPlatePrefix(e.target.value.toUpperCase())
@@ -488,13 +505,13 @@ export function Rpm210PlateStep({
                       }}
                       placeholder="ก"
                       className={cn(
-                        "mt-1 h-8 text-center font-mono font-bold",
+                        "h-7 flex-1 min-w-0 text-xs text-center font-mono font-bold",
                         invalidField === "plate" ? ERR_INPUT_CLS : "border-slate-300"
                       )}
                     />
                   </div>
-                  <div className="col-span-4">
-                    <Label className="text-xs font-semibold text-slate-700">เลขป้ายทะเบียน *</Label>
+                  <div className="md:col-span-4 flex items-center gap-1.5 min-w-0">
+                    <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">เลขป้าย *</label>
                     <Input
                       maxLength={4}
                       value={plateNo}
@@ -504,28 +521,28 @@ export function Rpm210PlateStep({
                       }}
                       placeholder="0001"
                       className={cn(
-                        "mt-1 h-8 text-center font-mono font-bold",
+                        "h-7 flex-1 min-w-0 text-xs text-center font-mono font-bold",
                         invalidField === "plate" ? ERR_INPUT_CLS : "border-slate-300"
                       )}
                     />
                   </div>
-                  <div className="col-span-5">
-                    <Label className="text-xs font-semibold text-slate-700">จำนวนเงินจัดสรร (บาท) *</Label>
-                    <Input
-                      value={allocAmountStr}
-                      onChange={(e) => {
-                        setAllocAmountStr(e.target.value)
+                  <div className="md:col-span-5 flex items-center gap-1.5 min-w-0">
+                    <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ยอดจัดสรร *</label>
+                    <AS400AmountInput
+                      value={allocVal}
+                      onChange={(val) => {
+                        setAllocVal(val)
                         clearErr()
                       }}
                       className={cn(
-                        "mt-1 h-8 text-right font-mono font-bold",
+                        "h-7 flex-1 min-w-0 text-xs font-bold",
                         invalidField === "amount" ? ERR_INPUT_CLS : "border-slate-300"
                       )}
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 rounded-md border border-slate-200 bg-white p-2.5 text-center">
+                <div className="grid grid-cols-3 gap-2 rounded-md border border-slate-200 bg-white p-2 text-center">
                   <div>
                     <span className="text-[11px] text-slate-500 block">ยอดคงเหลือก่อนปรับปรุง</span>
                     <span className="font-mono font-bold text-slate-800">{fmtThaiMoney(remainingBefore)}</span>
@@ -556,7 +573,7 @@ export function Rpm210PlateStep({
                   size="sm"
                   disabled={remainingBefore <= 0}
                   onClick={handleAddPlate}
-                  className="w-full h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                  className="w-full h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
                 >
                   <Plus className="w-3.5 h-3.5 mr-1.5" />
                   เพิ่มป้ายแดงเข้าใบรับเงิน
@@ -653,7 +670,7 @@ export function Rpm210PlateStep({
           )}
         </div>
 
-        <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+        <div className="shrink-0 px-4 py-2 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
           <Button
             type="button"
             size="sm"
@@ -661,7 +678,7 @@ export function Rpm210PlateStep({
             disabled={plates.length > 0 && !isEdit}
             title={plates.length > 0 && !isEdit ? "กรุณาลบรายการป้ายแดงที่จัดสรรก่อนย้อนกลับ" : undefined}
             onClick={onBack}
-            className="h-8 text-xs"
+            className="h-7 text-xs"
           >
             <ArrowLeft className="w-3.5 h-3.5 mr-1.5" />
             ย้อนกลับขั้นตอนที่ 1
@@ -671,7 +688,7 @@ export function Rpm210PlateStep({
             size="sm"
             disabled={submittingGl || !isBalanced}
             onClick={handleProceedToGl}
-            className="h-8 text-xs bg-rose-700 hover:bg-rose-800 text-white"
+            className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
           >
             {submittingGl ? "กำลังสร้างรายการบัญชี..." : "ถัดไป: ตรวจสอบการลงบัญชี"}
             <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
