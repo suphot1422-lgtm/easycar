@@ -1110,7 +1110,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "car_sales-cat-4-item-4",
-            "label": "ตรวจสอบบันทึกการขายรถยนต์",
+            "label": "สถานะรถยนต์(ผังบ/ช)",
             "fullLabel": "รายงานตรวจสอบบันทึกการขายรถยนต์ (CRR290C)",
             "code": "CRR290C",
             "href": "/car-sales/crr290c"
