@@ -179,11 +179,11 @@ export function Crm210DetailTabs({
       <div className="flex-1 min-h-0 overflow-auto p-3.5 text-xs">
         {activeTab === "vehicle" && (
           <div className="space-y-3">
-            {/* Vehicle Section */}
+            {/* Vehicle Section — ตรงตามลำดับ AS/400 CRM210 */}
             <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 border border-slate-200 dark:border-slate-800 rounded-md p-3">
               <div className="md:col-span-6 flex items-center gap-2">
                 <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
-                  แบบรุ่นรถยนต์ *
+                  รุ่นรถยนต์ *
                 </label>
                 <Input
                   readOnly
@@ -212,7 +212,7 @@ export function Crm210DetailTabs({
 
               <div className="md:col-span-6 flex items-center gap-2">
                 <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
-                  สีรถยนต์
+                  สีรถ
                 </label>
                 <Input
                   readOnly
@@ -239,7 +239,7 @@ export function Crm210DetailTabs({
 
               <div className="md:col-span-6 flex items-center gap-2">
                 <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
-                  เลขตัวถัง/คัสซี
+                  เลขตัวถัง
                 </label>
                 <Input
                   disabled={isReadOnly}
@@ -263,7 +263,7 @@ export function Crm210DetailTabs({
 
               <div className="md:col-span-6 flex items-center gap-2">
                 <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
-                  เลขเครื่องยนต์
+                  เลขเครื่อง
                 </label>
                 <Input
                   disabled={isReadOnly}
@@ -276,7 +276,7 @@ export function Crm210DetailTabs({
 
               <div className="md:col-span-4 flex items-center gap-2">
                 <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
-                  ประเภทรถ
+                  ชนิดรถ
                 </label>
                 <select
                   disabled={isReadOnly}
@@ -292,7 +292,7 @@ export function Crm210DetailTabs({
 
               <div className="md:col-span-4 flex items-center gap-2">
                 <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-20">
-                  คลังสินค้า
+                  โกดัง
                 </label>
                 <Input
                   disabled={isReadOnly}
@@ -305,7 +305,7 @@ export function Crm210DetailTabs({
 
               <div className="md:col-span-4 flex items-center gap-2">
                 <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
-                  กำหนดส่งมอบ
+                  วันออกรถ
                 </label>
                 <div className="flex-1">
                   <AS400DatePicker
@@ -317,124 +317,135 @@ export function Crm210DetailTabs({
               </div>
             </div>
 
-            {/* Pricing & Finance Section */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 border border-slate-200 dark:border-slate-800 rounded-md p-3">
-              <div className="md:col-span-4 flex items-center gap-2">
-                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
-                  ราคารถยนต์
-                </label>
-                <Input
-                  type="number"
-                  disabled={isReadOnly}
-                  value={form.car_price || ""}
-                  onChange={(e) => recalcFinancials({ car_price: Number(e.target.value) || 0 })}
-                  className="h-7 flex-1 text-xs text-right font-mono"
-                />
-              </div>
+            {/* Pricing, Finance & Extra Items Section — แบ่งซ้าย/ขวาตรงตามหน้าจอ AS/400 CRM210 */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 border border-slate-200 dark:border-slate-800 rounded-md p-3">
+              {/* ฝั่งซ้าย: ราคาขาย ส่วนลด ราคาสุทธิ ภาษี ขายแบบ ไฟแนนซ์ เงินดาวน์ เงินต้น งวด ดอกเบี้ย */}
+              <div className="md:col-span-7 space-y-2">
+                <div className="flex items-center gap-2">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
+                    ราคาขาย
+                  </label>
+                  <Input
+                    type="number"
+                    disabled={isReadOnly}
+                    value={form.car_price || ""}
+                    onChange={(e) => recalcFinancials({ car_price: Number(e.target.value) || 0 })}
+                    className="h-7 flex-1 text-xs text-right font-mono"
+                  />
+                </div>
 
-              <div className="md:col-span-4 flex items-center gap-2">
-                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-20">
-                  ส่วนลด (%)
-                </label>
-                <Input
-                  type="number"
-                  step="0.1"
-                  disabled={isReadOnly}
-                  value={form.discount_pct || ""}
-                  onChange={(e) => recalcFinancials({ discount_pct: Number(e.target.value) || 0 })}
-                  className="h-7 w-20 text-xs text-right font-mono"
-                />
-                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                  บาท
-                </label>
-                <Input
-                  type="number"
-                  disabled={isReadOnly}
-                  value={form.discount_amount || ""}
-                  onChange={(e) => recalcFinancials({ discount_amount: Number(e.target.value) || 0 })}
-                  className="h-7 flex-1 text-xs text-right font-mono"
-                />
-              </div>
+                <div className="flex items-center gap-2">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
+                    ส่วนลด
+                  </label>
+                  <Input
+                    type="number"
+                    step="0.1"
+                    disabled={isReadOnly}
+                    value={form.discount_pct || ""}
+                    onChange={(e) => recalcFinancials({ discount_pct: Number(e.target.value) || 0 })}
+                    className="h-7 w-20 text-xs text-right font-mono"
+                  />
+                  <span className="text-slate-500 font-semibold">%</span>
+                  <Input
+                    type="number"
+                    disabled={isReadOnly}
+                    value={form.discount_amount || ""}
+                    onChange={(e) => recalcFinancials({ discount_amount: Number(e.target.value) || 0 })}
+                    className="h-7 flex-1 text-xs text-right font-mono"
+                  />
+                  <span className="text-slate-500 whitespace-nowrap">บาท</span>
+                </div>
 
-              <div className="md:col-span-4 flex items-center gap-2">
-                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-20">
-                  ภาษีมูลค่าเพิ่ม
-                </label>
-                <select
-                  disabled={isReadOnly}
-                  value={form.vat_included}
-                  onChange={(e) => recalcFinancials({ vat_included: e.target.value as "Y" | "N" })}
-                  className="h-7 w-24 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs"
-                >
-                  <option value="Y">คิด VAT 7%</option>
-                  <option value="N">ไม่คิด VAT</option>
-                </select>
-                <Input
-                  readOnly
-                  value={formatCurrency(form.tax_amount)}
-                  className="h-7 flex-1 text-xs text-right font-mono bg-slate-50 dark:bg-slate-950"
-                />
-              </div>
+                <div className="flex items-center gap-2">
+                  <label className="font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap w-24">
+                    ราคาสุทธิ
+                  </label>
+                  <Input
+                    readOnly
+                    value={formatCurrency(form.net_price)}
+                    className="h-7 flex-1 text-xs text-right font-mono font-bold bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300"
+                  />
+                </div>
 
-              <div className="md:col-span-4 flex items-center gap-2">
-                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
-                  ประเภทการขาย
-                </label>
-                <select
-                  disabled={isReadOnly}
-                  value={form.sale_type}
-                  onChange={(e) => recalcFinancials({ sale_type: e.target.value as "S" | "F" })}
-                  className="h-7 flex-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs"
-                >
-                  <option value="S">S — เงินสด</option>
-                  <option value="F">F — เช่าซื้อ / ไฟแนนซ์</option>
-                </select>
-              </div>
-
-              <div className="md:col-span-8 flex items-center gap-2">
-                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-20">
-                  ไฟแนนซ์
-                </label>
-                <Input
-                  readOnly
-                  value={
-                    form.finance_code
-                      ? `${form.finance_code}${form.finance_name ? ` - ${form.finance_name}` : ""}`
-                      : ""
-                  }
-                  placeholder={form.sale_type === "F" ? "กดค้นหาบริษัทไฟแนนซ์..." : "ขายเงินสด"}
-                  className="h-7 flex-1 text-xs bg-slate-50 dark:bg-slate-950"
-                />
-                {!isReadOnly && form.sale_type === "F" && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={onOpenFinanceModal}
-                    className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
+                <div className="flex items-center gap-2">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
+                    ภาษี
+                  </label>
+                  <select
+                    disabled={isReadOnly}
+                    value={form.vat_included}
+                    onChange={(e) => recalcFinancials({ vat_included: e.target.value as "Y" | "N" })}
+                    className="h-7 w-28 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs"
                   >
-                    <Search className="w-3.5 h-3.5 mr-1" />
-                    ค้นหา
-                  </Button>
-                )}
-              </div>
+                    <option value="Y">Y — คิด VAT 7%</option>
+                    <option value="N">N — ไม่คิด VAT</option>
+                  </select>
+                  <Input
+                    readOnly
+                    value={formatCurrency(form.tax_amount)}
+                    className="h-7 flex-1 text-xs text-right font-mono bg-slate-50 dark:bg-slate-950"
+                  />
+                </div>
 
-              {form.sale_type === "F" && (
-                <>
-                  <div className="md:col-span-3 flex items-center gap-2">
+                <div className="flex items-center gap-2">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
+                    ขายแบบ
+                  </label>
+                  <select
+                    disabled={isReadOnly}
+                    value={form.sale_type}
+                    onChange={(e) => recalcFinancials({ sale_type: e.target.value as "S" | "F" })}
+                    className="h-7 flex-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs"
+                  >
+                    <option value="S">S — เงินสด</option>
+                    <option value="F">F — ไฟแนนซ์</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
+                    บริษัทไฟแนนซ์
+                  </label>
+                  <Input
+                    readOnly
+                    value={
+                      form.finance_code
+                        ? `${form.finance_code}${form.finance_name ? ` - ${form.finance_name}` : ""}`
+                        : ""
+                    }
+                    placeholder={form.sale_type === "F" ? "กดค้นหาบริษัทไฟแนนซ์..." : "ขายเงินสด"}
+                    className="h-7 flex-1 text-xs bg-slate-50 dark:bg-slate-950"
+                  />
+                  {!isReadOnly && form.sale_type === "F" && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={onOpenFinanceModal}
+                      className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
+                    >
+                      <Search className="w-3.5 h-3.5 mr-1" />
+                      ค้นหา
+                    </Button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div className="flex items-center gap-2">
                     <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
                       เงินดาวน์
                     </label>
                     <Input
                       type="number"
-                      disabled={isReadOnly}
+                      disabled={isReadOnly || form.sale_type !== "F"}
                       value={form.down_payment || ""}
                       onChange={(e) => recalcFinancials({ down_payment: Number(e.target.value) || 0 })}
-                      className="h-7 flex-1 text-xs text-right font-mono"
+                      className="h-7 flex-1 text-xs text-right font-mono disabled:bg-slate-50 dark:disabled:bg-slate-950"
                     />
                   </div>
-                  <div className="md:col-span-3 flex items-center gap-2">
-                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                      ยอดจัดไฟแนนซ์
+                  <div className="flex items-center gap-2">
+                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-20">
+                      เงินต้น
                     </label>
                     <Input
                       readOnly
@@ -442,34 +453,38 @@ export function Crm210DetailTabs({
                       className="h-7 flex-1 text-xs text-right font-mono bg-slate-50 dark:bg-slate-950 font-semibold"
                     />
                   </div>
-                  <div className="md:col-span-2 flex items-center gap-2">
-                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                      งวด (เดือน)
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div className="flex items-center gap-2">
+                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24 sm:w-auto">
+                      จำนวนงวด
                     </label>
                     <Input
                       type="number"
-                      disabled={isReadOnly}
+                      disabled={isReadOnly || form.sale_type !== "F"}
                       value={form.terms_months || ""}
                       onChange={(e) => recalcFinancials({ terms_months: Number(e.target.value) || 0 })}
-                      className="h-7 flex-1 text-xs text-right font-mono"
+                      className="h-7 flex-1 text-xs text-right font-mono disabled:bg-slate-50 dark:disabled:bg-slate-950"
                     />
                   </div>
-                  <div className="md:col-span-2 flex items-center gap-2">
+                  <div className="flex items-center gap-2">
                     <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                      ดอกเบี้ย (%)
+                      อัตราดอกเบี้ย
                     </label>
                     <Input
                       type="number"
                       step="0.01"
-                      disabled={isReadOnly}
+                      disabled={isReadOnly || form.sale_type !== "F"}
                       value={form.interest_rate || ""}
                       onChange={(e) => recalcFinancials({ interest_rate: Number(e.target.value) || 0 })}
-                      className="h-7 flex-1 text-xs text-right font-mono"
+                      className="h-7 flex-1 text-xs text-right font-mono disabled:bg-slate-50 dark:disabled:bg-slate-950"
                     />
+                    <span className="text-slate-500 font-semibold">%</span>
                   </div>
-                  <div className="md:col-span-2 flex items-center gap-2">
+                  <div className="flex items-center gap-2">
                     <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                      ค่างวด/เดือน
+                      ค่างวด/ด.
                     </label>
                     <Input
                       readOnly
@@ -477,81 +492,87 @@ export function Crm210DetailTabs({
                       className="h-7 flex-1 text-xs text-right font-mono bg-emerald-50 dark:bg-emerald-950/30 font-bold text-emerald-700 dark:text-emerald-300"
                     />
                   </div>
-                </>
-              )}
-            </div>
+                </div>
+              </div>
 
-            {/* Additional Fees (CM1..CM5) */}
-            <div className="grid grid-cols-2 md:grid-cols-6 gap-x-4 gap-y-2 border border-slate-200 dark:border-slate-800 rounded-md p-3">
-              <div className="flex items-center gap-2">
-                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                  ค่าใช้จ่ายอื่นๆ
-                </label>
-                <Input
-                  type="number"
-                  disabled={isReadOnly}
-                  value={form.other_expenses || ""}
-                  onChange={(e) => recalcFinancials({ other_expenses: Number(e.target.value) || 0 })}
-                  className="h-7 flex-1 text-xs text-right font-mono"
-                />
-              </div>
-              <div className="flex items-center gap-2">
-                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                  มัดจำป้ายแดง
-                </label>
-                <Input
-                  type="number"
-                  disabled={isReadOnly}
-                  value={form.red_plate_deposit || ""}
-                  onChange={(e) => recalcFinancials({ red_plate_deposit: Number(e.target.value) || 0 })}
-                  className="h-7 flex-1 text-xs text-right font-mono"
-                />
-              </div>
-              <div className="flex items-center gap-2">
-                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                  ค่าจดทะเบียน
-                </label>
-                <Input
-                  type="number"
-                  disabled={isReadOnly}
-                  value={form.reg_fee || ""}
-                  onChange={(e) => recalcFinancials({ reg_fee: Number(e.target.value) || 0 })}
-                  className="h-7 flex-1 text-xs text-right font-mono"
-                />
-              </div>
-              <div className="flex items-center gap-2">
-                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                  เงินจอง/มัดจำ
-                </label>
-                <Input
-                  type="number"
-                  disabled={isReadOnly}
-                  value={form.booking_deposit || ""}
-                  onChange={(e) => recalcFinancials({ booking_deposit: Number(e.target.value) || 0 })}
-                  className="h-7 flex-1 text-xs text-right font-mono"
-                />
-              </div>
-              <div className="flex items-center gap-2">
-                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                  ค่าประกัน/พ.ร.บ.
-                </label>
-                <Input
-                  type="number"
-                  disabled={isReadOnly}
-                  value={form.insurance_fee || ""}
-                  onChange={(e) => recalcFinancials({ insurance_fee: Number(e.target.value) || 0 })}
-                  className="h-7 flex-1 text-xs text-right font-mono"
-                />
-              </div>
-              <div className="flex items-center gap-2">
-                <label className="font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
-                  ราคาสุทธิ
-                </label>
-                <Input
-                  readOnly
-                  value={formatCurrency(form.net_price)}
-                  className="h-7 flex-1 text-xs text-right font-mono font-bold bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300"
-                />
+              {/* ฝั่งขวา: รายการเพิ่มเติม 5 รายการ (CM2..CM5, CM1) + รวมเพิ่ม */}
+              <div className="md:col-span-5 md:border-l md:border-slate-200 dark:md:border-slate-800 md:pl-4 space-y-2">
+                <div className="flex items-center gap-2">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
+                    เพิ่ม-ประกัน
+                  </label>
+                  <Input
+                    type="number"
+                    disabled={isReadOnly}
+                    value={form.red_plate_deposit || ""}
+                    onChange={(e) => recalcFinancials({ red_plate_deposit: Number(e.target.value) || 0 })}
+                    className="h-7 flex-1 text-xs text-right font-mono"
+                  />
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
+                    แม็คยาง
+                  </label>
+                  <Input
+                    type="number"
+                    disabled={isReadOnly}
+                    value={form.reg_fee || ""}
+                    onChange={(e) => recalcFinancials({ reg_fee: Number(e.target.value) || 0 })}
+                    className="h-7 flex-1 text-xs text-right font-mono"
+                  />
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
+                    ซัพดาวน์
+                  </label>
+                  <Input
+                    type="number"
+                    disabled={isReadOnly}
+                    value={form.booking_deposit || ""}
+                    onChange={(e) => recalcFinancials({ booking_deposit: Number(e.target.value) || 0 })}
+                    className="h-7 flex-1 text-xs text-right font-mono"
+                  />
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
+                    ไลเนอร์
+                  </label>
+                  <Input
+                    type="number"
+                    disabled={isReadOnly}
+                    value={form.insurance_fee || ""}
+                    onChange={(e) => recalcFinancials({ insurance_fee: Number(e.target.value) || 0 })}
+                    className="h-7 flex-1 text-xs text-right font-mono"
+                  />
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
+                    อื่นๆ
+                  </label>
+                  <Input
+                    type="number"
+                    disabled={isReadOnly}
+                    value={form.other_expenses || ""}
+                    onChange={(e) => recalcFinancials({ other_expenses: Number(e.target.value) || 0 })}
+                    className="h-7 flex-1 text-xs text-right font-mono"
+                  />
+                </div>
+                <div className="flex items-center gap-2 pt-1.5 border-t border-slate-200 dark:border-slate-700">
+                  <label className="font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap w-24">
+                    รวมเพิ่ม
+                  </label>
+                  <Input
+                    readOnly
+                    value={formatCurrency(
+                      (Number(form.red_plate_deposit) || 0) +
+                        (Number(form.reg_fee) || 0) +
+                        (Number(form.booking_deposit) || 0) +
+                        (Number(form.insurance_fee) || 0) +
+                        (Number(form.other_expenses) || 0)
+                    )}
+                    className="h-7 flex-1 text-xs text-right font-mono font-bold bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300"
+                  />
+                </div>
               </div>
             </div>
           </div>
