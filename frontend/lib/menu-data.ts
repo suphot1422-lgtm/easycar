@@ -1128,22 +1128,18 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "fullLabel": "รายงานของแถมจากศูนย์บริการ (CRR330C)",
             "code": "CRR330C",
             "href": "/car-sales/crr330c"
-          }
-        ]
-      },
-      {
-        "id": "car_sales-cat-5",
-        "name": "สถานะใบรับเงินล่วงหน้า",
-        "items": [
+          },
           {
-            "id": "car_sales-cat-5-item-1",
+            "id": "car_sales-cat-4-item-7",
+            "group": "สถานะใบรับเงินล่วงหน้า",
             "label": "ก่อนอนุมัติขาย",
             "fullLabel": "รายงานสถานะใบรับเงินล่วงหน้า ก่อนอนุมัติขาย (CRR280C)",
             "code": "CRR280C",
             "href": "/car-sales/crr280c"
           },
           {
-            "id": "car_sales-cat-5-item-2",
+            "id": "car_sales-cat-4-item-8",
+            "group": "สถานะใบรับเงินล่วงหน้า",
             "label": "หลังอนุมัติขาย",
             "fullLabel": "รายงานสถานะใบรับเงินล่วงหน้า หลังอนุมัติขาย (CRR281C)",
             "code": "CRR281C",

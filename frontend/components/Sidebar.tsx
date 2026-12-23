@@ -434,18 +434,11 @@ export function Sidebar() {
                                 )
                               }
 
-                              const hasGroups = visibleItems.some((i) => i.group)
-                              if (!hasGroups) {
-                                return (
-                                  <div className="pl-2 space-y-1 border-l-2 border-slate-300 ml-1.5 my-1">
-                                    {visibleItems.map((item) => renderLink(item))}
-                                  </div>
-                                )
-                              }
-
+                              const directItems = visibleItems.filter((i) => !i.group)
                               const groupOrder: { name: string; items: MenuItem[] }[] = []
                               for (const item of visibleItems) {
-                                const gName = item.group || "อื่นๆ"
+                                if (!item.group) continue
+                                const gName = item.group
                                 let grp = groupOrder.find((g) => g.name === gName)
                                 if (!grp) {
                                   grp = { name: gName, items: [] }
@@ -454,8 +447,17 @@ export function Sidebar() {
                                 grp.items.push(item)
                               }
 
+                              if (groupOrder.length === 0) {
+                                return (
+                                  <div className="pl-2 space-y-1 border-l-2 border-slate-300 ml-1.5 my-1">
+                                    {visibleItems.map((item) => renderLink(item))}
+                                  </div>
+                                )
+                              }
+
                               return (
                                 <div className="pl-2 space-y-1 border-l-2 border-slate-300 ml-1.5 my-1">
+                                  {directItems.map((item) => renderLink(item))}
                                   {groupOrder.map((grp) => {
                                     const gKey = `${cat.id}::${grp.name}`
                                     const hasActiveItem = grp.items.some((i) => isItemActive(i.href))

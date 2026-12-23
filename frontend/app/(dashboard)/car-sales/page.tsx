@@ -37,12 +37,11 @@ export default function CarSalesHubPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {system.categories.map((cat) => {
           const visibleItems = cat.items.filter((i) => !i.hidden)
-          const hasGroups = visibleItems.some((i) => i.group)
+          const directItems = visibleItems.filter((i) => !i.group)
           const groupNames: string[] = []
-          if (hasGroups) {
-            for (const item of visibleItems) {
-              const g = item.group || "อื่นๆ"
-              if (!groupNames.includes(g)) groupNames.push(g)
+          for (const item of visibleItems) {
+            if (item.group && !groupNames.includes(item.group)) {
+              groupNames.push(item.group)
             }
           }
 
@@ -74,12 +73,15 @@ export default function CarSalesHubPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="pt-3">
-                {hasGroups ? (
-                  <div className="space-y-3">
+                {directItems.length > 0 && (
+                  <div className="divide-y divide-slate-100">
+                    {directItems.map(renderItemLink)}
+                  </div>
+                )}
+                {groupNames.length > 0 && (
+                  <div className={`space-y-3 ${directItems.length > 0 ? "mt-3 pt-2 border-t border-slate-100" : ""}`}>
                     {groupNames.map((grpName) => {
-                      const grpItems = visibleItems.filter(
-                        (i) => (i.group || "อื่นๆ") === grpName
-                      )
+                      const grpItems = visibleItems.filter((i) => i.group === grpName)
                       return (
                         <div key={grpName} className="space-y-0.5">
                           <div className="flex items-center justify-between pb-1 mb-0.5 border-b border-slate-200">
@@ -97,10 +99,6 @@ export default function CarSalesHubPage() {
                         </div>
                       )
                     })}
-                  </div>
-                ) : (
-                  <div className="divide-y divide-slate-100">
-                    {visibleItems.map(renderItemLink)}
                   </div>
                 )}
               </CardContent>
