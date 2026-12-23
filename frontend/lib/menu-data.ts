@@ -2194,7 +2194,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "finance-cat-1-item-3",
             "group": "บันทึกข้อมูล",
-            "label": "บรรทัดรายงานยอดรวม",
+            "label": "บรรทัดยอดรวมรายงาน",
             "fullLabel": "บันทึกบรรทัดรายงานยอดรวม (FNM130C)",
             "code": "FNM130C",
             "href": "/finance/fnm130c"
@@ -2218,7 +2218,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "finance-cat-1-item-6",
             "group": "รายงาน",
-            "label": "ข้อความหน้ารูปแบบรายงาน",
+            "label": "ข้อความรูปแบบรายงาน",
             "fullLabel": "รายงานข้อความหน้ารูปแบบรายงาน (FNR110C)",
             "code": "FNR110C",
             "href": "/finance/fnr110c"
@@ -2234,7 +2234,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "finance-cat-1-item-8",
             "group": "รายงาน",
-            "label": "บรรทัดรายงานยอดรวม",
+            "label": "บรรทัดยอดรวมรายงาน",
             "fullLabel": "รายงานบรรทัดรายงานยอดรวม (FNR130C)",
             "code": "FNR130C",
             "href": "/finance/fnr130c"
