@@ -237,7 +237,7 @@ export default function CRM110CCustomerMasterPage() {
         monthly_installment: Number(detail.monthly_installment || 0),
         credit_card_code: detail.credit_card_code || '',
         reference_person: detail.reference_person || '',
-        reference_relation: detail.reference_relation || '001',
+        reference_relation: detail.reference_relation || '',
         reference_address1: detail.reference_address1 || '',
         reference_address2: detail.reference_address2 || '',
         reference_phone: detail.reference_phone || '',
