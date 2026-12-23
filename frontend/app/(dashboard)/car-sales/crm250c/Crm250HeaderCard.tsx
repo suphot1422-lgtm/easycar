@@ -29,6 +29,7 @@ interface Crm250HeaderCardProps {
   engineNo: string
   vendorCode: string
   vendorName: string
+  vendorAddress?: string
   onClearVendor: () => void
   vatFlag: string
   setVatFlag: (v: string) => void
@@ -61,6 +62,7 @@ export function Crm250HeaderCard({
   engineNo,
   vendorCode,
   vendorName,
+  vendorAddress,
   onClearVendor,
   vatFlag,
   setVatFlag,
@@ -237,14 +239,20 @@ export function Crm250HeaderCard({
             }}
             className={selectCls}
           >
-            <option value="Y">แยก VAT 7%</option>
-            <option value="N">ไม่คิด VAT</option>
+            <option value="Y">แยกภาษีมูลค่าเพิ่ม 7%</option>
+            <option value="N">ไม่คิดภาษีมูลค่าเพิ่ม</option>
           </select>
         </div>
       </div>
 
-      {/* Row 3: Vehicle & Customer Summary */}
+      {/* Row 3: Vehicle, Customer & Vendor Address Summary */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs pt-0.5 text-slate-700 dark:text-slate-200">
+        {vendorAddress && (
+          <div className="flex items-center gap-2 basis-full text-[11px] text-slate-500">
+            <span className="font-semibold">ที่อยู่ผู้จำหน่าย:</span>
+            <span>{vendorAddress}</span>
+          </div>
+        )}
         <div className="flex items-center gap-2">
           <span className="font-semibold text-slate-500">ลูกค้า:</span>
           <span className="font-medium">{customerName || "-"}</span>

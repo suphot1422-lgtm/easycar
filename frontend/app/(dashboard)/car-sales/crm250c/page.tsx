@@ -75,6 +75,7 @@ export default function CRM250CPage() {
   const [engineNo, setEngineNo] = useState("")
   const [vendorCode, setVendorCode] = useState("")
   const [vendorName, setVendorName] = useState("")
+  const [vendorAddress, setVendorAddress] = useState("")
   const [vatFlag, setVatFlag] = useState("N")
   const [lineItems, setLineItems] = useState<Crm250LineItem[]>([])
   const [submitting, setSubmitting] = useState(false)
@@ -239,6 +240,7 @@ export default function CRM250CPage() {
     setEngineNo("")
     setVendorCode("")
     setVendorName("")
+    setVendorAddress("")
     setVatFlag("N")
     setLineItems([])
     setFormError("")
@@ -268,6 +270,7 @@ export default function CRM250CPage() {
       setEngineNo(d.engine_no)
       setVendorCode(d.vendor_code)
       setVendorName(d.vendor_name)
+      setVendorAddress([d.vendor_addr1, d.vendor_addr2].filter(Boolean).join(" "))
       setVatFlag(d.vat_flag)
       setLineItems(d.items.map((it) => ({ ...it, selected: true })))
       setFormError("")
@@ -380,6 +383,9 @@ export default function CRM250CPage() {
       } else if (e.key === "F3" && screen === "list") {
         e.preventDefault()
         router.push("/car-sales")
+      } else if (e.key === "F10" && screen === "entry" && entryMode !== "view" && !submitting) {
+        e.preventDefault()
+        handleSave()
       } else if ((e.key === "F12" || e.key === "Escape") && screen === "entry") {
         e.preventDefault()
         setScreen("list")
@@ -594,7 +600,8 @@ export default function CRM250CPage() {
             engineNo={engineNo}
             vendorCode={vendorCode}
             vendorName={vendorName}
-            onClearVendor={() => { setVendorCode(""); setVendorName("") }}
+            vendorAddress={vendorAddress}
+            onClearVendor={() => { setVendorCode(""); setVendorName(""); setVendorAddress("") }}
             vatFlag={vatFlag}
             setVatFlag={setVatFlag}
             onOpenBookingLookup={() => { setBookingSearch(""); setOpenBookingModal(true) }}
@@ -627,7 +634,7 @@ export default function CRM250CPage() {
             <div className="flex items-center gap-2">
               {entryMode !== "view" && (
                 <Button size="sm" disabled={submitting} onClick={handleSave} className="h-8 px-4 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">
-                  <Save className="w-3.5 h-3.5 mr-1.5" />{submitting ? "กำลังบันทึก..." : "บันทึกเอกสาร"}
+                  <Save className="w-3.5 h-3.5 mr-1.5" />{submitting ? "กำลังบันทึก..." : "บันทึกเอกสาร (F10)"}
                 </Button>
               )}
               <Button size="sm" variant="outline" onClick={() => setScreen("list")} className="h-8 px-3 text-xs">
@@ -660,6 +667,7 @@ export default function CRM250CPage() {
         onSelect={(v) => {
           setVendorCode(v.code)
           setVendorName(v.name)
+          setVendorAddress([v.addr1, v.addr2].filter(Boolean).join(" "))
           setOpenVendorModal(false)
           setFormError("")
           setErrorField("")

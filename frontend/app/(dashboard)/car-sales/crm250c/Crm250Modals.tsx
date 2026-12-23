@@ -41,7 +41,7 @@ export function Crm250BookingLookupModal({
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="พิมพ์เลขที่ใบจอง / ชื่อลูกค้า / เลขตัวถัง / แบบรถ เพื่อค้นหาทันที..."
-            className="h-8 pl-8 text-xs"
+            className="h-7 pl-8 text-xs"
           />
         </div>
         <div className="flex-1 min-h-0 overflow-auto border rounded-md">
@@ -143,7 +143,7 @@ export function Crm250VendorLookupModal({
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="พิมพ์รหัส / ชื่อผู้จำหน่าย / ที่อยู่ เพื่อค้นหาทันที..."
-            className="h-8 pl-8 text-xs"
+            className="h-7 pl-8 text-xs"
           />
         </div>
         <div className="flex-1 min-h-0 overflow-auto border rounded-md">
