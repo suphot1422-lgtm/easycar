@@ -45,6 +45,7 @@ export type LookupModalKind =
 interface Crm210LookupModalProps {
   kind: LookupModalKind
   companyCode: string
+  customerType?: "1" | "2"
   onClose: () => void
   onSelectCustomer: (c: CustomerOption) => void
   onSelectSalesman: (s: SalesmanOption) => void
@@ -74,6 +75,7 @@ const TITLE_MAP: Record<Exclude<LookupModalKind, null>, string> = {
 export function Crm210LookupModal({
   kind,
   companyCode,
+  customerType = "1",
   onClose,
   onSelectCustomer,
   onSelectSalesman,
@@ -87,14 +89,13 @@ export function Crm210LookupModal({
   onSelectVoluntaryIns,
 }: Crm210LookupModalProps) {
   const [search, setSearch] = useState("")
-  const [customerGroup, setCustomerGroup] = useState<"ALL" | "1" | "2">("ALL")
   const [loading, setLoading] = useState(false)
   const [rows, setRows] = useState<any[]>([])
+  const activeCustomerGroup = customerType === "2" ? "2" : "1"
 
   useEffect(() => {
     if (!kind) return
     setSearch("")
-    setCustomerGroup("ALL")
     setRows([])
   }, [kind])
 
@@ -106,7 +107,7 @@ export function Crm210LookupModal({
         const q = encodeURIComponent(search.trim())
         let url = ""
         if (kind === "customer") {
-          url = `/api/car/lookups/customers?search=${q}&customer_group=${customerGroup}&limit=80`
+          url = `/api/car/lookups/customers?search=${q}&customer_group=${activeCustomerGroup}&limit=80`
         } else if (kind === "salesman") {
           url = `/api/car/lookups/salesmen?search=${q}&company=${encodeURIComponent(companyCode)}`
         } else if (kind === "chassis") {
@@ -139,7 +140,7 @@ export function Crm210LookupModal({
       }
     }, 150)
     return () => clearTimeout(timer)
-  }, [kind, search, customerGroup, companyCode])
+  }, [kind, search, activeCustomerGroup, companyCode])
 
   if (!kind) return null
 
@@ -161,7 +162,11 @@ export function Crm210LookupModal({
     <Dialog open={!!kind} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-3xl p-0 overflow-hidden gap-0">
         <DialogHeader className="bg-blue-900 text-white px-4 py-2.5">
-          <DialogTitle className="text-sm font-bold">{TITLE_MAP[kind]}</DialogTitle>
+          <DialogTitle className="text-sm font-bold">
+            {kind === "customer"
+              ? `${TITLE_MAP[kind]} (${activeCustomerGroup === "2" ? "บริษัท / นิติบุคคล" : "บุคคลธรรมดา"})`
+              : TITLE_MAP[kind]}
+          </DialogTitle>
         </DialogHeader>
 
         <div className="p-3 space-y-2.5">
@@ -176,31 +181,6 @@ export function Crm210LookupModal({
                 className="h-8 pl-8 text-xs"
               />
             </div>
-
-            {kind === "customer" && (
-              <div className="flex items-center gap-1 text-xs">
-                {(
-                  [
-                    ["ALL", "ทั้งหมด"],
-                    ["1", "1 — บุคคลธรรมดา"],
-                    ["2", "2 — บริษัท / นิติบุคคล"],
-                  ] as const
-                ).map(([val, label]) => (
-                  <button
-                    key={val}
-                    type="button"
-                    onClick={() => setCustomerGroup(val)}
-                    className={`px-2.5 py-1 rounded border text-xs font-semibold ${
-                      customerGroup === val
-                        ? "bg-blue-900 text-white border-blue-900"
-                        : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
 
           <div className="border rounded-md max-h-[360px] overflow-auto">

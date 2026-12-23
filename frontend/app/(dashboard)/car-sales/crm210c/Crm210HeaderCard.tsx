@@ -146,7 +146,15 @@ export function Crm210HeaderCard({
             disabled={isReadOnly}
             value={form.customer_type}
             onChange={(e) =>
-              onChange({ customer_type: e.target.value as "1" | "2" })
+              onChange({
+                customer_type: e.target.value as "1" | "2",
+                customer_code: "",
+                customer_name: "",
+                customer_address1: "",
+                customer_address2: "",
+                customer_phone: "",
+                customer_tax_id: "",
+              })
             }
             className="h-7 flex-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs disabled:opacity-60"
           >

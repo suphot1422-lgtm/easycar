@@ -758,6 +758,7 @@ export default function Crm210cPage() {
       <Crm210LookupModal
         kind={lookupKind}
         companyCode={form.company_code}
+        customerType={form.customer_type}
         onClose={() => setLookupKind(null)}
         onSelectCustomer={(c) => {
           setForm((prev) => ({
