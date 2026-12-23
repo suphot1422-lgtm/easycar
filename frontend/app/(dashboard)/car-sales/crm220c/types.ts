@@ -216,6 +216,14 @@ export interface ReceivableLookup {
   color_name: string
 }
 
+export interface ReceivableAllocationRow extends ReceivableLookup {
+  key: string
+  selected: boolean
+  amount_paid: number
+  receipt_type: string
+  is_coupon: boolean
+}
+
 export function getDefaultDateRange(): { from: string; to: string } {
   const now = new Date()
   const yy = String(now.getFullYear()).slice(-2)

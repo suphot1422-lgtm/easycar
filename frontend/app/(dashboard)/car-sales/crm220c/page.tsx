@@ -21,7 +21,8 @@ import {
   Edit3,
   Printer,
   XCircle,
-  Save,
+  Check,
+  RotateCcw,
   ArrowLeft,
 } from "lucide-react"
 import { formatCurrency } from "@/lib/utils"
@@ -31,6 +32,8 @@ import {
   DepositLineItem,
   DepositListItem,
   InitLookups,
+  ReceivableAllocationRow,
+  ReceivableLookup,
   SalesTaxState,
   WhtState,
   createEmptySalesTax,
@@ -45,7 +48,6 @@ import {
   Crm220CancelModal,
   Crm220CustomerModal,
   Crm220DetailViewModal,
-  Crm220ReceivableModal,
 } from "./Crm220Modals"
 import { Crm220GlAccountModal } from "./Crm220GlAccountModal"
 import { Crm220PrintModal } from "./Crm220PrintModal"
@@ -110,7 +112,13 @@ export default function CRM220CPage() {
   const [lineItems, setLineItems] = useState<DepositLineItem[]>([
     { seq: 1, dept_code: "01", ref_year: 0, ref_doc_code: "", ref_doc_no: 0, ref_seq: 0, receipt_type: "01", is_coupon: false, amount: 0 },
   ])
+  const [allocations, setAllocations] = useState<ReceivableAllocationRow[]>([])
+  const [loadingReceivables, setLoadingReceivables] = useState(false)
+  const [isAdvanceMode, setIsAdvanceMode] = useState(false)
+  const [defaultReceiptType, setDefaultReceiptType] = useState("01")
+  const [deptFilter, setDeptFilter] = useState("ALL")
   const [glEntries, setGlEntries] = useState<DepositGlEntry[]>([])
+  const [isGlCustomized, setIsGlCustomized] = useState(false)
   const [salesTax, setSalesTax] = useState<SalesTaxState>(() => createEmptySalesTax(getTodayDDMMYY()))
   const [wht, setWht] = useState<WhtState>(() => createEmptyWht(getTodayDDMMYY()))
   const [activeTab, setActiveTab] = useState<"items" | "gl" | "tax">("items")
@@ -120,7 +128,6 @@ export default function CRM220CPage() {
 
   // Modals
   const [custModalOpen, setCustModalOpen] = useState(false)
-  const [recvModalOpen, setRecvModalOpen] = useState(false)
   const [viewModalOpen, setViewModalOpen] = useState(false)
   const [printModalOpen, setPrintModalOpen] = useState(false)
   const [cancelModalOpen, setCancelModalOpen] = useState(false)
@@ -180,6 +187,185 @@ export default function CRM220CPage() {
     return await res.json()
   }
 
+  const fetchCustomerReceivables = useCallback(
+    async (cno: string, cmp: string, brn: string, rectp: string, existingItems?: DepositLineItem[]) => {
+      if (!cno.trim()) {
+        setAllocations([])
+        return
+      }
+      setLoadingReceivables(true)
+      try {
+        const qs = new URLSearchParams({
+          customer_code: cno.trim(),
+          company_code: cmp || "99",
+          branch_code: brn || "00",
+        })
+        const res = await fetch(`/api/car/crm220c/lookups/receivables?${qs}`)
+        const raw: ReceivableLookup[] = res.ok ? (await res.json()).items || [] : []
+        const existingMap = new Map<string, DepositLineItem>()
+        ;(existingItems || []).forEach((it) => {
+          if (it.ref_doc_no > 0) {
+            existingMap.set(`${it.ref_year}-${it.ref_doc_code}-${it.ref_doc_no}-${it.ref_seq}`, it)
+          }
+        })
+        const rtMap = new Map((lookups?.receipt_types || []).map((r) => [r.code, r]))
+        const mapped: ReceivableAllocationRow[] = raw.map((r) => {
+          const key = `${r.ref_year}-${r.ref_doc_code}-${r.ref_doc_no}-${r.ref_seq}`
+          const matched = existingMap.get(key)
+          const rType = matched?.receipt_type || rectp || "01"
+          return {
+            ...r,
+            key,
+            selected: Boolean(matched),
+            amount_paid: matched ? Number(matched.amount || 0) : r.balance_amount,
+            receipt_type: rType,
+            is_coupon: Boolean(rtMap.get(rType)?.is_coupon),
+          }
+        })
+        // Also keep any existing edit items that were fully paid off (no longer in open receivables)
+        existingMap.forEach((it, key) => {
+          if (!mapped.some((m) => m.key === key)) {
+            mapped.unshift({
+              key,
+              ref_year: it.ref_year,
+              ref_company: cmp || "99",
+              ref_branch: brn || "00",
+              ref_doc_code: it.ref_doc_code || "102",
+              ref_doc_no: it.ref_doc_no,
+              order_no: String(it.ref_doc_no),
+              ref_seq: it.ref_seq,
+              ref_date: 0,
+              ref_date_formatted: "-",
+              dept_code: it.dept_code || "01",
+              dept_name: it.dept_name || "",
+              original_amount: Number(it.amount || 0),
+              balance_amount: Number(it.amount || 0),
+              chassis_no: it.chassis_no || "",
+              model_name: "",
+              color_name: "",
+              selected: true,
+              amount_paid: Number(it.amount || 0),
+              receipt_type: it.receipt_type || rectp || "01",
+              is_coupon: Boolean(it.is_coupon),
+            })
+          }
+        })
+        setAllocations(mapped)
+      } finally {
+        setLoadingReceivables(false)
+      }
+    },
+    [lookups]
+  )
+
+  const buildAutoGl = useCallback(
+    (
+      hdr: HeaderFormState,
+      activeLines: { receipt_type: string; is_coupon?: boolean; amount: number; dept_code: string }[],
+      whtState: WhtState
+    ): DepositGlEntry[] => {
+      const netAmt = parseFloat(hdr.amount || "0") || 0
+      const whtAmt = whtState.enabled ? Number(whtState.wht_amount || 0) : 0
+      if (netAmt <= 0 && activeLines.length === 0) return []
+      const entries: DepositGlEntry[] = []
+      const bankOpt = (lookups?.banks || []).find((b) => b.code === hdr.bank_code)
+      const drAcc = hdr.payment_type === "1" ? "0-1-00-00" : bankOpt?.gl_acc || "0-2-01-00"
+      const drName = hdr.payment_type === "1" ? "เงินสดในมือ" : bankOpt?.name || "เงินฝากธนาคาร"
+      if (netAmt > 0) {
+        entries.push({
+          seq: entries.length + 1,
+          prefix: "0000",
+          account_code: drAcc,
+          account_name: drName,
+          debit_amount: netAmt,
+          credit_amount: 0,
+          cheque_no: hdr.cheque_no || "",
+          status: "A",
+          narration: hdr.narration || `${drName} — ${hdr.customer_name || hdr.customer_code}`,
+        })
+      }
+      if (whtAmt > 0) {
+        entries.push({
+          seq: entries.length + 1,
+          prefix: "0000",
+          account_code: "0-6-03-00",
+          account_name: "ภาษีเงินได้ถูกหัก ณ ที่จ่าย",
+          debit_amount: whtAmt,
+          credit_amount: 0,
+          cheque_no: "",
+          status: "A",
+          narration: "ภาษีหัก ณ ที่จ่าย",
+        })
+      }
+      const rtMap = new Map((lookups?.receipt_types || []).map((r) => [r.code, r]))
+      if (activeLines.length > 0) {
+        activeLines.forEach((ln) => {
+          const amt = Number(ln.amount || 0)
+          if (amt <= 0) return
+          const rt = rtMap.get(ln.receipt_type)
+          const acc = rt?.gl_acc || "1-1-03-00"
+          const nm = rt?.name || "เงินรับล่วงหน้า / เงินจอง"
+          entries.push({
+            seq: entries.length + 1,
+            prefix: "0000",
+            account_code: acc,
+            account_name: nm,
+            debit_amount: ln.is_coupon ? amt : 0,
+            credit_amount: ln.is_coupon ? 0 : amt,
+            cheque_no: "",
+            status: "A",
+            narration: `${nm} (${hdr.customer_name || hdr.customer_code})`,
+          })
+        })
+      } else if (netAmt + whtAmt > 0) {
+        entries.push({
+          seq: entries.length + 1,
+          prefix: "0000",
+          account_code: "1-1-03-00",
+          account_name: "เงินรับล่วงหน้า / เงินจอง",
+          debit_amount: 0,
+          credit_amount: Number((netAmt + whtAmt).toFixed(2)),
+          cheque_no: "",
+          status: "A",
+          narration: `เงินรับแทนล่วงหน้า (${hdr.customer_name || hdr.customer_code})`,
+        })
+      }
+      return entries
+    },
+    [lookups]
+  )
+
+  const syncAmountFromAllocations = useCallback(
+    (nextAllocs: ReceivableAllocationRow[], whtState: WhtState) => {
+      const selected = nextAllocs.filter((a) => a.selected)
+      const gross = selected.reduce(
+        (s, a) => s + (a.is_coupon ? -Number(a.amount_paid || 0) : Number(a.amount_paid || 0)),
+        0
+      )
+      const whtAmt = whtState.enabled ? Number(whtState.wht_amount || 0) : 0
+      const net = Math.max(0, Number((gross - whtAmt).toFixed(2)))
+      setForm((prev) => {
+        const nextForm = { ...prev, amount: net > 0 ? net.toFixed(2) : "" }
+        if (!isGlCustomized) {
+          setGlEntries(
+            buildAutoGl(
+              nextForm,
+              selected.map((a) => ({
+                receipt_type: a.receipt_type,
+                is_coupon: a.is_coupon,
+                amount: a.amount_paid,
+                dept_code: a.dept_code,
+              })),
+              whtState
+            )
+          )
+        }
+        return nextForm
+      })
+    },
+    [buildAutoGl, isGlCustomized]
+  )
+
   const handleOpenNew = useCallback(() => {
     setIsEditing(false)
     setIsReadOnly(false)
@@ -187,7 +373,12 @@ export default function CRM220CPage() {
     setLineItems([
       { seq: 1, dept_code: "01", ref_year: 0, ref_doc_code: "", ref_doc_no: 0, ref_seq: 0, receipt_type: "01", is_coupon: false, amount: 0 },
     ])
+    setAllocations([])
+    setIsAdvanceMode(false)
+    setDefaultReceiptType("01")
+    setDeptFilter("ALL")
     setGlEntries([])
+    setIsGlCustomized(false)
     setSalesTax(createEmptySalesTax(getTodayDDMMYY()))
     setWht(createEmptyWht(getTodayDDMMYY()))
     setActiveTab("items")
@@ -224,16 +415,25 @@ export default function CRM220CPage() {
       amount: String(det.amount || 0),
       narration: det.narration || "",
     })
-    setLineItems(det.items.length > 0 ? det.items : [
+    const loadedItems = det.items.length > 0 ? det.items : [
       { seq: 1, dept_code: "01", ref_year: 0, ref_doc_code: "", ref_doc_no: 0, ref_seq: 0, receipt_type: det.receipt_type || "01", is_coupon: false, amount: det.amount },
-    ])
+    ]
+    setLineItems(loadedItems)
+    const hasRefDocs = loadedItems.some((it) => it.ref_doc_no > 0)
+    setIsAdvanceMode(!hasRefDocs)
+    setDefaultReceiptType(det.receipt_type || "01")
+    setDeptFilter("ALL")
     setGlEntries(det.gl_entries || [])
+    setIsGlCustomized((det.gl_entries || []).length > 0)
     setSalesTax(det.sales_tax || createEmptySalesTax(det.doc_date_formatted || getTodayDDMMYY()))
     setWht(det.wht || createEmptyWht(det.doc_date_formatted || getTodayDDMMYY()))
     setActiveTab("items")
     setFormError("")
     setErrorField("")
     setScreen(2)
+    if (det.customer_code) {
+      fetchCustomerReceivables(det.customer_code, det.company_code, det.branch_code, det.receipt_type || "01", loadedItems)
+    }
   }
 
   const handleOpenViewOrPrint = async (row: DepositListItem, mode: "view" | "print") => {
@@ -276,20 +476,42 @@ export default function CRM220CPage() {
 
     setIsSubmitting(true)
     try {
+      const effectiveItems = !isAdvanceMode
+        ? allocations
+            .filter((a) => a.selected && Number(a.amount_paid || 0) > 0)
+            .map((a, idx) => ({
+              seq: idx + 1,
+              dept_code: a.dept_code || "01",
+              receipt_type: a.receipt_type || defaultReceiptType || "01",
+              is_coupon: Boolean(a.is_coupon),
+              amount: Number(a.amount_paid || 0),
+              ref_year: a.ref_year || 0,
+              ref_doc_code: a.ref_doc_code || "102",
+              ref_doc_no: a.ref_doc_no || 0,
+              ref_seq: a.ref_seq || 0,
+            }))
+        : lineItems.map((it, idx) => ({
+            seq: idx + 1,
+            dept_code: it.dept_code,
+            receipt_type: it.receipt_type,
+            is_coupon: Boolean(it.is_coupon),
+            amount: Number(it.amount || 0),
+            ref_year: it.ref_year || 0,
+            ref_doc_code: it.ref_doc_code || "",
+            ref_doc_no: it.ref_doc_no || 0,
+            ref_seq: it.ref_seq || 0,
+          }))
+
+      if (!isAdvanceMode && effectiveItems.length === 0) {
+        setFormError("กรุณาเลือกอย่างน้อย 1 รายการค้างชำระ หรือติ๊ก \"รับเงินล่วงหน้า (ไม่อ้างเอกสารค้างชำระ)\"")
+        setIsSubmitting(false)
+        return
+      }
+
       const payload = {
         ...form,
         amount: amt,
-        items: lineItems.map((it, idx) => ({
-          seq: idx + 1,
-          dept_code: it.dept_code,
-          receipt_type: it.receipt_type,
-          is_coupon: Boolean(it.is_coupon),
-          amount: Number(it.amount || 0),
-          ref_year: it.ref_year || 0,
-          ref_doc_code: it.ref_doc_code || "",
-          ref_doc_no: it.ref_doc_no || 0,
-          ref_seq: it.ref_seq || 0,
-        })),
+        items: effectiveItems,
         gl_entries: glEntries.length > 0 ? glEntries : null,
         sales_tax: salesTax,
         wht,
@@ -313,7 +535,7 @@ export default function CRM220CPage() {
     } finally {
       setIsSubmitting(false)
     }
-  }, [form, lineItems, glEntries, isEditing, fetchList])
+  }, [form, lineItems, allocations, isAdvanceMode, defaultReceiptType, glEntries, salesTax, wht, isEditing, fetchList])
 
   const handleConfirmCancel = async () => {
     if (!cancelTarget) return
@@ -366,29 +588,42 @@ export default function CRM220CPage() {
 
   return (
     <div className="flex flex-col h-full overflow-hidden p-3 space-y-2.5 bg-slate-50 dark:bg-slate-950">
-      {/* Header Title (Clean Thai-only) */}
-      <div className="flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-2.5">
-          <div className="p-1.5 rounded-lg bg-emerald-600 text-white shadow-xs">
-            <Coins className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-base font-bold text-slate-800 dark:text-slate-100 leading-tight">
-              {screen === 1
-                ? "บันทึก / แก้ไข เงินรับแทนล่วงหน้า"
-                : isEditing
-                  ? isReadOnly
-                    ? `ดูรายละเอียดใบรับเงินเลขที่ ${form.doc_no}`
-                    : `แก้ไขใบรับเงินเลขที่ ${form.doc_no}`
-                  : "เพิ่มใบรับเงินแทนล่วงหน้า"}
-            </h1>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              {screen === 1
-                ? "รายการใบสำคัญรับเงินมัดจำ เงินดาวน์ และเงินรับแทนล่วงหน้า"
-                : "กรอกข้อมูลหัวเอกสารและรายการตัดรับชำระให้ครบถ้วน"}
-            </p>
-          </div>
+      {/* Header Title (สไตล์เดียวกับ ARM210C) */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-4 py-2 flex items-center justify-between shrink-0 gap-2">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          {screen === 1 && (
+            <div className="p-1.5 rounded-lg bg-emerald-600 text-white shadow-xs">
+              <Coins className="w-4 h-4" />
+            </div>
+          )}
+          <h1 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-tight">
+            {screen === 1
+              ? "บันทึก / แก้ไข เงินรับแทนล่วงหน้า"
+              : isEditing
+                ? isReadOnly
+                  ? `ดูรายละเอียดใบรับเงินแทนล่วงหน้า เลขที่ ${String(form.doc_no).padStart(6, "0")}`
+                  : `แก้ไขใบรับเงินแทนล่วงหน้า เลขที่ ${String(form.doc_no).padStart(6, "0")}`
+                : "ใบรับเงินแทนล่วงหน้า"}
+          </h1>
+          {screen === 2 && isEditing && (
+            <span
+              className={`px-2 py-0.5 rounded-full border text-[11px] font-medium ${
+                form.status === "I"
+                  ? "bg-rose-50 text-rose-700 border-rose-300"
+                  : isReadOnly
+                    ? "bg-amber-50 text-amber-700 border-amber-300"
+                    : "bg-emerald-50 text-emerald-700 border-emerald-300"
+              }`}
+            >
+              {form.status === "I" ? "ยกเลิก" : isReadOnly ? "ดูอย่างเดียว" : "ปกติ"}
+            </span>
+          )}
         </div>
+        {screen === 1 && (
+          <span className="text-[11px] text-slate-500">
+            รายการใบสำคัญรับเงินมัดจำ เงินดาวน์ และเงินรับแทนล่วงหน้า
+          </span>
+        )}
       </div>
 
       {screen === 1 ? (
@@ -518,7 +753,29 @@ export default function CRM220CPage() {
           <Crm220HeaderCard
             lookups={lookups}
             form={form}
-            onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
+            onChange={(patch) => {
+              setForm((prev) => {
+                const next = { ...prev, ...patch }
+                if (patch.customer_code === "") {
+                  setAllocations([])
+                }
+                if (!isGlCustomized && (patch.payment_type !== undefined || patch.bank_code !== undefined || patch.amount !== undefined)) {
+                  const activeLines = isAdvanceMode
+                    ? lineItems
+                    : allocations
+                        .filter((a) => a.selected)
+                        .map((a) => ({ receipt_type: a.receipt_type, is_coupon: a.is_coupon, amount: a.amount_paid, dept_code: a.dept_code }))
+                  setGlEntries(buildAutoGl(next, activeLines, wht))
+                }
+                return next
+              })
+            }}
+            whtEnabled={wht.enabled}
+            onWhtFlagChange={(enabled) => {
+              const nextWht = { ...wht, enabled }
+              setWht(nextWht)
+              if (!isAdvanceMode) syncAmountFromAllocations(allocations, nextWht)
+            }}
             isEditing={isEditing}
             isReadOnly={isReadOnly}
             onOpenCustomerModal={() => setCustModalOpen(true)}
@@ -531,42 +788,118 @@ export default function CRM220CPage() {
             activeTab={activeTab}
             setActiveTab={setActiveTab}
             lookups={lookups}
+            allocations={allocations}
+            loadingReceivables={loadingReceivables}
+            isAdvanceMode={isAdvanceMode}
+            onToggleAdvanceMode={(val) => setIsAdvanceMode(val)}
+            defaultReceiptType={defaultReceiptType}
+            onDefaultReceiptTypeChange={(code) => setDefaultReceiptType(code)}
+            deptFilter={deptFilter}
+            onDeptFilterChange={(code) => setDeptFilter(code)}
+            onRefreshReceivables={() =>
+              fetchCustomerReceivables(form.customer_code, form.company_code, form.branch_code, defaultReceiptType)
+            }
+            onToggleReceivableRow={(key) => {
+              const next = allocations.map((a) =>
+                a.key === key
+                  ? { ...a, selected: !a.selected, amount_paid: !a.selected && a.amount_paid <= 0 ? a.balance_amount : a.amount_paid }
+                  : a
+              )
+              setAllocations(next)
+              syncAmountFromAllocations(next, wht)
+            }}
+            onUpdateReceivableAmount={(key, amountPaid) => {
+              const next = allocations.map((a) => (a.key === key ? { ...a, amount_paid: amountPaid } : a))
+              setAllocations(next)
+              syncAmountFromAllocations(next, wht)
+            }}
+            onUpdateReceivableReceiptType={(key, receiptType) => {
+              const rt = (lookups?.receipt_types || []).find((r) => r.code === receiptType)
+              const next = allocations.map((a) =>
+                a.key === key ? { ...a, receipt_type: receiptType, is_coupon: Boolean(rt?.is_coupon) } : a
+              )
+              setAllocations(next)
+              syncAmountFromAllocations(next, wht)
+            }}
+            onSelectAllReceivables={() => {
+              const next = allocations.map((a) => ({
+                ...a,
+                selected: true,
+                amount_paid: a.amount_paid > 0 ? a.amount_paid : a.balance_amount,
+              }))
+              setAllocations(next)
+              syncAmountFromAllocations(next, wht)
+            }}
+            onDeselectAllReceivables={() => {
+              const next = allocations.map((a) => ({ ...a, selected: false }))
+              setAllocations(next)
+              syncAmountFromAllocations(next, wht)
+            }}
             items={lineItems}
             setItems={setLineItems}
             glEntries={glEntries}
-            setGlEntries={setGlEntries}
+            setGlEntries={(gl) => {
+              setIsGlCustomized(true)
+              setGlEntries(gl)
+            }}
+            onResetAutoGl={() => {
+              setIsGlCustomized(false)
+              const activeLines = isAdvanceMode
+                ? lineItems
+                : allocations
+                    .filter((a) => a.selected)
+                    .map((a) => ({ receipt_type: a.receipt_type, is_coupon: a.is_coupon, amount: a.amount_paid, dept_code: a.dept_code }))
+              setGlEntries(buildAutoGl(form, activeLines, wht))
+            }}
             salesTax={salesTax}
             setSalesTax={setSalesTax}
             wht={wht}
-            setWht={setWht}
+            setWht={(nextWht) => {
+              setWht(nextWht)
+              if (!isAdvanceMode) syncAmountFromAllocations(allocations, nextWht)
+            }}
             isReadOnly={isReadOnly}
             hasCustomer={Boolean(form.customer_code)}
-            onOpenReceivableModal={() => setRecvModalOpen(true)}
             onOpenGlAccountModal={(idx) => setGlAccountModalIdx(idx)}
             headerAmount={parseFloat(form.amount || "0") || 0}
           />
 
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3.5 py-2 flex items-center justify-between shrink-0 shadow-xs">
+          {/* Footer สไตล์เดียวกับ ARM210C */}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0 shadow-xs text-xs">
+            <div className="flex items-center gap-3">
+              <Button type="button" size="sm" variant="outline" onClick={() => setScreen(1)} className="h-8 px-3 text-xs font-semibold">
+                <ArrowLeft className="w-3.5 h-3.5 mr-1" /> กลับหน้ารายการ (F12)
+              </Button>
+              <span className="text-[11px] text-slate-500 hidden sm:inline">
+                วันที่ : <strong className="font-mono text-slate-700 dark:text-slate-300">{form.doc_date}</strong> | สถานะ :{" "}
+                <strong className={form.status === "I" ? "text-rose-600" : "text-emerald-700"}>
+                  {form.status === "I" ? "ยกเลิก" : "ปกติ"}
+                </strong>
+              </span>
+            </div>
             <div className="flex items-center gap-2">
               {isEditing && activeDetail && (
-                <Button type="button" size="sm" variant="outline" onClick={() => setPrintModalOpen(true)} className="h-8 px-3 text-xs text-blue-700 border-blue-300">
-                  <Printer className="w-4 h-4 mr-1" /> พิมพ์เอกสาร
+                <Button type="button" size="sm" variant="outline" onClick={() => setPrintModalOpen(true)} className="h-8 px-3 text-xs text-blue-700 border-blue-200 hover:bg-blue-50">
+                  <Printer className="w-3.5 h-3.5 mr-1" /> พิมพ์เอกสาร (F8)
                 </Button>
               )}
               {isEditing && !isReadOnly && activeDetail?.is_cancellable && (
-                <Button type="button" size="sm" variant="outline" onClick={() => { setCancelTarget({ doc_no: form.doc_no, company_code: form.company_code, branch_code: form.branch_code, doc_year: form.doc_year, amount: parseFloat(form.amount || "0"), customer_name: form.customer_name }); setCancelModalOpen(true) }} className="h-8 px-3 text-xs text-rose-600 border-rose-300">
-                  <XCircle className="w-4 h-4 mr-1" /> ยกเลิกเอกสาร
+                <Button type="button" size="sm" variant="outline" onClick={() => { setCancelTarget({ doc_no: form.doc_no, company_code: form.company_code, branch_code: form.branch_code, doc_year: form.doc_year, amount: parseFloat(form.amount || "0"), customer_name: form.customer_name }); setCancelModalOpen(true) }} className="h-8 px-3 text-xs text-rose-600 border-rose-200 hover:bg-rose-50">
+                  <XCircle className="w-3.5 h-3.5 mr-1" /> ยกเลิกเอกสาร (F4)
                 </Button>
               )}
-            </div>
-            <div className="flex items-center gap-2">
               {!isReadOnly && (
-                <Button type="button" size="sm" disabled={isSubmitting} onClick={handleSave} className="h-8 px-4 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white">
-                  <Save className="w-4 h-4 mr-1" /> {isSubmitting ? "กำลังบันทึก..." : "บันทึกเอกสาร (F10)"}
+                <Button type="button" size="sm" variant="outline" onClick={handleOpenNew} className="h-8 px-3 text-xs text-amber-700 border-amber-200 hover:bg-amber-50">
+                  <RotateCcw className="w-3.5 h-3.5 mr-1" /> คืนค่าข้อมูล (F5)
                 </Button>
               )}
-              <Button type="button" size="sm" variant="outline" onClick={() => setScreen(1)} className="h-8 px-4 text-xs font-bold">
-                <ArrowLeft className="w-4 h-4 mr-1" /> กลับหน้ารายการ (F12)
+              {!isReadOnly && (
+                <Button type="button" size="sm" disabled={isSubmitting} onClick={handleSave} className="h-8 px-4 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white">
+                  <Check className="w-4 h-4 mr-1" /> {isSubmitting ? "กำลังบันทึก..." : "บันทึกเอกสาร (F10)"}
+                </Button>
+              )}
+              <Button type="button" size="sm" variant="outline" onClick={() => router.push("/car-sales")} className="h-8 px-3 text-xs font-semibold">
+                ออก (F3)
               </Button>
             </div>
           </div>
@@ -577,7 +910,13 @@ export default function CRM220CPage() {
         open={custModalOpen}
         customerType={form.customer_type}
         onClose={() => setCustModalOpen(false)}
-        onSelect={(c) => setForm((p) => ({ ...p, customer_code: c.customer_code, customer_name: c.customer_name }))}
+        onSelect={(c) => {
+          const rectp = lookups?.voucher_types.find((v) => v.code === form.voucher_type)?.rectp || defaultReceiptType || "01"
+          setDefaultReceiptType(rectp)
+          setForm((p) => ({ ...p, customer_code: c.customer_code, customer_name: c.customer_name }))
+          setIsGlCustomized(false)
+          fetchCustomerReceivables(c.customer_code, form.company_code, form.branch_code, rectp)
+        }}
       />
 
       <Crm220GlAccountModal
@@ -586,6 +925,7 @@ export default function CRM220CPage() {
         onClose={() => setGlAccountModalIdx(null)}
         onSelect={(acc) => {
           if (glAccountModalIdx === null) return
+          setIsGlCustomized(true)
           setGlEntries((prev) =>
             prev.map((g, i) =>
               i === glAccountModalIdx
@@ -593,33 +933,6 @@ export default function CRM220CPage() {
                 : g
             )
           )
-        }}
-      />
-
-      <Crm220ReceivableModal
-        open={recvModalOpen}
-        onClose={() => setRecvModalOpen(false)}
-        customerCode={form.customer_code}
-        companyCode={form.company_code}
-        branchCode={form.branch_code}
-        onSelect={(r) => {
-          const rectp = lookups?.voucher_types.find((v) => v.code === form.voucher_type)?.rectp || "01"
-          const nextItem: DepositLineItem = {
-            seq: lineItems.length + 1,
-            dept_code: r.dept_code || "01",
-            ref_year: r.ref_year,
-            ref_doc_code: r.ref_doc_code,
-            ref_doc_no: r.ref_doc_no,
-            ref_seq: r.ref_seq,
-            receipt_type: rectp,
-            is_coupon: false,
-            amount: r.balance_amount,
-            chassis_no: r.chassis_no,
-          }
-          const filtered = lineItems.length === 1 && lineItems[0].amount === 0 && lineItems[0].ref_doc_no === 0 ? [nextItem] : [...lineItems, nextItem]
-          setLineItems(filtered.map((it, i) => ({ ...it, seq: i + 1 })))
-          const newTotal = filtered.reduce((s, it) => s + (it.is_coupon ? -it.amount : it.amount), 0)
-          setForm((p) => ({ ...p, amount: String(newTotal) }))
         }}
       />
 
