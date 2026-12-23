@@ -54,6 +54,7 @@ export function CustomerTabGeneral({ form, setForm, lookups, custAge }: Props) {
             <label className={LABEL_CLS}>วันเกิด:</label>
             <div className="flex-1 min-w-0">
               <AS400DatePicker
+                yearFormat="4digit-be"
                 value={form.birth_date}
                 onChange={(val) => setForm({ ...form, birth_date: val })}
               />
@@ -162,7 +163,7 @@ export function CustomerTabGeneral({ form, setForm, lookups, custAge }: Props) {
           </div>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
-          <div className={`md:col-span-3 ${FIELD_CLS}`}>
+          <div className={`md:col-span-4 ${FIELD_CLS}`}>
             <label className={LABEL_CLS}>รหัสไปรษณีย์:</label>
             <input
               type="text"
@@ -172,23 +173,13 @@ export function CustomerTabGeneral({ form, setForm, lookups, custAge }: Props) {
               className={`${INPUT_CLS} font-mono`}
             />
           </div>
-          <div className={`md:col-span-4 ${FIELD_CLS}`}>
+          <div className={`md:col-span-8 ${FIELD_CLS}`}>
             <label className={LABEL_CLS}>เบอร์โทรศัพท์:</label>
             <input
               type="text"
               maxLength={15}
               value={form.phone}
               onChange={(e) => setForm({ ...form, phone: e.target.value })}
-              className={`${INPUT_CLS} font-mono`}
-            />
-          </div>
-          <div className={`md:col-span-5 ${FIELD_CLS}`}>
-            <label className={LABEL_CLS}>เลขบัตรประชาชน:</label>
-            <input
-              type="text"
-              maxLength={15}
-              value={form.id_card}
-              onChange={(e) => setForm({ ...form, id_card: e.target.value })}
               className={`${INPUT_CLS} font-mono`}
             />
           </div>

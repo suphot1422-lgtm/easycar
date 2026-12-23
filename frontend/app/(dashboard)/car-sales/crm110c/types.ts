@@ -272,7 +272,7 @@ export function calculateAgeYMD(dateStr: string, parseFn: (s: string) => { year:
   let days = now.getDate() - parsed.day
   if (days < 0) {
     months -= 1
-    days += 30
+    days += new Date(now.getFullYear(), now.getMonth(), 0).getDate()
   }
   if (months < 0) {
     years -= 1

@@ -49,6 +49,7 @@ export function CustomerTabFamily({ form, setForm, spouseAge }: FamilyProps) {
           <label className={LABEL_CLS}>วันเกิดคู่สมรส:</label>
           <div className="flex-1 min-w-0">
             <AS400DatePicker
+              yearFormat="4digit-be"
               value={form.spouse_birth_date}
               onChange={(val) => setForm({ ...form, spouse_birth_date: val })}
             />
@@ -301,6 +302,7 @@ export function CustomerTabWork({ form, setForm, lookups, workTenure }: WorkProp
           <label className={LABEL_CLS}>เริ่มงาน:</label>
           <div className="flex-1 min-w-0">
             <AS400DatePicker
+              yearFormat="4digit-be"
               value={form.hire_date}
               onChange={(val) => setForm({ ...form, hire_date: val })}
             />

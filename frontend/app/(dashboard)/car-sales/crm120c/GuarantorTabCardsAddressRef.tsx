@@ -193,6 +193,7 @@ export function GuarantorTabAddress({ form, setForm, copyRegToCurrent, copyCurre
             <label className={LABEL_CLS}>เริ่มพัก:</label>
             <div className="flex-1 min-w-0">
               <AS400DatePicker
+                yearFormat="4digit-be"
                 value={form.residence_start_date}
                 onChange={(val) => setForm({ ...form, residence_start_date: val })}
               />

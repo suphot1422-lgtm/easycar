@@ -281,25 +281,8 @@ export default function CRM110CCustomerMasterPage() {
         ? `/api/v1/car/customers/${form.customer_no}${qs.toString() ? `?${qs.toString()}` : ''}`
         : '/api/v1/car/customers'
       const method = isEditMode ? 'PUT' : 'POST'
-      const syncedCards = [...form.id_cards]
-      if (form.id_card.trim()) {
-        const idx001 = syncedCards.findIndex((c) => c.card_code === '001')
-        if (idx001 >= 0) {
-          syncedCards[idx001] = { ...syncedCards[idx001], card_no: form.id_card.trim() }
-        } else {
-          syncedCards.unshift({
-            seq: 1,
-            card_code: '001',
-            card_type_name: 'บัตรประจำตัวประชาชน',
-            card_no: form.id_card.trim(),
-            issue_date: '',
-            expire_date: '',
-            issue_place: '',
-            status: 'A',
-          })
-        }
-      }
-      const payload = { ...form, id_cards: syncedCards, occupation: form.business_type }
+      const primaryCardNo = form.id_cards.find((c) => c.card_code === '001')?.card_no?.trim() || ''
+      const payload = { ...form, id_card: primaryCardNo, occupation: form.business_type }
       const res = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },

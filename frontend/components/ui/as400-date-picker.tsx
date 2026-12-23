@@ -94,9 +94,21 @@ export interface AS400DatePickerProps {
   inputClassName?: string
   placeholder?: string
   maxLength?: number
+  yearFormat?: "2digit" | "4digit-be"
   id?: string
   name?: string
   ref?: React.Ref<HTMLInputElement>
+}
+
+function toGregorianYear(year: number): number {
+  return year > 2400 ? year - 543 : year
+}
+
+function formatBE4Digit(day: number, month: number, gregorianYear: number): string {
+  const dd = String(day).padStart(2, "0")
+  const mm = String(month).padStart(2, "0")
+  const yyyy = String(gregorianYear + 543).padStart(4, "0")
+  return `${dd}/${mm}/${yyyy}`
 }
 
 export const AS400DatePicker = React.forwardRef<HTMLInputElement, AS400DatePickerProps>(
@@ -109,23 +121,26 @@ export const AS400DatePicker = React.forwardRef<HTMLInputElement, AS400DatePicke
       className,
       inputClassName,
       placeholder,
-      maxLength = 8,
+      maxLength,
+      yearFormat = "2digit",
       id,
       name,
     },
     forwardedRef
   ) => {
+    const isBE4 = yearFormat === "4digit-be"
+    const effectiveMaxLength = maxLength ?? (isBE4 ? 10 : 8)
     const [open, setOpen] = React.useState(false)
     const [placement, setPlacement] = React.useState<"top" | "bottom">("top")
     const containerRef = React.useRef<HTMLDivElement>(null)
     const internalInputRef = React.useRef<HTMLInputElement>(null)
     const inputRef = (forwardedRef || internalInputRef) as React.RefObject<HTMLInputElement | null>
 
-    // เดือนและปีปัจจุบันที่เปิดดูในปฏิทิน
+    // เดือนและปีปัจจุบันที่เปิดดูในปฏิทิน (เก็บเป็น ค.ศ. ภายในเพื่อให้ตรงกับ Date())
     const initialDate = React.useMemo(() => {
       const parsed = parseAS400Date(value)
       if (parsed) {
-        return new Date(parsed.year, parsed.month - 1, parsed.day)
+        return new Date(toGregorianYear(parsed.year), parsed.month - 1, parsed.day)
       }
       return new Date()
     }, [value])
@@ -137,7 +152,7 @@ export const AS400DatePicker = React.forwardRef<HTMLInputElement, AS400DatePicke
     React.useEffect(() => {
       const parsed = parseAS400Date(value)
       if (parsed) {
-        setViewYear(parsed.year)
+        setViewYear(toGregorianYear(parsed.year))
         setViewMonth(parsed.month - 1)
       }
     }, [value])
@@ -208,7 +223,9 @@ export const AS400DatePicker = React.forwardRef<HTMLInputElement, AS400DatePicke
     }
 
     const handleSelectDay = (day: number) => {
-      const formatted = formatAS400Date2Digit(day, viewMonth + 1, viewYear)
+      const formatted = isBE4
+        ? formatBE4Digit(day, viewMonth + 1, viewYear)
+        : formatAS400Date2Digit(day, viewMonth + 1, viewYear)
       onChange(formatted)
       setOpen(false)
       inputRef.current?.focus()
@@ -216,7 +233,9 @@ export const AS400DatePicker = React.forwardRef<HTMLInputElement, AS400DatePicke
 
     const handleSelectToday = () => {
       const today = new Date()
-      const formatted = formatAS400Date2Digit(today.getDate(), today.getMonth() + 1, today.getFullYear())
+      const formatted = isBE4
+        ? formatBE4Digit(today.getDate(), today.getMonth() + 1, today.getFullYear())
+        : formatAS400Date2Digit(today.getDate(), today.getMonth() + 1, today.getFullYear())
       onChange(formatted)
       setOpen(false)
       inputRef.current?.focus()
@@ -232,7 +251,7 @@ export const AS400DatePicker = React.forwardRef<HTMLInputElement, AS400DatePicke
           name={name}
           type="text"
           disabled={disabled}
-          maxLength={maxLength}
+          maxLength={effectiveMaxLength}
           placeholder={placeholder}
           className={cn(
             "flex h-7 w-full rounded border bg-background px-2 pr-7 text-xs font-mono shadow-sm transition-colors",
@@ -285,9 +304,17 @@ export const AS400DatePicker = React.forwardRef<HTMLInputElement, AS400DatePicke
 
               <div className="text-xs font-semibold font-mono flex items-center gap-1.5 text-slate-900">
                 <span className="font-bold text-sm">{THAI_MONTHS[viewMonth]}</span>
-                {/* แสดงปี 2 หลักตามมาตรฐาน AS/400 พร้อมวงเล็บปีเต็ม */}
-                <span className="text-blue-600 font-bold text-sm">&apos;{String(viewYear).slice(-2)}</span>
-                <span className="text-[11px] text-slate-500 font-normal">({viewYear})</span>
+                {isBE4 ? (
+                  <>
+                    <span className="text-blue-600 font-bold text-sm">{viewYear + 543}</span>
+                    <span className="text-[11px] text-slate-500 font-normal">({viewYear})</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-blue-600 font-bold text-sm">&apos;{String(viewYear).slice(-2)}</span>
+                    <span className="text-[11px] text-slate-500 font-normal">({viewYear})</span>
+                  </>
+                )}
               </div>
 
               <button
@@ -323,7 +350,7 @@ export const AS400DatePicker = React.forwardRef<HTMLInputElement, AS400DatePicke
                   parsedCurrent !== null &&
                   parsedCurrent.day === dayNum &&
                   parsedCurrent.month === viewMonth + 1 &&
-                  parsedCurrent.year === viewYear
+                  toGregorianYear(parsedCurrent.year) === viewYear
 
                 const today = new Date()
                 const isToday =
@@ -358,7 +385,9 @@ export const AS400DatePicker = React.forwardRef<HTMLInputElement, AS400DatePicke
                 onClick={handleSelectToday}
                 className="px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 font-semibold hover:bg-blue-100 transition-colors cursor-pointer"
               >
-                วันนี้ (&apos;{String(new Date().getFullYear()).slice(-2)})
+                {isBE4
+                  ? `วันนี้ (${new Date().getFullYear() + 543})`
+                  : `วันนี้ ('${String(new Date().getFullYear()).slice(-2)})`}
               </button>
 
               <button

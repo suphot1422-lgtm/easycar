@@ -296,6 +296,15 @@ def parse_birth_date_to_as400(b_str: Optional[str]) -> int:
         dd, mm, yy = s[0:2], s[2:4], s[4:6]
         yyyy = 2500 + int(yy)
         return int(f"{yyyy}{mm}{dd}")
+    elif len(s) == 8 and s.isdigit():
+        # Support DDMMYYYY (BE or CE) or YYYYMMDD
+        first4 = int(s[0:4])
+        last4 = int(s[4:8])
+        if first4 >= 1900 and first4 <= 2700 and 1 <= int(s[4:6]) <= 12:
+            yyyy = first4 if first4 >= 2400 else first4 + 543
+            return int(f"{yyyy}{s[4:6]}{s[6:8]}")
+        yyyy = last4 if last4 >= 2400 else last4 + 543
+        return int(f"{yyyy}{s[2:4]}{s[0:2]}")
     try:
         return int(b_str)
     except Exception:
@@ -306,14 +315,50 @@ def format_birth_date_as400(num: Optional[Any]) -> str:
     if not num or num == 0:
         return ""
     try:
-        s = str(int(num)).zfill(8)
-        if len(s) == 8:
-            yyyy, mm, dd = s[0:4], s[4:6], s[6:8]
-            yy = yyyy[-2:]
-            return f"{dd}/{mm}/{yy}"
+        iv = int(num)
+        if iv <= 0:
+            return ""
+        s = str(iv)
+        if len(s) <= 6:
+            s6 = s.zfill(6)
+            yy, mm, dd = s6[0:2], s6[2:4], s6[4:6]
+            return f"{dd}/{mm}/25{yy}"
+        s8 = s.zfill(8)
+        if len(s8) == 8:
+            yyyy, mm, dd = s8[0:4], s8[4:6], s8[6:8]
+            return f"{dd}/{mm}/{yyyy}"
     except Exception:
         pass
     return ""
+
+
+def _parse_card_date_6(d_str: Optional[str]) -> int:
+    if not d_str:
+        return 0
+    s = str(d_str).strip().replace("-", "/").replace(".", "/")
+    parts = s.split("/")
+    if len(parts) == 3:
+        dd = parts[0].zfill(2)
+        mm = parts[1].zfill(2)
+        yy = parts[2][-2:].zfill(2)
+        return int(f"{yy}{mm}{dd}")
+    if len(s) == 6 and s.isdigit():
+        return int(f"{s[4:6]}{s[2:4]}{s[0:2]}")
+    try:
+        iv = int(d_str)
+        return iv % 1000000 if iv > 0 else 0
+    except Exception:
+        return 0
+
+
+def _format_card_date_6(num: Optional[Any]) -> str:
+    if not num or num == 0:
+        return ""
+    try:
+        s = str(int(num) % 1000000).zfill(6)
+        return f"{s[4:6]}/{s[2:4]}/{s[0:2]}"
+    except Exception:
+        return ""
 
 
 class CarGuarantorSaveRequest(BaseModel):
@@ -3362,8 +3407,8 @@ def get_car_customer_detail(
             "card_code": cr["card_code"],
             "card_type_name": cr["card_type_name"],
             "card_no": cr["card_no"],
-            "issue_date": format_birth_date_as400(cr["issue_date_raw"]),
-            "expire_date": format_birth_date_as400(cr["expire_date_raw"]),
+            "issue_date": _format_card_date_6(cr["issue_date_raw"]),
+            "expire_date": _format_card_date_6(cr["expire_date_raw"]),
             "issue_place": cr["issue_place"],
         }
         for idx, cr in enumerate(card_rows)
@@ -3461,8 +3506,8 @@ def _save_customer_id_cards(
                 "cno": cno,
                 "cdc": (c.card_code or "001").strip()[:3],
                 "cdn": c.card_no.strip()[:15],
-                "isd": parse_birth_date_to_as400(c.issue_date),
-                "epd": parse_birth_date_to_as400(c.expire_date),
+                "isd": _parse_card_date_6(c.issue_date),
+                "epd": _parse_card_date_6(c.expire_date),
                 "isw": (c.issue_place or "")[:40],
                 "cmp": cmp_val,
                 "div": div_val,
@@ -4028,8 +4073,8 @@ def get_car_guarantor_detail(
                     "card_code": cr["card_code"],
                     "card_type_name": cr["card_type_name"],
                     "card_no": cr["card_no"],
-                    "issue_date": format_birth_date_as400(cr["issue_date_raw"]),
-                    "expire_date": format_birth_date_as400(cr["expire_date_raw"]),
+                    "issue_date": _format_card_date_6(cr["issue_date_raw"]),
+                    "expire_date": _format_card_date_6(cr["expire_date_raw"]),
                     "issue_place": cr["issue_place"],
                 }
                 for idx, cr in enumerate(card_rows)
@@ -4256,8 +4301,8 @@ def _save_guarantor_id_cards(
                 "epn": epn,
                 "cdc": (c.card_code or "001").strip()[:3],
                 "cdn": c.card_no.strip()[:15],
-                "isd": parse_birth_date_to_as400(c.issue_date),
-                "epd": parse_birth_date_to_as400(c.expire_date),
+                "isd": _parse_card_date_6(c.issue_date),
+                "epd": _parse_card_date_6(c.expire_date),
                 "isw": (c.issue_place or "")[:40],
                 "cmp": cmp_val,
                 "div": div_val,
