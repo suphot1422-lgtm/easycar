@@ -115,6 +115,13 @@ export default function CRM130CPage() {
   const [deleteTarget, setDeleteTarget] = useState<FreeGiftItem | null>(null)
   const [isDeleting, setIsDeleting] = useState<boolean>(false)
 
+  // New Model Modal
+  const [isNewModelModalOpen, setIsNewModelModalOpen] = useState<boolean>(false)
+  const [newModelCode, setNewModelCode] = useState<string>("")
+  const [newModelCopyFrom, setNewModelCopyFrom] = useState<string>("")
+  const [newModelError, setNewModelError] = useState<string | null>(null)
+  const [isCreatingModel, setIsCreatingModel] = useState<boolean>(false)
+
   // Show notification helper
   const showToast = (message: string, type: "success" | "error" = "success") => {
     setNotification({ type, message })
@@ -122,14 +129,26 @@ export default function CRM130CPage() {
   }
 
   // Load Models
-  const loadModels = useCallback(async () => {
+  const loadModels = useCallback(async (keepDraftModelCode?: string) => {
     try {
       const res = await fetch("/api/v1/car/free-gifts/models")
       if (res.ok) {
         const data: ModelSummary[] = await res.json()
-        setModels(data)
-        if (data.length > 0 && !selectedModel) {
-          setSelectedModel(data[0].model_code)
+        const merged = [...data]
+        const draftCode = keepDraftModelCode || selectedModel
+        if (draftCode && !merged.some((m) => m.model_code === draftCode)) {
+          merged.push({
+            model_code: draftCode,
+            items_count: 0,
+            total_standard_amount: 0,
+            model_name_thai: `รุ่นมาตรฐาน ${draftCode}`,
+            model_name_eng: `Model ${draftCode}`,
+          })
+          merged.sort((a, b) => a.model_code.localeCompare(b.model_code))
+        }
+        setModels(merged)
+        if (merged.length > 0 && !selectedModel) {
+          setSelectedModel(merged[0].model_code)
         }
       }
     } catch {
@@ -286,6 +305,79 @@ export default function CRM130CPage() {
       }
     } catch {
       showToast("เชื่อมต่อระบบขัดข้อง", "error")
+    }
+  }
+
+  const openNewModelModal = () => {
+    const numericCodes = models
+      .map((m) => m.model_code.trim())
+      .filter((c) => /^\d+$/.test(c))
+      .map((c) => parseInt(c, 10))
+    const nextNum = numericCodes.length > 0 ? Math.max(...numericCodes) + 1 : 1
+    setNewModelCode(String(nextNum).padStart(3, "0"))
+    setNewModelCopyFrom("")
+    setNewModelError(null)
+    setIsNewModelModalOpen(true)
+  }
+
+  const handleCreateNewModel = async () => {
+    const code = newModelCode.trim().toUpperCase()
+    if (!code) {
+      setNewModelError("กรุณาระบุรหัสรุ่นรถยนต์ใหม่")
+      return
+    }
+    if (models.some((m) => m.model_code.trim().toUpperCase() === code)) {
+      setNewModelError(`รหัสรุ่นรถยนต์ ${code} มีอยู่ในระบบแล้ว`)
+      return
+    }
+    setNewModelError(null)
+    setIsCreatingModel(true)
+    try {
+      if (newModelCopyFrom) {
+        const res = await fetch("/api/v1/car/free-gifts/copy", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            source_model_code: newModelCopyFrom,
+            target_model_code: code,
+            overwrite: false,
+          }),
+        })
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}))
+          setNewModelError(err.detail || "ไม่สามารถสร้างรุ่นใหม่และคัดลอกของแถมได้")
+          return
+        }
+        setIsNewModelModalOpen(false)
+        setSelectedModel(code)
+        await loadModels(code)
+        await loadItems(code, "")
+        showToast(`เพิ่มรุ่นรถยนต์ ${code} พร้อมคัดลอกรายการจากรุ่น ${newModelCopyFrom} เรียบร้อย`)
+      } else {
+        setModels((prev) => {
+          const next = [
+            ...prev,
+            {
+              model_code: code,
+              items_count: 0,
+              total_standard_amount: 0,
+              model_name_thai: `รุ่นมาตรฐาน ${code}`,
+              model_name_eng: `Model ${code}`,
+            },
+          ]
+          next.sort((a, b) => a.model_code.localeCompare(b.model_code))
+          return next
+        })
+        setSelectedModel(code)
+        setItems([])
+        setTotalAmount(0)
+        setIsNewModelModalOpen(false)
+        showToast(`เพิ่มรุ่นรถยนต์ ${code} แล้ว — กด "+ เพิ่มรายการของแถม (F1)" หรือ "คัดลอกจากรุ่นอื่น (F5)" เพื่อบันทึกได้เลย`)
+      }
+    } catch {
+      setNewModelError("เชื่อมต่อระบบขัดข้อง")
+    } finally {
+      setIsCreatingModel(false)
     }
   }
 
@@ -501,6 +593,15 @@ export default function CRM130CPage() {
               </option>
             ))}
           </select>
+          <button
+            type="button"
+            onClick={openNewModelModal}
+            className="h-7 px-2.5 rounded border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer"
+            title="เพิ่มรหัสรุ่นรถยนต์ใหม่สำหรับจัดของแถม"
+          >
+            <Plus className="w-3.5 h-3.5 shrink-0" />
+            <span>เพิ่มรุ่นใหม่</span>
+          </button>
         </div>
 
         <div className="flex items-center gap-1.5 flex-1 min-w-[200px] max-w-xs">
@@ -1099,6 +1200,98 @@ export default function CRM130CPage() {
                 className="h-7 px-3.5 rounded bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
                 {isDeleting ? "กำลังลบ..." : "ยืนยันการลบ"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Modal 5: Add New Car Model Modal */}
+      {isNewModelModalOpen && (
+        <div className="fixed inset-0 z-[70] bg-black/50 backdrop-blur-xs flex items-center justify-center p-3">
+          <div className="bg-white border border-slate-200 rounded-lg shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 text-xs">
+            <div className="bg-slate-50 px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Car className="w-4 h-4 text-red-600 shrink-0" />
+                <h2 className="text-sm font-bold text-slate-900">เพิ่มรุ่นรถยนต์ใหม่</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsNewModelModalOpen(false)}
+                className="p-1 rounded hover:bg-slate-200 text-slate-500 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-3">
+              {newModelError && (
+                <div className="rounded border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs text-rose-700 font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>{newModelError}</span>
+                </div>
+              )}
+              <div className="flex items-center gap-2">
+                <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-32">
+                  รหัสรุ่นรถยนต์ใหม่ *:
+                </label>
+                <input
+                  type="text"
+                  maxLength={20}
+                  value={newModelCode}
+                  autoFocus
+                  onFocus={(e) => e.target.select()}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault()
+                      handleCreateNewModel()
+                    }
+                  }}
+                  onChange={(e) => {
+                    setNewModelCode(e.target.value)
+                    if (newModelError) setNewModelError(null)
+                  }}
+                  placeholder="เช่น 014"
+                  className="h-7 flex-1 min-w-0 rounded border border-slate-300 bg-white px-2 text-xs font-mono font-semibold text-slate-900 focus:outline-none focus:ring-1 focus:ring-red-500"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-32">
+                  คัดลอกของแถมจาก:
+                </label>
+                <select
+                  value={newModelCopyFrom}
+                  onChange={(e) => setNewModelCopyFrom(e.target.value)}
+                  className="h-7 flex-1 min-w-0 rounded border border-slate-300 bg-white px-2 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-red-500"
+                >
+                  <option value="">— ไม่คัดลอก (เริ่มรายการว่าง) —</option>
+                  {models
+                    .filter((m) => m.items_count > 0)
+                    .map((m) => (
+                      <option key={m.model_code} value={m.model_code}>
+                        {m.model_code} — {m.model_name_thai} ({m.items_count} รายการ)
+                      </option>
+                    ))}
+                </select>
+              </div>
+              <p className="text-[11px] text-slate-500">
+                ระบบจะบันทึกรุ่นใหม่ลงฐานข้อมูลทันทีเมื่อคัดลอกของแถม หรือเมื่อเพิ่มรายการของแถมอย่างน้อย 1 รายการ
+              </p>
+            </div>
+            <div className="bg-slate-50 px-4 py-2.5 border-t border-slate-200 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={isCreatingModel}
+                onClick={() => setIsNewModelModalOpen(false)}
+                className="h-7 px-3 rounded border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer disabled:opacity-50"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="button"
+                disabled={isCreatingModel}
+                onClick={handleCreateNewModel}
+                className="h-7 px-3.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+              >
+                {isCreatingModel ? "กำลังสร้าง..." : "ตกลง"}
               </button>
             </div>
           </div>
