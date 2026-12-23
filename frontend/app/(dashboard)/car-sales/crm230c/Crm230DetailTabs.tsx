@@ -161,7 +161,7 @@ export function Crm230DetailTabs({
                   </select>
                 </div>
 
-                <div className="md:col-span-3 flex items-center gap-2">
+                <div className="md:col-span-4 flex items-center gap-2">
                   <label className="font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">วันที่อนุมัติ *</label>
                   <div className="flex-1">
                     <AS400DatePicker
@@ -174,9 +174,12 @@ export function Crm230DetailTabs({
                       className={cn("h-7 text-xs", errorField === "approval_date" && "!bg-rose-50 !border-rose-400")}
                     />
                   </div>
+                  <span className="text-[11px] font-mono text-slate-500 whitespace-nowrap shrink-0">
+                    งวด {approvalDate && approvalDate.length >= 8 ? `${approvalDate.slice(3, 5)}/${approvalDate.slice(6, 8)}` : "-"}
+                  </span>
                 </div>
 
-                <div className="md:col-span-5 flex items-center gap-2">
+                <div className="md:col-span-4 flex items-center gap-2">
                   <label className="font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">เลขที่อนุมัติ</label>
                   <div className="h-7 flex-1 px-2 flex items-center rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold text-emerald-700 dark:text-emerald-400">
                     {detail.approval_no > 0 ? detail.approval_no : "(รันเลขที่อัตโนมัติเมื่อบันทึกอนุมัติ)"}
