@@ -27,7 +27,7 @@ export function GuarantorTabCards({ form, lookups, onAdd, onRemove, onUpdate }: 
     <div className="bg-white dark:bg-slate-900 p-3 rounded-md border border-slate-200 dark:border-slate-800 space-y-2">
       <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-1.5">
         <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
-          รายการบัตรประจำตัวผู้ค้ำประกัน (ตารางย่อย)
+          รายการบัตรประจำตัวผู้กู้ร่วม (ตารางย่อย)
         </span>
         <button
           type="button"

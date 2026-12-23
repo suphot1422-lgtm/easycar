@@ -34,6 +34,8 @@ export type LookupModalKind =
   | "customer"
   | "salesman"
   | "broker"
+  | "co_buyer_1"
+  | "co_buyer_2"
   | "chassis"
   | "model"
   | "color"
@@ -41,6 +43,14 @@ export type LookupModalKind =
   | "accessory"
   | "compulsory_ins"
   | "voluntary_ins"
+
+export interface CoBuyerOption {
+  guarantor_code: string
+  guarantor_name: string
+  guarantor_type?: string
+  guarantor_type_label?: string
+  telephone?: string
+}
 
 interface Crm210LookupModalProps {
   kind: LookupModalKind
@@ -50,6 +60,8 @@ interface Crm210LookupModalProps {
   onSelectCustomer: (c: CustomerOption) => void
   onSelectSalesman: (s: SalesmanOption) => void
   onSelectBroker: (f: FinanceOption) => void
+  onSelectCoBuyer1?: (g: CoBuyerOption) => void
+  onSelectCoBuyer2?: (g: CoBuyerOption) => void
   onSelectChassis: (ch: ChassisOption) => void
   onSelectModel: (m: ModelOption) => void
   onSelectColor: (col: ColorOption) => void
@@ -63,6 +75,8 @@ const TITLE_MAP: Record<Exclude<LookupModalKind, null>, string> = {
   customer: "ค้นหารหัสลูกค้า",
   salesman: "ค้นหาพนักงานขาย",
   broker: "ค้นหาผู้แนะนำ / นายหน้า",
+  co_buyer_1: "ค้นหาประวัติผู้กู้ร่วม 1",
+  co_buyer_2: "ค้นหาประวัติผู้กู้ร่วม 2",
   chassis: "ค้นหาเลขตัวถัง / รถยนต์ในคลัง",
   model: "ค้นหาแบบรุ่นรถยนต์",
   color: "ค้นหาสีรถยนต์",
@@ -80,6 +94,8 @@ export function Crm210LookupModal({
   onSelectCustomer,
   onSelectSalesman,
   onSelectBroker,
+  onSelectCoBuyer1,
+  onSelectCoBuyer2,
   onSelectChassis,
   onSelectModel,
   onSelectColor,
@@ -108,6 +124,8 @@ export function Crm210LookupModal({
         let url = ""
         if (kind === "customer") {
           url = `/api/car/lookups/customers?search=${q}&customer_group=${activeCustomerGroup}&limit=80`
+        } else if (kind === "co_buyer_1" || kind === "co_buyer_2") {
+          url = `/api/car/guarantors?search=${q}&limit=80`
         } else if (kind === "salesman") {
           url = `/api/car/lookups/salesmen?search=${q}&company=${encodeURIComponent(companyCode)}`
         } else if (kind === "chassis") {
@@ -130,7 +148,13 @@ export function Crm210LookupModal({
           const res = await fetch(url)
           if (res.ok) {
             const data = await res.json()
-            setRows(Array.isArray(data) ? data : [])
+            setRows(
+              Array.isArray(data)
+                ? data
+                : Array.isArray(data?.items)
+                  ? data.items
+                  : []
+            )
           }
         }
       } catch {
@@ -148,6 +172,8 @@ export function Crm210LookupModal({
     if (kind === "customer") onSelectCustomer(r)
     else if (kind === "salesman") onSelectSalesman(r)
     else if (kind === "broker") onSelectBroker(r)
+    else if (kind === "co_buyer_1") onSelectCoBuyer1?.(r)
+    else if (kind === "co_buyer_2") onSelectCoBuyer2?.(r)
     else if (kind === "chassis") onSelectChassis(r)
     else if (kind === "model") onSelectModel(r)
     else if (kind === "color") onSelectColor(r)
@@ -195,7 +221,7 @@ export function Crm210LookupModal({
                       <TableHead className="py-1.5 px-2 font-bold">สี / คลัง</TableHead>
                     </>
                   )}
-                  {kind === "customer" && (
+                  {(kind === "customer" || kind === "co_buyer_1" || kind === "co_buyer_2") && (
                     <TableHead className="py-1.5 px-2 font-bold w-28">ประเภท</TableHead>
                   )}
                   {kind === "accessory" && (
@@ -221,12 +247,14 @@ export function Crm210LookupModal({
                   rows.map((r, i) => {
                     const code =
                       r.code_formatted ||
+                      r.guarantor_code ||
                       r.frame_no ||
                       r.item_code ||
                       r.code ||
                       ""
                     const name =
                       r.name ||
+                      r.guarantor_name ||
                       r.item_name ||
                       r.item_name_thai ||
                       r.item_name_eng ||
@@ -249,10 +277,16 @@ export function Crm210LookupModal({
                             </TableCell>
                           </>
                         )}
-                        {kind === "customer" && (
+                        {(kind === "customer" || kind === "co_buyer_1" || kind === "co_buyer_2") && (
                           <TableCell className="py-1.5 px-2">
                             <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[11px]">
-                              {r.customer_type === "2" ? "นิติบุคคล" : "บุคคล"}
+                              {kind === "customer"
+                                ? r.customer_type === "2"
+                                  ? "นิติบุคคล"
+                                  : "บุคคล"
+                                : r.guarantor_type === "2"
+                                  ? "นิติบุคคล"
+                                  : "บุคคล"}
                             </span>
                           </TableCell>
                         )}

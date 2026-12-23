@@ -948,8 +948,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "car_sales-cat-1-item-2",
             "group": "บันทึกข้อมูล",
-            "label": "ประวัติผู้ค้ำประกัน",
-            "fullLabel": "บันทึก/แก้ไข ประวัติผู้ค้ำประกัน (CRM120C)",
+            "label": "ประวัติผู้กู้ร่วม",
+            "fullLabel": "บันทึก/แก้ไข ประวัติผู้กู้ร่วม (CRM120C)",
             "code": "CRM120C",
             "href": "/car-sales/crm120c"
           },
@@ -972,8 +972,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "car_sales-cat-1-item-5",
             "group": "รายงาน",
-            "label": "ประวัติผู้ค้ำประกัน",
-            "fullLabel": "รายงาน รายละเอียดประวัติผู้ค้ำประกัน (CRR120C)",
+            "label": "ประวัติผู้กู้ร่วม",
+            "fullLabel": "รายงาน รายละเอียดประวัติผู้กู้ร่วม (CRR120C)",
             "code": "CRR120C",
             "href": "/car-sales/crr120c"
           },

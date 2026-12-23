@@ -183,43 +183,6 @@ export function Crm210DetailTabs({
             <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 border border-slate-200 dark:border-slate-800 rounded-md p-3">
               <div className="md:col-span-6 flex items-center gap-2">
                 <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
-                  เลขตัวถัง/คัสซี
-                </label>
-                <Input
-                  disabled={isReadOnly}
-                  value={form.chassis_no}
-                  onChange={(e) => onChange({ chassis_no: e.target.value })}
-                  placeholder="กรอกหรือกดค้นหาเลขตัวถัง..."
-                  className="h-7 flex-1 text-xs font-mono"
-                />
-                {!isReadOnly && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={onOpenChassisModal}
-                    className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
-                  >
-                    <Search className="w-3.5 h-3.5 mr-1" />
-                    ค้นหา
-                  </Button>
-                )}
-              </div>
-
-              <div className="md:col-span-6 flex items-center gap-2">
-                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
-                  เลขเครื่องยนต์
-                </label>
-                <Input
-                  disabled={isReadOnly}
-                  value={form.engine_no}
-                  onChange={(e) => onChange({ engine_no: e.target.value })}
-                  placeholder="เลขเครื่องยนต์"
-                  className="h-7 flex-1 text-xs font-mono"
-                />
-              </div>
-
-              <div className="md:col-span-6 flex items-center gap-2">
-                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
                   แบบรุ่นรถยนต์ *
                 </label>
                 <Input
@@ -272,6 +235,43 @@ export function Crm210DetailTabs({
                     ค้นหา
                   </Button>
                 )}
+              </div>
+
+              <div className="md:col-span-6 flex items-center gap-2">
+                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
+                  เลขตัวถัง/คัสซี
+                </label>
+                <Input
+                  disabled={isReadOnly}
+                  value={form.chassis_no}
+                  onChange={(e) => onChange({ chassis_no: e.target.value })}
+                  placeholder="กรอกหรือกดค้นหาเลขตัวถัง..."
+                  className="h-7 flex-1 text-xs font-mono"
+                />
+                {!isReadOnly && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={onOpenChassisModal}
+                    className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
+                  >
+                    <Search className="w-3.5 h-3.5 mr-1" />
+                    ค้นหา
+                  </Button>
+                )}
+              </div>
+
+              <div className="md:col-span-6 flex items-center gap-2">
+                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
+                  เลขเครื่องยนต์
+                </label>
+                <Input
+                  disabled={isReadOnly}
+                  value={form.engine_no}
+                  onChange={(e) => onChange({ engine_no: e.target.value })}
+                  placeholder="เลขเครื่องยนต์"
+                  className="h-7 flex-1 text-xs font-mono"
+                />
               </div>
 
               <div className="md:col-span-4 flex items-center gap-2">

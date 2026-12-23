@@ -672,6 +672,8 @@ export default function Crm210cPage() {
             onOpenCustomerModal={() => setLookupKind("customer")}
             onOpenSalesmanModal={() => setLookupKind("salesman")}
             onOpenBrokerModal={() => setLookupKind("broker")}
+            onOpenCoBuyer1Modal={() => setLookupKind("co_buyer_1")}
+            onOpenCoBuyer2Modal={() => setLookupKind("co_buyer_2")}
           />
 
           <Crm210DetailTabs
@@ -781,6 +783,18 @@ export default function Crm210cPage() {
         }
         onSelectBroker={(f) =>
           setForm((prev) => ({ ...prev, broker_code: f.code, broker_name: f.name }))
+        }
+        onSelectCoBuyer1={(g) =>
+          setForm((prev) => ({
+            ...prev,
+            co_buyer_1: `${g.guarantor_code}${g.guarantor_name ? ` - ${g.guarantor_name}` : ""}`,
+          }))
+        }
+        onSelectCoBuyer2={(g) =>
+          setForm((prev) => ({
+            ...prev,
+            co_buyer_2: `${g.guarantor_code}${g.guarantor_name ? ` - ${g.guarantor_name}` : ""}`,
+          }))
         }
         onSelectChassis={(ch) => {
           setForm((prev) => ({

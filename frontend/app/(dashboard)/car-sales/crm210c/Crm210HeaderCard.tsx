@@ -21,6 +21,8 @@ interface Crm210HeaderCardProps {
   onOpenCustomerModal: () => void
   onOpenSalesmanModal: () => void
   onOpenBrokerModal: () => void
+  onOpenCoBuyer1Modal: () => void
+  onOpenCoBuyer2Modal: () => void
 }
 
 const ERR_CLS =
@@ -40,6 +42,8 @@ export function Crm210HeaderCard({
   onOpenCustomerModal,
   onOpenSalesmanModal,
   onOpenBrokerModal,
+  onOpenCoBuyer1Modal,
+  onOpenCoBuyer2Modal,
 }: Crm210HeaderCardProps) {
   const displayOrderNo = isEdit
     ? String(form.order_no).padStart(6, "0")
@@ -299,12 +303,33 @@ export function Crm210HeaderCard({
             ผู้กู้ร่วม 1
           </label>
           <Input
-            disabled={isReadOnly}
+            readOnly
             value={form.co_buyer_1}
-            onChange={(e) => onChange({ co_buyer_1: e.target.value })}
-            placeholder="รหัส/ชื่อผู้กู้ร่วม 1 (ถ้ามี)"
-            className="h-7 flex-1 text-xs"
+            placeholder="เลือกผู้กู้ร่วม 1 (ถ้ามี)"
+            className="h-7 flex-1 text-xs bg-slate-50 dark:bg-slate-950"
           />
+          {!isReadOnly && (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                onClick={onOpenCoBuyer1Modal}
+                className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
+              >
+                <Search className="w-3.5 h-3.5 mr-1" />
+                ค้นหา
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => onChange({ co_buyer_1: "" })}
+                className="h-7 px-2 text-xs shrink-0"
+              >
+                ล้าง
+              </Button>
+            </>
+          )}
         </div>
 
         <div className="md:col-span-4 flex items-center gap-2">
@@ -312,12 +337,33 @@ export function Crm210HeaderCard({
             ผู้กู้ร่วม 2
           </label>
           <Input
-            disabled={isReadOnly}
+            readOnly
             value={form.co_buyer_2}
-            onChange={(e) => onChange({ co_buyer_2: e.target.value })}
-            placeholder="รหัส/ชื่อผู้กู้ร่วม 2 (ถ้ามี)"
-            className="h-7 flex-1 text-xs"
+            placeholder="เลือกผู้กู้ร่วม 2 (ถ้ามี)"
+            className="h-7 flex-1 text-xs bg-slate-50 dark:bg-slate-950"
           />
+          {!isReadOnly && (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                onClick={onOpenCoBuyer2Modal}
+                className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
+              >
+                <Search className="w-3.5 h-3.5 mr-1" />
+                ค้นหา
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => onChange({ co_buyer_2: "" })}
+                className="h-7 px-2 text-xs shrink-0"
+              >
+                ล้าง
+              </Button>
+            </>
+          )}
         </div>
       </div>
 

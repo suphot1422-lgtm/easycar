@@ -112,7 +112,7 @@ export default function CRM120CGuarantorMasterPage() {
         setCurrentPage(1)
       }
     } catch {
-      showToast('error', 'ไม่สามารถโหลดข้อมูลประวัติผู้ค้ำประกันได้')
+      showToast('error', 'ไม่สามารถโหลดข้อมูลประวัติผู้กู้ร่วมได้')
     } finally {
       setLoading(false)
     }
@@ -137,9 +137,9 @@ export default function CRM120CGuarantorMasterPage() {
       if (!res.ok) throw new Error('Failed')
       const data = await res.json()
       setForm((prev) => ({ ...prev, guarantor_code: data.guarantor_code }))
-      showToast('success', `สร้างรหัสผู้ค้ำประกันอัตโนมัติ: ${data.guarantor_code}`)
+      showToast('success', `สร้างรหัสผู้กู้ร่วมอัตโนมัติ: ${data.guarantor_code}`)
     } catch {
-      showToast('error', 'ไม่สามารถสร้างรหัสผู้ค้ำประกันอัตโนมัติได้')
+      showToast('error', 'ไม่สามารถสร้างรหัสผู้กู้ร่วมอัตโนมัติได้')
     } finally {
       setGeneratingCode(false)
     }
@@ -280,7 +280,7 @@ export default function CRM120CGuarantorMasterPage() {
   const handleSave = async (e?: React.FormEvent) => {
     if (e) e.preventDefault()
     if (!form.first_name.trim()) {
-      showToast('error', 'กรุณาระบุชื่อผู้ค้ำประกัน')
+      showToast('error', 'กรุณาระบุชื่อผู้กู้ร่วม')
       setActiveTab(1)
       return
     }
@@ -296,7 +296,7 @@ export default function CRM120CGuarantorMasterPage() {
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.detail || 'เกิดข้อผิดพลาดในการบันทึกข้อมูล')
-      showToast('success', data.message || 'บันทึกประวัติผู้ค้ำประกันเรียบร้อยแล้ว')
+      showToast('success', data.message || 'บันทึกประวัติผู้กู้ร่วมเรียบร้อยแล้ว')
       setIsModalOpen(false)
       fetchGuarantors({ preservePage: isEditMode, highlightCode: data.guarantor_code ?? form.guarantor_code })
     } catch (err: unknown) {
@@ -476,7 +476,7 @@ export default function CRM120CGuarantorMasterPage() {
       {/* 1. Header Bar */}
       <div className="shrink-0 px-4 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/50 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <h1 className="text-sm font-bold text-slate-900 dark:text-white">บันทึก/แก้ไข ประวัติผู้ค้ำประกัน</h1>
+          <h1 className="text-sm font-bold text-slate-900 dark:text-white">บันทึก/แก้ไข ประวัติผู้กู้ร่วม</h1>
           <span className="text-[11px] text-slate-500 dark:text-slate-400">
             ทั้งหมด <strong className="text-slate-700 dark:text-slate-200">{totalCount.toLocaleString()}</strong> รายการ
           </span>
@@ -491,7 +491,7 @@ export default function CRM120CGuarantorMasterPage() {
       {/* 2. Filter Bar */}
       <div className="shrink-0 px-4 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 flex-1 min-w-[260px] max-w-lg">
-          <span className="text-xs font-medium text-slate-600 dark:text-slate-400 shrink-0">ค้นหาผู้ค้ำประกัน:</span>
+          <span className="text-xs font-medium text-slate-600 dark:text-slate-400 shrink-0">ค้นหาผู้กู้ร่วม:</span>
           <div className="relative flex-1">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
             <input
@@ -543,9 +543,9 @@ export default function CRM120CGuarantorMasterPage() {
             <tr>
               <th className="py-2 px-3 w-10 text-center">#</th>
               <th className="py-2 px-3 w-20 text-center">สถานะ</th>
-              <th className="py-2 px-3 w-28">รหัสผู้ค้ำประกัน</th>
+              <th className="py-2 px-3 w-28">รหัสผู้กู้ร่วม</th>
               <th className="py-2 px-3 w-24 text-center">ประเภท</th>
-              <th className="py-2 px-3 min-w-[180px]">ชื่อผู้ค้ำประกัน</th>
+              <th className="py-2 px-3 min-w-[180px]">ชื่อผู้กู้ร่วม</th>
               <th className="py-2 px-3 w-36">เลขบัตรประชาชน / ผู้เสียภาษี</th>
               <th className="py-2 px-3 w-32">เบอร์โทรศัพท์</th>
               <th className="py-2 px-3">ที่อยู่</th>
@@ -556,13 +556,13 @@ export default function CRM120CGuarantorMasterPage() {
               <tr>
                 <td colSpan={8} className="py-12 text-center text-slate-400">
                   <Loader2 className="w-5 h-5 animate-spin mx-auto mb-1.5 text-red-600" />
-                  กำลังโหลดข้อมูลผู้ค้ำประกัน...
+                  กำลังโหลดข้อมูลผู้กู้ร่วม...
                 </td>
               </tr>
             ) : paginatedGuarantors.length === 0 ? (
               <tr>
                 <td colSpan={8} className="py-12 text-center text-slate-400">
-                  ไม่พบข้อมูลผู้ค้ำประกันตามเงื่อนไขที่ค้นหา
+                  ไม่พบข้อมูลผู้กู้ร่วมตามเงื่อนไขที่ค้นหา
                 </td>
               </tr>
             ) : (
@@ -662,7 +662,7 @@ export default function CRM120CGuarantorMasterPage() {
               className="h-7 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <UserPlus className="w-3.5 h-3.5" />
-              <span>+ เพิ่มผู้ค้ำประกัน (F1)</span>
+              <span>+ เพิ่มผู้กู้ร่วม (F1)</span>
             </button>
             <button
               type="button"

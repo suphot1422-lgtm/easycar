@@ -90,11 +90,11 @@ export function GuarantorModal({
 
   const handleConfirmStep1 = () => {
     if (!form.guarantor_code.trim()) {
-      setTabAlert('กรุณากดปุ่ม "สร้างรหัสผู้ค้ำ" หรือระบุรหัสผู้ค้ำประกันก่อนกดตกลง')
+      setTabAlert('กรุณากดปุ่ม "สร้างรหัสผู้กู้ร่วม" หรือระบุรหัสผู้กู้ร่วมก่อนกดตกลง')
       return
     }
     if (!form.first_name.trim()) {
-      setTabAlert('กรุณาระบุชื่อผู้ค้ำประกันก่อนกดตกลง')
+      setTabAlert('กรุณาระบุชื่อผู้กู้ร่วมก่อนกดตกลง')
       return
     }
     setTabAlert(null)
@@ -118,8 +118,8 @@ export function GuarantorModal({
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                 {isEditMode
-                  ? `แก้ไขประวัติผู้ค้ำประกัน: ${form.guarantor_code} ${form.first_name} ${form.last_name}`
-                  : 'เพิ่มประวัติผู้ค้ำประกันใหม่'}
+                  ? `แก้ไขประวัติผู้กู้ร่วม: ${form.guarantor_code} ${form.first_name} ${form.last_name}`
+                  : 'เพิ่มประวัติผู้กู้ร่วมใหม่'}
               </h2>
               <span
                 className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
@@ -245,10 +245,10 @@ export function GuarantorModal({
                     }}
                     disabled={generatingCode}
                     className="h-7 px-2.5 rounded border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 text-[11px] font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer disabled:opacity-50"
-                    title="สร้างรหัสผู้ค้ำประกันอัตโนมัติ (F4)"
+                    title="สร้างรหัสผู้กู้ร่วมอัตโนมัติ (F4)"
                   >
                     <Sparkles className="w-3 h-3 shrink-0" />
-                    <span>{generatingCode ? 'กำลังสร้าง...' : 'สร้างรหัสผู้ค้ำ'}</span>
+                    <span>{generatingCode ? 'กำลังสร้าง...' : 'สร้างรหัสผู้กู้ร่วม'}</span>
                   </button>
                 )}
               </div>
@@ -407,7 +407,7 @@ export function GuarantorModal({
           {activeTab === 6 && <GuarantorTabRef form={form} setForm={setForm} lookups={lookups} />}
 
           <div className="mt-3 pt-2.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
-            <div className="text-[11px] text-slate-500">กรอกข้อมูลผู้ค้ำประกันให้ครบถ้วนแล้วกดบันทึก</div>
+            <div className="text-[11px] text-slate-500">กรอกข้อมูลผู้กู้ร่วมให้ครบถ้วนแล้วกดบันทึก</div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
