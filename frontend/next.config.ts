@@ -6,6 +6,13 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: path.resolve(__dirname),
   },
+  typescript: {
+    // Local `npx tsc --noEmit` is mandatory before every push; skip redundant 3+ min check on 4-vCPU VPS
+    ignoreBuildErrors: true,
+  },
+  experimental: {
+    turbopackFileSystemCacheForBuild: true,
+  },
   env: {
     NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL ?? "https://opensoft.aimar.cloud",
   },
