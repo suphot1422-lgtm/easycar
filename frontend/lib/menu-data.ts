@@ -1190,21 +1190,21 @@ export const MENU_SYSTEMS: SystemSection[] = [
         "items": [
           {
             "id": "general_sales-cat-3-item-1",
-            "label": "ตรวจสอบใบคำสั่งซื้อจากลูกค้าประจำวัน",
+            "label": "ใบคำสั่งซื้อจากลูกค้า",
             "fullLabel": "รายงาน ตรวจสอบใบคำสั่งซื้อจากลูกค้าประจำวัน (BIL120C)",
             "code": "BIL120C",
             "href": "/general-sales/bil120c"
           },
           {
             "id": "general_sales-cat-3-item-2",
-            "label": "ตรวจสอบการอนุมัติใบคำสั่งซื้อจากลูกค้า",
+            "label": "อนุมัติใบคำสั่งซื้อ",
             "fullLabel": "รายงาน ตรวจสอบการอนุมัติใบคำสั่งซื้อจากลูกค้า (BIL130C)",
             "code": "BIL130C",
             "href": "/general-sales/bil130c"
           },
           {
             "id": "general_sales-cat-3-item-3",
-            "label": "ตรวจสอบใบส่งสินค้าประจำวัน ภายใต้ลูกหนี้",
+            "label": "ใบส่งสินค้า/ใบกำกับ",
             "fullLabel": "รายงาน ตรวจสอบใบส่งสินค้าประจำวัน ภายใต้ลูกหนี้ (BIL140C)",
             "code": "BIL140C",
             "href": "/general-sales/bil140c",
@@ -1234,7 +1234,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "general_sales-cat-4-item-2",
-            "label": "การส่งของตามใบคำสั่งซื้อจากลูกค้า",
+            "label": "การส่งของตามใบคำสั่งซื้อ",
             "fullLabel": "รายงานการส่งของตามใบคำสั่งซื้อจากลูกค้า (BLR220C)",
             "code": "BLR220C",
             "href": "/general-sales/blr220c",
@@ -1246,7 +1246,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "general_sales-cat-4-item-3",
-            "label": "แสดงผลกำไรขาดทุนตามรหัสงาน",
+            "label": "ผลกำไรขาดทุน",
             "fullLabel": "รายงานแสดงผลกำไรขาดทุนตามรหัสงาน (BLR260C)",
             "code": "BLR260C",
             "href": "/general-sales/blr260c"
