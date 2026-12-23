@@ -81,7 +81,7 @@ export default function CRM120CGuarantorMasterPage() {
       .catch(() => {})
   }, [])
 
-  const fetchGuarantors = useCallback(async () => {
+  const fetchGuarantors = useCallback(async (options?: { preservePage?: boolean; highlightCode?: string | null }) => {
     setLoading(true)
     try {
       const params = new URLSearchParams()
@@ -93,10 +93,24 @@ export default function CRM120CGuarantorMasterPage() {
       const res = await fetch(`/api/v1/car/guarantors?${params.toString()}`)
       if (!res.ok) throw new Error('Failed to fetch guarantors')
       const data = await res.json()
-      setGuarantors(data.items || [])
+      const items: CarGuarantor[] = data.items || []
+      setGuarantors(items)
       setTotalCount(data.total || 0)
-      setSelectedIndex(0)
-      setCurrentPage(1)
+      if (options?.highlightCode) {
+        const matchIdx = items.findIndex((g) => String(g.guarantor_code) === String(options.highlightCode))
+        if (matchIdx >= 0) {
+          setCurrentPage(Math.floor(matchIdx / itemsPerPage) + 1)
+          setSelectedIndex(matchIdx % itemsPerPage)
+          return
+        }
+      }
+      if (options?.preservePage) {
+        const maxPage = Math.max(1, Math.ceil(items.length / itemsPerPage))
+        setCurrentPage((prev) => Math.min(prev, maxPage))
+      } else {
+        setSelectedIndex(0)
+        setCurrentPage(1)
+      }
     } catch {
       showToast('error', 'ไม่สามารถโหลดข้อมูลประวัติผู้ค้ำประกันได้')
     } finally {
@@ -236,7 +250,7 @@ export default function CRM120CGuarantorMasterPage() {
         monthly_installment: Number(detail.monthly_installment || 0),
         credit_card_code: detail.credit_card_code || '',
         reference_person: detail.reference_person || '',
-        reference_relation: detail.reference_relation || '001',
+        reference_relation: detail.reference_relation || '',
         reference_address1: detail.reference_address1 || '',
         reference_address2: detail.reference_address2 || '',
         reference_phone: detail.reference_phone || '',
@@ -272,26 +286,9 @@ export default function CRM120CGuarantorMasterPage() {
     }
     setSaving(true)
     try {
-      const syncedCards = [...form.id_cards]
-      if (form.id_card_tax_no.trim()) {
-        const idx001 = syncedCards.findIndex((c) => c.card_code === '001')
-        if (idx001 >= 0) {
-          syncedCards[idx001] = { ...syncedCards[idx001], card_no: form.id_card_tax_no.trim() }
-        } else {
-          syncedCards.unshift({
-            seq: 1,
-            card_code: '001',
-            card_type_name: 'บัตรประจำตัวประชาชน',
-            card_no: form.id_card_tax_no.trim(),
-            issue_date: '',
-            expire_date: '',
-            issue_place: '',
-            status: 'A',
-          })
-        }
-      }
+      const primaryCardNo = form.id_cards.find((c) => c.card_code === '001')?.card_no?.trim() || ''
       const fullName = `${form.first_name.trim()} ${form.last_name.trim()}`.trim()
-      const payload = { ...form, guarantor_name: fullName, id_cards: syncedCards, occupation: form.business_type }
+      const payload = { ...form, id_card_tax_no: primaryCardNo, guarantor_name: fullName, occupation: form.business_type }
       const res = await fetch('/api/v1/car/guarantors', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -301,7 +298,7 @@ export default function CRM120CGuarantorMasterPage() {
       if (!res.ok) throw new Error(data.detail || 'เกิดข้อผิดพลาดในการบันทึกข้อมูล')
       showToast('success', data.message || 'บันทึกประวัติผู้ค้ำประกันเรียบร้อยแล้ว')
       setIsModalOpen(false)
-      fetchGuarantors()
+      fetchGuarantors({ preservePage: isEditMode, highlightCode: data.guarantor_code ?? form.guarantor_code })
     } catch (err: unknown) {
       showToast('error', err instanceof Error ? err.message : 'ไม่สามารถบันทึกข้อมูลได้')
     } finally {

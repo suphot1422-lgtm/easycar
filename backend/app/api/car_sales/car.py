@@ -4223,7 +4223,7 @@ def list_car_guarantors(
         {cte_sql}
         SELECT * FROM all_guar sub
         WHERE {where_clause}
-        ORDER BY sub.guarantor_type ASC, sub.guarantor_code ASC
+        ORDER BY sub.guarantor_type ASC, LPAD(COALESCE(sub.guarantor_code, ''), 10, '0') DESC
         LIMIT :limit OFFSET :offset
     """)
 
@@ -4409,7 +4409,7 @@ def create_car_guarantor(
         now = datetime.datetime.now()
         upd_date = int(now.strftime("%y%m%d"))
         upd_time = int(now.strftime("%H%M%S"))
-        bus_val = (req.business_type or req.occupation or "")[:3]
+        bus_val = (req.business_type or req.occupation or "").strip()[:2]
         pbt_num = int(str(req.occupation_code).strip()) if req.occupation_code and str(req.occupation_code).strip().isdigit() else 0
 
         existing_epn = None
@@ -4499,16 +4499,16 @@ def create_car_guarantor(
             """), {
                 "status": norm_status,
                 "guarantor_type": ety_val,
-                "prefix": (req.prefix or "1")[:3],
+                "prefix": (req.prefix or "1").strip()[:1],
                 "fname": fname[:15],
                 "lname": lname[:25],
                 "gender": (req.gender or "M")[:1],
                 "marital_status": (req.marital_status or "S")[:1],
                 "birth_date": b_num,
-                "nationality": (req.nationality or "THA")[:3],
-                "race": (req.race or req.nationality or "THA")[:3],
-                "religion": (req.religion or "001")[:3],
-                "customer_status": (req.customer_status or "01")[:3],
+                "nationality": (req.nationality or "THA").strip()[:3],
+                "race": (req.race or req.nationality or "THA").strip()[:3],
+                "religion": (req.religion or "001").strip()[:3],
+                "customer_status": (req.customer_status or "01").strip()[:2],
                 "addr1": (req.address_line1 or "")[:35],
                 "addr2": (req.address_line2 or "")[:35],
                 "reg_zipcode": (req.reg_zipcode or "")[:5],
@@ -4545,13 +4545,13 @@ def create_car_guarantor(
                 "doc_address2": (req.doc_address2 or "")[:35],
                 "doc_zipcode": (req.doc_zipcode or "")[:5],
                 "doc_phone": (req.doc_phone or "")[:15],
-                "vehicle_purpose": (req.vehicle_purpose or "")[:3],
-                "vehicle_brand": (req.vehicle_brand or "")[:3],
+                "vehicle_purpose": (req.vehicle_purpose or "").strip()[:2],
+                "vehicle_brand": (req.vehicle_brand or "").strip()[:2],
                 "leasing_company": (req.leasing_company or "")[:30],
                 "monthly_installment": req.monthly_installment or 0.0,
-                "credit_card_code": (req.credit_card_code or "")[:3],
+                "credit_card_code": (req.credit_card_code or "").strip()[:3],
                 "reference_person": (req.reference_person or "")[:40],
-                "reference_relation": (req.reference_relation or "")[:3],
+                "reference_relation": (req.reference_relation or "").strip()[:2],
                 "reference_address1": (req.reference_address1 or "")[:35],
                 "reference_address2": (req.reference_address2 or "")[:35],
                 "reference_phone": (req.reference_phone or "")[:15],
@@ -4605,7 +4605,7 @@ def create_car_guarantor(
                 "status": (req.status or "A")[:1],
                 "guarantor_type": (req.guarantor_type or "1")[:1],
                 "epn": epn,
-                "prefix": (req.prefix or "1")[:3],
+                "prefix": (req.prefix or "1").strip()[:1],
                 "fname": fname[:15],
                 "lname": lname[:25],
                 "cmp": (req.company_code or "99")[:2],
@@ -4613,10 +4613,10 @@ def create_car_guarantor(
                 "gender": (req.gender or "M")[:1],
                 "marital_status": (req.marital_status or "S")[:1],
                 "birth_date": b_num,
-                "nationality": (req.nationality or "THA")[:3],
-                "race": (req.race or req.nationality or "THA")[:3],
-                "religion": (req.religion or "001")[:3],
-                "customer_status": (req.customer_status or "01")[:3],
+                "nationality": (req.nationality or "THA").strip()[:3],
+                "race": (req.race or req.nationality or "THA").strip()[:3],
+                "religion": (req.religion or "001").strip()[:3],
+                "customer_status": (req.customer_status or "01").strip()[:2],
                 "addr1": (req.address_line1 or "")[:35],
                 "addr2": (req.address_line2 or "")[:35],
                 "reg_zipcode": (req.reg_zipcode or "")[:5],
@@ -4653,13 +4653,13 @@ def create_car_guarantor(
                 "doc_address2": (req.doc_address2 or "")[:35],
                 "doc_zipcode": (req.doc_zipcode or "")[:5],
                 "doc_phone": (req.doc_phone or "")[:15],
-                "vehicle_purpose": (req.vehicle_purpose or "")[:3],
-                "vehicle_brand": (req.vehicle_brand or "")[:3],
+                "vehicle_purpose": (req.vehicle_purpose or "").strip()[:2],
+                "vehicle_brand": (req.vehicle_brand or "").strip()[:2],
                 "leasing_company": (req.leasing_company or "")[:30],
                 "monthly_installment": req.monthly_installment or 0.0,
-                "credit_card_code": (req.credit_card_code or "")[:3],
+                "credit_card_code": (req.credit_card_code or "").strip()[:3],
                 "reference_person": (req.reference_person or "")[:40],
-                "reference_relation": (req.reference_relation or "")[:3],
+                "reference_relation": (req.reference_relation or "").strip()[:2],
                 "reference_address1": (req.reference_address1 or "")[:35],
                 "reference_address2": (req.reference_address2 or "")[:35],
                 "reference_phone": (req.reference_phone or "")[:15],

@@ -149,21 +149,21 @@ export const DEFAULT_LOOKUPS: MasterLookups = {
     { code: '01', name: 'ปกติ' },
     { code: '02', name: 'ติดตาม' },
   ],
-  OC: [{ code: '001', name: 'พนักงานบริษัท' }],
+  OC: [{ code: '01', name: 'พนักงานบริษัท' }],
   PS: [{ code: '001', name: 'พนักงาน' }],
-  BU: [{ code: '001', name: 'ค้าขาย' }],
+  BU: [{ code: '01', name: 'ค้าขาย' }],
   CR: [
     { code: '001', name: 'บัตรประจำตัวประชาชน' },
     { code: '002', name: 'บัตรประจำตัวผู้เสียภาษี' },
     { code: '003', name: 'บัตรประกันสังคม' },
   ],
-  OB: [{ code: '001', name: 'ใช้งานทั่วไป' }],
-  BD: [{ code: '001', name: 'ISUZU' }],
+  OB: [{ code: '01', name: 'ใช้งานทั่วไป' }],
+  BD: [{ code: '01', name: 'อีซูซุ' }],
   BK: [{ code: '001', name: 'ธนาคารกรุงเทพ' }],
   RT: [
-    { code: '001', name: 'บิดา-มารดา' },
-    { code: '002', name: 'พี่-น้อง' },
-    { code: '003', name: 'ญาติ' },
+    { code: '01', name: 'บิดา/มารดา' },
+    { code: '02', name: 'พี่น้อง' },
+    { code: '03', name: 'ญาติผู้ใหญ่' },
   ],
 }
 
@@ -240,7 +240,7 @@ export const EMPTY_FORM: GuarantorFormState = {
   monthly_installment: 0,
   credit_card_code: '',
   reference_person: '',
-  reference_relation: '001',
+  reference_relation: '',
   reference_address1: '',
   reference_address2: '',
   reference_phone: '',
@@ -263,7 +263,7 @@ export function calculateAgeYMD(dateStr: string, parseFn: (s: string) => { year:
   let days = now.getDate() - parsed.day
   if (days < 0) {
     months -= 1
-    days += 30
+    days += new Date(now.getFullYear(), now.getMonth(), 0).getDate()
   }
   if (months < 0) {
     years -= 1

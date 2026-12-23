@@ -163,7 +163,7 @@ export function GuarantorTabGeneral({ form, setForm, lookups, guarAge }: Props) 
           </div>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
-          <div className={`md:col-span-3 ${FIELD_CLS}`}>
+          <div className={`md:col-span-4 ${FIELD_CLS}`}>
             <label className={LABEL_CLS}>รหัสไปรษณีย์:</label>
             <input
               type="text"
@@ -173,23 +173,13 @@ export function GuarantorTabGeneral({ form, setForm, lookups, guarAge }: Props) 
               className={`${INPUT_CLS} font-mono`}
             />
           </div>
-          <div className={`md:col-span-4 ${FIELD_CLS}`}>
+          <div className={`md:col-span-8 ${FIELD_CLS}`}>
             <label className={LABEL_CLS}>เบอร์โทรศัพท์:</label>
             <input
               type="text"
               maxLength={15}
               value={form.telephone}
               onChange={(e) => setForm({ ...form, telephone: e.target.value })}
-              className={`${INPUT_CLS} font-mono`}
-            />
-          </div>
-          <div className={`md:col-span-5 ${FIELD_CLS}`}>
-            <label className={LABEL_CLS}>เลขบัตรประชาชน:</label>
-            <input
-              type="text"
-              maxLength={15}
-              value={form.id_card_tax_no}
-              onChange={(e) => setForm({ ...form, id_card_tax_no: e.target.value })}
               className={`${INPUT_CLS} font-mono`}
             />
           </div>
