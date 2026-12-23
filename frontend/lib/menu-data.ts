@@ -2378,18 +2378,18 @@ export const MENU_SYSTEMS: SystemSection[] = [
       },
       {
         "id": "finance-cat-4",
-        "name": "ปิดสิ้นเดือน",
+        "name": "คัดลอกกระดาษทำการ",
         "items": [
           {
             "id": "finance-cat-4-item-1",
-            "label": "คัดลอกกระดาษทำการเข้าแฟ้มประวัติประจำเดือน",
+            "label": "เข้าแฟ้มประจำเดือน",
             "fullLabel": "คัดลอกกระดาษทำการเข้าแฟ้มประวัติประจำเดือน (FNP310C)",
             "code": "FNP310C",
             "href": "/finance/fnp310c"
           },
           {
             "id": "finance-cat-4-item-2",
-            "label": "คัดลอกกระดาษทำการเข้าแฟ้มประวัติประจำปี",
+            "label": "เข้าแฟ้มประจำปี",
             "fullLabel": "คัดลอกกระดาษทำการเข้าแฟ้มประวัติประจำปี (FNP320C)",
             "code": "FNP320C",
             "href": "/finance/fnp320c"
@@ -2398,11 +2398,11 @@ export const MENU_SYSTEMS: SystemSection[] = [
       },
       {
         "id": "finance-cat-5",
-        "name": "ปิดสิ้นปี",
+        "name": "สำรองข้อมูล",
         "items": [
           {
             "id": "finance-cat-5-item-1",
-            "label": "สำรองข้อมูลโครงสร้างและสูตรระบบการเงิน",
+            "label": "สำรองข้อมูล",
             "fullLabel": "สำรองข้อมูลโครงสร้างและสูตรระบบการเงิน (FNP330C)",
             "code": "FNP330C",
             "href": "/finance/fnp330c"

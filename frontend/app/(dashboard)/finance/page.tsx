@@ -290,15 +290,32 @@ export default function FinanceHubPage() {
 
               return (
                 <Card key={cat.id} className="border-slate-200 shadow-sm hover:shadow-md transition-shadow">
-                  <CardHeader className="pb-2.5 bg-slate-50/50 border-b border-slate-100">
-                    <CardTitle className="text-sm font-semibold text-slate-800 flex items-center gap-2">
-                      <Folder className="h-4 w-4 text-rose-500" />
-                      {cat.name}
-                    </CardTitle>
-                    <CardDescription className="text-xs text-slate-500">
-                      จำนวน {cat.items.length} โปรแกรม
-                    </CardDescription>
-                  </CardHeader>
+                  {cat.items.length === 1 ? (
+                    <Link href={cat.items[0].href} className="block group">
+                      <CardHeader className="pb-2.5 bg-slate-50/50 border-b border-slate-100 group-hover:bg-rose-50/60 transition-colors">
+                        <CardTitle className="text-sm font-semibold text-slate-800 group-hover:text-rose-600 flex items-center justify-between gap-2 transition-colors">
+                          <span className="flex items-center gap-2">
+                            <Folder className="h-4 w-4 text-rose-500" />
+                            {cat.name}
+                          </span>
+                          <ArrowRight className="h-3.5 w-3.5 text-slate-300 group-hover:text-rose-500 transition-colors shrink-0" />
+                        </CardTitle>
+                        <CardDescription className="text-xs text-slate-500">
+                          จำนวน {cat.items.length} โปรแกรม
+                        </CardDescription>
+                      </CardHeader>
+                    </Link>
+                  ) : (
+                    <CardHeader className="pb-2.5 bg-slate-50/50 border-b border-slate-100">
+                      <CardTitle className="text-sm font-semibold text-slate-800 flex items-center gap-2">
+                        <Folder className="h-4 w-4 text-rose-500" />
+                        {cat.name}
+                      </CardTitle>
+                      <CardDescription className="text-xs text-slate-500">
+                        จำนวน {cat.items.length} โปรแกรม
+                      </CardDescription>
+                    </CardHeader>
+                  )}
                   <CardContent className="pt-2">
                     {hasGroups ? (
                       <div className="space-y-3">
