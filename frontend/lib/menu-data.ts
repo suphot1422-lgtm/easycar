@@ -2177,41 +2177,47 @@ export const MENU_SYSTEMS: SystemSection[] = [
         "items": [
           {
             "id": "finance-cat-1-item-1",
-            "label": "บันทึกข้อความหน้ารูปแบบรายงาน",
+            "group": "บันทึกข้อมูล",
+            "label": "ข้อความรูปแบบรายงาน",
             "fullLabel": "บันทึกข้อความหน้ารูปแบบรายงาน (FNM110C)",
             "code": "FNM110C",
             "href": "/finance/fnm110c"
           },
           {
             "id": "finance-cat-1-item-2",
-            "label": "บันทึกรหัสบัญชีภายใต้บรรทัดรูปแบบรายงาน",
+            "group": "บันทึกข้อมูล",
+            "label": "รหัสบัญชีภายใต้รายงาน",
             "fullLabel": "บันทึกรหัสบัญชีภายใต้บรรทัดรูปแบบรายงาน (FNM120C)",
             "code": "FNM120C",
             "href": "/finance/fnm120c"
           },
           {
             "id": "finance-cat-1-item-3",
-            "label": "บันทึกบรรทัดรายงานยอดรวม",
+            "group": "บันทึกข้อมูล",
+            "label": "บรรทัดรายงานยอดรวม",
             "fullLabel": "บันทึกบรรทัดรายงานยอดรวม (FNM130C)",
             "code": "FNM130C",
             "href": "/finance/fnm130c"
           },
           {
             "id": "finance-cat-1-item-4",
-            "label": "คัดลอกสูตรจากหน้างบแรกไปเป็นวิเคราะห์รูปแบบต่อไป",
+            "group": "บันทึกข้อมูล",
+            "label": "คัดลอกสูตรรหัสรายงาน",
             "fullLabel": "คัดลอกสูตรจากหน้างบแรกไปเป็นวิเคราะห์รูปแบบต่อไป (FNM140C)",
             "code": "FNM140C",
             "href": "/finance/fnm140c"
           },
           {
             "id": "finance-cat-1-item-5",
-            "label": "บันทึก %การปันส่วนของรายได้และค่าใช้จ่าย",
+            "group": "บันทึกข้อมูล",
+            "label": "%ปันส่วนรายได้/คชจ",
             "fullLabel": "บันทึก %การปันส่วนของรายได้และค่าใช้จ่าย (FNM150C)",
             "code": "FNM150C",
             "href": "/finance/fnm150c"
           },
           {
             "id": "finance-cat-1-item-6",
+            "group": "รายงาน",
             "label": "ข้อความหน้ารูปแบบรายงาน",
             "fullLabel": "รายงานข้อความหน้ารูปแบบรายงาน (FNR110C)",
             "code": "FNR110C",
@@ -2219,13 +2225,15 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "finance-cat-1-item-7",
-            "label": "รหัสบัญชีภายใต้บรรทัดรูปแบบรายงาน",
+            "group": "รายงาน",
+            "label": "รหัสบัญชีภายใต้รายงาน",
             "fullLabel": "รายงานรหัสบัญชีภายใต้บรรทัดรูปแบบรายงาน (FNR120C)",
             "code": "FNR120C",
             "href": "/finance/fnr120c"
           },
           {
             "id": "finance-cat-1-item-8",
+            "group": "รายงาน",
             "label": "บรรทัดรายงานยอดรวม",
             "fullLabel": "รายงานบรรทัดรายงานยอดรวม (FNR130C)",
             "code": "FNR130C",
@@ -2239,42 +2247,42 @@ export const MENU_SYSTEMS: SystemSection[] = [
         "items": [
           {
             "id": "finance-cat-2-item-1",
-            "label": "กำหนดรูปแบบรายงานที่ต้องการคำนวณ",
+            "label": "รหัสที่ต้องการคำนวณ",
             "fullLabel": "กำหนดรูปแบบรายงานที่ต้องการคำนวณ (FNM210C)",
             "code": "FNM210C",
             "href": "/finance/fnm210c"
           },
           {
             "id": "finance-cat-2-item-2",
-            "label": "รายงานรูปแบบรายงานที่ต้องการคำนวณ",
+            "label": "รายงานรหัสที่ต้องการคำนวณ",
             "fullLabel": "รายงานรูปแบบรายงานที่ต้องการคำนวณ (FNR210C)",
             "code": "FNR210C",
             "href": "/finance/fnr210c"
           },
           {
             "id": "finance-cat-2-item-3",
-            "label": "เตรียมสร้างรูปแบบรายงานก่อนคำนวณ",
+            "label": "เตรียมสร้างรูปแบบรายงาน",
             "fullLabel": "เตรียมสร้างรูปแบบรายงานก่อนคำนวณ (FNP210C)",
             "code": "FNP210C",
             "href": "/finance/fnp210c"
           },
           {
             "id": "finance-cat-2-item-4",
-            "label": "คัดลอกงบทดลองจริงไปยังกระดาษทำการ",
+            "label": "คัดลอกไปกระดาษทำการ",
             "fullLabel": "คัดลอกงบทดลองจริงไปยังกระดาษทำการ (FNP220C)",
             "code": "FNP220C",
             "href": "/finance/fnp220c"
           },
           {
             "id": "finance-cat-2-item-5",
-            "label": "ปรับปรุงแก้ไขตัวเลขบนกระดาษทำการ",
+            "label": "ปรับปรุงกระดาษทำการ",
             "fullLabel": "ปรับปรุงแก้ไขตัวเลขบนกระดาษทำการ (FNM220C)",
             "code": "FNM220C",
             "href": "/finance/fnm220c"
           },
           {
             "id": "finance-cat-2-item-6",
-            "label": "รายงานงบทดลองภายหลังปรับปรุง",
+            "label": "รายงานหลังปรับปรุง",
             "fullLabel": "รายงานงบทดลองภายหลังปรับปรุง (FNR220C)",
             "code": "FNR220C",
             "href": "/finance/fnr220c",
@@ -2285,7 +2293,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "finance-cat-2-item-7",
-            "label": "คำนวณงบทดลองหลังปรับปรุง สู่รูปแบบรายงานที่กำหนด",
+            "label": "คำนวณ รหัสรายงานที่กำหนด",
             "fullLabel": "คำนวณงบทดลองหลังปรับปรุง สู่รูปแบบรายงานที่กำหนด (FNP230C)",
             "code": "FNP230C",
             "href": "/finance/fnp230c"

@@ -264,34 +264,75 @@ export default function FinanceHubPage() {
 
         <TabsContent value="programs" className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {system?.categories.map((cat) => (
-              <Card key={cat.id} className="border-slate-200 shadow-sm hover:shadow-md transition-shadow">
-                <CardHeader className="pb-2.5 bg-slate-50/50 border-b border-slate-100">
-                  <CardTitle className="text-sm font-semibold text-slate-800 flex items-center gap-2">
-                    <Folder className="h-4 w-4 text-rose-500" />
-                    {cat.name}
-                  </CardTitle>
-                  <CardDescription className="text-xs text-slate-500">
-                    จำนวน {cat.items.length} โปรแกรม
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="pt-2 divide-y divide-slate-100">
-                  {cat.items.map((item) => (
-                    <Link
-                      key={item.id}
-                      href={item.href}
-                      className="py-2 flex items-center justify-between text-xs text-slate-700 hover:text-rose-600 group transition-colors"
-                    >
-                      <div className="flex items-center gap-2 min-w-0 pr-2">
-                        <FileText className="h-3.5 w-3.5 text-slate-400 group-hover:text-rose-500 shrink-0" />
-                        <span className="truncate">{item.label}</span>
+            {system?.categories.map((cat) => {
+              const hasGroups = cat.items.some((i) => i.group)
+              const groupNames: string[] = []
+              if (hasGroups) {
+                for (const item of cat.items) {
+                  const g = item.group || "อื่นๆ"
+                  if (!groupNames.includes(g)) groupNames.push(g)
+                }
+              }
+
+              const renderItemLink = (item: (typeof cat.items)[number]) => (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  className="py-2 flex items-center justify-between text-xs text-slate-700 hover:text-rose-600 group transition-colors"
+                >
+                  <div className="flex items-center gap-2 min-w-0 pr-2">
+                    <FileText className="h-3.5 w-3.5 text-slate-400 group-hover:text-rose-500 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </div>
+                  <ArrowRight className="h-3 w-3 text-slate-300 group-hover:text-rose-500 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
+                </Link>
+              )
+
+              return (
+                <Card key={cat.id} className="border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+                  <CardHeader className="pb-2.5 bg-slate-50/50 border-b border-slate-100">
+                    <CardTitle className="text-sm font-semibold text-slate-800 flex items-center gap-2">
+                      <Folder className="h-4 w-4 text-rose-500" />
+                      {cat.name}
+                    </CardTitle>
+                    <CardDescription className="text-xs text-slate-500">
+                      จำนวน {cat.items.length} โปรแกรม
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="pt-2">
+                    {hasGroups ? (
+                      <div className="space-y-3">
+                        {groupNames.map((grpName) => {
+                          const grpItems = cat.items.filter(
+                            (i) => (i.group || "อื่นๆ") === grpName
+                          )
+                          return (
+                            <div key={grpName} className="space-y-0.5">
+                              <div className="flex items-center justify-between pb-1 mb-0.5 border-b border-slate-200">
+                                <span className="text-xs font-medium text-slate-800 flex items-center gap-1.5">
+                                  <Folder className="h-3.5 w-3.5 text-rose-500" />
+                                  {grpName}
+                                </span>
+                                <span className="text-[11px] text-slate-500">
+                                  {grpItems.length} โปรแกรม
+                                </span>
+                              </div>
+                              <div className="divide-y divide-slate-100">
+                                {grpItems.map(renderItemLink)}
+                              </div>
+                            </div>
+                          )
+                        })}
                       </div>
-                      <ArrowRight className="h-3 w-3 text-slate-300 group-hover:text-rose-500 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
-                    </Link>
-                  ))}
-                </CardContent>
-              </Card>
-            ))}
+                    ) : (
+                      <div className="divide-y divide-slate-100">
+                        {cat.items.map(renderItemLink)}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              )
+            })}
           </div>
         </TabsContent>
 
