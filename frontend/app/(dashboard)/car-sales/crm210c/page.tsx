@@ -104,18 +104,18 @@ export default function Crm210cPage() {
   useEffect(() => {
     const loadLookups = async () => {
       try {
-        const [cRes, bRes, dRes] = await Promise.all([
-          fetch("/api/setup1/companies"),
-          fetch("/api/setup1/branches?company=99"),
+        const [mRes, dRes] = await Promise.all([
+          fetch("/api/v1/car/master-lookups?company_code=ALL"),
           fetch("/api/car/lookups/departments"),
         ])
-        if (cRes.ok) {
-          const cd = await cRes.json()
-          setCompanies(Array.isArray(cd) ? cd : cd.items || [])
-        }
-        if (bRes.ok) {
-          const bd = await bRes.json()
-          setBranches(Array.isArray(bd) ? bd : bd.items || [])
+        if (mRes.ok) {
+          const md = await mRes.json()
+          if (Array.isArray(md?.CM)) {
+            setCompanies(md.CM.map((c: { code: string; name: string }) => ({ code: c.code, name: c.name })))
+          }
+          if (Array.isArray(md?.BN)) {
+            setBranches(md.BN.map((b: { code: string; name: string }) => ({ code: b.code, name: b.name })))
+          }
         }
         if (dRes.ok) {
           const dd = await dRes.json()
