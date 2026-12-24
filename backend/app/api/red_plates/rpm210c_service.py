@@ -4,7 +4,7 @@ Writes atomically across BIKNB1('421'), BIKRT7('176'/'171'), BIKRT4('176'/'171')
 BIKYM4('120'/'175'), BIKRM1, BIKRM2('171'), BIKSV1('115'), GSKGT1/GSKGMM('421'),
 and BIKYM1('602' on cancel) / BIKAM1('112' optional Tax Link).
 """
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 from fastapi import HTTPException
 from sqlalchemy import text
@@ -94,7 +94,8 @@ def list_receipts(
                TRIM("CMPRT7") AS cmp, TRIM("BRNRT7") AS brn,
                TRIM(COALESCE("CNORT7", '')) AS cno, TRIM(COALESCE("REGRT7", '')) AS reg,
                "RGNRT7" AS rgn, TRIM(COALESCE("PRVRT7", '')) AS prv,
-               "RORRT7" AS ror, "IDTRT7" AS idt, TRIM("DCDRT7") AS dcd,
+               "RORRT7" AS ror, TRIM(COALESCE("DEPRT7", '01')) AS dep,
+               "IDTRT7" AS idt, TRIM("DCDRT7") AS dcd,
                "DNORT7" AS dno, "SEQRT7" AS seq, COALESCE("AMTRT7", 0) AS amt,
                "DDTRT7" AS ddt, TRIM(COALESCE("PINRT7", '')) AS pin,
                TRIM(COALESCE("BAKRT7", '')) AS bak, TRIM(COALESCE("NOTRT7", '')) AS not_no,
@@ -187,6 +188,7 @@ def list_receipts(
             "company_name": cm_map.get(cmp_c, {}).get("tnm", cmp_c),
             "branch_code": brn_c,
             "branch_name": bn_map.get(f"{cmp_c}{brn_c}", {}).get("tnm", brn_c),
+            "department": s(h["dep"]) or "01",
             "doc_no": dno,
             "doc_no_fmt": fmt_doc(dno),
             "receipt_date": yymmdd_to_ddmmyy(h["idt"]),
@@ -353,6 +355,7 @@ def get_receipt_detail(
         FROM iszdta."GSKGT1" g
         WHERE g."YARGT1" = :yar AND TRIM(g."CMPGT1") = :cmp AND TRIM(g."BRNGT1") = :brn
           AND g."PRDGT1" = :prd AND TRIM(g."DCDGT1") = '421' AND g."DNOGT1" = :dno
+          AND COALESCE(TRIM(g."STSGT1"), '') != 'I'
         ORDER BY g."SEQGT1" ASC
     """), {"yar": idt_yy, "cmp": cmp_c, "brn": brn_c, "prd": idt_mm, "dno": dno}).mappings().fetchall()
 
@@ -375,6 +378,44 @@ def get_receipt_detail(
             "status": s(g["sts"]) or "A",
             "tax_link": s(g["lnk"]) or "N",
         })
+
+    tl_row = db.execute(text("""
+        SELECT TRIM(COALESCE("BRNSV1", '')) AS brn, TRIM(COALESCE("DEPSV1", '')) AS dep,
+               TRIM(COALESCE("RCDSV1", '')) AS rcd, TRIM(COALESCE("RNOSV1", '')) AS rno,
+               "RDVSV1" AS rdv, TRIM(COALESCE("SERSV1", '')) AS ser,
+               TRIM(COALESCE("CNOSV1", '')) AS cno,
+               TRIM(COALESCE("AGPSV1", '')) || TRIM(COALESCE("ASGSV1", '')) ||
+               TRIM(COALESCE("ATPSV1", '')) || TRIM(COALESCE("ARNSV1", '')) AS acct_code,
+               TRIM(COALESCE("TNMSV1", '')) AS tnm,
+               TRIM(COALESCE("CYTSV1", 'BHT')) AS cyt, COALESCE("CYRSV1", 1) AS cyr,
+               COALESCE("AC1SV1", 0) AS ac1, TRIM(COALESCE("VATSV1", 'Y')) AS vat_f,
+               TRIM(COALESCE("VTESV1", '1')) AS vte, COALESCE("VAMSV1", 0) AS vam
+        FROM iszdta."BIKSV1"
+        WHERE "YARSV1" = :yar AND TRIM("CMPSV1") = :cmp
+          AND TRIM(COALESCE("RDCSV1", '')) = '421' AND "RDNSV1" = :dno
+          AND COALESCE(TRIM("STSSV1"), '') != 'I'
+        ORDER BY "RSQSV1" ASC
+        LIMIT 1
+    """), {"yar": yar, "cmp": cmp_c, "dno": dno}).mappings().first()
+    tax_link_item = None
+    if tl_row:
+        rcd_v = s(tl_row["rcd"])
+        pur_rev = {"602": "1", "231": "2", "251": "3", "601": "4"}
+        sal_rev = {"112": "1", "131": "2", "151": "3", "111": "4"}
+        is_pur = rcd_v in pur_rev
+        l_type = "1" if is_pur else "2"
+        rec_c = pur_rev.get(rcd_v, sal_rev.get(rcd_v, "4"))
+        tax_link_item = {
+            "link_type": l_type, "tax_type": l_type, "record_code": rec_c,
+            "tax_inv_no": s(tl_row["rno"]), "tax_inv_date": yymmdd_to_ddmmyy(tl_row["rdv"]),
+            "vendor_or_cust": s(tl_row["cno"]), "division": s(tl_row["brn"]) or brn_c,
+            "department": s(tl_row["dep"]) or "01", "acct_code": s(tl_row["acct_code"]),
+            "acct_name": s(tl_row["tnm"]), "currency_code": s(tl_row["cyt"]) or "BHT",
+            "currency_rate": round(f(tl_row["cyr"]) or 1.0, 4),
+            "amount": round(f(tl_row["ac1"]), 2), "vat_flag": s(tl_row["vat_f"]) or "Y",
+            "vat_type": s(tl_row["vte"]) or "1", "vat_amount": round(f(tl_row["vam"]), 2),
+            "description": s(tl_row["tnm"]), "chassis_no": s(tl_row["ser"]),
+        }
 
     nty = s(h["nty"]) or "1"
     bak = s(h["bak"])
@@ -430,6 +471,7 @@ def get_receipt_detail(
         "lock_reason": lock_reason,
         "plates": plates,
         "gl_lines": gl_lines,
+        "tax_link_item": tax_link_item,
     }
 
 
@@ -629,6 +671,7 @@ def _validate_and_prepare(
         SELECT "DNORT7" FROM iszdta."BIKRT7"
         WHERE TRIM("CMPRT7") = :cmp AND TRIM("BRNRT7") = :brn
           AND TRIM("CNORT7") = :cno AND "RORRT7" = :ord
+          AND TRIM(COALESCE("DCDRT7", '')) IN ('171', '176')
           AND COALESCE(TRIM("STSRT7"), '') != 'I' {excl_sql}
         LIMIT 1
     """), dup_params).scalar()
@@ -738,7 +781,7 @@ def _validate_and_prepare(
             ac = s(g.acct_code)
             if not lookup_gskac1(db, cmp_c, ac):
                 raise HTTPException(status_code=400, detail=f"ไม่พบรหัสบัญชี {ac} ในผังบัญชี")
-            pfx_gl = (s(g.prefix) or f"{brn_c}00")[:6]
+            pfx_gl = (s(g.prefix) or f"{brn_c}00").replace("-", "")[:6]
             pfx_pad = pfx_gl.ljust(6)
             org_ok = db.execute(text("""
                 SELECT 1 FROM iszdta."GSKORG"
@@ -805,7 +848,7 @@ def _run_rtnold(
 ) -> Dict[str, Any]:
     """Execute AS/400 RTNOLD reversal across BIKRT7, BIKRT4, BIKRM1, BIKRM2, BIKYM4, BIKSV1, GSKGT1/GMM."""
     active_rows = db.execute(text("""
-        SELECT "SEQRT7" AS seq, "IDTRT7" AS idt, TRIM("DCDRT7") AS dcd,
+        SELECT "SEQRT7" AS seq, "IDTRT7" AS idt, "DDTRT7" AS ddt, TRIM("DCDRT7") AS dcd,
                TRIM(COALESCE("PRVRT7", '')) AS prv, TRIM(COALESCE("REGRT7", '')) AS reg,
                "RGNRT7" AS rgn, COALESCE("AMTRT7", 0) AS amt,
                TRIM(COALESCE("DEPRT7", '01')) AS dep, TRIM(COALESCE("RGCRT7", '421')) AS rgc,
@@ -822,6 +865,7 @@ def _run_rtnold(
     hdrs = [r for r in active_rows if s(r["dcd"]) == "176"]
     dtls = [r for r in active_rows if s(r["dcd"]) == "171"]
     h = hdrs[0] if hdrs else active_rows[0]
+    orig_ddt = i(h["ddt"])
     old_idt = i(h["idt"])
     old_yy = old_idt // 10000 if old_idt > 0 else yar
     old_mm = (old_idt // 100) % 100 if old_idt > 0 else 1
@@ -860,6 +904,27 @@ def _run_rtnold(
           AND TRIM("DCDYM4") IN ('120', '175') AND "DNOYM4" = :dno
     """), {"yar": yar, "cmp": cmp_c, "brn": brn_c, "dno": dno})
 
+    linked_sv1 = db.execute(text("""
+        SELECT TRIM(COALESCE("RNOSV1", '')), TRIM(COALESCE("CNOSV1", ''))
+        FROM iszdta."BIKSV1"
+        WHERE "YARSV1" = :yar AND TRIM("CMPSV1") = :cmp
+          AND TRIM(COALESCE("RDCSV1", '')) = '421' AND "RDNSV1" = :dno
+    """), {"yar": yar, "cmp": cmp_c, "dno": dno}).fetchall()
+    for l_rno, l_cno in linked_sv1:
+        if s(l_rno):
+            db.execute(text("""
+                DELETE FROM iszdta."BIKAM1"
+                WHERE "YARAM1" = :yar AND TRIM("CMPAM1") = :cmp
+                  AND TRIM("DCDAM1") = '112' AND TRIM("DNOAM1") = :rno
+                  AND (:cno = '' OR TRIM("CNOAM1") = :cno)
+            """), {"yar": yar, "cmp": cmp_c, "rno": s(l_rno), "cno": s(l_cno)})
+
+    db.execute(text("""
+        DELETE FROM iszdta."BIKSV1"
+        WHERE "YARSV1" = :yar AND TRIM("CMPSV1") = :cmp
+          AND TRIM(COALESCE("RDCSV1", '')) = '421' AND "RDNSV1" = :dno
+    """), {"yar": yar, "cmp": cmp_c, "dno": dno})
+
     db.execute(text("""
         DELETE FROM iszdta."BIKSV1"
         WHERE "YARSV1" = :yar AND TRIM("CMPSV1") = :cmp AND TRIM("BRNSV1") = :brn
@@ -873,7 +938,7 @@ def _run_rtnold(
         dep = s(h["dep"]) or "01"
         ym1_dno = f"{brn_c}/421-{dno:06d}"[:15]
         dc_map = load_bikcde_map(db, "DC")
-        abb_ym1 = dc_map.get("602", {}).get("abb", "")[:3]
+        abb_ym1 = dc_map.get("421", {}).get("abb", "")[:3]
         existing_ym1 = db.execute(text("""
             SELECT ctid FROM iszdta."BIKYM1"
             WHERE "YARYM1" = :yar AND TRIM("CMPYM1") = :cmp AND TRIM("BRNYM1") = :brn
@@ -882,13 +947,13 @@ def _run_rtnold(
             LIMIT 1
         """), {"yar": yar, "cmp": cmp_c, "brn": brn_c, "dno": ym1_dno}).fetchone()
         ym1_params = {
-            "yar": yar, "cmp": cmp_c, "brn": brn_c, "idt": today_ymd,
+            "yar": yar, "cmp": cmp_c, "brn": brn_c, "idt": today_ymd, "ddt": orig_ddt,
             "dno": ym1_dno, "dep": dep[:2], "amt": tot_amt, "abb": abb_ym1,
         }
         if existing_ym1:
             db.execute(text("""
                 UPDATE iszdta."BIKYM1"
-                SET "STSYM1" = 'A', "DEPYM1" = :dep, "IDTYM1" = :idt, "DDTYM1" = :idt,
+                SET "STSYM1" = 'A', "DEPYM1" = :dep, "IDTYM1" = :idt, "DDTYM1" = :ddt,
                     "PRTYM1" = 'Y', "PRCYM1" = 'U', "ATPYM1" = 'D', "CYTYM1" = 'BHT',
                     "CYRYM1" = 1, "CRTYM1" = 0, "FLGYM1" = 'N', "ABBYM1" = :abb,
                     "ACYYM1" = :amt, "BCYYM1" = :amt, "AVCYM1" = :amt,
@@ -905,7 +970,7 @@ def _run_rtnold(
                 ) VALUES (
                     'A', :yar, '49995', :cmp, :brn, :idt, '602', :dno,
                     0, :dep, 'Y', 'U', 'D', 'BHT', 1,
-                    0, 'N', :idt, :abb,
+                    0, 'N', :ddt, :abb,
                     :amt, :amt, :amt, :amt, :amt, :amt, ''
                 )
             """), ym1_params)
@@ -1157,7 +1222,28 @@ def _write_receipt_tables(
         "ex_vat": ex_vat, "vpc": int(round(vat_pct)), "vat": vat_amt,
     })
 
-    # 8. GSKGT1 + GSKGMM Dual GL Posting (DCD='421')
+    # Optional Tax Link metadata (AS/400 R011/R012 + CHGVAT)
+    has_tl = bool(tax_link_item and s(tax_link_item.tax_inv_no))
+    gl_ref_rcd = "171"
+    gl_ref_rno = f"{dno:06d}"
+    gl_ref_rdt = doc_ymd
+    tl_type = "1"
+    tl_rcd = ""
+    tl_ymd = doc_ymd
+    if has_tl:
+        tl_type = s(getattr(tax_link_item, "link_type", "") or getattr(tax_link_item, "tax_type", "1")) or "1"
+        tl_ymd = ddmmyy_to_yymmdd(tax_link_item.tax_inv_date) or doc_ymd
+        tl_rcd_map = (
+            {"1": "602", "2": "231", "3": "251", "4": "601", "5": "601"}
+            if tl_type == "1"
+            else {"1": "112", "2": "131", "3": "151", "4": "111"}
+        )
+        tl_rcd = tl_rcd_map.get(s(tax_link_item.record_code), "601" if tl_type == "1" else "111")
+        gl_ref_rcd = tl_rcd
+        gl_ref_rno = s(tax_link_item.tax_inv_no)[:15]
+        gl_ref_rdt = tl_ymd
+
+    # 8. GSKGT1 + GSKGMM Dual GL Posting (DCD='421') with CHGVAT ref update
     for g in gl_lines:
         insert_dual_gl(
             db,
@@ -1175,40 +1261,43 @@ def _write_receipt_tables(
             amt=g["amount"],
             nar=g["narration"][:60],
             rvc=cno[:7],
-            rcd="171",
-            rno=f"{dno:06d}",
+            rcd=gl_ref_rcd,
+            rno=gl_ref_rno,
             rsq=1,
-            rdt=doc_ymd,
+            rdt=gl_ref_rdt,
             chq=g["cheque_no"][:12],
             vat="N",
             lnk=g["tax_link"][:1],
         )
 
     # Optional BIKSV1 + BIKAM1 ('112') if Tax Link ('1'/'2') is supplied (AS/400 R011/R012)
-    if tax_link_item and s(tax_link_item.tax_inv_no):
-        tl_ymd = ddmmyy_to_yymmdd(tax_link_item.tax_inv_date) or doc_ymd
+    if has_tl:
         tl_amt = round(f(tax_link_item.amount) or tot_amt, 2)
         tl_vat = round(f(tax_link_item.vat_amount), 2)
         tl_tot = round(tl_amt + tl_vat, 2)
         tl_brn = s(tax_link_item.division) or brn_c
         tl_dep = s(tax_link_item.department) or "01"
         tl_cno = (s(tax_link_item.vendor_or_cust) or cno)[:7]
-        tl_rcd_map = (
-            {"1": "602", "2": "231", "3": "251", "4": "601", "5": "601"}
-            if s(tax_link_item.tax_type) == "1"
-            else {"1": "112", "2": "131", "3": "151", "4": "111"}
-        )
-        tl_rcd = tl_rcd_map.get(s(tax_link_item.record_code), "601" if s(tax_link_item.tax_type) == "1" else "111")
         tl_acc = (s(tax_link_item.acct_code) or sv1_acct).ljust(7)
+        tl_cyt = (s(tax_link_item.currency_code) or "BHT").upper()[:3]
+        tl_cyr = f(tax_link_item.currency_rate) or 1.0
+        tl_cm1 = cm1_area if tl_cno == cno else db.execute(text("""
+            SELECT TRIM(COALESCE("REGCM1", '')), TRIM(COALESCE("ARECM1", '')),
+                   TRIM(COALESCE("SUBCM1", '')), TRIM(COALESCE("AMPCM1", '')),
+                   TRIM(COALESCE("CTPCM1", '')), TRIM(COALESCE("CPSCM1", ''))
+            FROM iszdta."BIKCM1" WHERE TRIM("CNOCM1") = :cno LIMIT 1
+        """), {"cno": tl_cno}).fetchone()
         db.execute(text("""
             INSERT INTO iszdta."BIKSV1" (
                 "STSSV1","YARSV1","CMPSV1","BRNSV1","DEPSV1","RCDSV1","RNOSV1","RSQSV1",
-                "RDVSV1","SERSV1","CNOSV1","AGPSV1","ASGSV1","ATPSV1","ARNSV1","TNMSV1",
+                "RDVSV1","SERSV1","CNOSV1","REGSV1","ARESV1","SUBSV1","AMPSV1","CTPSV1","CPSSV1",
+                "AGPSV1","ASGSV1","ATPSV1","ARNSV1","TNMSV1",
                 "ORTSV1","SDTSV1","CRTSV1","TTPSV1","RDCSV1","RDNSV1","RSESV1","RDTSV1",
                 "CYTSV1","CYRSV1","AC1SV1","AT1SV1","VATSV1","VTESV1","VAMSV1","VUPSV1","PRTSV1"
             ) VALUES (
                 'A', :yar, :cmp, :brn, :dep, :rcd, :rno, 1,
-                :rdv, :ser, :cno, :agp, :asg, :atp, :arn, :tnm,
+                :rdv, :ser, :cno, :reg, :are, :sub, :amp, :ctp, :cps,
+                :agp, :asg, :atp, :arn, :tnm,
                 'T', :rdv, 0, 'C', '421', :dno, 1, :doc_ymd,
                 :cyt, :cyr, :amt, :amt, :vat_f, :vte, :vam, 'N', 'N'
             )
@@ -1216,34 +1305,63 @@ def _write_receipt_tables(
             "yar": doc_yy, "cmp": cmp_c, "brn": tl_brn[:2], "dep": tl_dep[:2],
             "rcd": tl_rcd, "rno": s(tax_link_item.tax_inv_no)[:15], "rdv": tl_ymd,
             "ser": s(tax_link_item.chassis_no or ov["chassis_no"])[:20], "cno": tl_cno,
+            "reg": s(tl_cm1[0])[:1] if tl_cm1 else "",
+            "are": s(tl_cm1[1])[:1] if tl_cm1 else "",
+            "sub": s(tl_cm1[2])[:1] if tl_cm1 else "",
+            "amp": s(tl_cm1[3])[:2] if tl_cm1 else "",
+            "ctp": s(tl_cm1[4])[:2] if tl_cm1 else "",
+            "cps": s(tl_cm1[5])[:4] if tl_cm1 else "",
             "agp": tl_acc[0:1], "asg": tl_acc[1:2], "atp": tl_acc[2:4], "arn": tl_acc[4:7],
-            "tnm": (s(tax_link_item.acct_name) or s(tax_link_item.description) or remark)[:40],
+            "tnm": (s(tax_link_item.description) or s(tax_link_item.acct_name) or remark)[:40],
             "dno": dno, "doc_ymd": doc_ymd,
-            "cyt": (s(tax_link_item.currency_code) or "BHT")[:3],
-            "cyr": f(tax_link_item.currency_rate) or 1.0,
+            "cyt": tl_cyt, "cyr": tl_cyr,
             "amt": tl_amt, "vat_f": (s(tax_link_item.vat_flag) or "Y")[:1],
             "vte": (s(tax_link_item.vat_type) or "1")[:1], "vam": tl_vat,
         })
-        if s(tax_link_item.tax_type) == "1" and s(tax_link_item.record_code) >= "4":
+        if tl_type == "1" and s(tax_link_item.record_code) >= "4":
             dc_map = load_bikcde_map(db, "DC")
             abb_112 = dc_map.get("112", {}).get("abb", "")[:3]
+            crt_row = db.execute(text("""
+                SELECT COALESCE("CRTAM3", 0) FROM iszdta."BIKAM3"
+                WHERE TRIM("CNOAM3") = :cno
+                  AND TRIM(COALESCE("ACCAM3", '')) IN (:acc_brn, '0000')
+                ORDER BY (CASE WHEN TRIM(COALESCE("ACCAM3", '')) = :acc_brn THEN 0 ELSE 1 END) ASC
+                LIMIT 1
+            """), {"cno": tl_cno, "acc_brn": f"0{tl_brn[:2]}"}).scalar()
+            crt_days = i(crt_row)
+            ddt_am1 = tl_ymd
+            if crt_days > 0 and validate_yymmdd(tl_ymd):
+                s6 = str(tl_ymd).zfill(6)
+                base_dt = datetime(2000 + int(s6[0:2]), int(s6[2:4]), int(s6[4:6]))
+                due_dt = base_dt + timedelta(days=crt_days)
+                ddt_am1 = (due_dt.year % 100) * 10000 + due_dt.month * 100 + due_dt.day
+            is_bht = tl_cyt == "BHT"
+            acy_val = 0.0 if is_bht else tl_tot
+            bht_tot = tl_tot if is_bht else round(tl_tot * tl_cyr, 2)
             db.execute(text("""
                 INSERT INTO iszdta."BIKAM1" (
                     "STSAM1","YARAM1","CNOAM1","CMPAM1","IDTAM1","DCDAM1","DNOAM1","SEQAM1",
                     "BRNAM1","DEPAM1","PRTAM1","PRCAM1","ATPAM1","CYTAM1","CYRAM1",
-                    "ACYAM1","BCYAM1","AMTAM1","BALAM1","FLGAM1","DDTAM1","ABBAM1","SERAM1"
+                    "REGAM1","AREAM1","SUBAM1","AMPAM1","CTPAM1","DTLAM1",
+                    "ACYAM1","BCYAM1","AMTAM1","BALAM1","CRTAM1","FLGAM1","DDTAM1","ABBAM1","SERAM1"
                 ) VALUES (
                     'A', :yar, :cno, :cmp, :idt, '112', :dno, 0,
                     :brn, :dep, 'Y', 'U', 'D', :cyt, :cyr,
-                    :amt, :amt, :tot, :tot, 'N', :idt, :abb, :ser
+                    :reg, :are, :sub, :amp, :ctp, :dtl,
+                    :acy, :acy, :tot, :tot, :crt, 'N', :ddt, :abb, :ser
                 )
             """), {
                 "yar": doc_yy, "cno": tl_cno, "cmp": cmp_c, "idt": tl_ymd,
                 "dno": s(tax_link_item.tax_inv_no)[:30], "brn": tl_brn[:2], "dep": tl_dep[:2],
-                "cyt": (s(tax_link_item.currency_code) or "BHT")[:3],
-                "cyr": f(tax_link_item.currency_rate) or 1.0,
-                "amt": tl_amt, "tot": tl_tot, "abb": abb_112,
-                "ser": s(tax_link_item.chassis_no or ov["chassis_no"])[:20],
+                "cyt": tl_cyt, "cyr": tl_cyr,
+                "reg": s(tl_cm1[0])[:1] if tl_cm1 else "",
+                "are": s(tl_cm1[1])[:1] if tl_cm1 else "",
+                "sub": s(tl_cm1[2])[:1] if tl_cm1 else "",
+                "amp": s(tl_cm1[3])[:2] if tl_cm1 else "",
+                "ctp": s(tl_cm1[4])[:2] if tl_cm1 else "",
+                "dtl": s(tl_cm1[5])[:4] if tl_cm1 else "",
+                "acy": acy_val, "tot": bht_tot, "crt": crt_days, "ddt": ddt_am1,
+                "abb": abb_112, "ser": s(tax_link_item.chassis_no or ov["chassis_no"])[:20],
             })
 
 

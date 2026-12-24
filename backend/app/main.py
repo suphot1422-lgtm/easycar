@@ -15,7 +15,6 @@ from app.api.legacy.codes import router as codes_router
 from app.api.legacy.doc_numbers import router as doc_numbers_router
 from app.api.legacy.products import router as products_router
 from app.api.legacy.partners import router as partners_router
-from app.api.legacy.red_plates import router as red_plates_router
 from app.api.legacy.company_tax import router as company_tax_router
 from app.api.setup1.setup1 import router as setup1_router
 from app.api.legacy.reports import router as reports_router

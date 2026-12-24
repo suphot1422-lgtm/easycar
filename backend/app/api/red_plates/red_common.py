@@ -359,10 +359,13 @@ def delete_dual_gl(
     """), params)
 
 
-def load_bikcde_map(db: Session, cid: str) -> Dict[str, Dict[str, Any]]:
+def load_bikcde_map(
+    db: Session, cid: str, include_inactive: bool = False
+) -> Dict[str, Dict[str, Any]]:
     """Load BIKCDE rows for FMTCDE='1' and CIDCDE=cid (CM, BN, DP, AC, BK, PE, VA)."""
+    active_sql = "" if include_inactive else " AND COALESCE(TRIM(\"STSCDE\"), '') != 'I'"
     rows = db.execute(
-        text("""
+        text(f"""
             SELECT TRIM("CNOCDE"), TRIM(COALESCE("STSCDE", '')),
                    TRIM(COALESCE("TNMCDE", '')), TRIM(COALESCE("ENMCDE", '')),
                    TRIM(COALESCE("ABBCDE", '')), "VA1CDE", "VA2CDE"
@@ -370,6 +373,7 @@ def load_bikcde_map(db: Session, cid: str) -> Dict[str, Dict[str, Any]]:
             WHERE TRIM(COALESCE("FMTCDE", '')) = '1'
               AND TRIM(COALESCE("CIDCDE", '')) = :cid
               AND "CNOCDE" IS NOT NULL
+              {active_sql}
         """),
         {"cid": cid.strip()},
     ).fetchall()

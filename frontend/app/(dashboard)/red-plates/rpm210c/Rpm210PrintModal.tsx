@@ -3,6 +3,7 @@
 import React, { useEffect } from "react"
 import { Printer, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { formatDocNo } from "@/lib/utils"
 import { fmtThaiMoney } from "../_shared/redUtils"
 import { PrintCancelData, PrintPayload, PrintReceiptData } from "./types"
 
@@ -91,9 +92,13 @@ function ReceiptDocumentBody({ data }: { data: PrintReceiptData }) {
       <div className="flex justify-between items-start border-b-2 border-slate-900 pb-3">
         <div>
           <div className="text-base font-bold">{data.company_name || "บริษัท ระยองอีซูซุเซลส์ จำกัด"}</div>
-          {data.branch_tax_title && <div className="text-xs text-slate-700">{data.branch_tax_title}</div>}
+          {data.tax_branch_label ? (
+            <div className="text-xs text-slate-700">{data.tax_branch_label}</div>
+          ) : data.branch_tax_title ? (
+            <div className="text-xs text-slate-700">{data.branch_tax_title}</div>
+          ) : null}
           <div className="text-sm font-bold mt-1">
-            {data.title || "ใบรับเงินมัดจำป้ายแดง"}
+            {data.title || "ใบรับเงินแทน"}
           </div>
         </div>
         <div className="text-right space-y-0.5">
@@ -300,7 +305,7 @@ function CancelReportBody({ data }: { data: PrintCancelData }) {
         <div>
           <span className="font-bold">เลขที่ใบคำขอ / วันที่: </span>
           <span className="font-mono">
-            {data.order_no} {data.order_date ? `(${data.order_date})` : ""}
+            {data.order_no_fmt || formatDocNo(data.order_no)} {data.order_date ? `(${data.order_date})` : ""}
           </span>
         </div>
         <div>

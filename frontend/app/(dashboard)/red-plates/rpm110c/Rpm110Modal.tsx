@@ -100,7 +100,7 @@ export function Rpm110Modal({
       setCompanyCode(editItem.company_code || "99")
       setBranchCode(editItem.branch_code || "00")
       setPlatePrefix(editItem.plate_prefix || "")
-      setPlateNo(String(editItem.plate_no ?? ""))
+      setPlateNo(String(parseInt(String(editItem.plate_no ?? "0"), 10) || "").padStart(4, "0").replace(/^0000$/, ""))
       setProvinceCode(editItem.province_code || "01")
       setDepartment(editItem.department || "")
       setDepositVal(Number(editItem.deposit_amount ?? 0))
@@ -262,8 +262,29 @@ export function Rpm110Modal({
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
         setStep("edit")
-        setInvalidField("plate_no")
-        setFormError(data.detail || "ไม่สามารถบันทึกข้อมูลทะเบียนป้ายแดงได้")
+        const errText = String(data.detail || "")
+        if (errText.includes("ทะเบียน") || errText.includes("เลขป้าย") || errText.includes("ซ้ำ")) {
+          setInvalidField("plate_no")
+        } else if (errText.includes("จังหวัด")) {
+          setInvalidField("province")
+        } else if (errText.includes("แผนก")) {
+          setInvalidField("department")
+        } else if (errText.includes("สาขา")) {
+          setInvalidField("branch")
+        } else if (errText.includes("บริษัท")) {
+          setInvalidField("company")
+        } else if (errText.includes("ใบอนุญาต") && errText.includes("วัน")) {
+          setInvalidField("license_date")
+        } else if (errText.includes("ใบอนุญาต")) {
+          setInvalidField("license_no")
+        } else if (errText.includes("มัดจำ") || errText.includes("ใบเสร็จ")) {
+          setInvalidField("deposit")
+        } else if (errText.includes("ค่าใช้จ่ายอื่น")) {
+          setInvalidField("other")
+        } else {
+          setInvalidField(null)
+        }
+        setFormError(errText || "ไม่สามารถบันทึกข้อมูลทะเบียนป้ายแดงได้")
         return
       }
       onOpenChange(false)

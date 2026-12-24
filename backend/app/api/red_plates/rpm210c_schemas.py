@@ -2,7 +2,7 @@
 Pydantic schemas and constants for RPM210C — Red Plate Deposit Receipt.
 """
 from typing import List, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 PAYMENT_METHOD_LABELS = {
@@ -40,10 +40,12 @@ class Rpm210GlLineInput(BaseModel):
 
 
 class Rpm210TaxLinkInput(BaseModel):
-    tax_type: str = "1"  # 1=ซื้อ, 2=ขาย
-    vendor_or_cust: str = ""
+    link_type: str = "1"  # 1=ภาษีซื้อ (SCRN11), 2=ภาษีขาย (SCRN19)
+    tax_type: Optional[str] = None  # backward-compatible alias for link_type
+    record_code: str = "4"  # 1=Pur/Sale Inv, 2=DN, 3=CN, 4=Link AP/AR, 5=Link ท/ส.
     tax_inv_no: str = ""
     tax_inv_date: str = ""
+    vendor_or_cust: str = ""
     division: str = "00"
     department: str = "01"
     acct_code: str = ""
@@ -56,7 +58,16 @@ class Rpm210TaxLinkInput(BaseModel):
     vat_amount: float = 0.0
     description: str = ""
     chassis_no: str = ""
-    record_code: str = "4"
+
+    @model_validator(mode="after")
+    def _sync_link_type(self) -> "Rpm210TaxLinkInput":
+        if self.tax_type in ("1", "2") and self.link_type not in ("1", "2"):
+            self.link_type = self.tax_type
+        elif not self.tax_type:
+            self.tax_type = self.link_type
+        else:
+            self.link_type = self.tax_type
+        return self
 
 
 class Rpm210GlPreviewRequest(BaseModel):

@@ -31,12 +31,23 @@ import { fmtThaiMoney, parseMoneyInput, RED_API_BASE } from "../_shared/redUtils
 import { GlAccountLookupItem, GlAccountLookupModal } from "../_shared/RedPlateLookupModals"
 import { HeaderDraftState, ReceiptGlLine, ReceiptPlateLine, TaxLinkDraft } from "./types"
 
+interface OrgPrefixLookupItem {
+  prefix: string
+  cmp_code: string
+  div_code: string
+  dep_code: string
+  sec_code: string
+  thai_name: string
+  eng_name: string
+}
+
 interface Props {
   isEdit: boolean
   editYar?: number
   header: HeaderDraftState
   plates: ReceiptPlateLine[]
   glLines: ReceiptGlLine[]
+  initialTaxLink?: TaxLinkDraft | null
   onChangeGl: (lines: ReceiptGlLine[]) => void
   onBack: () => void
   onSaved: (saved: {
@@ -54,6 +65,7 @@ export function Rpm210GlStep({
   header,
   plates,
   glLines,
+  initialTaxLink,
   onChangeGl,
   onBack,
   onSaved,
@@ -63,23 +75,54 @@ export function Rpm210GlStep({
   const [saving, setSaving] = useState(false)
   const [lookupRowIdx, setLookupRowIdx] = useState<number | null>(null)
 
-  const [taxDraft, setTaxDraft] = useState<TaxLinkDraft>(() => ({
-    enabled: false,
-    doc_no: header.doc_no_fmt || "",
-    doc_date: header.receipt_date || "",
-    tax_code: header.customer_code || "",
-    tax_name: header.customer_name || "",
-    tax_id: header.customer_tax_id || "",
-    branch_no: "00000",
-    tax_type: "2",
-    gross_amount: parseMoneyInput(header.amount_str),
-    vat_rate: 7,
-    vat_amount: Math.round((parseMoneyInput(header.amount_str) - parseMoneyInput(header.amount_str) / 1.07) * 100) / 100,
-    wht_amount: 0,
-    remark: header.remark || "",
-    acct_code: "542000",
-    acct_name: "ภาษีมูลค่าเพิ่ม - ภาษีขาย",
-  }))
+  const [taxDraft, setTaxDraft] = useState<TaxLinkDraft>(() => {
+    if (initialTaxLink) {
+      return {
+        ...initialTaxLink,
+        link_type: initialTaxLink.link_type === "1" ? "1" : "2",
+        vat_flag: initialTaxLink.vat_flag === "N" ? "N" : "Y",
+      }
+    }
+    const total = parseMoneyInput(header.amount_str)
+    const baseAmt = Math.round((total / 1.07) * 100) / 100
+    const vatAmt = Math.round((total - baseAmt) * 100) / 100
+    return {
+      enabled: false,
+      link_type: "2",
+      record_code: "4",
+      tax_inv_no: header.doc_no_fmt || "",
+      tax_inv_date: header.receipt_date || "",
+      vendor_or_cust: header.customer_code || "",
+      division: header.branch_code || "00",
+      department: plates[0]?.department || "01",
+      acct_code: "542000",
+      acct_name: "ภาษีมูลค่าเพิ่ม - ภาษีขาย",
+      currency_code: "BHT",
+      currency_rate: 1,
+      amount: baseAmt,
+      vat_flag: "Y",
+      vat_type: "1",
+      vat_amount: vatAmt,
+      description: header.remark || "",
+      chassis_no: header.chassis_no || "",
+    }
+  })
+
+  const fetchOrgPrefixOptions = useCallback(
+    async (q: string): Promise<AS400LiveSearchOption<OrgPrefixLookupItem>[]> => {
+      const qs = new URLSearchParams({ cmp_code: header.company_code, limit: "50" })
+      if (q) qs.set("search", q)
+      const res = await fetch(`${RED_API_BASE}/lookup/org-prefixes?${qs.toString()}`)
+      const data = res.ok ? await res.json() : { items: [] }
+      return ((data.items || []) as OrgPrefixLookupItem[]).map((item, idx) => ({
+        key: `${item.prefix}-${idx}`,
+        code: item.prefix,
+        label: item.thai_name || item.eng_name || "",
+        raw: item,
+      }))
+    },
+    [header.company_code]
+  )
 
   const hasTaxLinkedRow = useMemo(
     () => glLines.some((l) => l.status !== "I" && (l.tax_link === "1" || l.tax_link === "2")),
@@ -230,20 +273,24 @@ export function Rpm210GlStep({
         })),
         tax_link_item: hasTaxLinkedRow
           ? {
-              doc_no: taxDraft.doc_no.trim() || header.doc_no_fmt,
-              doc_date: taxDraft.doc_date.trim() || header.receipt_date,
-              tax_code: taxDraft.tax_code.trim() || header.customer_code,
-              tax_name: taxDraft.tax_name.trim() || header.customer_name,
-              tax_id: taxDraft.tax_id.trim(),
-              branch_no: taxDraft.branch_no.trim() || "00000",
-              tax_type: taxDraft.tax_type || "2",
-              gross_amount: Number(taxDraft.gross_amount || 0),
-              vat_rate: Number(taxDraft.vat_rate || 7),
+              link_type: taxDraft.link_type || "2",
+              tax_type: taxDraft.link_type || "2",
+              record_code: taxDraft.record_code || "4",
+              tax_inv_no: taxDraft.tax_inv_no.trim() || header.doc_no_fmt,
+              tax_inv_date: taxDraft.tax_inv_date.trim() || header.receipt_date,
+              vendor_or_cust: taxDraft.vendor_or_cust.trim() || header.customer_code,
+              division: taxDraft.division.trim() || header.branch_code,
+              department: taxDraft.department.trim() || "01",
+              acct_code: taxDraft.acct_code.trim(),
+              acct_name: taxDraft.acct_name.trim(),
+              currency_code: (taxDraft.currency_code.trim() || "BHT").toUpperCase(),
+              currency_rate: Number(taxDraft.currency_rate || 1),
+              amount: Number(taxDraft.amount || 0),
+              vat_flag: taxDraft.vat_flag || "Y",
+              vat_type: taxDraft.vat_type || "1",
               vat_amount: Number(taxDraft.vat_amount || 0),
-              wht_amount: Number(taxDraft.wht_amount || 0),
-              remark: taxDraft.remark.trim(),
-              acct_code: taxDraft.acct_code || "",
-              acct_name: taxDraft.acct_name || "",
+              description: taxDraft.description.trim(),
+              chassis_no: taxDraft.chassis_no.trim(),
             }
           : null,
       }
@@ -382,11 +429,17 @@ export function Rpm210GlStep({
                     >
                       <TableCell className="p-0.5 text-center font-mono text-slate-500">{idx + 1}</TableCell>
                       <TableCell className="p-0.5">
-                        <Input
-                          maxLength={6}
+                        <AS400LiveSearchInput<OrgPrefixLookupItem>
                           value={line.prefix}
-                          onChange={(e) => updateLine(idx, { prefix: e.target.value })}
-                          className="h-7 text-xs font-mono text-center border-slate-300"
+                          onChange={(val) => updateLine(idx, { prefix: val.replace(/-/g, "") })}
+                          onSelect={(opt) => updateLine(idx, { prefix: opt.code })}
+                          fetchOptions={fetchOrgPrefixOptions}
+                          maxLength={6}
+                          minChars={0}
+                          placeholder="หน่วยงาน"
+                          buttonStyle="none"
+                          minDropdownWidth={240}
+                          inputClassName="h-7 text-xs font-mono text-center border-slate-300 dark:border-slate-700"
                         />
                       </TableCell>
                       <TableCell className="p-0.5">
@@ -464,7 +517,7 @@ export function Rpm210GlStep({
                               setTaxDraft((prev) => ({
                                 ...prev,
                                 enabled: true,
-                                tax_type: tl,
+                                link_type: tl,
                                 acct_code: line.acct_code || prev.acct_code,
                                 acct_name: line.acct_name || prev.acct_name,
                               }))
@@ -507,77 +560,145 @@ export function Rpm210GlStep({
           </div>
 
           {hasTaxLinkedRow && (
-            <div className="border border-amber-300 bg-amber-50/50 rounded-lg p-3 space-y-2">
-              <div className="font-bold text-amber-900 text-xs">
-                ข้อมูลเชื่อมโยงรายการภาษีเพิ่มเติม ({taxDraft.tax_type === "1" ? "ภาษีซื้อ" : "ภาษีขาย"})
+            <div className="border border-amber-300 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/30 rounded-lg p-3 space-y-2">
+              <div className="font-bold text-amber-900 dark:text-amber-200 text-xs">
+                ข้อมูลเชื่อมโยงรายการภาษีเพิ่มเติม ({taxDraft.link_type === "1" ? "ภาษีซื้อ" : "ภาษีขาย"})
               </div>
               <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
                 <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
-                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">เลขที่ใบกำกับ</label>
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">ประเภทรายการ</label>
+                  <select
+                    value={taxDraft.record_code}
+                    onChange={(e) => setTaxDraft((p) => ({ ...p, record_code: e.target.value }))}
+                    className="h-7 flex-1 min-w-0 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+                  >
+                    <option value="1">{taxDraft.link_type === "1" ? "1 — ใบกำกับซื้อ" : "1 — ใบกำกับขาย"}</option>
+                    <option value="2">2 — ใบเพิ่มหนี้</option>
+                    <option value="3">3 — ใบลดหนี้</option>
+                    <option value="4">{taxDraft.link_type === "1" ? "4 — เชื่อมเจ้าหนี้" : "4 — เชื่อมลูกหนี้"}</option>
+                    {taxDraft.link_type === "1" && <option value="5">5 — เชื่อมสินทรัพย์</option>}
+                  </select>
+                </div>
+                <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">เลขที่ใบกำกับ</label>
                   <Input
-                    value={taxDraft.doc_no}
-                    onChange={(e) => setTaxDraft((p) => ({ ...p, doc_no: e.target.value }))}
-                    className="h-7 flex-1 min-w-0 text-xs font-mono bg-white border-slate-300"
+                    maxLength={15}
+                    value={taxDraft.tax_inv_no}
+                    onChange={(e) => setTaxDraft((p) => ({ ...p, tax_inv_no: e.target.value }))}
+                    className="h-7 flex-1 min-w-0 text-xs font-mono bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700"
                   />
                 </div>
                 <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
-                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">วันที่ใบกำกับ</label>
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">วันที่ใบกำกับ</label>
                   <div className="flex-1 min-w-0">
                     <AS400DatePicker
-                      value={taxDraft.doc_date}
-                      onChange={(v) => setTaxDraft((p) => ({ ...p, doc_date: v }))}
-                      inputClassName="h-7 text-xs bg-white border-slate-300"
+                      value={taxDraft.tax_inv_date}
+                      onChange={(v) => setTaxDraft((p) => ({ ...p, tax_inv_date: v }))}
+                      inputClassName="h-7 text-xs bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700"
                     />
                   </div>
                 </div>
                 <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
-                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">เลขผู้เสียภาษี</label>
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">{taxDraft.link_type === "1" ? "รหัสผู้ขาย" : "รหัสลูกค้า"}</label>
                   <Input
-                    maxLength={13}
-                    value={taxDraft.tax_id}
-                    onChange={(e) => setTaxDraft((p) => ({ ...p, tax_id: e.target.value }))}
-                    className="h-7 flex-1 min-w-0 text-xs font-mono bg-white border-slate-300"
-                  />
-                </div>
-                <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
-                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">สาขา</label>
-                  <Input
-                    maxLength={5}
-                    value={taxDraft.branch_no}
-                    onChange={(e) => setTaxDraft((p) => ({ ...p, branch_no: e.target.value }))}
-                    className="h-7 flex-1 min-w-0 text-xs font-mono bg-white border-slate-300"
-                  />
-                </div>
-                <div className="md:col-span-4 flex items-center gap-1.5 min-w-0">
-                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ชื่อผู้เสียภาษี</label>
-                  <Input
-                    value={taxDraft.tax_name}
-                    onChange={(e) => setTaxDraft((p) => ({ ...p, tax_name: e.target.value }))}
-                    className="h-7 flex-1 min-w-0 text-xs bg-white border-slate-300"
-                  />
-                </div>
-                <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
-                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ยอดก่อนภาษี</label>
-                  <AS400AmountInput
-                    value={taxDraft.gross_amount}
-                    onChange={(v) => setTaxDraft((p) => ({ ...p, gross_amount: v }))}
-                    className="h-7 flex-1 min-w-0 text-xs bg-white border-slate-300"
+                    maxLength={7}
+                    value={taxDraft.vendor_or_cust}
+                    onChange={(e) => setTaxDraft((p) => ({ ...p, vendor_or_cust: e.target.value }))}
+                    className="h-7 flex-1 min-w-0 text-xs font-mono bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700"
                   />
                 </div>
                 <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
-                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ภาษี</label>
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">สาขา</label>
+                  <Input
+                    maxLength={2}
+                    value={taxDraft.division}
+                    onChange={(e) => setTaxDraft((p) => ({ ...p, division: e.target.value }))}
+                    className="h-7 flex-1 min-w-0 text-xs font-mono bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700"
+                  />
+                </div>
+                <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">แผนก</label>
+                  <Input
+                    maxLength={2}
+                    value={taxDraft.department}
+                    onChange={(e) => setTaxDraft((p) => ({ ...p, department: e.target.value }))}
+                    className="h-7 flex-1 min-w-0 text-xs font-mono bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700"
+                  />
+                </div>
+                <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">สกุลเงิน</label>
+                  <Input
+                    maxLength={3}
+                    value={taxDraft.currency_code}
+                    onChange={(e) => setTaxDraft((p) => ({ ...p, currency_code: e.target.value.toUpperCase() }))}
+                    className="h-7 flex-1 min-w-0 text-xs font-mono bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700"
+                  />
+                </div>
+                <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">อัตรา</label>
                   <AS400AmountInput
-                    value={taxDraft.vat_amount}
-                    onChange={(v) => setTaxDraft((p) => ({ ...p, vat_amount: v }))}
-                    className="h-7 flex-1 min-w-0 text-xs bg-white border-slate-300"
+                    value={taxDraft.currency_rate}
+                    onChange={(v) => setTaxDraft((p) => ({ ...p, currency_rate: v }))}
+                    className="h-7 flex-1 min-w-0 text-xs bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700"
+                  />
+                </div>
+                <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">คิดภาษี</label>
+                  <select
+                    value={taxDraft.vat_flag}
+                    onChange={(e) => setTaxDraft((p) => ({ ...p, vat_flag: e.target.value === "N" ? "N" : "Y" }))}
+                    className="h-7 flex-1 min-w-0 px-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+                  >
+                    <option value="Y">มีภาษี</option>
+                    <option value="N">ไม่มีภาษี</option>
+                  </select>
+                </div>
+                <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">แบบภาษี</label>
+                  <select
+                    value={taxDraft.vat_type}
+                    onChange={(e) => setTaxDraft((p) => ({ ...p, vat_type: e.target.value }))}
+                    className="h-7 flex-1 min-w-0 px-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+                  >
+                    <option value="1">7% ปกติ</option>
+                    <option value="0">0%</option>
+                    <option value="5">7% แยกใน</option>
+                  </select>
+                </div>
+                <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">ยอดก่อนภาษี</label>
+                  <AS400AmountInput
+                    value={taxDraft.amount}
+                    onChange={(v) => setTaxDraft((p) => ({ ...p, amount: v }))}
+                    className="h-7 flex-1 min-w-0 text-xs bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700"
                   />
                 </div>
                 <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
-                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">หมายเหตุ</label>
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">ภาษีมูลค่าเพิ่ม</label>
+                  <AS400AmountInput
+                    value={taxDraft.vat_amount}
+                    onChange={(v) => setTaxDraft((p) => ({ ...p, vat_amount: v }))}
+                    className="h-7 flex-1 min-w-0 text-xs bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700"
+                  />
+                </div>
+                {taxDraft.link_type === "2" && (
+                  <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
+                    <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">เลขตัวถัง</label>
+                    <Input
+                      maxLength={20}
+                      value={taxDraft.chassis_no}
+                      onChange={(e) => setTaxDraft((p) => ({ ...p, chassis_no: e.target.value }))}
+                      className="h-7 flex-1 min-w-0 text-xs font-mono bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700"
+                    />
+                  </div>
+                )}
+                <div className={cn("flex items-center gap-1.5 min-w-0", taxDraft.link_type === "2" ? "md:col-span-3" : "md:col-span-6")}>
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">รายละเอียด</label>
                   <Input
-                    value={taxDraft.remark}
-                    onChange={(e) => setTaxDraft((p) => ({ ...p, remark: e.target.value }))}
-                    className="h-7 flex-1 min-w-0 text-xs bg-white border-slate-300"
+                    maxLength={40}
+                    value={taxDraft.description}
+                    onChange={(e) => setTaxDraft((p) => ({ ...p, description: e.target.value }))}
+                    className="h-7 flex-1 min-w-0 text-xs bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700"
                   />
                 </div>
               </div>

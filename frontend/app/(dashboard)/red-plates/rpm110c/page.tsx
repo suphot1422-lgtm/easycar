@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import {
   AlertCircle,
+  Ban,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -12,6 +13,7 @@ import {
   LogOut,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   Tag,
 } from "lucide-react"
@@ -30,6 +32,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
 import { fmtThaiInt, fmtThaiMoney, RED_API_BASE } from "../_shared/redUtils"
@@ -83,6 +92,14 @@ export default function RPM110CPage() {
   const [openModal, setOpenModal] = useState(false)
   const [editItem, setEditItem] = useState<RedPlateItem | null>(null)
   const [openProvFilter, setOpenProvFilter] = useState(false)
+  const [statusTarget, setStatusTarget] = useState<RedPlateItem | null>(null)
+  const [togglingStatus, setTogglingStatus] = useState(false)
+
+  const formatPlateDisplay = (r: RedPlateItem) => {
+    const pfx = (r.plate_prefix || "").trim()
+    const num = String(parseInt(String(r.plate_no ?? "0"), 10) || 0).padStart(4, "0")
+    return pfx ? `${pfx}-${num}` : num
+  }
 
   useEffect(() => {
     fetch(`${RED_API_BASE}/lookup/options`)
@@ -132,6 +149,40 @@ export default function RPM110CPage() {
     const timer = setTimeout(fetchPlates, 150)
     return () => clearTimeout(timer)
   }, [fetchPlates])
+
+  const handleConfirmToggleStatus = useCallback(async () => {
+    if (!statusTarget) return
+    const nextStatus = statusTarget.status_flag === "I" ? "A" : "I"
+    setTogglingStatus(true)
+    setPageError(null)
+    try {
+      const res = await fetch(`${RED_API_BASE}/rpm110c/plates/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          company_code: statusTarget.company_code,
+          branch_code: statusTarget.branch_code,
+          province_code: statusTarget.province_code,
+          plate_prefix: statusTarget.plate_prefix,
+          plate_no: parseInt(String(statusTarget.plate_no), 10),
+          status_flag: nextStatus,
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setPageError(data.detail || "ไม่สามารถปรับปรุงสถานะทะเบียนป้ายแดงได้")
+        return
+      }
+      setPageMsg(data.message || (nextStatus === "I" ? "ยกเลิกทะเบียนป้ายแดงเรียบร้อยแล้ว" : "เปิดใช้งานทะเบียนป้ายแดงเรียบร้อยแล้ว"))
+      setStatusTarget(null)
+      setSelectedRow(null)
+      fetchPlates()
+    } catch {
+      setPageError("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์")
+    } finally {
+      setTogglingStatus(false)
+    }
+  }, [statusTarget, fetchPlates])
 
   const filteredBranches = useMemo(() => {
     if (companyCode === "ALL") return options.branches
@@ -225,6 +276,7 @@ export default function RPM110CPage() {
       headers: [
         "ลำดับ",
         "สถานะ",
+        "สาขา",
         "ทะเบียนป้ายแดง",
         "จังหวัด",
         "แผนก",
@@ -238,7 +290,8 @@ export default function RPM110CPage() {
       rows: items.map((r, i) => [
         i + 1,
         r.status_flag === "I" ? "ยกเลิก" : "ปกติ",
-        r.full_plate_number,
+        r.branch_name ? `${r.branch_code} ${r.branch_name}` : r.branch_code,
+        formatPlateDisplay(r),
         r.province_name ? `${r.province_code} ${r.province_name}` : r.province_code,
         r.department || "-",
         r.deposit_amount,
@@ -252,25 +305,25 @@ export default function RPM110CPage() {
   }, [items, companyCode, branchCode, provinceFilter])
 
   return (
-    <div className="h-[calc(100vh-3.5rem)] flex flex-col overflow-hidden bg-slate-50 text-slate-800">
-      <div className="shrink-0 bg-white border-b border-slate-200 px-4 py-2.5 space-y-2">
+    <div className="h-[calc(100vh-3.5rem)] flex flex-col overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100">
+      <div className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 space-y-2">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-rose-50 text-rose-700">
+          <div className="p-2 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-400">
             <Tag className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-base font-bold text-slate-900 leading-tight">
+            <h1 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-tight">
               กำหนดค่าเริ่มต้นทะเบียนป้ายแดง
             </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               จัดการข้อมูลทะเบียนป้ายแดง ค่าใบเสร็จ/มัดจำ ค่าอื่นๆ เลขที่ใบอนุญาต และสถานะการใช้งาน
             </p>
           </div>
         </div>
 
-        <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2 text-xs">
-          <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-slate-600">บริษัท:</span>
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center text-xs">
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">บริษัท:</label>
             <select
               value={companyCode}
               onChange={(e) => {
@@ -278,7 +331,7 @@ export default function RPM110CPage() {
                 setBranchCode("ALL")
                 setPage(1)
               }}
-              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
+              className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100"
             >
               <option value="ALL">ทั้งหมด</option>
               {options.companies.map((c) => (
@@ -289,15 +342,15 @@ export default function RPM110CPage() {
             </select>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-slate-600">สาขา:</span>
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">สาขา:</label>
             <select
               value={branchCode}
               onChange={(e) => {
                 setBranchCode(e.target.value)
                 setPage(1)
               }}
-              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
+              className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100"
             >
               <option value="ALL">ทั้งหมด</option>
               {filteredBranches.map((b) => (
@@ -308,8 +361,8 @@ export default function RPM110CPage() {
             </select>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-slate-600 shrink-0">จังหวัด:</span>
+          <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">จังหวัด:</label>
             <AS400LiveSearchInput<ProvinceLookupItem>
               value={provinceFilter}
               onChange={(val) => {
@@ -327,20 +380,20 @@ export default function RPM110CPage() {
               buttonStyle="button"
               buttonLabel="F2"
               buttonTitle="ค้นหาจังหวัด (F2)"
-              wrapperClassName="w-36"
-              inputClassName="h-7 text-xs font-mono bg-white border-slate-300"
+              wrapperClassName="flex-1 min-w-0"
+              inputClassName="h-7 text-xs font-mono bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700"
             />
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-slate-600">ใช้งาน:</span>
+          <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">ใช้งาน:</label>
             <select
               value={availableOnly}
               onChange={(e) => {
                 setAvailableOnly(e.target.value)
                 setPage(1)
               }}
-              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
+              className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100"
             >
               <option value="ALL">ทั้งหมด</option>
               <option value="Y">ว่าง (พร้อมใช้งาน)</option>
@@ -348,15 +401,15 @@ export default function RPM110CPage() {
             </select>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-slate-600">รายการ:</span>
+          <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">สถานะเอกสาร:</label>
             <select
               value={statusFilter}
               onChange={(e) => {
                 setStatusFilter(e.target.value)
                 setPage(1)
               }}
-              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
+              className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100"
             >
               <option value="ALL">ทั้งหมด</option>
               <option value="A">ปกติ</option>
@@ -364,7 +417,7 @@ export default function RPM110CPage() {
             </select>
           </div>
 
-          <div className="relative flex-1 min-w-[200px]">
+          <div className="md:col-span-12 relative min-w-0">
             <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <Input
               value={search}
@@ -373,19 +426,19 @@ export default function RPM110CPage() {
                 setPage(1)
               }}
               placeholder="ค้นหาหมวด เลขทะเบียน หรือเลขที่ใบอนุญาต..."
-              className="h-7 pl-8 text-xs bg-white border-slate-300"
+              className="h-7 pl-8 text-xs bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700"
             />
           </div>
         </div>
 
         {pageError && (
-          <div className="rounded border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs text-rose-700 font-semibold flex items-center gap-2">
+          <div className="rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
             <span>{pageError}</span>
           </div>
         )}
         {pageMsg && (
-          <div className="rounded border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800 font-semibold flex items-center gap-2">
+          <div className="rounded border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 px-3 py-1.5 text-xs text-emerald-800 dark:text-emerald-300 font-semibold flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
             <span>{pageMsg}</span>
           </div>
@@ -393,34 +446,36 @@ export default function RPM110CPage() {
       </div>
 
       <div className="flex-1 min-h-0 overflow-hidden p-3 flex flex-col">
-        <div className="flex-1 min-h-0 bg-white rounded-lg border border-slate-200 shadow-sm overflow-auto">
+        <div className="flex-1 min-h-0 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm overflow-auto">
           <Table>
-            <TableHeader className="sticky top-0 bg-slate-100 z-10">
-              <TableRow className="h-8 border-b border-slate-200">
-                <TableHead className="w-12 text-center text-xs font-semibold text-slate-700">#</TableHead>
-                <TableHead className="w-20 text-center text-xs font-semibold text-slate-700">สถานะ</TableHead>
-                <TableHead className="w-28 text-center text-xs font-semibold text-slate-700">ทะเบียนป้ายแดง</TableHead>
-                <TableHead className="w-36 text-xs font-semibold text-slate-700">จังหวัด</TableHead>
-                <TableHead className="w-20 text-center text-xs font-semibold text-slate-700">แผนก</TableHead>
-                <TableHead className="w-28 text-right text-xs font-semibold text-slate-700">ค่าใบเสร็จ/มัดจำ</TableHead>
-                <TableHead className="w-24 text-right text-xs font-semibold text-slate-700">ค่าอื่นๆ</TableHead>
-                <TableHead className="w-28 text-right text-xs font-semibold text-slate-700">รวม</TableHead>
-                <TableHead className="w-32 text-center text-xs font-semibold text-slate-700">เลขที่ใบอนุญาต</TableHead>
-                <TableHead className="w-28 text-center text-xs font-semibold text-slate-700">วันที่ใบอนุญาต</TableHead>
-                <TableHead className="w-28 text-center text-xs font-semibold text-slate-700">สถานะใช้งาน</TableHead>
+            <TableHeader className="sticky top-0 bg-slate-100 dark:bg-slate-800 z-10">
+              <TableRow className="h-8 border-b border-slate-200 dark:border-slate-700">
+                <TableHead className="w-12 text-center text-xs font-semibold text-slate-700 dark:text-slate-200">#</TableHead>
+                <TableHead className="w-20 text-center text-xs font-semibold text-slate-700 dark:text-slate-200">สถานะ</TableHead>
+                <TableHead className="w-28 text-xs font-semibold text-slate-700 dark:text-slate-200">สาขา</TableHead>
+                <TableHead className="w-28 text-center text-xs font-semibold text-slate-700 dark:text-slate-200">ทะเบียนป้ายแดง</TableHead>
+                <TableHead className="w-36 text-xs font-semibold text-slate-700 dark:text-slate-200">จังหวัด</TableHead>
+                <TableHead className="w-20 text-center text-xs font-semibold text-slate-700 dark:text-slate-200">แผนก</TableHead>
+                <TableHead className="w-28 text-right text-xs font-semibold text-slate-700 dark:text-slate-200">ค่าใบเสร็จ/มัดจำ</TableHead>
+                <TableHead className="w-24 text-right text-xs font-semibold text-slate-700 dark:text-slate-200">ค่าอื่นๆ</TableHead>
+                <TableHead className="w-28 text-right text-xs font-semibold text-slate-700 dark:text-slate-200">รวม</TableHead>
+                <TableHead className="w-32 text-center text-xs font-semibold text-slate-700 dark:text-slate-200">เลขที่ใบอนุญาต</TableHead>
+                <TableHead className="w-28 text-center text-xs font-semibold text-slate-700 dark:text-slate-200">วันที่ใบอนุญาต</TableHead>
+                <TableHead className="w-24 text-center text-xs font-semibold text-slate-700 dark:text-slate-200">สถานะใช้งาน</TableHead>
+                <TableHead className="w-28 text-center text-xs font-semibold text-slate-700 dark:text-slate-200">การจัดการ</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={11} className="h-32 text-center text-xs text-slate-400">
+                  <TableCell colSpan={13} className="h-32 text-center text-xs text-slate-400">
                     <RefreshCw className="w-4 h-4 animate-spin inline mr-2" />
                     กำลังโหลดข้อมูลทะเบียนป้ายแดง...
                   </TableCell>
                 </TableRow>
               ) : pagedItems.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={11} className="h-32 text-center text-xs text-slate-400">
+                  <TableCell colSpan={13} className="h-32 text-center text-xs text-slate-400">
                     ไม่พบข้อมูลทะเบียนป้ายแดงตามเงื่อนไขที่เลือก
                   </TableCell>
                 </TableRow>
@@ -435,12 +490,12 @@ export default function RPM110CPage() {
                       onClick={() => setSelectedRow(row)}
                       onDoubleClick={() => handleOpenEdit(row)}
                       className={cn(
-                        "cursor-pointer text-xs border-b border-slate-100 transition-colors",
-                        isSel ? "bg-rose-50/90 font-semibold" : "hover:bg-slate-50",
-                        isInactive && "bg-rose-50/40 text-slate-500"
+                        "cursor-pointer text-xs border-b border-slate-100 dark:border-slate-800 transition-colors",
+                        isSel ? "bg-rose-50/90 dark:bg-rose-950/40 font-semibold" : "hover:bg-slate-50 dark:hover:bg-slate-800/60",
+                        isInactive && "bg-rose-50/40 dark:bg-rose-950/20 text-slate-500 dark:text-slate-400"
                       )}
                     >
-                      <TableCell className="text-center font-mono text-slate-500">
+                      <TableCell className="text-center font-mono text-slate-500 dark:text-slate-400">
                         {(page - 1) * PAGE_SIZE + idx + 1}
                       </TableCell>
                       <TableCell className="text-center">
@@ -449,15 +504,19 @@ export default function RPM110CPage() {
                           className={cn(
                             "text-[11px] font-semibold",
                             isInactive
-                              ? "bg-rose-50 text-rose-700 border-rose-300"
-                              : "bg-emerald-50 text-emerald-700 border-emerald-300"
+                              ? "bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800"
+                              : "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800"
                           )}
                         >
                           {isInactive ? "ยกเลิก" : "ปกติ"}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-center font-mono font-bold text-rose-700">
-                        {row.full_plate_number}
+                      <TableCell className="text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                        <span className="font-mono font-semibold">{row.branch_code}</span>
+                        {row.branch_name ? <span className="ml-1 text-slate-500 dark:text-slate-400">{row.branch_name}</span> : null}
+                      </TableCell>
+                      <TableCell className="text-center font-mono font-bold text-rose-700 dark:text-rose-400">
+                        {formatPlateDisplay(row)}
                       </TableCell>
                       <TableCell className="text-slate-700">
                         {row.province_code} {row.province_name ? `— ${row.province_name}` : ""}
@@ -486,12 +545,41 @@ export default function RPM110CPage() {
                           className={cn(
                             "text-[11px] font-semibold",
                             isAvail
-                              ? "bg-emerald-50 text-emerald-700 border-emerald-300"
-                              : "bg-amber-50 text-amber-800 border-amber-300"
+                              ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800"
+                              : "bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800"
                           )}
                         >
                           {isAvail ? "ว่าง" : "ถูกใช้งาน"}
                         </Badge>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <div className="inline-flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            title="แก้ไขข้อมูลทะเบียน"
+                            className="h-6 px-2 text-[11px] border-slate-300 dark:border-slate-700"
+                            onClick={() => handleOpenEdit(row)}
+                          >
+                            <Edit2 className="w-3 h-3" />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            title={isInactive ? "เปิดใช้งานทะเบียน" : "ยกเลิกทะเบียน"}
+                            className={cn(
+                              "h-6 px-2 text-[11px]",
+                              isInactive
+                                ? "text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/50"
+                                : "text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800 hover:bg-rose-50 dark:hover:bg-rose-950/50"
+                            )}
+                            onClick={() => setStatusTarget(row)}
+                          >
+                            {isInactive ? <RotateCcw className="w-3 h-3" /> : <Ban className="w-3 h-3" />}
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   )
@@ -502,7 +590,7 @@ export default function RPM110CPage() {
         </div>
       </div>
 
-      <div className="shrink-0 bg-white border-t border-slate-200 px-4 py-2 space-y-1.5 text-xs select-none">
+      <div className="shrink-0 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 py-2 space-y-1.5 text-xs select-none">
         <div className="flex flex-wrap items-center justify-between gap-2 text-slate-600">
           <div className="flex flex-wrap items-center gap-3">
             <span>
@@ -630,6 +718,55 @@ export default function RPM110CPage() {
           setPage(1)
         }}
       />
+
+      <Dialog open={Boolean(statusTarget)} onOpenChange={(o) => !o && !togglingStatus && setStatusTarget(null)}>
+        <DialogContent className="max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100">
+          <DialogHeader>
+            <DialogTitle className="text-sm font-bold">
+              {statusTarget?.status_flag === "I" ? "ยืนยันการเปิดใช้งานทะเบียนป้ายแดง" : "ยืนยันการยกเลิกทะเบียนป้ายแดง"}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="text-xs text-slate-700 dark:text-slate-300 space-y-1">
+            <p>
+              คุณต้องการ{statusTarget?.status_flag === "I" ? "เปิดใช้งาน" : "ยกเลิก"}ทะเบียนป้ายแดง{" "}
+              <strong className="font-mono text-rose-700 dark:text-rose-400">
+                {statusTarget ? formatPlateDisplay(statusTarget) : ""}
+              </strong>{" "}
+              (สาขา {statusTarget?.branch_code} · จังหวัด {statusTarget?.province_code} {statusTarget?.province_name || ""}) ใช่หรือไม่?
+            </p>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 text-xs"
+              disabled={togglingStatus}
+              onClick={() => setStatusTarget(null)}
+            >
+              ปิด
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={togglingStatus}
+              onClick={handleConfirmToggleStatus}
+              className={cn(
+                "h-7 text-xs text-white",
+                statusTarget?.status_flag === "I"
+                  ? "bg-emerald-600 hover:bg-emerald-700"
+                  : "bg-rose-600 hover:bg-rose-700"
+              )}
+            >
+              {togglingStatus
+                ? "กำลังบันทึก..."
+                : statusTarget?.status_flag === "I"
+                ? "ยืนยันเปิดใช้งาน"
+                : "ยืนยันยกเลิกทะเบียน"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

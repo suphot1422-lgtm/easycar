@@ -177,6 +177,7 @@ def resolve_order_vehicle(
         FROM iszdta."BIKOM5" o
         WHERE TRIM(o."CMPOM5") = :cmp AND TRIM(o."BRNOM5") = :brn
           AND TRIM(o."DCDOM5") = '102' AND o."ORDOM5" = :ord AND COALESCE(o."SEQOM5", 0) = 0
+          AND COALESCE(TRIM(o."STSOM5"), '') != 'I'
           {yr_cond}
         ORDER BY (CASE WHEN o."YAROM5" = :yar THEN 0 ELSE 1 END) ASC, o."YAROM5" DESC
         LIMIT 1
@@ -190,6 +191,7 @@ def resolve_order_vehicle(
             FROM iszdta."BIKOT5" o
             WHERE TRIM(o."CMPOT5") = :cmp AND TRIM(o."BRNOT5") = :brn
               AND TRIM(o."DCDOT5") = '102' AND o."ORDOT5" = :ord AND COALESCE(o."SEQOT5", 0) = 0
+              AND COALESCE(TRIM(o."STSOT5"), '') != 'I'
             ORDER BY (CASE WHEN o."YAROT5" = :yar THEN 0 ELSE 1 END) ASC, o."YAROT5" DESC
             LIMIT 1
         """), {"cmp": s(cmp_code), "brn": s(brn_code), "ord": i(order_no), "yar": i(order_year)}).fetchone()
@@ -257,6 +259,7 @@ def lookup_order(
         SELECT "DNORT7" FROM iszdta."BIKRT7"
         WHERE TRIM("CMPRT7") = :cmp AND TRIM("BRNRT7") = :brn
           AND TRIM("CNORT7") = :cno AND "RORRT7" = :ord
+          AND TRIM(COALESCE("DCDRT7", '')) IN ('171', '176')
           AND COALESCE(TRIM("STSRT7"), '') != 'I'
           {excl_sql}
         LIMIT 1
@@ -403,6 +406,7 @@ def build_crm222_payload(
         "customer_code": cno,
         "customer_name": cust["name"] or cno,
         "order_no": i(h["ror"]),
+        "order_no_fmt": fmt_doc(h["ror"]) if i(h["ror"]) > 0 else "",
         "order_date": ov.get("order_date", ""),
         "bank_code": bak,
         "bank_name": bk_map.get(bak, {}).get("tnm", bak),
@@ -500,7 +504,8 @@ def build_print_payload(
         "company_name": cm_map.get(cmp_c, {}).get("tnm", cmp_c),
         "branch_code": brn_c,
         "branch_tax_title": brn_tax,
-        "title": f"ใบรับเงินแทน ล่วงหน้า {brn_tax}",
+        "tax_branch_label": f"สาขาที่ออกใบกำกับภาษี คือ {brn_tax}" if is_modern else "",
+        "title": f"ใบรับเงินแทน ออกโดย {brn_tax}" if is_modern else "ใบรับเงินแทน",
         "receipt_prefix": receipt_prefix,
         "receipt_no": f"{receipt_prefix}{fmt_doc(dno)}",
         "doc_no": dno,

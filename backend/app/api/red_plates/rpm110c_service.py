@@ -225,9 +225,9 @@ def list_plates(
             "department_name": dp_map.get(dep_c, {}).get("tnm", ""),
             "warehouse": s(r["whs"]),
             "plate_prefix": pfx,
-            "plate_no": str(pnum),
+            "plate_no": f"{pnum:04d}",
             "plate_no_num": pnum,
-            "full_plate_number": f"{pfx}-{pnum}" if pfx else str(pnum),
+            "full_plate_number": f"{pfx}-{pnum:04d}" if pfx else f"{pnum:04d}",
             "province_code": prv_c,
             "province_name": ac_map.get(prv_c, {}).get("tnm", prv_c),
             "deposit_amount": pat,
@@ -307,7 +307,7 @@ def create_plate(db: Session, data: Dict[str, Any]) -> Dict[str, Any]:
     if dup:
         raise HTTPException(
             status_code=400,
-            detail=f"ทะเบียนป้ายแดง {v['pfx']}-{v['num']} (จังหวัด {prv_c}) มีอยู่แล้วในระบบ (สาขา {s(dup[0])})",
+            detail=f"ทะเบียนป้ายแดง {v['pfx']}-{v['num']:04d} (จังหวัด {prv_c}) มีอยู่แล้วในระบบ (สาขา {s(dup[0])})",
         )
 
     db.execute(
@@ -342,7 +342,7 @@ def create_plate(db: Session, data: Dict[str, Any]) -> Dict[str, Any]:
     db.commit()
     return {
         "success": True,
-        "message": f"เพิ่มทะเบียนป้ายแดง {v['pfx']}-{v['num']} เรียบร้อยแล้ว",
+        "message": f"เพิ่มทะเบียนป้ายแดง {v['pfx']}-{v['num']:04d} เรียบร้อยแล้ว",
     }
 
 
@@ -382,7 +382,7 @@ def update_plate(db: Session, data: Dict[str, Any]) -> Dict[str, Any]:
     if not row:
         raise HTTPException(
             status_code=404,
-            detail=f"ไม่พบทะเบียนป้ายแดง {v['pfx']}-{v['num']} ในสาขา {brn_c}",
+            detail=f"ไม่พบทะเบียนป้ายแดง {v['pfx']}-{v['num']:04d} ในสาขา {brn_c}",
         )
 
     db.execute(
@@ -409,7 +409,7 @@ def update_plate(db: Session, data: Dict[str, Any]) -> Dict[str, Any]:
     db.commit()
     return {
         "success": True,
-        "message": f"แก้ไขข้อมูลทะเบียนป้ายแดง {v['pfx']}-{v['num']} เรียบร้อยแล้ว",
+        "message": f"แก้ไขข้อมูลทะเบียนป้ายแดง {v['pfx']}-{v['num']:04d} เรียบร้อยแล้ว",
     }
 
 
@@ -442,7 +442,7 @@ def set_plate_status(
         {"cmp": cmp_c, "brn": brn_c, "prv": prv_c, "pfx": pfx, "num": num},
     ).fetchone()
     if not row:
-        raise HTTPException(status_code=404, detail=f"ไม่พบทะเบียนป้ายแดง {pfx}-{num}")
+        raise HTTPException(status_code=404, detail=f"ไม่พบทะเบียนป้ายแดง {pfx}-{num:04d}")
 
     new_sts = s(status_flag).upper() if status_flag else (s(row[1]).upper() or "A")
     new_avl = s(available_flag).upper() if available_flag else (s(row[2]).upper() or "Y")
@@ -458,5 +458,5 @@ def set_plate_status(
         "success": True,
         "status_flag": new_sts,
         "available_flag": new_avl,
-        "message": f"ปรับปรุงสถานะทะเบียนป้ายแดง {pfx}-{num} เรียบร้อยแล้ว",
+        "message": f"ปรับปรุงสถานะทะเบียนป้ายแดง {pfx}-{num:04d} เรียบร้อยแล้ว",
     }

@@ -106,6 +106,7 @@ def lookup_chassis(
     conds = [
         'TRIM(COALESCE(o."DCDOM5", \'\')) = \'102\'',
         'COALESCE(o."SEQOM5", 0) = 0',
+        'COALESCE(TRIM(o."STSOM5"), \'\') != \'I\'',
     ]
     params: Dict[str, Any] = {"limit": limit}
     if company_code and company_code not in ("ALL", ""):
@@ -223,6 +224,59 @@ def lookup_gl_accounts(
 ):
     """ค้นหาผังบัญชี (GSKAC1)"""
     items = search_gskac1(db, cmp_code=company_code, q=search, limit=limit)
+    return {"items": items, "total": len(items)}
+
+
+@router.get("/lookup/org-prefixes")
+def lookup_org_prefixes(
+    cmp_code: Optional[str] = Query("99"),
+    search: Optional[str] = Query(None),
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    """ค้นหารหัสหน่วยงานจากโครงสร้างองค์กร (GSKORG)"""
+    conds = [
+        'COALESCE(TRIM("STSORG"), \'\') != \'I\'',
+        'TRIM(COALESCE("DIVORG", \'\')) != \'\'',
+        'TRIM(COALESCE("DEPORG", \'\')) != \'\'',
+    ]
+    params: Dict[str, Any] = {"limit": limit}
+    if cmp_code and cmp_code not in ("ALL", ""):
+        conds.append('TRIM(COALESCE("CMPORG", \'\')) = :cmp')
+        params["cmp"] = _s(cmp_code)
+    if search and search.strip():
+        q = search.strip().replace("-", "")
+        params["q_raw"] = f"%{search.strip()}%"
+        params["q_nodash"] = f"%{q}%"
+        conds.append(
+            '((TRIM(COALESCE("DIVORG", \'\')) || TRIM(COALESCE("DEPORG", \'\')) || TRIM(COALESCE("SECORG", \'\'))) ILIKE :q_nodash '
+            'OR TRIM(COALESCE("TNMORG", \'\')) ILIKE :q_raw '
+            'OR TRIM(COALESCE("ENMORG", \'\')) ILIKE :q_raw)'
+        )
+    rows = db.execute(text(f"""
+        SELECT TRIM(COALESCE("CMPORG", '')) AS cmp_code,
+               TRIM(COALESCE("DIVORG", '')) AS div_code,
+               TRIM(COALESCE("DEPORG", '')) AS dep_code,
+               TRIM(COALESCE("SECORG", '')) AS sec_code,
+               TRIM(COALESCE("TNMORG", '')) AS thai_name,
+               TRIM(COALESCE("ENMORG", '')) AS eng_name
+        FROM iszdta."GSKORG"
+        WHERE {" AND ".join(conds)}
+        ORDER BY 2 ASC, 3 ASC, 4 ASC
+        LIMIT :limit
+    """), params).mappings().fetchall()
+    items = [
+        {
+            "prefix": f"{r['div_code']}{r['dep_code']}{r['sec_code']}",
+            "cmp_code": r["cmp_code"],
+            "div_code": r["div_code"],
+            "dep_code": r["dep_code"],
+            "sec_code": r["sec_code"],
+            "thai_name": r["thai_name"],
+            "eng_name": r["eng_name"],
+        }
+        for r in rows
+    ]
     return {"items": items, "total": len(items)}
 
 

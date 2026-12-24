@@ -26,7 +26,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { cn } from "@/lib/utils"
+import { cn, formatDocNo } from "@/lib/utils"
 import { fmtThaiMoney, parseMoneyInput, RED_API_BASE } from "../_shared/redUtils"
 import {
   AvailablePlateLookupItem,
@@ -206,16 +206,6 @@ export function Rpm210PlateStep({
       setInvalidField("plate")
       return setFormError(`ป้ายแดง ${pfx}-${num} ถูกเพิ่มในรายการแล้ว`)
     }
-    const inStock = availList.some(
-      (x) =>
-        x.province_code === prv &&
-        x.prefix.toUpperCase() === pfx &&
-        Number(x.plate_no) === num
-    )
-    if (!inStock) {
-      setInvalidField("plate")
-      return setFormError(`ไม่พบป้ายแดง ${pfx}-${num} ที่สถานะว่างในสาขาที่เลือก`)
-    }
     if (allocVal <= 0) {
       setInvalidField("amount")
       return setFormError("จำนวนเงินที่จัดสรรต้องมากกว่า 0.00 บาท")
@@ -296,7 +286,12 @@ export function Rpm210PlateStep({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "F2") {
         e.preventDefault()
-        setOpenPlateModal(true)
+        const active = document.activeElement as HTMLElement | null
+        if (active?.id === "rpm210-province-input") {
+          setOpenProvModal(true)
+        } else {
+          setOpenPlateModal(true)
+        }
       } else if (e.key === "F12" || e.key === "Escape") {
         e.preventDefault()
         if (plates.length === 0) onBack()
@@ -326,7 +321,7 @@ export function Rpm210PlateStep({
             <div>
               <span className="text-[11px] text-slate-500 block">ใบคำขอ / วันที่</span>
               <span className="font-mono font-semibold text-slate-800">
-                {header.order_year}/{header.order_no}
+                {header.order_year}/{formatDocNo(header.order_no)}
               </span>
             </div>
             <div className="col-span-2">
@@ -464,6 +459,7 @@ export function Rpm210PlateStep({
                   <div className="md:col-span-7 flex items-center gap-1.5 min-w-0">
                     <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">จังหวัด *</label>
                     <AS400LiveSearchInput<ProvinceLookupItem>
+                      id="rpm210-province-input"
                       value={provinceCode}
                       onChange={(val) => {
                         setProvinceCode(val)

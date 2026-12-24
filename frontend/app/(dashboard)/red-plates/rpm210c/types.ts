@@ -44,6 +44,7 @@ export interface ReceiptListItem {
   company_name: string
   branch_code: string
   branch_name: string
+  department?: string
   doc_no: number
   doc_no_fmt: string
   receipt_date: string
@@ -130,6 +131,7 @@ export interface ReceiptDetail extends ReceiptListItem {
   lock_reason?: string
   plates: ReceiptPlateLine[]
   gl_lines: ReceiptGlLine[]
+  tax_link_item?: TaxLinkDraft | null
 }
 
 export interface OrderLookupResult {
@@ -200,6 +202,7 @@ export interface PrintReceiptData {
   company_name: string
   branch_code: string
   branch_tax_title: string
+  tax_branch_label?: string
   title: string
   receipt_prefix: string
   receipt_no: string
@@ -236,21 +239,24 @@ export interface PrintReceiptData {
 }
 
 export interface TaxLinkDraft {
-  enabled: boolean
-  doc_no: string
-  doc_date: string
-  tax_code: string
-  tax_name: string
-  tax_id: string
-  branch_no: string
-  tax_type: string
-  gross_amount: number
-  vat_rate: number
+  enabled?: boolean
+  link_type: "1" | "2"
+  record_code: string
+  tax_inv_no: string
+  tax_inv_date: string
+  vendor_or_cust: string
+  division: string
+  department: string
+  acct_code: string
+  acct_name: string
+  currency_code: string
+  currency_rate: number
+  amount: number
+  vat_flag: "Y" | "N"
+  vat_type: string
   vat_amount: number
-  wht_amount: number
-  remark: string
-  acct_code?: string
-  acct_name?: string
+  description: string
+  chassis_no: string
 }
 
 export interface PrintCancelData {
@@ -268,6 +274,7 @@ export interface PrintCancelData {
   customer_code: string
   customer_name: string
   order_no: number | string
+  order_no_fmt?: string
   order_date: string
   bank_code: string
   bank_name: string

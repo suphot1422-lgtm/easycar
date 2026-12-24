@@ -10,7 +10,7 @@ import {
   AS400LiveSearchInput,
   AS400LiveSearchOption,
 } from "@/components/ui/as400-live-search-input"
-import { cn } from "@/lib/utils"
+import { cn, formatDocNo } from "@/lib/utils"
 import { dmyToApiYymmdd, parseMoneyInput, RED_API_BASE } from "../_shared/redUtils"
 import {
   BankLookupItem,
@@ -168,7 +168,7 @@ export function Rpm210HeaderCard({ isEdit, options, draft, onChange, onCancel, o
         onChange((prev) => ({
           ...prev,
           order_year: String(o.order_year || y),
-          order_no: String(o.order_no || n),
+          order_no: o.order_no_fmt || formatDocNo(o.order_no || n),
           order_date: o.order_date || "",
           customer_code: o.customer_code || "",
           customer_name: o.customer_name || "",
