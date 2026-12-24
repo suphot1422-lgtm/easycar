@@ -33,7 +33,7 @@ import { Crm230FilterBar } from "./Crm230FilterBar"
 import { Crm230Screen3View } from "./Crm230Screen3View"
 import { Crm230Screen4ApprovalView } from "./Crm230Screen4ApprovalView"
 import { Crm230Screen7SummaryView } from "./Crm230Screen7SummaryView"
-import { RejectLookupModal, ReleaseApprovalModal, OverrideConfirmModal } from "./Crm230Modals"
+import { RejectLookupModal, ReleaseApprovalModal } from "./Crm230Modals"
 import { Crm230PrintModal } from "./Crm230PrintModal"
 
 const PAGE_SIZE = 10
@@ -102,8 +102,6 @@ export default function CRM230CPage() {
   // Modals
   const [rejectModalOpen, setRejectModalOpen] = useState(false)
   const [releaseModalOpen, setReleaseModalOpen] = useState(false)
-  const [overrideModalOpen, setOverrideModalOpen] = useState(false)
-  const [overrideWarnings, setOverrideWarnings] = useState<string[]>([])
   const [printModalOpen, setPrintModalOpen] = useState(false)
 
   const orderKey = (o: { order_year: number; company_code: string; branch_code: string; order_no: number }) =>
@@ -258,7 +256,7 @@ export default function CRM230CPage() {
     })
   }, [branchCode, cmdOrderNo, cmdYear, companyCode, openFlowForOrder, orders, selectedRowKey])
 
-  const submitApproval = async (allowOverride = false) => {
+  const submitApproval = async () => {
     if (!detail) return
     setFormError(null)
     setErrorField(null)
@@ -275,7 +273,7 @@ export default function CRM230CPage() {
 
     setSubmitting(true)
     try {
-      if (!allowOverride && appFlag === "Y") {
+      if (appFlag === "Y") {
         const valRes = await fetch(`/api/car/crm230c/orders/${detail.order_no}/validate`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -289,14 +287,12 @@ export default function CRM230CPage() {
           }),
         })
         const valData = await valRes.json()
-        if (!valData.valid) {
-          setFormError((valData.errors || []).join(" / "))
-          setSubmitting(false)
-          return
-        }
-        if (valData.warnings && valData.warnings.length > 0) {
-          setOverrideWarnings(valData.warnings)
-          setOverrideModalOpen(true)
+        const msgs = [
+          ...(Array.isArray(valData.errors) ? valData.errors : []),
+          ...(Array.isArray(valData.warnings) ? valData.warnings : []),
+        ]
+        if (!valData.valid || msgs.length > 0) {
+          setFormError(msgs.join(" / ") || "ไม่ผ่านเงื่อนไขการอนุมัติ")
           setSubmitting(false)
           return
         }
@@ -316,7 +312,7 @@ export default function CRM230CPage() {
           note1,
           note2,
           note3,
-          allow_override: allowOverride,
+          allow_override: false,
         }),
       })
       const data = await res.json()
@@ -324,7 +320,6 @@ export default function CRM230CPage() {
         setFormError(data.detail || "บันทึกไม่สำเร็จ")
         return
       }
-      setOverrideModalOpen(false)
       setListBanner({ type: "success", text: data.message })
       setFlow("list")
       fetchOrders()
@@ -383,7 +378,7 @@ export default function CRM230CPage() {
   // AS/400 CRM230 Function Keys: F1 Approve, F2 Reprint, F3 Exit, F4 Cancel, F5 Inquiry, F12 Back
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (rejectModalOpen || releaseModalOpen || overrideModalOpen || printModalOpen) return
+      if (rejectModalOpen || releaseModalOpen || printModalOpen) return
       if (flow === "list") {
         if (e.key === "F1") { e.preventDefault(); triggerCommandFlow("approve_step1") }
         else if (e.key === "F2") { e.preventDefault(); triggerCommandFlow("reprint") }
@@ -406,7 +401,7 @@ export default function CRM230CPage() {
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [flow, overrideModalOpen, printModalOpen, rejectModalOpen, releaseModalOpen, router, triggerCommandFlow])
+  }, [flow, printModalOpen, rejectModalOpen, releaseModalOpen, router, triggerCommandFlow])
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
@@ -480,7 +475,7 @@ export default function CRM230CPage() {
                   type="button"
                   size="sm"
                   disabled={submitting}
-                  onClick={() => submitApproval(false)}
+                  onClick={() => submitApproval()}
                   className="h-7 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold flex items-center gap-1.5"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
@@ -552,13 +547,6 @@ export default function CRM230CPage() {
           approvalNo={detail?.approval_no || 0}
           submitting={submitting}
           onConfirm={handleConfirmRelease}
-        />
-        <OverrideConfirmModal
-          open={overrideModalOpen}
-          onClose={() => setOverrideModalOpen(false)}
-          warnings={overrideWarnings}
-          submitting={submitting}
-          onConfirm={() => submitApproval(true)}
         />
         <Crm230PrintModal
           open={printModalOpen}

@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
-import { Search, AlertTriangle, X, Check } from "lucide-react"
+import { Search, AlertTriangle, X } from "lucide-react"
 import { LookupItem } from "./types"
 
 interface RejectLookupModalProps {
@@ -131,65 +131,6 @@ export function ReleaseApprovalModal({
               className="h-7 text-xs bg-rose-600 hover:bg-rose-700 text-white"
             >
               {submitting ? "กำลังดำเนินการ..." : "ยืนยันปล่อยอนุมัติ"}
-            </Button>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-interface OverrideConfirmModalProps {
-  open: boolean
-  onClose: () => void
-  warnings: string[]
-  submitting: boolean
-  onConfirm: () => void
-}
-
-export function OverrideConfirmModal({
-  open,
-  onClose,
-  warnings,
-  submitting,
-  onConfirm,
-}: OverrideConfirmModalProps) {
-  if (!open) return null
-
-  return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-lg border border-amber-300 dark:border-amber-700 w-full max-w-md shadow-xl overflow-hidden">
-        <div className="bg-amber-600 text-white px-4 py-2.5 flex items-center justify-between">
-          <span className="text-sm font-bold flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4" />
-            พบเงื่อนไขแจ้งเตือนก่อนอนุมัติ
-          </span>
-          <button type="button" onClick={onClose} className="text-amber-100 hover:text-white">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-        <div className="p-4 space-y-3 text-xs">
-          <ul className="list-disc pl-4 space-y-1 text-amber-800 dark:text-amber-300 font-medium">
-            {warnings.map((w, idx) => (
-              <li key={idx}>{w}</li>
-            ))}
-          </ul>
-          <p className="text-slate-600 dark:text-slate-300">
-            ต้องการใช้สิทธิ์อนุมัติพิเศษเพื่อดำเนินการอนุมัติต่อหรือไม่?
-          </p>
-          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-            <Button type="button" variant="outline" size="sm" onClick={onClose} className="h-7 text-xs">
-              ยกเลิก
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              disabled={submitting}
-              onClick={onConfirm}
-              className="h-7 text-xs bg-amber-600 hover:bg-amber-700 text-white flex items-center gap-1"
-            >
-              <Check className="w-3.5 h-3.5" />
-              <span>{submitting ? "กำลังบันทึก..." : "ยืนยันอนุมัติพิเศษ"}</span>
             </Button>
           </div>
         </div>

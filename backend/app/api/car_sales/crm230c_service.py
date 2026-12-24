@@ -497,7 +497,7 @@ def validate_chk04(
 
             if not im1:
                 checks["stock_ok"] = False
-                warnings.append("ไม่พบยอดสต็อกรถยนต์ตามเลขตัวถัง/คลังสินค้าที่ระบุ (ต้องใช้สิทธิ์อนุมัติพิเศษหากต้องการดำเนินการต่อ)")
+                errors.append("ไม่พบยอดสต็อกรถยนต์ตามเลขตัวถัง/คลังสินค้าที่ระบุ")
             else:
                 tot_qty = int(im1["qt1"] or 0) * wcnv + int(im1["qt2"] or 0)
                 ord_qty = int(ord_row["qo1"] or 0) * wcnv + int(ord_row["qo2"] or 0)
@@ -505,14 +505,14 @@ def validate_chk04(
                 checks["stock_qty"] = tot_qty
                 if rem_qty < 0:
                     checks["stock_ok"] = False
-                    warnings.append(f"จำนวนสต็อกคงเหลือไม่เพียงพอ (คงเหลือ {tot_qty} คัน)")
+                    errors.append(f"จำนวนสต็อกคงเหลือไม่เพียงพอ (คงเหลือ {tot_qty} คัน)")
 
         ord_up1 = float(ord_row["up1"] or 0)
         checks["std_price"] = std_up1
         checks["order_price"] = ord_up1
         if stk_flag == "Y" and std_up1 > 0 and itc not in ("2", "3") and ord_up1 < std_up1:
             checks["price_ok"] = False
-            warnings.append(f"ราคาขาย ({ord_up1:,.2f}) ต่ำกว่าราคามาตรฐาน ({std_up1:,.2f})")
+            errors.append(f"ราคาขาย ({ord_up1:,.2f}) ต่ำกว่าราคามาตรฐาน ({std_up1:,.2f})")
 
         # Check advance receipts (BIKAM5) & down payment / AR balance (BIKAM4)
         am5 = db.execute(text(f"""
@@ -539,7 +539,7 @@ def validate_chk04(
 
         if approval_date_int and am5 and int(am5["max_idt"] or 0) > approval_date_int:
             checks["date_ok"] = False
-            warnings.append("วันที่รับเงินมัดจำล่าสุดมากกว่าวันที่อนุมัติ")
+            errors.append("วันที่รับเงินมัดจำล่าสุดมากกว่าวันที่อนุมัติ")
 
         am4_rows = db.execute(text("""
             SELECT "SEQAM4" AS seq, COALESCE("AMTAM4", 0) AS amt, COALESCE("BALAM4", 0) AS bal
@@ -557,7 +557,7 @@ def validate_chk04(
         checks["ar_balance"] = total_bal
         if total_bal > 0:
             checks["ar_balance_ok"] = False
-            warnings.append(f"มียอดค้างชำระในใบสั่งจองคงเหลือ {total_bal:,.2f} บาท")
+            errors.append(f"มียอดค้างชำระในใบสั่งจองคงเหลือ {total_bal:,.2f} บาท")
 
     # Check lock date (BIKCDE DA/102)
     lock_dt = get_lock_date_yymmdd(db)
@@ -907,8 +907,6 @@ def approve_order(
     )
     if not val["valid"]:
         raise HTTPException(status_code=400, detail=" / ".join(val["errors"]))
-    if val["warnings"] and not allow_override and app_flag.upper() == "Y":
-        raise HTTPException(status_code=400, detail=" / ".join(val["warnings"]))
 
     return post_car_sale_approval(
         db=db,
