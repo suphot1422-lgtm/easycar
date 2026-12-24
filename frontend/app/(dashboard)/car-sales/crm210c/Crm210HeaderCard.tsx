@@ -45,10 +45,25 @@ export function Crm210HeaderCard({
   onOpenCoBuyer1Modal,
   onOpenCoBuyer2Modal,
 }: Crm210HeaderCardProps) {
+  const displayOrderNo = isEdit
+    ? String(form.order_no).padStart(6, "0")
+    : nextOrderNo > 0
+      ? String(nextOrderNo).padStart(6, "0")
+      : "รันอัตโนมัติ"
+
   return (
-    <div className="shrink-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-1.5 space-y-1.5 shadow-xs">
+    <div className="shrink-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3.5 py-2.5 space-y-2 shadow-xs">
+      <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-1.5">
+        <h2 className="text-xs font-bold text-slate-800 dark:text-slate-100">
+          1. ข้อมูลหัวเอกสารและลูกค้า
+        </h2>
+        <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+          เลขที่ใบขอซื้อ: <strong className="text-emerald-700 dark:text-emerald-400">{displayOrderNo}</strong>
+        </span>
+      </div>
+
       {/* Row 1: บริษัท · สาขา · แผนก · วันที่เอกสาร */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-1.5 text-xs">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 text-xs">
         <div className="md:col-span-3 flex items-center gap-2">
           <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
             บริษัท
@@ -126,7 +141,7 @@ export function Crm210HeaderCard({
       </div>
 
       {/* Row 2: ประเภทลูกค้า · ลูกค้า · พนักงานขาย */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-1.5 text-xs">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 text-xs">
         <div className="md:col-span-3 flex items-center gap-2">
           <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
             ประเภทลูกค้า
@@ -253,7 +268,7 @@ export function Crm210HeaderCard({
       )}
 
       {/* Row 3: ผู้แนะนำ / นายหน้า · ผู้กู้ร่วม 1 · ผู้กู้ร่วม 2 */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-1.5 text-xs">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 text-xs">
         <div className="md:col-span-4 flex items-center gap-2">
           <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
             ผู้แนะนำ
