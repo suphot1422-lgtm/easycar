@@ -358,35 +358,37 @@ export function Crm210DetailTabs({
                   <span className="text-slate-500 whitespace-nowrap">บาท</span>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <label className="font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap w-24">
-                    ราคาสุทธิ
-                  </label>
-                  <Input
-                    readOnly
-                    value={formatCurrency(form.net_price)}
-                    className="h-7 flex-1 text-xs text-right font-mono font-bold bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300"
-                  />
-                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                  <div className="sm:col-span-5 flex items-center gap-2 min-w-0">
+                    <label className="font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap w-24 shrink-0">
+                      ราคาสุทธิ
+                    </label>
+                    <Input
+                      readOnly
+                      value={formatCurrency(form.net_price)}
+                      className="h-7 flex-1 min-w-0 text-xs text-right font-mono font-bold bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300"
+                    />
+                  </div>
 
-                <div className="flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
-                    ภาษี
-                  </label>
-                  <select
-                    disabled={isReadOnly}
-                    value={form.vat_included}
-                    onChange={(e) => recalcFinancials({ vat_included: e.target.value as "Y" | "N" })}
-                    className="h-7 w-28 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs"
-                  >
-                    <option value="Y">Y — คิด VAT 7%</option>
-                    <option value="N">N — ไม่คิด VAT</option>
-                  </select>
-                  <Input
-                    readOnly
-                    value={formatCurrency(form.tax_amount)}
-                    className="h-7 flex-1 text-xs text-right font-mono bg-slate-50 dark:bg-slate-950"
-                  />
+                  <div className="sm:col-span-7 flex items-center gap-1.5 min-w-0">
+                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
+                      ภาษี
+                    </label>
+                    <select
+                      disabled={isReadOnly}
+                      value={form.vat_included}
+                      onChange={(e) => recalcFinancials({ vat_included: e.target.value as "Y" | "N" })}
+                      className="h-7 w-24 shrink-0 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 text-xs"
+                    >
+                      <option value="Y">คิด VAT 7%</option>
+                      <option value="N">ไม่คิด VAT</option>
+                    </select>
+                    <Input
+                      readOnly
+                      value={formatCurrency(form.tax_amount)}
+                      className="h-7 flex-1 min-w-0 text-xs text-right font-mono bg-slate-50 dark:bg-slate-950"
+                    />
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
