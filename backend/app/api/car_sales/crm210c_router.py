@@ -15,6 +15,7 @@ from app.api.car_sales.crm210c_service import (
     get_crm210_order_detail,
     list_crm210_expense_types,
     list_crm210_orders,
+    list_crm210_warehouses,
     peek_next_order_no,
     update_crm210_order,
 )
@@ -38,6 +39,14 @@ def api_list_expense_types(
     db: Session = Depends(get_db),
 ):
     return list_crm210_expense_types(db=db, search=search)
+
+
+@router.get("/lookups/warehouses")
+def api_list_warehouses(
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    return list_crm210_warehouses(db=db, search=search)
 
 
 @router.get("/orders")

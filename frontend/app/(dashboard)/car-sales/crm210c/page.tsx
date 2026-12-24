@@ -695,6 +695,7 @@ export default function Crm210cPage() {
             onOpenChassisModal={() => setLookupKind("chassis")}
             onOpenModelModal={() => setLookupKind("model")}
             onOpenColorModal={() => setLookupKind("color")}
+            onOpenWarehouseModal={() => setLookupKind("warehouse")}
             onOpenFinanceModal={() => setLookupKind("finance")}
             onOpenAccessoryModal={(idx) => {
               setAccRowIndex(idx)
@@ -834,6 +835,9 @@ export default function Crm210cPage() {
         }}
         onSelectColor={(col) =>
           setForm((prev) => ({ ...prev, color_code: col.code, color_name: col.name }))
+        }
+        onSelectWarehouse={(w) =>
+          setForm((prev) => ({ ...prev, warehouse: w.code }))
         }
         onSelectFinance={(f) =>
           setForm((prev) => ({ ...prev, finance_code: f.code, finance_name: f.name }))

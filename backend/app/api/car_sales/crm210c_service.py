@@ -1601,3 +1601,27 @@ def cancel_crm210_order(
         "company_code": ord_cmp,
         "branch_code": ord_brn,
     }
+
+
+def list_crm210_warehouses(db: Session, search: Optional[str] = None) -> List[Dict[str, str]]:
+    """Lookup warehouses from iszdta.BIKCDE (CIDCDE = 'WH')."""
+    params: Dict[str, Any] = {}
+    search_sql = ""
+    if search and search.strip():
+        params["s"] = f"%{search.strip()}%"
+        search_sql = 'AND ("CNOCDE" ILIKE :s OR "TNMCDE" ILIKE :s)'
+
+    rows = db.execute(
+        text(f"""
+            SELECT TRIM("CNOCDE") AS code, TRIM(COALESCE("TNMCDE", '')) AS name
+            FROM iszdta."BIKCDE"
+            WHERE "CIDCDE" = 'WH'
+              AND TRIM(COALESCE("CNOCDE", '')) != ''
+              AND COALESCE(TRIM("STSCDE"), 'A') != 'I'
+              {search_sql}
+            ORDER BY TRIM("CNOCDE") ASC
+            LIMIT 100
+        """),
+        params,
+    ).mappings().fetchall()
+    return [{"code": r["code"], "name": r["name"]} for r in rows]

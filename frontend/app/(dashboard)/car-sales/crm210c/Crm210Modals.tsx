@@ -39,6 +39,7 @@ export type LookupModalKind =
   | "chassis"
   | "model"
   | "color"
+  | "warehouse"
   | "finance"
   | "accessory"
   | "expense_type"
@@ -66,6 +67,7 @@ interface Crm210LookupModalProps {
   onSelectChassis: (ch: ChassisOption) => void
   onSelectModel: (m: ModelOption) => void
   onSelectColor: (col: ColorOption) => void
+  onSelectWarehouse?: (w: { code: string; name: string }) => void
   onSelectFinance: (f: FinanceOption) => void
   onSelectAccessory: (a: AccessoryItemOption) => void
   onSelectExpenseType?: (e: { code: string; name: string }) => void
@@ -82,6 +84,7 @@ const TITLE_MAP: Record<Exclude<LookupModalKind, null>, string> = {
   chassis: "ค้นหาเลขตัวถัง / รถยนต์ในคลัง",
   model: "ค้นหาแบบรุ่นรถยนต์",
   color: "ค้นหาสีรถยนต์",
+  warehouse: "ค้นหาโกดัง / คลังสินค้า",
   finance: "ค้นหาบริษัทไฟแนนซ์ / ลีสซิ่ง",
   accessory: "ค้นหาของแถม / อุปกรณ์ตกแต่ง",
   expense_type: "ค้นหารหัสประเภทค่าใช้จ่าย",
@@ -102,6 +105,7 @@ export function Crm210LookupModal({
   onSelectChassis,
   onSelectModel,
   onSelectColor,
+  onSelectWarehouse,
   onSelectFinance,
   onSelectAccessory,
   onSelectExpenseType,
@@ -138,6 +142,8 @@ export function Crm210LookupModal({
           url = `/api/car/lookups/models?search=${q}&company=${encodeURIComponent(companyCode)}`
         } else if (kind === "color") {
           url = `/api/car/lookups/colors?search=${q}`
+        } else if (kind === "warehouse") {
+          url = `/api/car/crm210c/lookups/warehouses?search=${q}`
         } else if (
           kind === "finance" ||
           kind === "broker" ||
@@ -183,6 +189,7 @@ export function Crm210LookupModal({
     else if (kind === "chassis") onSelectChassis(r)
     else if (kind === "model") onSelectModel(r)
     else if (kind === "color") onSelectColor(r)
+    else if (kind === "warehouse") onSelectWarehouse?.(r)
     else if (kind === "finance") onSelectFinance(r)
     else if (kind === "accessory") onSelectAccessory(r)
     else if (kind === "expense_type") onSelectExpenseType?.(r)

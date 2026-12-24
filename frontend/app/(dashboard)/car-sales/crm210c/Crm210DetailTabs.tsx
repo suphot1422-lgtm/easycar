@@ -26,6 +26,7 @@ interface Crm210DetailTabsProps {
   onOpenChassisModal: () => void
   onOpenModelModal: () => void
   onOpenColorModal: () => void
+  onOpenWarehouseModal: () => void
   onOpenFinanceModal: () => void
   onOpenAccessoryModal: (rowIndex: number) => void
   onOpenExpenseTypeModal: (rowIndex: number) => void
@@ -46,6 +47,7 @@ export function Crm210DetailTabs({
   onOpenChassisModal,
   onOpenModelModal,
   onOpenColorModal,
+  onOpenWarehouseModal,
   onOpenFinanceModal,
   onOpenAccessoryModal,
   onOpenExpenseTypeModal,
@@ -307,13 +309,25 @@ export function Crm210DetailTabs({
                     <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
                       โกดัง
                     </label>
-                    <Input
-                      disabled={isReadOnly}
-                      value={form.warehouse}
-                      onChange={(e) => onChange({ warehouse: e.target.value.toUpperCase() })}
-                      maxLength={3}
-                      className="h-7 flex-1 min-w-0 text-xs font-mono"
-                    />
+                    <div className="relative flex-1 min-w-0">
+                      <Input
+                        disabled={isReadOnly}
+                        value={form.warehouse}
+                        onChange={(e) => onChange({ warehouse: e.target.value.toUpperCase() })}
+                        maxLength={3}
+                        className={`h-7 w-full text-xs font-mono ${!isReadOnly ? "pr-7" : ""}`}
+                      />
+                      {!isReadOnly && (
+                        <button
+                          type="button"
+                          onClick={onOpenWarehouseModal}
+                          title="ค้นหาโกดัง"
+                          className="absolute right-1 top-1/2 -translate-y-1/2 p-1 rounded text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
+                        >
+                          <Search className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -392,7 +406,7 @@ export function Crm210DetailTabs({
                       onChange={(e) => recalcFinancials({ vat_included: e.target.value as "Y" | "N" })}
                       className="h-7 w-24 shrink-0 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 text-xs"
                     >
-                      <option value="Y">คิด VAT 7%</option>
+                      <option value="Y">VAT 7%</option>
                       <option value="N">ไม่คิด VAT</option>
                     </select>
                     <Input
