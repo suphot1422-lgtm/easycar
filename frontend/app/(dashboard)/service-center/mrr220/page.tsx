@@ -5,19 +5,21 @@ import { ReportColDef } from "../_shared/ServiceReportPrintModal"
 import { fmtMoney } from "../_shared/service-utils"
 
 const SELECTS = [
+  { value: "ALL", label: "ทั้งหมด" },
   { value: "1", label: "1 — เจ้าหนี้อะไหล่" },
   { value: "2", label: "2 — เจ้าหนี้บริการ" },
 ]
 
 function getColumns(sel: string): ReportColDef[] {
+  const isParts = sel === "1"
   return [
     { key: "mirai_vendor", header: "รหัสผู้จำหน่ายต้นทาง", format: "mono" },
     { key: "obss_vendor", header: "รหัสเจ้าหนี้บัญชี", format: "mono" },
     { key: "vendor_name", header: "ชื่อผู้จำหน่าย" },
-    { key: "doc_no", header: "เลขที่เอกสาร", format: "mono" },
-    { key: "inv_date", header: "วันที่ใบกำกับ", align: "center", format: "mono" },
-    { key: "ref_no", header: sel === "1" ? "ใบกำกับอ้างอิง" : "เลขที่ใบสั่งซ่อม", format: "mono" },
-    ...(sel === "1" ? [{ key: "rec_date", header: "วันที่รับเอกสาร", align: "center" as const, format: "mono" as const }] : []),
+    { key: "doc_no", header: isParts ? "เลขที่ใบกำกับภาษี" : "เลขที่เอกสาร", format: "mono" },
+    { key: "inv_date", header: isParts ? "วันที่ใบกำกับ" : "วันที่เอกสาร", align: "center", format: "mono" },
+    { key: "ref_no", header: isParts ? "ใบกำกับอ้างอิง" : "เลขที่ใบสั่งซ่อม", format: "mono" },
+    ...(isParts ? [{ key: "rec_date", header: "วันที่รับเอกสาร", align: "center" as const, format: "mono" as const }] : []),
     { key: "before_vat", header: "ก่อนภาษี", align: "right", format: "money" },
     { key: "vat_amt", header: "ภาษี", align: "right", format: "money" },
     { key: "total_amt", header: "ยอดรวมสุทธิ", align: "right", format: "money" },
