@@ -24,10 +24,62 @@ import glob
 import os
 import re
 import sys
+import unicodedata
 from collections import defaultdict
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AS400_SRC_DIR = os.path.join(BASE_DIR, "as400", "iszlib_source")
+AS400_SCHEMA_DIR = os.path.join(BASE_DIR, "as400", "iszdta")
+
+# Pure-Python AS/400 Thai byte -> Unicode mapping (IBM CCSID 838 exported via TIS-620/Latin-1)
+_AS400_THAI_BYTE_MAP = {
+    0xA1: "ก", 0xA3: "ข", 0xA4: "ฃ", 0xA5: "ค", 0xA6: "│", 0xA7: "ฆ",
+    0xA9: "ง", 0xAB: "จ", 0xAC: "ฉ", 0xAD: "ฉ", 0xAE: "ช", 0xAF: "ซ",
+    0xB0: "ฌ", 0xB1: "ญ", 0xB4: "ฏ", 0xB5: "ฎ", 0xB6: "ฐ", 0xB7: "ฑ",
+    0xB8: "ฒ", 0xBA: "ณ", 0xBB: "ด", 0xBC: "ต", 0xBF: "ถ", 0xC0: "ท",
+    0xC1: "ธ", 0xC2: "น", 0xC3: "บ", 0xC4: "ป", 0xC5: "ผ", 0xC6: "ฝ",
+    0xC7: "ฝ", 0xC8: "พ", 0xC9: "ฟ", 0xCA: "ภ", 0xCB: "ม", 0xCC: "ย",
+    0xCE: "ร", 0xCF: "ฤ", 0xD0: "ล", 0xD2: "ว", 0xD3: "ศ", 0xD4: "ศ",
+    0xD5: "ษ", 0xD6: "ส", 0xD7: "ห", 0xD8: "ฬ", 0xD9: "อ", 0xDA: "ฮ",
+    0xE3: "ะ", 0xE4: "ั", 0xE5: "า", 0xE6: "ำ", 0xE7: "ิ", 0xE9: "ี",
+    0xEA: "ึ", 0xEB: "ื", 0xEC: "ุ", 0xED: "ู",
+    0xEF: "เ", 0xF0: "แ", 0xF1: "โ", 0xF2: "ใ", 0xF3: "ไ",
+    0xF6: "ๆ", 0xF7: "็", 0xF8: "่", 0xF9: "้", 0xFA: "๊", 0xFB: "๋",
+    0xFC: "์",
+}
+
+
+def decode_as400_thai(text: str) -> str:
+    """Decode AS/400 Thai characters mis-exported via TIS-620/Latin-1 into readable UTF-8 Thai."""
+    if not text or all(ord(c) < 128 for c in text):
+        return text
+    out = []
+    for ch in text:
+        o = ord(ch)
+        if 0x0E01 <= o <= 0x0E5B:
+            out.append(_AS400_THAI_BYTE_MAP.get(o - 0x0E00 + 0xA0, ch))
+        elif 0x00A1 <= o <= 0x00FF:
+            out.append(_AS400_THAI_BYTE_MAP.get(o, ch))
+        elif o == 0xFFFD:
+            out.append("์")
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def _table_schema_hint(tbl_name: str) -> str:
+    """Identify Physical File (PF) vs Logical File (LF) and locate schema json."""
+    name = tbl_name.upper().strip()
+    pf_path = os.path.join(AS400_SCHEMA_DIR, f"{name}.schema.json")
+    if os.path.exists(pf_path):
+        return "PF"
+    if len(name) > 6 and re.match(r"^[A-Z0-9]{6}\d+$", name):
+        base = name[:6]
+        base_path = os.path.join(AS400_SCHEMA_DIR, f"{base}.schema.json")
+        if os.path.exists(base_path):
+            return f"LF of {base} (check Select/Omit & key order)"
+        return f"LF of {base}?"
+    return "schema?"
 
 GROUP_NAMES = {
     1: "Group 1 [FLOW]     : คุมการไหลของหน้าจอ (MAIN, R001-R011, RTN001-009, INIT*)",
@@ -86,22 +138,30 @@ def parse_cl(cl_path: str):
 
 def parse_dspf(dspf_path: str):
     with open(dspf_path, "r", encoding="utf-8", errors="replace") as f:
-        lines = f.readlines()
+        raw_lines = [ln.rstrip("\r\n") for ln in f.readlines()]
 
     formats = []
     current_fmt = None
     fkeys = set()
 
-    for raw_line in lines:
-        line = raw_line.rstrip("\r\n")
-        if len(line) < 7:
-            continue
-        if line[5] == "A" and line[6] == "*":
-            continue
-        if line[5] != "A":
+    i = 0
+    while i < len(raw_lines):
+        line = raw_lines[i]
+        i += 1
+        if len(line) < 7 or line[5] != "A" or line[6] == "*":
             continue
 
-        content = line[6:]
+        # Join DSPF continuation lines ending with '-' (so split Thai labels decode cleanly)
+        full_line = line
+        while full_line.rstrip().endswith("-") and i < len(raw_lines):
+            nxt = raw_lines[i]
+            if len(nxt) >= 45 and nxt[5] == "A" and nxt[6] != "*":
+                full_line = full_line.rstrip()[:-1] + nxt[44:]
+                i += 1
+            else:
+                break
+
+        content = full_line[6:]
         fk_match = re.search(r"\bC[AF](\d{2})\((?:\d{2}\s+)?'([^']*)'\)", content)
         if not fk_match:
             fk_match = re.search(r"\bC[AF](\d{2})\b", content)
@@ -110,9 +170,11 @@ def parse_dspf(dspf_path: str):
 
         rec_match = re.match(r"^\s*R\s+([A-Z0-9#@$]+)", content)
         if rec_match:
+            sfl_ctl_m = re.search(r"\bSFLCTL\(([A-Z0-9#@$]+)\)", content)
             current_fmt = {
                 "name": rec_match.group(1),
-                "is_sfl": "SFL" in content,
+                "is_sfl": bool(re.search(r"\bSFL\b", content)),
+                "sfl_ctl_of": sfl_ctl_m.group(1) if sfl_ctl_m else None,
                 "fields": [],
                 "labels": [],
             }
@@ -124,6 +186,9 @@ def parse_dspf(dspf_path: str):
 
         if re.search(r"\bSFL\b", content):
             current_fmt["is_sfl"] = True
+        sfl_ctl_m = re.search(r"\bSFLCTL\(([A-Z0-9#@$]+)\)", content)
+        if sfl_ctl_m:
+            current_fmt["sfl_ctl_of"] = sfl_ctl_m.group(1)
 
         if len(content) >= 38:
             name = content[12:22].strip()
@@ -144,16 +209,18 @@ def parse_dspf(dspf_path: str):
                     "usage": usage or "O",
                     "row": int(row_str) if row_str.isdigit() else 0,
                     "col": int(col_str) if col_str.isdigit() else 0,
-                    "keywords": rest,
+                    "keywords": decode_as400_thai(rest),
                 })
             elif not name and row_str.isdigit() and col_str.isdigit():
                 txt_match = re.search(r"'([^']+)'", rest)
                 if txt_match:
-                    current_fmt["labels"].append({
-                        "row": int(row_str),
-                        "col": int(col_str),
-                        "text": txt_match.group(1).strip(),
-                    })
+                    decoded_txt = decode_as400_thai(txt_match.group(1))
+                    if decoded_txt.strip():
+                        current_fmt["labels"].append({
+                            "row": int(row_str),
+                            "col": int(col_str),
+                            "text": decoded_txt,
+                        })
 
     return formats, sorted(fkeys, key=lambda x: int(x[1:]))
 
@@ -378,7 +445,7 @@ def print_sr_blocks(blocks, prog: str, chunk_num: int = 0, max_lines: int = 220)
         )
         print("=" * 80)
         for line_no, code in blk["lines"]:
-            print(f"{line_no:5d}: {code}")
+            print(f"{line_no:5d}: {decode_as400_thai(code)}")
         print()
 
     if total_chunks > 1 and 0 < chunk_num < total_chunks:
@@ -427,7 +494,8 @@ def print_toc_section(prog: str, files: dict, rpg_info: dict, max_lines: int = 2
         print("📂 PART 3. DATABASE TABLES (F-SPEC):")
         for tbl, mode, lno, _ in rpg_info["tables"]:
             role = "UPDATE/WRITE (U)" if "U" in mode or "O" in mode else "READ-ONLY (I)"
-            print(f"  L{lno:<4d} {tbl:<10} : {role}")
+            hint = _table_schema_hint(tbl)
+            print(f"  L{lno:<4d} {tbl:<10} : {role:<16} | {hint}")
         print()
 
         print(f"🔑 PART 4. ALL KLIST & KFLD ({len(rpg_info['klists'])} KLISTs):")
@@ -462,6 +530,7 @@ def print_toc_section(prog: str, files: dict, rpg_info: dict, max_lines: int = 2
         print()
         print("💡 COMMANDS TO READ 100% WITHOUT <truncated>:")
         print(f"  • DSPF Full Field Map   : python3 scripts/inspect_as400_program.py {prog} --dspf")
+        print(f"  • 24x80 Visual Screens  : python3 scripts/inspect_as400_program.py {prog} --render-screens")
         print(f"  • Read by Group (1..5)  : python3 scripts/inspect_as400_program.py {prog} --group 1 [--chunk 1]")
         print(f"  • Read Specific SRs     : python3 scripts/inspect_as400_program.py {prog} --sr MAIN,CHK01")
         print(f"  • Read by Index Range   : python3 scripts/inspect_as400_program.py {prog} --range 1-8")
@@ -501,6 +570,79 @@ def print_dspf_section(prog: str, files: dict, rpg_info: dict):
         print("└" + "─" * 72)
 
 
+def _place_on_grid(grid, row: int, col: int, text: str):
+    """Place text on a 24x80 grid (1-indexed row/col), attaching Thai combining marks to previous cell."""
+    if not (1 <= row <= 24) or col < 1:
+        return
+    r_idx = row - 1
+    c_idx = col - 1
+    for ch in text:
+        if unicodedata.combining(ch):
+            prev = c_idx - 1
+            if 0 <= prev < 80:
+                grid[r_idx][prev] += ch
+            continue
+        if 0 <= c_idx < 80:
+            grid[r_idx][c_idx] = ch
+        c_idx += 1
+
+
+def _render_field_token(fld: dict) -> str:
+    flen = int(fld["length"]) if fld["length"].isdigit() else 6
+    flen = max(1, min(flen, 40))
+    name = fld["name"]
+    is_in = fld["usage"] in ("B", "I")
+    o_ch, c_ch, pad_ch = ("[", "]", "_") if is_in else ("<", ">", ".")
+    if flen == 1:
+        return o_ch
+    if flen == 2:
+        return o_ch + c_ch
+    inner_len = flen - 2
+    inner = name[:inner_len].ljust(inner_len, pad_ch)
+    return f"{o_ch}{inner}{c_ch}"
+
+
+def print_rendered_screens(prog: str, files: dict, fmt_filter: str = ""):
+    if not files["dspf"]:
+        print(f"No DSPF found for {prog}")
+        return
+    formats, fkeys = parse_dspf(files["dspf"])
+    wanted = {x.strip().upper() for x in fmt_filter.split(",") if x.strip()} if fmt_filter else None
+    print("=" * 84)
+    print(f"🖥️  24x80 VISUAL SCREEN MAP (THAI DECODED) FOR: {prog}")
+    print(f"⌨️  ACTIVE F-KEYS: {', '.join(fkeys) if fkeys else 'None'}")
+    print("    Legend: [NAME___] = Input/Both (B/I)   <NAME...> = Output/Display (O)")
+    print("=" * 84)
+
+    for fmt in formats:
+        if wanted is not None and fmt["name"].upper() not in wanted:
+            continue
+        active_fields = [f for f in fmt["fields"] if f["usage"] in ("B", "I", "O")]
+        if not active_fields and not fmt["labels"]:
+            continue
+
+        grid = [[" " for _ in range(80)] for _ in range(24)]
+        for lb in fmt["labels"]:
+            _place_on_grid(grid, lb["row"], lb["col"], lb["text"])
+        for fld in active_fields:
+            _place_on_grid(grid, fld["row"], fld["col"], _render_field_token(fld))
+
+        tag = f" [SUBFILE]" if fmt["is_sfl"] else (f" [SFLCTL -> {fmt['sfl_ctl_of']}]" if fmt.get("sfl_ctl_of") else "")
+        non_empty_rows = [r for r in range(24) if any(cell != " " for cell in grid[r])]
+        if not non_empty_rows:
+            continue
+        r_min, r_max = non_empty_rows[0], non_empty_rows[-1]
+        print(f"\n┌─ FORMAT: {fmt['name']}{tag} (Rows {r_min+1:02d}..{r_max+1:02d}) " + "─" * max(4, 62 - len(fmt["name"]) - len(tag)) + "┐")
+        for r in range(r_min, r_max + 1):
+            line_str = "".join(grid[r]).rstrip()
+            print(f"│{r+1:02d}│ {line_str}")
+        print("└──┴" + "─" * 80 + "┘")
+        if active_fields:
+            b_flds = [f"{f['name']}({f['length']}{f['dtype']})" for f in active_fields if f["usage"] in ("B", "I")]
+            if b_flds:
+                print(f"   Input(B/I): {', '.join(b_flds)}")
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="AS/400 Blueprint X-Ray & 5-Part 100% Full-Read Inspector"
@@ -515,6 +657,17 @@ def main():
         "--dspf",
         action="store_true",
         help="Show DSPF Record Formats, Function Keys, and Active Fields with RPG mappings",
+    )
+    parser.add_argument(
+        "--render-screens",
+        action="store_true",
+        help="Render 24x80 ASCII screen layouts with decoded Thai labels and field positions",
+    )
+    parser.add_argument(
+        "--format",
+        type=str,
+        default="",
+        help="Optional comma-separated DSPF format names to filter --render-screens (e.g. SCRN01,CTL03)",
     )
     parser.add_argument(
         "--sr",
@@ -579,7 +732,7 @@ def main():
         print("=" * 80)
         for line_no, code in rpg_info["all_active_lines"]:
             if start_ln <= line_no <= end_ln:
-                print(f"{line_no:5d}: {code}")
+                print(f"{line_no:5d}: {decode_as400_thai(code)}")
         return
 
     if args.sr:
@@ -610,6 +763,10 @@ def main():
             if start_idx <= b["index"] <= end_idx
         ]
         print_sr_blocks(blocks, prog, chunk_num=args.chunk, max_lines=args.max_lines)
+        return
+
+    if args.render_screens:
+        print_rendered_screens(prog, files, fmt_filter=args.format)
         return
 
     if args.dspf:

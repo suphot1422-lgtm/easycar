@@ -313,11 +313,11 @@ export function Crm220CancelModal({
       <DialogContent className="max-w-md p-0 overflow-hidden">
         <DialogHeader className="px-4 py-3 bg-rose-700 text-white">
           <DialogTitle className="text-sm font-bold flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4" /> ยืนยันการยกเลิกใบรับเงิน
+            <AlertTriangle className="w-4 h-4" /> ยืนยันการคืนเงิน / ยกเลิกใบรับเงินแทนล่วงหน้า
           </DialogTitle>
         </DialogHeader>
         <div className="p-4 text-xs space-y-2">
-          <p>คุณต้องการยกเลิกใบรับเงินเลขที่ <strong className="font-mono text-rose-700">{docNo}</strong> ใช่หรือไม่?</p>
+          <p>ท่านต้องการยกเลิก(คืนเงิน) เอกสารเงินรับแทนล่วงหน้าเลขที่ <strong className="font-mono text-rose-700">{docNo}</strong> ใช่หรือไม่?</p>
           <div className="bg-rose-50 border border-rose-200 rounded p-2.5 space-y-1">
             <div><strong>ลูกค้า:</strong> {customerName}</div>
             <div><strong>จำนวนเงิน:</strong> <span className="font-mono font-bold">{formatCurrency(amount)} บาท</span></div>

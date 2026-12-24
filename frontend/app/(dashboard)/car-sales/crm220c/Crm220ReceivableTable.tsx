@@ -1,6 +1,6 @@
 "use client"
 
-import { RefreshCw, ShoppingCart } from "lucide-react"
+import { RefreshCw, ShoppingCart, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import {
@@ -27,6 +27,7 @@ interface Crm220ReceivableTableProps {
   isAdvanceMode: boolean
   onToggleAdvanceMode: (val: boolean) => void
   onRefreshReceivables: () => void
+  onPullCampaigns?: () => void
   onToggleRow: (key: string) => void
   onUpdateRowAmount: (key: string, amountPaid: number) => void
   onUpdateRowReceiptType: (key: string, receiptType: string) => void
@@ -45,6 +46,7 @@ export function Crm220ReceivableTable({
   isAdvanceMode,
   onToggleAdvanceMode,
   onRefreshReceivables,
+  onPullCampaigns,
   onToggleRow,
   onUpdateRowAmount,
   onUpdateRowReceiptType,
@@ -100,15 +102,28 @@ export function Crm220ReceivableTable({
         </div>
 
         {!isReadOnly && hasCustomer && !isAdvanceMode && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onRefreshReceivables}
-            className="h-6 px-2 text-[11px] gap-1 bg-white dark:bg-slate-800"
-          >
-            <RefreshCw className={`w-3 h-3 ${loadingReceivables ? "animate-spin" : ""}`} /> โหลดรายการค้างชำระใหม่
-          </Button>
+          <div className="flex items-center gap-1.5">
+            {onPullCampaigns && allocations.some((a) => a.selected && a.ref_doc_no > 0) && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onPullCampaigns}
+                className="h-6 px-2 text-[11px] gap-1 bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100"
+              >
+                <Sparkles className="w-3 h-3" /> ดึงแคมเปญจากใบคำขอ
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onRefreshReceivables}
+              className="h-6 px-2 text-[11px] gap-1 bg-white dark:bg-slate-800"
+            >
+              <RefreshCw className={`w-3 h-3 ${loadingReceivables ? "animate-spin" : ""}`} /> โหลดรายการค้างชำระใหม่
+            </Button>
+          </div>
         )}
       </div>
 

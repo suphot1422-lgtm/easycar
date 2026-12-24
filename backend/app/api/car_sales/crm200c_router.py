@@ -12,7 +12,9 @@ from app.api.car_sales.crm200c_service import (
     cancel_coupon_service,
     cut_coupon_service,
     get_crm200_options,
+    get_monthly_coupons_service,
     get_order_coupon_detail_service,
+    get_pending_cut_service,
     list_coupons_service,
     list_pending_orders_service,
 )
@@ -23,6 +25,47 @@ router = APIRouter(prefix="/crm200c", tags=["CRM200C"])
 @router.get("/options")
 def get_options(db: Session = Depends(get_db)):
     return get_crm200_options(db)
+
+
+@router.get("/pending-cut")
+def get_pending_cut(
+    company_code: Optional[str] = Query("99"),
+    branch_code: Optional[str] = Query(""),
+    department_code: Optional[str] = Query(""),
+    search: Optional[str] = Query(None),
+    include_all_cp: bool = Query(False),
+    db: Session = Depends(get_db),
+):
+    return get_pending_cut_service(
+        db=db,
+        company_code=company_code,
+        branch_code=branch_code,
+        department_code=department_code,
+        search=search,
+        include_all_cp=include_all_cp,
+    )
+
+
+@router.get("/monthly")
+def get_monthly_coupons(
+    company_code: Optional[str] = Query("99"),
+    branch_code: Optional[str] = Query(""),
+    department_code: Optional[str] = Query(""),
+    month_mmyy: Optional[str] = Query(""),
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    try:
+        return get_monthly_coupons_service(
+            db=db,
+            company_code=company_code,
+            branch_code=branch_code,
+            department_code=department_code,
+            month_mmyy=month_mmyy,
+            search=search,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @router.get("/list")

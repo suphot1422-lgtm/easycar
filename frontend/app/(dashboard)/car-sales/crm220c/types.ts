@@ -18,20 +18,14 @@ export interface DeptOption {
 export interface BankOption {
   code: string
   name: string
-  gl_acc: string
-}
-
-export interface ReceiptTypeOption {
-  code: string
-  name: string
-  abb: string
-  is_coupon: boolean
-  gl_acc: string
+  gl_acc?: string
 }
 
 export interface VoucherTypeOption {
   code: string
   name: string
+  short_name?: string
+  txt?: string
   rectp: string
 }
 
@@ -45,9 +39,18 @@ export interface InitLookups {
   branches: BranchOption[]
   departments: DeptOption[]
   banks: BankOption[]
+  std_banks?: BankOption[]
   receipt_types: ReceiptTypeOption[]
   voucher_types: VoucherTypeOption[]
   payment_types: PaymentTypeOption[]
+}
+
+export interface ReceiptTypeOption {
+  code: string
+  name: string
+  abb: string
+  is_coupon: boolean
+  gl_acc: string
 }
 
 export interface DepositListItem {

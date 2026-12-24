@@ -30,6 +30,7 @@ interface Crm220DetailTabsProps {
   deptFilter: string
   onDeptFilterChange: (code: string) => void
   onRefreshReceivables: () => void
+  onPullCampaigns?: () => void
   onToggleReceivableRow: (key: string) => void
   onUpdateReceivableAmount: (key: string, amountPaid: number) => void
   onUpdateReceivableReceiptType: (key: string, receiptType: string) => void
@@ -63,6 +64,7 @@ export function Crm220DetailTabs({
   deptFilter,
   onDeptFilterChange,
   onRefreshReceivables,
+  onPullCampaigns,
   onToggleReceivableRow,
   onUpdateReceivableAmount,
   onUpdateReceivableReceiptType,
@@ -273,6 +275,7 @@ export function Crm220DetailTabs({
             isAdvanceMode={isAdvanceMode}
             onToggleAdvanceMode={onToggleAdvanceMode}
             onRefreshReceivables={onRefreshReceivables}
+            onPullCampaigns={onPullCampaigns}
             onToggleRow={onToggleReceivableRow}
             onUpdateRowAmount={onUpdateReceivableAmount}
             onUpdateRowReceiptType={onUpdateReceivableReceiptType}

@@ -51,6 +51,7 @@ import {
 } from "./Crm220Modals"
 import { Crm220GlAccountModal } from "./Crm220GlAccountModal"
 import { Crm220PrintModal } from "./Crm220PrintModal"
+import { Crm220Edit172Modal } from "./Crm220Edit172Modal"
 
 const PAGE_SIZE = 10
 
@@ -68,12 +69,15 @@ function createEmptyForm(companyCode = "99", branchCode = "00"): HeaderFormState
     customer_type: "1",
     customer_code: "",
     customer_name: "",
+    customer_address1: "",
+    customer_address2: "",
     voucher_type: "1",
     payment_type: "1",
     cheque_in_type: "L",
     bank_code: "SSR",
     cheque_no: "",
     due_date: today,
+    book_ref_no: "",
     ref_no: "",
     amount: "",
     narration: "",
@@ -131,6 +135,17 @@ export default function CRM220CPage() {
   const [viewModalOpen, setViewModalOpen] = useState(false)
   const [printModalOpen, setPrintModalOpen] = useState(false)
   const [cancelModalOpen, setCancelModalOpen] = useState(false)
+  const [edit172Target, setEdit172Target] = useState<{
+    doc_no: number
+    company_code: string
+    branch_code: string
+    doc_year: number
+    bank_code: string
+    cheque_no: string
+  } | null>(null)
+  const [nextDocNoPreview, setNextDocNoPreview] = useState("")
+  const [dupTransferLabel, setDupTransferLabel] = useState("")
+  const [statusMessage, setStatusMessage] = useState("")
   const [activeDetail, setActiveDetail] = useState<DepositDetail | null>(null)
   const [cancelTarget, setCancelTarget] = useState<{ doc_no: number; company_code: string; branch_code: string; doc_year: number; amount: number; customer_name: string } | null>(null)
 
@@ -140,6 +155,47 @@ export default function CRM220CPage() {
       .then((d) => d && setLookups(d))
       .catch(() => {})
   }, [])
+
+  useEffect(() => {
+    if (screen !== 2 || isEditing) {
+      setNextDocNoPreview("")
+      return
+    }
+    const qs = new URLSearchParams({
+      company_code: form.company_code,
+      branch_code: form.branch_code,
+    })
+    if (form.doc_date) qs.set("doc_date", form.doc_date)
+    fetch(`/api/car/crm220c/next-no?${qs}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.next_doc_no_formatted) setNextDocNoPreview(d.next_doc_no_formatted)
+      })
+      .catch(() => {})
+  }, [screen, isEditing, form.company_code, form.branch_code, form.doc_date])
+
+  useEffect(() => {
+    if (screen !== 2 || !form.ref_no.trim() || !form.bank_code.trim()) {
+      setDupTransferLabel("")
+      return
+    }
+    const t = setTimeout(async () => {
+      const qs = new URLSearchParams({
+        company_code: form.company_code,
+        bank_code: form.bank_code,
+        ref_no: form.ref_no.trim(),
+      })
+      if (isEditing && form.doc_no > 0) {
+        qs.set("exclude_doc_no", String(form.doc_no))
+        qs.set("exclude_year", String(form.doc_year))
+        qs.set("exclude_branch", form.branch_code)
+      }
+      const res = await fetch(`/api/car/crm220c/check-transfer-ref?${qs}`).catch(() => null)
+      const data = res && res.ok ? await res.json() : null
+      setDupTransferLabel(data?.duplicate ? data.label : "")
+    }, 250)
+    return () => clearTimeout(t)
+  }, [screen, form.company_code, form.bank_code, form.ref_no, isEditing, form.doc_no, form.doc_year, form.branch_code])
 
   const fetchList = useCallback(async () => {
     setLoading(true)
@@ -405,12 +461,15 @@ export default function CRM220CPage() {
       customer_type: det.customer_type === "2" ? "2" : "1",
       customer_code: det.customer_code,
       customer_name: det.customer_name,
+      customer_address1: det.customer_address1 || "",
+      customer_address2: det.customer_address2 || "",
       voucher_type: det.voucher_type || "1",
       payment_type: det.payment_type || "1",
       cheque_in_type: det.cheque_in_type || "L",
       bank_code: det.bank_code || "",
       cheque_no: det.cheque_no || "",
       due_date: det.due_date_formatted || "",
+      book_ref_no: "",
       ref_no: det.ref_no || "",
       amount: String(det.amount || 0),
       narration: det.narration || "",
@@ -715,6 +774,25 @@ export default function CRM220CPage() {
                               <XCircle className="w-3 h-3" />
                             </Button>
                           )}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() =>
+                              setEdit172Target({
+                                doc_no: row.doc_no,
+                                company_code: row.company_code,
+                                branch_code: row.branch_code,
+                                doc_year: row.doc_year,
+                                bank_code: "",
+                                cheque_no: row.cheque_no || "",
+                              })
+                            }
+                            className="h-6 px-1.5 text-[11px] text-slate-600 border-slate-300 hover:bg-slate-100"
+                            title="แก้ไขธนาคาร/เลขเช็ค (F9)"
+                          >
+                            F9
+                          </Button>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -750,9 +828,16 @@ export default function CRM220CPage() {
         </>
       ) : (
         <>
+          {statusMessage && (
+            <div className="rounded border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs text-emerald-700 font-semibold shrink-0">
+              {statusMessage}
+            </div>
+          )}
           <Crm220HeaderCard
             lookups={lookups}
             form={form}
+            nextDocNoPreview={nextDocNoPreview}
+            duplicateTransferLabel={dupTransferLabel}
             onChange={(patch) => {
               setForm((prev) => {
                 const next = { ...prev, ...patch }
@@ -769,12 +854,6 @@ export default function CRM220CPage() {
                 }
                 return next
               })
-            }}
-            whtEnabled={wht.enabled}
-            onWhtFlagChange={(enabled) => {
-              const nextWht = { ...wht, enabled }
-              setWht(nextWht)
-              if (!isAdvanceMode) syncAmountFromAllocations(allocations, nextWht)
             }}
             isEditing={isEditing}
             isReadOnly={isReadOnly}
@@ -799,6 +878,54 @@ export default function CRM220CPage() {
             onRefreshReceivables={() =>
               fetchCustomerReceivables(form.customer_code, form.company_code, form.branch_code, defaultReceiptType)
             }
+            onPullCampaigns={async () => {
+              const sel = allocations.find((a) => a.selected && a.ref_doc_no > 0)
+              if (!sel) return
+              const qs = new URLSearchParams({
+                company_code: form.company_code,
+                branch_code: form.branch_code,
+                ref_year: String(sel.ref_year),
+                order_no: String(sel.ref_doc_no),
+              })
+              const res = await fetch(`/api/car/crm220c/lookups/order-campaigns?${qs}`).catch(() => null)
+              const data = res && res.ok ? await res.json() : null
+              const camps = data?.items || []
+              if (camps.length === 0) {
+                setFormError("ไม่พบรายการแคมเปญ/คูปองในใบคำขอซื้อที่เลือก")
+                return
+              }
+              const added: ReceivableAllocationRow[] = camps
+                .filter((c: { ref_seq: number; ref_doc_no: number }) => !allocations.some((a) => a.ref_doc_no === c.ref_doc_no && a.ref_seq === c.ref_seq))
+                .map((c: { ref_year: number; dept_code: string; ref_doc_code: string; ref_doc_no: number; ref_seq: number; receipt_type: string; receipt_type_name: string; amount: number }) => ({
+                  key: `${c.ref_year}-${c.ref_doc_code}-${c.ref_doc_no}-${c.ref_seq}-cpn`,
+                  ref_year: c.ref_year,
+                  ref_company: form.company_code,
+                  ref_branch: form.branch_code,
+                  ref_doc_code: c.ref_doc_code,
+                  ref_doc_no: c.ref_doc_no,
+                  order_no: String(c.ref_doc_no),
+                  ref_seq: c.ref_seq,
+                  ref_date: 0,
+                  ref_date_formatted: "-",
+                  dept_code: c.dept_code,
+                  dept_name: "",
+                  original_amount: c.amount,
+                  balance_amount: c.amount,
+                  chassis_no: "",
+                  model_name: `แคมเปญ/คูปอง ${c.receipt_type_name}`,
+                  color_name: "",
+                  selected: true,
+                  amount_paid: c.amount,
+                  receipt_type: c.receipt_type,
+                  is_coupon: true,
+                }))
+              if (added.length > 0) {
+                const next = [...allocations, ...added]
+                setAllocations(next)
+                syncAmountFromAllocations(next, wht)
+                setFormError("")
+              }
+            }}
             onToggleReceivableRow={(key) => {
               const next = allocations.map((a) =>
                 a.key === key
@@ -913,7 +1040,13 @@ export default function CRM220CPage() {
         onSelect={(c) => {
           const rectp = lookups?.voucher_types.find((v) => v.code === form.voucher_type)?.rectp || defaultReceiptType || "01"
           setDefaultReceiptType(rectp)
-          setForm((p) => ({ ...p, customer_code: c.customer_code, customer_name: c.customer_name }))
+          setForm((p) => ({
+            ...p,
+            customer_code: c.customer_code,
+            customer_name: c.customer_name,
+            customer_address1: c.address1 || "",
+            customer_address2: c.address2 || "",
+          }))
           setIsGlCustomized(false)
           fetchCustomerReceivables(c.customer_code, form.company_code, form.branch_code, rectp)
         }}
@@ -939,6 +1072,22 @@ export default function CRM220CPage() {
       <Crm220DetailViewModal open={viewModalOpen} onClose={() => setViewModalOpen(false)} detail={activeDetail} onPrint={() => { setViewModalOpen(false); setPrintModalOpen(true) }} />
       <Crm220PrintModal open={printModalOpen} onClose={() => setPrintModalOpen(false)} detail={activeDetail} />
       <Crm220CancelModal open={cancelModalOpen} onClose={() => setCancelModalOpen(false)} docNo={cancelTarget?.doc_no || 0} amount={cancelTarget?.amount || 0} customerName={cancelTarget?.customer_name || ""} isSubmitting={isSubmitting} onConfirm={handleConfirmCancel} />
+      <Crm220Edit172Modal
+        open={edit172Target !== null}
+        docNo={edit172Target?.doc_no || 0}
+        companyCode={edit172Target?.company_code || "99"}
+        branchCode={edit172Target?.branch_code || "00"}
+        docYear={edit172Target?.doc_year || 26}
+        stdBanks={lookups?.std_banks || []}
+        initialBank={edit172Target?.bank_code || ""}
+        initialCheque={edit172Target?.cheque_no || ""}
+        onClose={() => setEdit172Target(null)}
+        onSaved={(msg) => {
+          setEdit172Target(null)
+          setStatusMessage(msg)
+          fetchList()
+        }}
+      />
     </div>
   )
 }

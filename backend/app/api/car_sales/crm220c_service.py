@@ -7,23 +7,23 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 VOUCHER_TYPES: Dict[str, Dict[str, str]] = {
-    "1": {"label": "เงินจอง", "rectp": "01"},
-    "2": {"label": "เงินดาวน์", "rectp": "02"},
-    "3": {"label": "ค่างวดแรก", "rectp": "05"},
-    "4": {"label": "ค่าประกันภัย", "rectp": "03"},
-    "5": {"label": "ค่าประดับยนต์", "rectp": "25"},
-    "6": {"label": "ค่าจดทะเบียน", "rectp": "28"},
-    "7": {"label": "ค่าประกันภัย (รับแทน)", "rectp": "29"},
-    "8": {"label": "ค่าแจ้งย้าย", "rectp": "30"},
-    "9": {"label": "ซัพดาวน์", "rectp": "31"},
-    "A": {"label": "ค่ามัดจำชุดจดทะเบียน", "rectp": "32"},
+    "1": {"label": "1 — จอง", "short_label": "จอง", "txt": "รับเงินจอง", "rectp": "01"},
+    "2": {"label": "2 — ดาวน์", "short_label": "ดาวน์", "txt": "รับเงินดาวน์", "rectp": "02"},
+    "3": {"label": "3 — งวดแรก", "short_label": "งวดแรก", "txt": "รับเงินงวดแรก", "rectp": "05"},
+    "4": {"label": "4 — ประกันภัย", "short_label": "ประกันภัย", "txt": "รับเงินประกันภัย", "rectp": "03"},
+    "5": {"label": "5 — ประดับยนต์", "short_label": "ประดับยนต์", "txt": "รับเงินประดับยนต์", "rectp": "25"},
+    "6": {"label": "6 — จดทะเบียน(VAT)", "short_label": "จดทะเบียน(VAT)", "txt": "รับเงินมัดจำจดทะเบียน(VAT)", "rectp": "28"},
+    "7": {"label": "7 — ประกันภัย(VAT)", "short_label": "ประกันภัย(VAT)", "txt": "รับเงินประกันภัย(VAT)", "rectp": "29"},
+    "8": {"label": "8 — แจ้งย้าย(VAT)", "short_label": "แจ้งย้าย(VAT)", "txt": "รับเงินแจ้งย้าย(VAT)", "rectp": "30"},
+    "9": {"label": "9 — ซัพดาวน์", "short_label": "ซัพดาวน์", "txt": "รับเงินซัปดาวน์(NO VAT)", "rectp": "31"},
+    "A": {"label": "A — มัดจำชุดจดทะเบียน", "short_label": "มัดจำชุดจดทะเบียน", "txt": "รับเงินมัดจำชุดจดทะเบียน", "rectp": "32"},
 }
 
 PAYMENT_TYPES: Dict[str, str] = {
-    "1": "เงินสด",
-    "2": "เช็คโอน / โอนเงิน",
-    "3": "เช็ค",
-    "4": "รับโอนเข้าบัญชี / บัตร",
+    "1": "1 — สด",
+    "2": "2 — เงินโอน",
+    "3": "3 — เช็ค",
+    "4": "4 — บัตรเครดิต",
 }
 
 
@@ -136,6 +136,198 @@ def get_next_biknb1_421(
     return _get_next_biknb1_doc(db, company_code, branch_code, "421", date_int)
 
 
+def peek_next_biknb1_421(
+    db: Session, company_code: str, branch_code: str, doc_date: Optional[str] = None
+) -> Dict[str, Any]:
+    """Read-only preview of next 421 voucher number from BIKNB1 (never increments!)."""
+    dt_int = parse_date_to_as400(doc_date) or int(datetime.datetime.now().strftime("%y%m%d"))
+    s = str(dt_int).zfill(6)
+    yar = int(s[0:2])
+    mon = int(s[2:4])
+    if mon < 1 or mon > 12:
+        mon = datetime.datetime.now().month
+    col = f"N{mon:02d}NB1"
+    row = db.execute(
+        text(f"""
+            SELECT "{col}" AS cur_no
+            FROM iszdta."BIKNB1"
+            WHERE TRIM("CMPNB1") = :cmp AND TRIM("BRNNB1") = :brn
+              AND TRIM("DCDNB1") = '421' AND "YARNB1" = :yar
+            LIMIT 1
+        """),
+        {"cmp": company_code.strip(), "brn": branch_code.strip(), "yar": yar},
+    ).mappings().first()
+    base_val = mon * 10000
+    cur_val = int(row["cur_no"] or 0) if row else 0
+    next_no = (cur_val if cur_val >= base_val else base_val) + 1
+    return {
+        "next_doc_no": next_no,
+        "next_doc_no_formatted": str(next_no).zfill(6),
+        "doc_year": yar,
+        "period": f"{mon:02d}/{yar:02d}",
+    }
+
+
+def check_duplicate_transfer_ref(
+    db: Session,
+    company_code: str,
+    bank_code: str,
+    ref_no: str,
+    exclude_doc_no: Optional[int] = None,
+    exclude_year: Optional[int] = None,
+    exclude_branch: Optional[str] = None,
+) -> Dict[str, Any]:
+    """AS/400 SCRN01 DUPNO: check duplicate transfer reference in BIKRT4."""
+    ref = (ref_no or "").strip()
+    bak = (bank_code or "").strip()
+    if not ref or not bak:
+        return {"duplicate": False}
+    ex_cond = ""
+    params: Dict[str, Any] = {"cmp": company_code.strip(), "bak": bak, "ref": ref}
+    if exclude_doc_no is not None:
+        ex_parts = ['"DNORT4" = :ex_dno', 'TRIM("CMPRT4") = :cmp']
+        params["ex_dno"] = exclude_doc_no
+        if exclude_year is not None:
+            ex_parts.append('"YARRT4" = :ex_yar')
+            params["ex_yar"] = exclude_year
+        if exclude_branch is not None:
+            ex_parts.append('TRIM("BRNRT4") = :ex_brn')
+            params["ex_brn"] = exclude_branch.strip()
+        ex_cond = f'AND NOT ({" AND ".join(ex_parts)})'
+    dup = db.execute(
+        text(f"""
+            SELECT "YARRT4" AS doc_year, "DNORT4" AS doc_no
+            FROM iszdta."BIKRT4"
+            WHERE TRIM("CMPRT4") = :cmp AND TRIM("BAKRT4") = :bak AND TRIM("REFRT4") = :ref
+              AND "DCDRT4" = '176' AND COALESCE(TRIM("STSRT4"), 'A') IN ('A', '')
+              {ex_cond}
+            LIMIT 1
+        """),
+        params,
+    ).mappings().first()
+    if dup:
+        return {
+            "duplicate": True,
+            "doc_no": int(dup["doc_no"]),
+            "doc_year": int(dup["doc_year"]),
+            "label": f"{int(dup['doc_year']):02d}/{int(dup['doc_no']):06d}",
+        }
+    return {"duplicate": False}
+
+
+def get_order_campaigns(
+    db: Session,
+    company_code: str,
+    branch_code: str,
+    ref_year: int,
+    order_no: int,
+) -> List[Dict[str, Any]]:
+    """AS/400 CRM220 F10 GENCAM: pull campaign/coupon rows (ABBCDE='CPN') from BIKOM5."""
+    rows = db.execute(
+        text("""
+            SELECT
+                m."YAROM5" AS ref_year,
+                TRIM(COALESCE(m."DEPOM5", '01')) AS dept_code,
+                TRIM(m."DCDOM5") AS ref_doc_code,
+                m."ORDOM5" AS ref_doc_no,
+                m."SEQOM5" AS ref_seq,
+                TRIM(COALESCE(m."FPDOM5", '')) AS receipt_type,
+                TRIM(COALESCE(tr."TNMCDE", m."FPDOM5")) AS receipt_type_name,
+                (COALESCE(m."FQ1OM5", 0) * COALESCE(m."FU1OM5", 0)) AS amount
+            FROM iszdta."BIKOM5" m
+            JOIN iszdta."BIKCDE" tr
+              ON tr."CIDCDE" = 'TR'
+             AND TRIM(tr."CNOCDE") = TRIM(m."FPDOM5")
+             AND TRIM(COALESCE(tr."ABBCDE", '')) = 'CPN'
+            WHERE m."YAROM5" = :yar
+              AND TRIM(m."CMPOM5") = :cmp
+              AND TRIM(m."BRNOM5") = :brn
+              AND TRIM(m."DCDOM5") = '102'
+              AND m."ORDOM5" = :ord
+              AND COALESCE(m."SEQOM5", 0) > 0
+              AND COALESCE(TRIM(m."STSOM5"), 'A') = 'A'
+            ORDER BY m."SEQOM5" ASC
+        """),
+        {"yar": ref_year, "cmp": company_code.strip(), "brn": branch_code.strip(), "ord": order_no},
+    ).mappings().all()
+    return [
+        {
+            "ref_year": int(r["ref_year"] or 0),
+            "dept_code": r["dept_code"] or "01",
+            "ref_doc_code": r["ref_doc_code"] or "102",
+            "ref_doc_no": int(r["ref_doc_no"] or 0),
+            "ref_seq": int(r["ref_seq"] or 0),
+            "receipt_type": r["receipt_type"],
+            "receipt_type_name": r["receipt_type_name"],
+            "amount": float(r["amount"] or 0),
+            "is_coupon": True,
+        }
+        for r in rows
+    ]
+
+
+def edit_172_bank_cheque(
+    db: Session,
+    doc_no: int,
+    bank_code: str,
+    cheque_no: str,
+    company_code: Optional[str] = None,
+    branch_code: Optional[str] = None,
+    doc_year: Optional[int] = None,
+) -> Dict[str, Any]:
+    """AS/400 CRM220 F9 EDT172: update bank (BIKCDE CID='BA') and cheque/ref on BIKAM5."""
+    bak = (bank_code or "").strip()[:3]
+    chq = (cheque_no or "").strip()[:18]
+    if not bak or not chq:
+        raise HTTPException(status_code=400, detail="กรุณาระบุรหัสธนาคารและเลขที่เช็ค/อ้างอิงให้ครบถ้วน")
+    ba_row = db.execute(
+        text('SELECT TRIM("CNOCDE") FROM iszdta."BIKCDE" WHERE "CIDCDE" = \'BA\' AND TRIM("CNOCDE") = :bak LIMIT 1'),
+        {"bak": bak},
+    ).fetchone()
+    if not ba_row:
+        raise HTTPException(status_code=400, detail=f"ไม่พบรหัสธนาคารมาตรฐาน ({bak})")
+
+    detail = get_deposit_detail(db, doc_no, company_code=company_code, branch_code=branch_code, doc_year=doc_year)
+    rt4_rows = db.execute(
+        text("""
+            SELECT TRIM("CMPRT4") AS cmp, TRIM("BRNRT4") AS brn, TRIM("CNORT4") AS cno,
+                   TRIM(COALESCE("RDCRT4", '')) AS rdc, COALESCE("RDNRT4", 0) AS rdn,
+                   COALESCE("RDTRT4", 0) AS rdt
+            FROM iszdta."BIKRT4"
+            WHERE "YARRT4" = :yar AND TRIM("CMPRT4") = :cmp AND TRIM("BRNRT4") = :brn
+              AND "DCDRT4" = '171' AND "DNORT4" = :dno
+        """),
+        {"yar": detail["doc_year"], "cmp": detail["company_code"], "brn": detail["branch_code"], "dno": doc_no},
+    ).mappings().all()
+
+    updated = 0
+    for r in rt4_rows:
+        rdn_pad = str(int(r["rdn"])).zfill(6) if r["rdn"] else ""
+        res = db.execute(
+            text("""
+                UPDATE iszdta."BIKAM5"
+                SET "BNKAM5" = :bak, "NTEAM5" = :chq, "SERAM5" = :chq
+                WHERE TRIM("CMPAM5") = :cmp AND TRIM("BRNAM5") = :brn
+                  AND TRIM("CNOAM5") = :cno AND TRIM(COALESCE("RDCAM5", '')) = :rdc
+                  AND TRIM(COALESCE("RDNAM5", '')) IN (:rdn_pad, :rdn_raw)
+                  AND COALESCE("RDTAM5", 0) = :rdt
+            """),
+            {
+                "bak": bak, "chq": chq, "cmp": r["cmp"], "brn": r["brn"],
+                "cno": r["cno"], "rdc": r["rdc"], "rdn_pad": rdn_pad,
+                "rdn_raw": str(int(r["rdn"])) if r["rdn"] else "", "rdt": int(r["rdt"]),
+            },
+        )
+        updated += res.rowcount or 0
+    db.commit()
+    return {
+        "success": True,
+        "doc_no": doc_no,
+        "updated_rows": updated,
+        "message": f"แก้ไขธนาคาร ({bak}) และเลขที่เช็ค/อ้างอิง ({chq}) เรียบร้อยแล้ว",
+    }
+
+
 def get_init_lookups(db: Session) -> Dict[str, Any]:
     cm_rows = db.execute(text("""
         SELECT TRIM("CNOCDE") AS code, TRIM("TNMCDE") AS name
@@ -173,6 +365,13 @@ def get_init_lookups(db: Session) -> Dict[str, Any]:
         ORDER BY "CNOCDE"
     """)).mappings().all()
 
+    ba_rows = db.execute(text("""
+        SELECT TRIM("CNOCDE") AS code, TRIM("TNMCDE") AS name
+        FROM iszdta."BIKCDE"
+        WHERE "CIDCDE" = 'BA' AND TRIM(COALESCE("CNOCDE", '')) != ''
+        ORDER BY "CNOCDE"
+    """)).mappings().all()
+
     return {
         "companies": [{"code": r["code"], "name": r["name"]} for r in cm_rows],
         "branches": [
@@ -187,12 +386,13 @@ def get_init_lookups(db: Session) -> Dict[str, Any]:
         ],
         "departments": [{"code": r["code"], "name": r["name"]} for r in dp_rows],
         "banks": [{"code": r["code"], "name": r["name"], "gl_acc": str(int(r["gl_acc"]))} for r in bk_rows],
+        "std_banks": [{"code": r["code"], "name": r["name"]} for r in ba_rows],
         "receipt_types": [
             {"code": r["code"], "name": r["name"], "abb": r["abb"], "is_coupon": r["abb"] == "CPN", "gl_acc": str(int(r["gl_acc"]))}
             for r in tr_rows
         ],
         "voucher_types": [
-            {"code": k, "name": v["label"], "rectp": v["rectp"]}
+            {"code": k, "name": v["label"], "short_name": v["short_label"], "txt": v["txt"], "rectp": v["rectp"]}
             for k, v in VOUCHER_TYPES.items()
         ],
         "payment_types": [
@@ -766,6 +966,8 @@ def _validate_and_prepare(
     if payment_type in ("1", "4"):
         if not bank_code:
             bank_code = "SB2" if brn_code == "02" else "SSR"
+        if bank_code == "SCS":
+            raise HTTPException(status_code=400, detail="ไม่สามารถใช้รหัสธนาคาร SCS สำหรับการรับเงินสด/บัตรเครดิตได้")
         cheque_in_type = ""
         cheque_no = ""
         due_date = 0
@@ -778,6 +980,22 @@ def _validate_and_prepare(
             due_date = doc_date
         if cheque_in_type not in ("L", "U"):
             cheque_in_type = "L"
+        if exclude_doc_no is None:
+            dup_am1 = db.execute(
+                text("""
+                    SELECT "DNOAM1" FROM iszdta."BIKAM1"
+                    WHERE TRIM("CMPAM1") = :cmp AND TRIM("BRNAM1") = :brn
+                      AND TRIM("BNKAM1") = :bak AND TRIM("NTEAM1") = :chq
+                      AND COALESCE(TRIM("STSAM1"), 'A') IN ('A', '')
+                    LIMIT 1
+                """),
+                {"cmp": cmp_code, "brn": brn_code, "bak": bank_code, "chq": cheque_no},
+            ).fetchone()
+            if dup_am1:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"เลขที่เช็ค {cheque_no} ธนาคาร {bank_code} ซ้ำในระบบ (เอกสาร {str(dup_am1[0]).strip()})",
+                )
 
     if payment_type == "2":
         if not ref_no:
@@ -857,9 +1075,12 @@ def _validate_and_prepare(
         )
 
     customer_name = str(payload.get("customer_name") or "").strip()
+    book_ref_no = str(payload.get("book_ref_no") or "").strip()[:15]
     narration = str(payload.get("narration") or "").strip()[:50]
     if not narration:
-        narration = f"รับ{VOUCHER_TYPES[voucher_type]['label']} {customer_name}".strip()[:50]
+        # AS/400 CRM220.src L1791-1841: REF# + TXT(RTYP#) + VDNM1$
+        parts = [p for p in [book_ref_no, VOUCHER_TYPES[voucher_type]["txt"], customer_name] if p]
+        narration = " ".join(parts).strip()[:50]
 
     return {
         "company_code": cmp_code,

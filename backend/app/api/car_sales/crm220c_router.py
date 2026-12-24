@@ -6,10 +6,14 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.api.car_sales.crm220c_service import (
     cancel_deposit,
+    check_duplicate_transfer_ref,
     create_deposit,
+    edit_172_bank_cheque,
     get_deposit_detail,
     get_init_lookups,
+    get_order_campaigns,
     list_deposits,
+    peek_next_biknb1_421,
     search_customers,
     search_receivables,
     update_deposit,
@@ -91,6 +95,7 @@ class DepositSaveRequest(BaseModel):
     bank_code: Optional[str] = ""
     cheque_no: Optional[str] = ""
     due_date: Optional[str] = ""
+    book_ref_no: Optional[str] = ""
     ref_no: Optional[str] = ""
     amount: float
     narration: Optional[str] = ""
@@ -100,9 +105,63 @@ class DepositSaveRequest(BaseModel):
     wht: Optional[WhtPayload] = None
 
 
+class Edit172Payload(BaseModel):
+    bank_code: str
+    cheque_no: str
+    company_code: Optional[str] = None
+    branch_code: Optional[str] = None
+    doc_year: Optional[int] = None
+
+
 @router.get("/lookups/init")
 def api_get_init_lookups(db: Session = Depends(get_db)):
     return get_init_lookups(db)
+
+
+@router.get("/next-no")
+def api_get_next_no(
+    company_code: str = Query("99"),
+    branch_code: str = Query("00"),
+    doc_date: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    return peek_next_biknb1_421(db, company_code=company_code, branch_code=branch_code, doc_date=doc_date)
+
+
+@router.get("/check-transfer-ref")
+def api_check_transfer_ref(
+    company_code: str = Query("99"),
+    bank_code: str = Query(""),
+    ref_no: str = Query(""),
+    exclude_doc_no: Optional[int] = Query(None),
+    exclude_year: Optional[int] = Query(None),
+    exclude_branch: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    return check_duplicate_transfer_ref(
+        db,
+        company_code=company_code,
+        bank_code=bank_code,
+        ref_no=ref_no,
+        exclude_doc_no=exclude_doc_no,
+        exclude_year=exclude_year,
+        exclude_branch=exclude_branch,
+    )
+
+
+@router.get("/lookups/order-campaigns")
+def api_get_order_campaigns(
+    company_code: str = Query("99"),
+    branch_code: str = Query("00"),
+    ref_year: int = Query(...),
+    order_no: int = Query(...),
+    db: Session = Depends(get_db),
+):
+    return {
+        "items": get_order_campaigns(
+            db, company_code=company_code, branch_code=branch_code, ref_year=ref_year, order_no=order_no
+        )
+    }
 
 
 @router.get("/lookups/customers")
@@ -188,6 +247,19 @@ def api_create_deposit(req: DepositSaveRequest, request: Request, db: Session = 
 @router.put("/deposits/{doc_no}")
 def api_update_deposit(doc_no: int, req: DepositSaveRequest, request: Request, db: Session = Depends(get_db)):
     return update_deposit(db, doc_no=doc_no, payload=req.model_dump(), user_id=_extract_user_id(request))
+
+
+@router.post("/deposits/{doc_no}/edit-172")
+def api_edit_172(doc_no: int, req: Edit172Payload, db: Session = Depends(get_db)):
+    return edit_172_bank_cheque(
+        db,
+        doc_no=doc_no,
+        bank_code=req.bank_code,
+        cheque_no=req.cheque_no,
+        company_code=req.company_code,
+        branch_code=req.branch_code,
+        doc_year=req.doc_year,
+    )
 
 
 @router.post("/deposits/{doc_no}/cancel")
