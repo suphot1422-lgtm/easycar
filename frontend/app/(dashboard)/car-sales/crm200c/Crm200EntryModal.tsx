@@ -136,7 +136,6 @@ export function Crm200EntryModal({
                 value={couponNo}
                 onChange={(e) => { setError(""); setCouponNo(e.target.value.slice(0, 13)) }}
                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submitSave(false) } }}
-                placeholder="เช่น 12600-12601 (ไม่เกิน 13 หลัก)"
                 maxLength={13}
                 className="h-7 flex-1 font-mono font-bold text-xs"
               />

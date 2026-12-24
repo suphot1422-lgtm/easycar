@@ -106,14 +106,12 @@ export function Crm280FilterBar({
             value={fromDate}
             onChange={onFromDateChange}
             inputClassName="h-7 w-24 text-xs"
-            placeholder="วว/ดด/ปป"
           />
           <span className="text-slate-400">ถึง</span>
           <AS400DatePicker
             value={toDate}
             onChange={onToDateChange}
             inputClassName="h-7 w-24 text-xs"
-            placeholder="วว/ดด/ปป"
           />
         </div>
 

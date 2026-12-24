@@ -182,7 +182,6 @@ export function Crm210DetailTabs({
                           ? `${form.model_code}${form.model_name ? ` - ${form.model_name}` : ""}`
                           : ""
                       }
-                      placeholder="กดค้นหาแบบรุ่น..."
                       className={`h-7 w-full text-xs bg-slate-50 dark:bg-slate-950 ${
                         form.model_image_url && !imgError
                           ? !isReadOnly ? "pr-[72px]" : "pr-12"
@@ -231,7 +230,6 @@ export function Crm210DetailTabs({
                           ? `${form.color_code}${form.color_name ? ` - ${form.color_name}` : ""}`
                           : ""
                       }
-                      placeholder="กดค้นหาสี..."
                       className={`h-7 w-full text-xs bg-slate-50 dark:bg-slate-950 ${!isReadOnly ? "pr-7" : ""}`}
                     />
                     {!isReadOnly && (
@@ -256,7 +254,6 @@ export function Crm210DetailTabs({
                       disabled={isReadOnly}
                       value={form.chassis_no}
                       onChange={(e) => onChange({ chassis_no: e.target.value })}
-                      placeholder="กรอกหรือกดค้นหาเลขตัวถัง..."
                       className={`h-7 w-full text-xs font-mono ${!isReadOnly ? "pr-7" : ""}`}
                     />
                     {!isReadOnly && (
@@ -280,7 +277,6 @@ export function Crm210DetailTabs({
                     disabled={isReadOnly}
                     value={form.engine_no}
                     onChange={(e) => onChange({ engine_no: e.target.value })}
-                    placeholder="เลขเครื่องยนต์"
                     className="h-7 flex-1 min-w-0 text-xs font-mono"
                   />
                 </div>
@@ -446,7 +442,6 @@ export function Crm210DetailTabs({
                               ? `${form.finance_code}${form.finance_name ? ` - ${form.finance_name}` : ""}`
                               : ""
                           }
-                          placeholder="กดค้นหาบริษัทไฟแนนซ์..."
                           className={`h-7 w-full text-xs bg-slate-50 dark:bg-slate-950 ${
                             !isReadOnly ? "pr-7" : ""
                           }`}
@@ -651,7 +646,6 @@ export function Crm210DetailTabs({
                           ? `${form.compulsory_ins_code}${form.compulsory_ins_name ? ` - ${form.compulsory_ins_name}` : ""}`
                           : ""
                       }
-                      placeholder="กดค้นหาบริษัทประกัน..."
                       className={`h-7 w-full text-xs bg-slate-50 dark:bg-slate-950 ${!isReadOnly ? "pr-7" : ""}`}
                     />
                     {!isReadOnly && (
@@ -733,7 +727,6 @@ export function Crm210DetailTabs({
                           ? `${form.voluntary_ins_code}${form.voluntary_ins_name ? ` - ${form.voluntary_ins_name}` : ""}`
                           : ""
                       }
-                      placeholder="กดค้นหาบริษัทประกัน..."
                       className={`h-7 w-full text-xs bg-slate-50 dark:bg-slate-950 ${!isReadOnly ? "pr-7" : ""}`}
                     />
                     {!isReadOnly && (

@@ -178,7 +178,6 @@ export function Crm280HeaderCard({
               const n = parseInt(e.target.value.replace(/\D/g, "").slice(0, 2), 10)
               onUpdateField({ order_year: Number.isFinite(n) ? n : 0 })
             }}
-            placeholder="26"
             className="h-7 w-12 text-center font-mono text-xs shrink-0"
           />
           <span className="font-bold text-slate-400">/</span>
@@ -197,7 +196,6 @@ export function Crm280HeaderCard({
                   triggerOrderLookup()
                 }
               }}
-              placeholder="120117"
               className="h-7 pr-7 font-mono text-xs"
             />
             {!isReadOnly && (
@@ -218,7 +216,6 @@ export function Crm280HeaderCard({
           <Input
             readOnly
             value={formData.chassis_no ? `${formData.chassis_no}${formData.model_name ? ` (${formData.model_name})` : ""}` : ""}
-            placeholder="-"
             className="h-7 flex-1 min-w-0 font-mono text-xs bg-slate-50 dark:bg-slate-800"
           />
         </div>
@@ -245,7 +242,6 @@ export function Crm280HeaderCard({
               maxLength={7}
               value={formData.customer_code}
               onChange={(e) => onUpdateField({ customer_code: e.target.value }, ["customer_code"])}
-              placeholder="2994499"
               className={cn("h-7 pr-12 font-mono text-xs", fieldErrors.customer_code && ERR_CLS)}
             />
             {!isReadOnly && (
@@ -279,7 +275,6 @@ export function Crm280HeaderCard({
             maxLength={35}
             value={formData.customer_name}
             onChange={(e) => onUpdateField({ customer_name: e.target.value }, ["customer_name"])}
-            placeholder="เช่น ค่าล้างรถ"
             className={cn("h-7 flex-1 min-w-0 text-xs", fieldErrors.customer_name && ERR_CLS)}
           />
         </div>
@@ -336,7 +331,6 @@ export function Crm280HeaderCard({
               readOnly
               disabled={isReadOnly}
               value={formData.bank_code}
-              placeholder="SUR"
               className={cn("h-7 pr-7 font-mono font-bold text-xs bg-slate-50 dark:bg-slate-800", fieldErrors.bank_code && ERR_CLS)}
             />
             {!isReadOnly && (
@@ -365,7 +359,6 @@ export function Crm280HeaderCard({
             maxLength={8}
             value={formData.cheque_no}
             onChange={(e) => onUpdateField({ cheque_no: e.target.value }, ["cheque_no"])}
-            placeholder={isBankTransferOrCheque ? "เลขที่เช็ค / เลขที่อ้างอิง" : "-"}
             className={cn("h-7 flex-1 min-w-0 font-mono text-xs disabled:bg-slate-100 dark:disabled:bg-slate-800", fieldErrors.cheque_no && ERR_CLS)}
           />
         </div>
@@ -391,7 +384,6 @@ export function Crm280HeaderCard({
             maxLength={50}
             value={formData.service_type_desc || ""}
             onChange={(e) => onUpdateField({ service_type_desc: e.target.value })}
-            placeholder="เช่น ค่าล้างรถ"
             className="h-7 flex-1 min-w-0 text-xs"
           />
         </div>
@@ -402,7 +394,6 @@ export function Crm280HeaderCard({
             maxLength={50}
             value={formData.narration}
             onChange={(e) => onUpdateField({ narration: e.target.value })}
-            placeholder="รายละเอียดการลงบัญชี"
             className="h-7 flex-1 min-w-0 text-xs"
           />
         </div>

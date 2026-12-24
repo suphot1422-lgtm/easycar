@@ -117,7 +117,6 @@ export function Crm210TabExpenses({
                             ? `${exp.expense_code}${exp.expense_name ? ` — ${exp.expense_name}` : ""}`
                             : ""
                         }
-                        placeholder="กดค้นหาประเภทค่าใช้จ่าย..."
                         className="h-7 text-xs flex-1 bg-slate-50 dark:bg-slate-950"
                       />
                       {!isReadOnly && (

@@ -614,14 +614,12 @@ export default function CRM230CPage() {
             value={cmdYear}
             onChange={(e) => setCmdYear(e.target.value.replace(/\D/g, "").slice(0, 2))}
             className="h-7 w-12 text-center font-mono text-xs bg-white dark:bg-slate-950"
-            placeholder="26"
           />
           <span className="font-bold text-slate-500">/</span>
           <Input
             value={cmdOrderNo}
             onChange={(e) => setCmdOrderNo(e.target.value.replace(/\D/g, "").slice(0, 6))}
             className="h-7 w-28 font-mono font-bold text-xs bg-white dark:bg-slate-950"
-            placeholder="เช่น 120117"
           />
         </div>
         <div className="flex items-center gap-2">

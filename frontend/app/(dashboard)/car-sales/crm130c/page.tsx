@@ -1244,7 +1244,6 @@ export default function CRM130CPage() {
                     setNewModelCode(e.target.value)
                     if (newModelError) setNewModelError(null)
                   }}
-                  placeholder="เช่น 014"
                   className="h-7 flex-1 min-w-0 rounded border border-slate-300 bg-white px-2 text-xs font-mono font-semibold text-slate-900 focus:outline-none focus:ring-1 focus:ring-red-500"
                 />
               </div>

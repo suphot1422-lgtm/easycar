@@ -348,7 +348,6 @@ export function Crm220DetailTabs({
                             ref_doc_code: it.ref_doc_code || "102",
                           })
                         }
-                        placeholder="เลขที่อ้างอิง"
                         className="h-7 flex-1 text-xs font-mono"
                       />
                       <Input
@@ -359,7 +358,6 @@ export function Crm220DetailTabs({
                             ref_year: Number(e.target.value.replace(/\D/g, "").slice(0, 2)) || 0,
                           })
                         }
-                        placeholder="ปี"
                         className="h-7 w-11 text-xs font-mono text-center"
                       />
                     </div>
@@ -450,7 +448,6 @@ export function Crm220DetailTabs({
                             next[idx] = { ...g, account_code: e.target.value }
                             setGlEntries(next)
                           }}
-                          placeholder="รหัสบัญชี..."
                           className="h-7 text-xs font-mono flex-1 min-w-0"
                         />
                         {!isReadOnly && (

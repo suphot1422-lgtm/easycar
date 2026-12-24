@@ -110,7 +110,6 @@ export function Crm220Edit172Modal({
               value={chequeNo}
               maxLength={18}
               onChange={(e) => { setError(""); setChequeNo(e.target.value) }}
-              placeholder="สูงสุด 18 ตัวอักษร"
               className="h-7 flex-1 font-mono text-xs"
             />
           </div>

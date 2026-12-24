@@ -113,7 +113,6 @@ export function Crm220HeaderCard({
             readOnly={isReadOnly}
             value={form.period}
             onChange={(e) => onChange({ period: e.target.value })}
-            placeholder="ดด/ปป"
             maxLength={5}
             className="h-7 flex-1 min-w-0 px-1.5 text-center font-mono text-xs bg-white dark:bg-slate-800"
           />
@@ -172,7 +171,6 @@ export function Crm220HeaderCard({
             value={form.book_ref_no}
             maxLength={15}
             onChange={(e) => onChange({ book_ref_no: e.target.value })}
-            placeholder="REF#"
             className="h-7 flex-1 min-w-0 px-1.5 font-mono text-xs"
           />
         </div>
@@ -207,7 +205,6 @@ export function Crm220HeaderCard({
               readOnly
               value={form.customer_code}
               onClick={() => { if (!isReadOnly) { clearError(); onOpenCustomerModal() } }}
-              placeholder="รหัส"
               className={cn(
                 "h-7 w-full pr-6 text-xs font-mono font-bold bg-white dark:bg-slate-800 cursor-pointer",
                 errorField === "customer_code" && ERR_CLS
@@ -229,7 +226,6 @@ export function Crm220HeaderCard({
               readOnly
               value={form.customer_name}
               onClick={() => { if (!isReadOnly) { clearError(); onOpenCustomerModal() } }}
-              placeholder="คลิกไอคอนแว่นขยายเพื่อเลือกลูกค้า..."
               className="h-7 w-full pr-6 text-xs bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 cursor-pointer"
             />
             {!isReadOnly && form.customer_code && (
@@ -288,7 +284,6 @@ export function Crm220HeaderCard({
             value={form.ref_no}
             maxLength={20}
             onChange={(e) => { clearError(); onChange({ ref_no: e.target.value }) }}
-            placeholder="เลขที่อ้างอิงเงินโอน"
             className={cn("h-7 flex-1 min-w-0 text-xs font-mono", errorField === "ref_no" && ERR_CLS)}
           />
           {duplicateTransferLabel && (
@@ -338,7 +333,6 @@ export function Crm220HeaderCard({
             value={form.cheque_no}
             maxLength={8}
             onChange={(e) => { clearError(); onChange({ cheque_no: e.target.value }) }}
-            placeholder="เลขที่เช็ค"
             className={cn("h-7 flex-1 min-w-0 text-xs font-mono", errorField === "cheque_no" && ERR_CLS)}
           />
         </div>
@@ -362,7 +356,6 @@ export function Crm220HeaderCard({
             value={form.narration}
             maxLength={50}
             onChange={(e) => onChange({ narration: e.target.value })}
-            placeholder="เว้นว่างเพื่อให้ระบบสร้างอัตโนมัติ (เลขเล่มจอง + ประเภท + ชื่อลูกค้า)"
             className="h-7 flex-1 min-w-0 text-xs"
           />
         </div>

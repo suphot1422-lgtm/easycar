@@ -177,7 +177,6 @@ export function Crm250HeaderCard({
           <Input
             readOnly
             value={bookingOrderNo ? `${bookingYear}/${bookingOrderNo}` : ""}
-            placeholder="เลือกใบสั่งจอง..."
             className={cn(
               "h-7 w-36 text-xs font-mono bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100",
               errorField === "booking" && errCls
@@ -201,7 +200,6 @@ export function Crm250HeaderCard({
           <Input
             readOnly
             value={vendorCode ? `${vendorCode} - ${vendorName}` : ""}
-            placeholder="เลือกรหัสผู้จำหน่าย/ร้านค้า..."
             className={cn(
               "h-7 flex-1 text-xs bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100",
               errorField === "vendor" && errCls

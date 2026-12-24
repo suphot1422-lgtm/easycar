@@ -77,7 +77,6 @@ export function Crm220TabTaxWht({
               disabled={isReadOnly || !salesTax.enabled}
               value={salesTax.tax_invoice_no}
               onChange={(e) => onChangeSalesTax({ ...salesTax, tax_invoice_no: e.target.value })}
-              placeholder="เว้นว่างเพื่อรันตามใบรับเงิน"
               className="h-7 flex-1 text-xs font-mono"
             />
           </div>
@@ -148,7 +147,6 @@ export function Crm220TabTaxWht({
               value={salesTax.description}
               onChange={(e) => onChangeSalesTax({ ...salesTax, description: e.target.value })}
               maxLength={40}
-              placeholder="ระบุรายละเอียดภาษีขาย..."
               className="h-7 flex-1 text-xs"
             />
           </div>
@@ -188,7 +186,6 @@ export function Crm220TabTaxWht({
               disabled={isReadOnly || !wht.enabled}
               value={wht.wht_doc_no}
               onChange={(e) => onChangeWht({ ...wht, wht_doc_no: e.target.value })}
-              placeholder="เว้นว่างเพื่อรันอัตโนมัติ"
               className="h-7 flex-1 text-xs font-mono"
             />
           </div>

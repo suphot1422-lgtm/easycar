@@ -161,7 +161,6 @@ export function Crm200SelectorBar({
                 onMonthChange(digits)
                 if (digits.length === 4 && mode !== "monthly") onModeChange("monthly")
               }}
-              placeholder="MMYY"
               maxLength={4}
               className="h-5 w-12 px-1 text-center font-mono text-[11px] font-bold bg-white text-slate-900 border-slate-300"
               title="ระบุเดือนและปี เช่น 0126 (ม.ค. 26)"

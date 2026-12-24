@@ -175,9 +175,9 @@ export function Crm290ReleaseModal({
           </div>
 
           <div className="space-y-1.5">
-            <Input value={note1} onChange={(e) => onNote1Change(e.target.value)} maxLength={30} placeholder="หมายเหตุ 1" className="h-7 text-xs" />
-            <Input value={note2} onChange={(e) => onNote2Change(e.target.value)} maxLength={30} placeholder="หมายเหตุ 2" className="h-7 text-xs" />
-            <Input value={note3} onChange={(e) => onNote3Change(e.target.value)} maxLength={30} placeholder="หมายเหตุ 3" className="h-7 text-xs" />
+            <Input value={note1} onChange={(e) => onNote1Change(e.target.value)} maxLength={30} className="h-7 text-xs" />
+            <Input value={note2} onChange={(e) => onNote2Change(e.target.value)} maxLength={30} className="h-7 text-xs" />
+            <Input value={note3} onChange={(e) => onNote3Change(e.target.value)} maxLength={30} className="h-7 text-xs" />
           </div>
 
           {error && (
@@ -331,9 +331,9 @@ export function Crm290ApproveModal({
           </div>
 
           <div className="space-y-1.5">
-            <Input value={note1} onChange={(e) => onNote1Change(e.target.value)} maxLength={30} placeholder="หมายเหตุ 1" className="h-7 text-xs" />
-            <Input value={note2} onChange={(e) => onNote2Change(e.target.value)} maxLength={30} placeholder="หมายเหตุ 2" className="h-7 text-xs" />
-            <Input value={note3} onChange={(e) => onNote3Change(e.target.value)} maxLength={30} placeholder="หมายเหตุ 3" className="h-7 text-xs" />
+            <Input value={note1} onChange={(e) => onNote1Change(e.target.value)} maxLength={30} className="h-7 text-xs" />
+            <Input value={note2} onChange={(e) => onNote2Change(e.target.value)} maxLength={30} className="h-7 text-xs" />
+            <Input value={note3} onChange={(e) => onNote3Change(e.target.value)} maxLength={30} className="h-7 text-xs" />
           </div>
 
           {error && (

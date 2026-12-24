@@ -219,7 +219,6 @@ export function Crm210TabAccessories({
                       disabled={isReadOnly}
                       value={acc.item_code}
                       onChange={(e) => updateRow(idx, { item_code: e.target.value })}
-                      placeholder="รหัส..."
                       className="h-7 text-xs font-mono flex-1 min-w-0"
                     />
                     {!isReadOnly && (
@@ -246,7 +245,6 @@ export function Crm210TabAccessories({
                         item_code: acc.item_code || e.target.value.slice(0, 20),
                       })
                     }
-                    placeholder="ระบุชื่อสินค้า / ของแถม..."
                     className="h-7 text-xs w-full"
                   />
                 </TableCell>

@@ -197,7 +197,6 @@ export function Crm230DetailTabs({
                       setRejCode(e.target.value)
                       clearError()
                     }}
-                    placeholder="รหัสเหตุผล"
                     className={cn(
                       "h-7 w-24 text-xs font-mono",
                       errorField === "rej_code" && "!bg-rose-50 !border-rose-400 text-rose-700"
@@ -240,9 +239,9 @@ export function Crm230DetailTabs({
                   ))}
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                  <Input disabled={readOnly} value={note1} onChange={(e) => setNote1(e.target.value)} maxLength={30} placeholder="หมายเหตุบรรทัดที่ 1" className="h-7 text-xs" />
-                  <Input disabled={readOnly} value={note2} onChange={(e) => setNote2(e.target.value)} maxLength={30} placeholder="หมายเหตุบรรทัดที่ 2" className="h-7 text-xs" />
-                  <Input disabled={readOnly} value={note3} onChange={(e) => setNote3(e.target.value)} maxLength={30} placeholder="หมายเหตุบรรทัดที่ 3" className="h-7 text-xs" />
+                  <Input disabled={readOnly} value={note1} onChange={(e) => setNote1(e.target.value)} maxLength={30} className="h-7 text-xs" />
+                  <Input disabled={readOnly} value={note2} onChange={(e) => setNote2(e.target.value)} maxLength={30} className="h-7 text-xs" />
+                  <Input disabled={readOnly} value={note3} onChange={(e) => setNote3(e.target.value)} maxLength={30} className="h-7 text-xs" />
                 </div>
               </div>
             </div>

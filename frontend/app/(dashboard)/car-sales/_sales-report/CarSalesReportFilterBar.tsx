@@ -118,7 +118,6 @@ export function CarSalesReportFilterBar({
               type="text"
               value={state.dateFrom}
               onChange={(e) => onChange({ dateFrom: e.target.value })}
-              placeholder="วว/ดด/ปป"
               className={`${INPUT_CLS} w-24 font-mono`}
             />
             <span className="text-slate-400">ถึง</span>
@@ -126,7 +125,6 @@ export function CarSalesReportFilterBar({
               type="text"
               value={state.dateTo}
               onChange={(e) => onChange({ dateTo: e.target.value })}
-              placeholder="วว/ดด/ปป"
               className={`${INPUT_CLS} w-24 font-mono`}
             />
           </div>
@@ -139,7 +137,6 @@ export function CarSalesReportFilterBar({
               type="text"
               value={state.asOfDate}
               onChange={(e) => onChange({ asOfDate: e.target.value })}
-              placeholder="วว/ดด/ปป"
               className={`${INPUT_CLS} w-24 font-mono`}
             />
           </div>
@@ -207,7 +204,6 @@ export function CarSalesReportFilterBar({
               type="text"
               value={state.custFrom}
               onChange={(e) => onChange({ custFrom: e.target.value })}
-              placeholder="ตั้งแต่"
               className={`${INPUT_CLS} w-24 font-mono`}
             />
             <span className="text-slate-400">ถึง</span>
@@ -215,7 +211,6 @@ export function CarSalesReportFilterBar({
               type="text"
               value={state.custTo}
               onChange={(e) => onChange({ custTo: e.target.value })}
-              placeholder="ถึง"
               className={`${INPUT_CLS} w-24 font-mono`}
             />
           </div>
@@ -228,7 +223,6 @@ export function CarSalesReportFilterBar({
               type="text"
               value={state.productFrom}
               onChange={(e) => onChange({ productFrom: e.target.value })}
-              placeholder="ตั้งแต่"
               className={`${INPUT_CLS} w-24 font-mono`}
             />
             <span className="text-slate-400">ถึง</span>
@@ -236,7 +230,6 @@ export function CarSalesReportFilterBar({
               type="text"
               value={state.productTo}
               onChange={(e) => onChange({ productTo: e.target.value })}
-              placeholder="ถึง"
               className={`${INPUT_CLS} w-24 font-mono`}
             />
           </div>
@@ -249,7 +242,6 @@ export function CarSalesReportFilterBar({
               type="text"
               value={state.freebieFrom}
               onChange={(e) => onChange({ freebieFrom: e.target.value })}
-              placeholder="ตั้งแต่"
               className={`${INPUT_CLS} w-24 font-mono`}
             />
             <span className="text-slate-400">ถึง</span>
@@ -257,7 +249,6 @@ export function CarSalesReportFilterBar({
               type="text"
               value={state.freebieTo}
               onChange={(e) => onChange({ freebieTo: e.target.value })}
-              placeholder="ถึง"
               className={`${INPUT_CLS} w-24 font-mono`}
             />
           </div>
@@ -270,7 +261,6 @@ export function CarSalesReportFilterBar({
               type="text"
               value={state.chassisFrom}
               onChange={(e) => onChange({ chassisFrom: e.target.value })}
-              placeholder="ตั้งแต่"
               className={`${INPUT_CLS} w-28 font-mono`}
             />
             <span className="text-slate-400">ถึง</span>
@@ -278,7 +268,6 @@ export function CarSalesReportFilterBar({
               type="text"
               value={state.chassisTo}
               onChange={(e) => onChange({ chassisTo: e.target.value })}
-              placeholder="ถึง"
               className={`${INPUT_CLS} w-28 font-mono`}
             />
           </div>
@@ -291,7 +280,6 @@ export function CarSalesReportFilterBar({
               type="text"
               value={state.salesmanFrom}
               onChange={(e) => onChange({ salesmanFrom: e.target.value })}
-              placeholder="ตั้งแต่"
               className={`${INPUT_CLS} w-20 font-mono`}
             />
             <span className="text-slate-400">ถึง</span>
@@ -299,7 +287,6 @@ export function CarSalesReportFilterBar({
               type="text"
               value={state.salesmanTo}
               onChange={(e) => onChange({ salesmanTo: e.target.value })}
-              placeholder="ถึง"
               className={`${INPUT_CLS} w-20 font-mono`}
             />
           </div>
@@ -312,7 +299,6 @@ export function CarSalesReportFilterBar({
               type="text"
               value={state.engineNo}
               onChange={(e) => onChange({ engineNo: e.target.value })}
-              placeholder="ระบุเลขเครื่อง"
               className={`${INPUT_CLS} w-32 font-mono`}
             />
           </div>
@@ -325,7 +311,6 @@ export function CarSalesReportFilterBar({
               type="text"
               value={state.yearCode}
               onChange={(e) => onChange({ yearCode: e.target.value })}
-              placeholder="เช่น 69"
               className={`${INPUT_CLS} w-16 font-mono`}
             />
             <label className={`${LBL_CLS} ml-1`}>เลขที่ใบจอง:</label>
@@ -333,7 +318,6 @@ export function CarSalesReportFilterBar({
               type="text"
               value={state.orderFrom}
               onChange={(e) => onChange({ orderFrom: e.target.value })}
-              placeholder="ตั้งแต่"
               className={`${INPUT_CLS} w-24 font-mono`}
             />
             <span className="text-slate-400">ถึง</span>
@@ -341,7 +325,6 @@ export function CarSalesReportFilterBar({
               type="text"
               value={state.orderTo}
               onChange={(e) => onChange({ orderTo: e.target.value })}
-              placeholder="ถึง"
               className={`${INPUT_CLS} w-24 font-mono`}
             />
           </div>

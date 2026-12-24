@@ -244,7 +244,6 @@ export function Crm260DetailTabs({
               disabled={!canEditApproval}
               value={note1}
               onChange={(e) => setNote1(e.target.value)}
-              placeholder="บันทึกเพิ่มเติม..."
               className="h-7 flex-1 text-xs"
             />
           </div>

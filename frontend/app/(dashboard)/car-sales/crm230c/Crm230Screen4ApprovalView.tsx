@@ -140,7 +140,6 @@ export function Crm230Screen4ApprovalView({
                     setRejCode(e.target.value)
                     clearError()
                   }}
-                  placeholder="รหัส"
                   className={cn(
                     "h-7 pr-7 text-xs font-mono",
                     errorField === "rej_code" && "!bg-rose-50 !border-rose-400 text-rose-700"
@@ -171,21 +170,18 @@ export function Crm230Screen4ApprovalView({
               value={note1}
               onChange={(e) => setNote1(e.target.value)}
               maxLength={30}
-              placeholder="รายละเอียดบรรทัดที่ 1"
               className="h-7 text-xs"
             />
             <Input
               value={note2}
               onChange={(e) => setNote2(e.target.value)}
               maxLength={30}
-              placeholder="รายละเอียดบรรทัดที่ 2"
               className="h-7 text-xs"
             />
             <Input
               value={note3}
               onChange={(e) => setNote3(e.target.value)}
               maxLength={30}
-              placeholder="รายละเอียดบรรทัดที่ 3"
               className="h-7 text-xs"
             />
           </div>

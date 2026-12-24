@@ -178,7 +178,6 @@ export function Crm210HeaderCard({
                   ? `${form.customer_code}${form.customer_name ? ` - ${form.customer_name}` : ""}`
                   : ""
               }
-              placeholder="กดค้นหาลูกค้า..."
               className={`h-7 w-full text-xs bg-slate-50 dark:bg-slate-950 ${
                 !isReadOnly ? (form.customer_code ? "pr-12" : "pr-7") : ""
               } ${invalidField === "customer_code" ? ERR_CLS : ""}`}
@@ -232,7 +231,6 @@ export function Crm210HeaderCard({
                   ? `${form.salesman_code}${form.salesman_name ? ` - ${form.salesman_name}` : ""}`
                   : ""
               }
-              placeholder="กดค้นหาพนักงานขาย..."
               className={`h-7 w-full text-xs bg-slate-50 dark:bg-slate-950 ${
                 !isReadOnly ? (form.salesman_code ? "pr-12" : "pr-7") : ""
               }`}
@@ -277,7 +275,6 @@ export function Crm210HeaderCard({
                   ? `${form.broker_code}${form.broker_name ? ` - ${form.broker_name}` : ""}`
                   : ""
               }
-              placeholder="เลือกผู้แนะนำ / นายหน้า (ถ้ามี)"
               className={`h-7 w-full text-xs bg-slate-50 dark:bg-slate-950 ${
                 !isReadOnly ? (form.broker_code ? "pr-12" : "pr-7") : ""
               }`}
@@ -315,7 +312,6 @@ export function Crm210HeaderCard({
             <Input
               readOnly
               value={form.co_buyer_1}
-              placeholder="เลือกผู้กู้ร่วม 1 (ถ้ามี)"
               className={`h-7 w-full text-xs bg-slate-50 dark:bg-slate-950 ${
                 !isReadOnly ? (form.co_buyer_1 ? "pr-12" : "pr-7") : ""
               }`}
@@ -353,7 +349,6 @@ export function Crm210HeaderCard({
             <Input
               readOnly
               value={form.co_buyer_2}
-              placeholder="เลือกผู้กู้ร่วม 2 (ถ้ามี)"
               className={`h-7 w-full text-xs bg-slate-50 dark:bg-slate-950 ${
                 !isReadOnly ? (form.co_buyer_2 ? "pr-12" : "pr-7") : ""
               }`}

@@ -115,9 +115,9 @@ export function ReleaseApprovalModal({
           </p>
           <div className="space-y-1.5">
             <label className="font-semibold text-slate-600 dark:text-slate-300">หมายเหตุการปล่อยอนุมัติ (ถ้ามี)</label>
-            <Input value={n1} onChange={(e) => setN1(e.target.value)} maxLength={30} placeholder="หมายเหตุบรรทัดที่ 1" className="h-7 text-xs" />
-            <Input value={n2} onChange={(e) => setN2(e.target.value)} maxLength={30} placeholder="หมายเหตุบรรทัดที่ 2" className="h-7 text-xs" />
-            <Input value={n3} onChange={(e) => setN3(e.target.value)} maxLength={30} placeholder="หมายเหตุบรรทัดที่ 3" className="h-7 text-xs" />
+            <Input value={n1} onChange={(e) => setN1(e.target.value)} maxLength={30} className="h-7 text-xs" />
+            <Input value={n2} onChange={(e) => setN2(e.target.value)} maxLength={30} className="h-7 text-xs" />
+            <Input value={n3} onChange={(e) => setN3(e.target.value)} maxLength={30} className="h-7 text-xs" />
           </div>
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
             <Button type="button" variant="outline" size="sm" onClick={onClose} className="h-7 text-xs">

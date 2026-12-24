@@ -125,7 +125,6 @@ export function CustomerReportFilterBar({
             type="text"
             value={custFrom}
             onChange={(e) => onCustFromChange(e.target.value)}
-            placeholder="ตั้งแต่รหัส"
             className="h-7 w-28 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono text-slate-800 dark:text-slate-100"
           />
           <span className="text-slate-400">ถึง</span>
@@ -133,7 +132,6 @@ export function CustomerReportFilterBar({
             type="text"
             value={custTo}
             onChange={(e) => onCustToChange(e.target.value)}
-            placeholder="ถึงรหัส"
             className="h-7 w-28 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono text-slate-800 dark:text-slate-100"
           />
         </div>
