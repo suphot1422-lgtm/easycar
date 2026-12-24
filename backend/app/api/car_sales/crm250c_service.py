@@ -355,7 +355,7 @@ def get_bookings_lookup(
                (
                    SELECT COUNT(*)
                    FROM iszdta."BIKOM5" d
-                   LEFT JOIN iszdta."BIKPM1" dp ON TRIM(d."FPDOM5") = TRIM(dp."ITNPM1")
+                   INNER JOIN iszdta."BIKPM1" dp ON TRIM(d."FPDOM5") = TRIM(dp."ITNPM1")
                    WHERE d."YAROM5" = h."YAROM5"
                      AND d."CMPOM5" = h."CMPOM5"
                      AND d."BRNOM5" = h."BRNOM5"
@@ -363,7 +363,7 @@ def get_bookings_lookup(
                      AND d."ORDOM5" = h."ORDOM5"
                      AND d."SEQOM5" > 0
                      AND d."PRTOM5" = 'Y'
-                     AND (dp."BRDPM1" IS NULL OR TRIM(dp."BRDPM1") = :brd)
+                     AND TRIM(dp."BRDPM1") = :brd
                ) AS pending_count
         FROM iszdta."BIKOM5" h
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(h."CNOOM5") = TRIM(c."CNOCM1")
@@ -373,7 +373,7 @@ def get_bookings_lookup(
         ORDER BY (
             SELECT COUNT(*)
             FROM iszdta."BIKOM5" d
-            LEFT JOIN iszdta."BIKPM1" dp ON TRIM(d."FPDOM5") = TRIM(dp."ITNPM1")
+            INNER JOIN iszdta."BIKPM1" dp ON TRIM(d."FPDOM5") = TRIM(dp."ITNPM1")
             WHERE d."YAROM5" = h."YAROM5"
               AND d."CMPOM5" = h."CMPOM5"
               AND d."BRNOM5" = h."BRNOM5"
@@ -381,7 +381,7 @@ def get_bookings_lookup(
               AND d."ORDOM5" = h."ORDOM5"
               AND d."SEQOM5" > 0
               AND d."PRTOM5" = 'Y'
-              AND (dp."BRDPM1" IS NULL OR TRIM(dp."BRDPM1") = :brd)
+              AND TRIM(dp."BRDPM1") = :brd
         ) DESC, h."ODTOM5" DESC, h."ORDOM5" DESC
         LIMIT :limit
     """), params).mappings().fetchall()
@@ -469,12 +469,12 @@ def get_booking_pending_items(
                TRIM(COALESCE(d."FCLOM5", '')) AS color_code,
                COALESCE(TRIM(col."TNMCDE"), '') AS color_name
         FROM iszdta."BIKOM5" d
-        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(d."FPDOM5") = TRIM(pm."ITNPM1")
+        INNER JOIN iszdta."BIKPM1" pm ON TRIM(d."FPDOM5") = TRIM(pm."ITNPM1")
         LEFT JOIN iszdta."BIKCDE" col ON col."CIDCDE" = 'IC' AND TRIM(col."CNOCDE") = TRIM(d."FCLOM5")
         WHERE d."YAROM5" = :yar AND TRIM(d."CMPOM5") = :cmp AND TRIM(d."BRNOM5") = :brn
           AND d."DCDOM5" = '102' AND d."ORDOM5" = :ord AND d."SEQOM5" > 0
           AND d."PRTOM5" = 'Y'
-          AND (pm."BRDPM1" IS NULL OR TRIM(pm."BRDPM1") = :brd)
+          AND TRIM(pm."BRDPM1") = :brd
         ORDER BY d."SEQOM5" ASC
     """), {"yar": booking_year, "cmp": company_code.strip(), "brn": branch_code.strip(), "ord": booking_order_no, "brd": brd}).mappings().fetchall()
 

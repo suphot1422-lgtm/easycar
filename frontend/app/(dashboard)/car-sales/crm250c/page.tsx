@@ -614,6 +614,7 @@ export default function CRM250CPage() {
             mode={entryMode}
             items={lineItems}
             vatFlag={vatFlag}
+            hasBooking={Boolean(bookingOrderNo)}
             onToggleSelect={(idx, checked) => setLineItems((prev) => prev.map((it, i) => (i === idx ? { ...it, selected: checked } : it)))}
             onToggleAll={(checked) => setLineItems((prev) => prev.map((it) => (it.is_locked ? it : { ...it, selected: checked })))}
             onUpdateCost={(idx, field, val) =>

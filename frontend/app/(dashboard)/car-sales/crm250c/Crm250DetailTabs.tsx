@@ -12,6 +12,7 @@ interface Crm250DetailTabsProps {
   mode: "create" | "edit" | "view"
   items: Crm250LineItem[]
   vatFlag: string
+  hasBooking?: boolean
   onToggleSelect: (idx: number, checked: boolean) => void
   onToggleAll: (checked: boolean) => void
   onUpdateCost: (idx: number, field: "unit_cost1" | "unit_cost2", val: number) => void
@@ -21,6 +22,7 @@ export function Crm250DetailTabs({
   mode,
   items,
   vatFlag,
+  hasBooking = false,
   onToggleSelect,
   onToggleAll,
   onUpdateCost,
@@ -115,7 +117,9 @@ export function Crm250DetailTabs({
               <TableRow>
                 <TableCell colSpan={10} className="text-center py-8 text-slate-400">
                   {items.length === 0
-                    ? "กรุณาเลือกใบสั่งจองรถยนต์ด้านบนเพื่อดึงรายการอุปกรณ์ที่รอสั่งซื้อ/ติดตั้ง"
+                    ? hasBooking
+                      ? "ไม่พบรายการอุปกรณ์ที่รอสั่งสำหรับประเภทเอกสารที่เลือกในใบสั่งจองนี้"
+                      : "กรุณาเลือกใบสั่งจองรถยนต์ด้านบนเพื่อดึงรายการอุปกรณ์ที่รอสั่งซื้อ/ติดตั้ง"
                     : "ไม่พบรายการที่ตรงกับคำค้นหา"}
                 </TableCell>
               </TableRow>
