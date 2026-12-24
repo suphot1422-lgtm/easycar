@@ -84,6 +84,7 @@ from app.api.kickback.router import router as kickback_router  # ✅ KBSRC — K
 from app.api.ai_insights.router import router as ai_insights_router  # ✅ AI Prototype (Read-Only)
 from app.schemas import HealthResponse
 from app.auto_seed import seed_missing_tables                  # ✅ Auto-seed missing tables
+from app.db_indexes import ensure_iszdta_indexes              # ✅ Performance indexes for iszdta
 
 
 @asynccontextmanager
@@ -135,6 +136,9 @@ async def lifespan(app: FastAPI):
 
     # Auto-seed BIKCM3 (Company Master) + BIKOM3 (AP Payments) if not yet in DB
     seed_missing_tables(engine)
+
+    # Ensure idempotent performance indexes on iszdta hot tables
+    ensure_iszdta_indexes(engine)
 
     # Self-heal BIKOM3 / BIKOT3 where cancelled receipts (STSOM4 = 'I') caused QR1 > QO1 or left PRCOM3 = 'P'
     try:

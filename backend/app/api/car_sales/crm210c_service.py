@@ -307,7 +307,7 @@ def check_order_locks(
     if is_approved:
         return False, False, "เอกสารนี้อนุมัติแล้ว ไม่สามารถแก้ไขหรือยกเลิกได้"
 
-    # Check BIKAM4 payment mismatch (AMTAM4 != BALAM4)
+    # Check BIKAM4 payment mismatch (AMTAM4 != BALAM4) — blocks CANCEL only; pending orders remain EDITABLE until approved
     am4_mismatch = db.execute(
         text("""
             SELECT 1 FROM iszdta."BIKAM4"
@@ -321,9 +321,9 @@ def check_order_locks(
         {"cmp": company_code, "brn": branch_code, "ord": order_no},
     ).fetchone()
     if am4_mismatch:
-        return False, False, "มีการรับชำระเงินมัดจำ/ค่างวดแล้ว ไม่สามารถแก้ไขหรือยกเลิกได้"
+        return True, False, "มีการรับชำระเงินมัดจำแล้ว (แก้ไขได้จนกว่าจะอนุมัติขาย แต่ไม่สามารถยกเลิกเอกสารได้)"
 
-    # Check BIKDC1 delivery control
+    # Check BIKDC1 delivery control — blocks CANCEL only; pending orders remain EDITABLE until approved
     if chassis_no:
         dc1_exists = db.execute(
             text("""
@@ -345,7 +345,7 @@ def check_order_locks(
             },
         ).fetchone()
         if dc1_exists:
-            return False, False, "รถคันนี้อยู่ระหว่าง/ดำเนินการส่งมอบแล้ว"
+            return True, False, "รถคันนี้อยู่ระหว่างดำเนินการส่งมอบ (ไม่สามารถยกเลิกเอกสารได้)"
 
     return True, True, ""
 
@@ -418,8 +418,12 @@ def list_crm210_orders(
         """)
         params["s"] = s
 
-    # Action Mode SQL Filter (EDITABLE vs VIEW_ONLY)
+    # Action Mode SQL Filter (EDITABLE = ปกติ + ยังไม่อนุมัติขาย; VIEW_ONLY = อนุมัติแล้วหรือยกเลิก)
     editable_expr = """
+        (COALESCE(NULLIF(TRIM(o."STSOT5"), ''), 'A') = 'A'
+         AND COALESCE(TRIM(o."APPOT5"), 'N') != 'Y')
+    """
+    cancellable_expr = """
         (COALESCE(NULLIF(TRIM(o."STSOT5"), ''), 'A') = 'A'
          AND COALESCE(TRIM(o."APPOT5"), 'N') != 'Y'
          AND NOT EXISTS (
@@ -449,25 +453,43 @@ def list_crm210_orders(
     offset = (page - 1) * limit
     params["limit"] = limit
     params["offset"] = offset
+    has_search = bool(search and search.strip())
 
-    sql_stats = text(f"""
-        SELECT
-            COUNT(*) AS total_count,
-            COALESCE(SUM(CASE WHEN COALESCE(NULLIF(TRIM(o."STSOT5"), ''), 'A') = 'A' THEN o."NETOT5" ELSE 0 END), 0) AS total_net
-        FROM iszdta."BIKOT5" o
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOT5") = TRIM(c."CNOCM1")
-        LEFT JOIN iszdta."BIKMAS" m
-          ON TRIM(m."CMPMAS") = TRIM(o."CMPOT5")
-         AND TRIM(m."DIVMAS") = TRIM(o."BRNOT5")
-         AND TRIM(m."ETYMAS") = '1'
-         AND m."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(o."CNOOT5"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
-        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOT5") = TRIM(p."ITNPM1")
-        LEFT JOIN iszdta."PAYMAS" sm ON o."SMNOT5" = sm."MASEPN"
-        WHERE {where_clause}
-    """)
+    if has_search:
+        sql_stats = text(f"""
+            SELECT
+                COUNT(*) AS total_count,
+                COALESCE(SUM(CASE WHEN COALESCE(NULLIF(TRIM(o."STSOT5"), ''), 'A') = 'A' THEN o."NETOT5" ELSE 0 END), 0) AS total_net
+            FROM iszdta."BIKOT5" o
+            LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOT5") = TRIM(c."CNOCM1")
+            LEFT JOIN iszdta."BIKMAS" m
+              ON TRIM(m."CMPMAS") = TRIM(o."CMPOT5")
+             AND TRIM(m."DIVMAS") = TRIM(o."BRNOT5")
+             AND TRIM(m."ETYMAS") = '1'
+             AND m."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(o."CNOOT5"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
+            LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOT5") = TRIM(p."ITNPM1")
+            LEFT JOIN iszdta."PAYMAS" sm ON o."SMNOT5" = sm."MASEPN"
+            WHERE {where_clause}
+        """)
+    else:
+        sql_stats = text(f"""
+            SELECT
+                COUNT(*) AS total_count,
+                COALESCE(SUM(CASE WHEN COALESCE(NULLIF(TRIM(o."STSOT5"), ''), 'A') = 'A' THEN o."NETOT5" ELSE 0 END), 0) AS total_net
+            FROM iszdta."BIKOT5" o
+            WHERE {where_clause}
+        """)
     stats = db.execute(sql_stats, params).mappings().fetchone()
     total = int(stats["total_count"] or 0) if stats else 0
     total_net = float(stats["total_net"] or 0) if stats else 0.0
+
+    from_source = (
+        f'(SELECT * FROM iszdta."BIKOT5" o WHERE {where_clause} ORDER BY o."ORDOT5" DESC LIMIT :limit OFFSET :offset) o'
+        if not has_search
+        else 'iszdta."BIKOT5" o'
+    )
+    outer_where = "1=1" if not has_search else where_clause
+    outer_limit = "" if not has_search else "LIMIT :limit OFFSET :offset"
 
     sql_rows = text(f"""
         SELECT
@@ -504,8 +526,9 @@ def list_crm210_orders(
             COALESCE(NULLIF(TRIM(sm."MASFNM") || ' ' || TRIM(sm."MASLNM"), ' '), '') AS salesman_name,
             COALESCE(TRIM(o."APPOT5"), 'N') AS app_flag,
             COALESCE(TRIM(o."PRTOT5"), 'N') AS prt_flag,
-            {editable_expr} AS is_editable
-        FROM iszdta."BIKOT5" o
+            {editable_expr} AS is_editable,
+            {cancellable_expr} AS is_cancellable
+        FROM {from_source}
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOT5") = TRIM(c."CNOCM1")
         LEFT JOIN iszdta."BIKMAS" m
           ON TRIM(m."CMPMAS") = TRIM(o."CMPOT5")
@@ -516,9 +539,9 @@ def list_crm210_orders(
         LEFT JOIN iszdta."BIKCDE" col ON col."CIDCDE" = 'IC' AND TRIM(col."CNOCDE") = TRIM(o."COLOT5")
         LEFT JOIN iszdta."BIKCDE" dep ON dep."CIDCDE" = 'DP' AND TRIM(dep."CNOCDE") = TRIM(o."DEPOT5")
         LEFT JOIN iszdta."PAYMAS" sm ON o."SMNOT5" = sm."MASEPN"
-        WHERE {where_clause}
+        WHERE {outer_where}
         ORDER BY o."ORDOT5" DESC
-        LIMIT :limit OFFSET :offset
+        {outer_limit}
     """)
     rows = db.execute(sql_rows, params).mappings().fetchall()
     items = []
@@ -526,6 +549,7 @@ def list_crm210_orders(
         st = (r["status"] or "A").strip().upper()
         is_cancelled = st in ("I", "C")
         is_editable = bool(r["is_editable"])
+        is_cancellable = bool(r["is_cancellable"])
         items.append({
             "status": "I" if is_cancelled else "A",
             "order_year": int(r["order_year"] or 0),
@@ -552,7 +576,7 @@ def list_crm210_orders(
             "is_approved": r["app_flag"] == "Y",
             "is_printed": r["prt_flag"] == "Y",
             "is_editable": is_editable,
-            "is_cancellable": is_editable,
+            "is_cancellable": is_cancellable,
         })
 
     return {

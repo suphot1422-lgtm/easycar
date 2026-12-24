@@ -418,18 +418,38 @@ def list_deposits(
         cond.append(f"(NOT {is_active_expr} OR {approved_exists_sql})")
 
     where_clause = " AND ".join(cond)
+    has_search = bool(search and search.strip())
 
-    totals = db.execute(
-        text(f"""
-            SELECT COUNT(*) AS total_count,
-                   COALESCE(SUM(CASE WHEN {is_active_expr} THEN COALESCE(r."AMTRT4", 0) ELSE 0 END), 0) AS total_amount
-            FROM iszdta."BIKRT4" r
-            LEFT JOIN iszdta."BIKCM1" c ON TRIM(r."CNORT4") = TRIM(c."CNOCM1")
-            LEFT JOIN iszdta."BIKOT5" o ON o."YAROT5" = r."RDTRT4" AND o."CMPOT5" = r."CMPRT4" AND o."BRNOT5" = r."BRNRT4" AND o."ORDOT5" = r."RDNRT4" AND o."SEQOT5" = 0
-            WHERE {where_clause}
-        """),
-        params,
-    ).mappings().first()
+    if has_search:
+        totals = db.execute(
+            text(f"""
+                SELECT COUNT(*) AS total_count,
+                       COALESCE(SUM(CASE WHEN {is_active_expr} THEN COALESCE(r."AMTRT4", 0) ELSE 0 END), 0) AS total_amount
+                FROM iszdta."BIKRT4" r
+                LEFT JOIN iszdta."BIKCM1" c ON TRIM(r."CNORT4") = TRIM(c."CNOCM1")
+                LEFT JOIN iszdta."BIKOT5" o ON o."YAROT5" = r."RDTRT4" AND o."CMPOT5" = r."CMPRT4" AND o."BRNOT5" = r."BRNRT4" AND o."ORDOT5" = r."RDNRT4" AND o."SEQOT5" = 0
+                WHERE {where_clause}
+            """),
+            params,
+        ).mappings().first()
+    else:
+        totals = db.execute(
+            text(f"""
+                SELECT COUNT(*) AS total_count,
+                       COALESCE(SUM(CASE WHEN {is_active_expr} THEN COALESCE(r."AMTRT4", 0) ELSE 0 END), 0) AS total_amount
+                FROM iszdta."BIKRT4" r
+                WHERE {where_clause}
+            """),
+            params,
+        ).mappings().first()
+
+    from_source = (
+        f'(SELECT * FROM iszdta."BIKRT4" r WHERE {where_clause} ORDER BY r."IDTRT4" DESC, r."DNORT4" DESC LIMIT :limit OFFSET :offset) r'
+        if not has_search
+        else 'iszdta."BIKRT4" r'
+    )
+    outer_where = "1=1" if not has_search else where_clause
+    outer_limit = "" if not has_search else "LIMIT :limit OFFSET :offset"
 
     rows = db.execute(
         text(f"""
@@ -465,7 +485,7 @@ def list_deposits(
                 r."RDNRT4" AS order_no,
                 TRIM(COALESCE(o."SEROT5", '')) AS chassis_no,
                 ({approved_exists_sql}) AS is_approved_locked
-            FROM iszdta."BIKRT4" r
+            FROM {from_source}
             LEFT JOIN iszdta."BIKCM1" c ON TRIM(r."CNORT4") = TRIM(c."CNOCM1")
             LEFT JOIN iszdta."BIKMAS" m
               ON TRIM(m."CMPMAS") = TRIM(r."CMPRT4")
@@ -476,9 +496,9 @@ def list_deposits(
             LEFT JOIN iszdta."BIKCDE" tr ON tr."CIDCDE" = 'TR' AND TRIM(tr."CNOCDE") = TRIM(r."TYPRT4")
             LEFT JOIN iszdta."BIKCDE" bk ON bk."CIDCDE" = 'BK' AND TRIM(bk."CNOCDE") = TRIM(r."BAKRT4")
             LEFT JOIN iszdta."BIKOT5" o ON o."YAROT5" = r."RDTRT4" AND o."CMPOT5" = r."CMPRT4" AND o."BRNOT5" = r."BRNRT4" AND o."ORDOT5" = r."RDNRT4" AND o."SEQOT5" = 0
-            WHERE {where_clause}
+            WHERE {outer_where}
             ORDER BY r."IDTRT4" DESC, r."DNORT4" DESC
-            LIMIT :limit OFFSET :offset
+            {outer_limit}
         """),
         params,
     ).mappings().all()
