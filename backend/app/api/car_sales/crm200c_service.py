@@ -651,9 +651,9 @@ def get_monthly_coupons_service(
     dep_code = (department_code or "").strip()
 
     month_rows = db.execute(text("""
-        SELECT DISTINCT LPAD(CAST((("DATCPN" / 100) % 100) AS TEXT), 2, '0')
-                      || LPAD(CAST(("DATCPN" / 10000) AS TEXT), 2, '0') AS mmyy,
-               ("DATCPN" / 100) AS yymm
+        SELECT DISTINCT LPAD(CAST((FLOOR("DATCPN" / 100)::INT % 100) AS TEXT), 2, '0')
+                      || LPAD(CAST(FLOOR("DATCPN" / 10000)::INT AS TEXT), 2, '0') AS mmyy,
+               FLOOR("DATCPN" / 100)::INT AS yymm
         FROM iszdta."BIKCPN"
         WHERE TRIM("CMPCPN") = :cmp
           AND COALESCE(TRIM("STSCPN"), 'A') = 'A'
