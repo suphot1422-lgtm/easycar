@@ -353,31 +353,43 @@ export default function Crm210cPage() {
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
   return (
-    <div className="flex flex-col h-full overflow-hidden p-3 gap-2.5 bg-slate-50/50 dark:bg-slate-950">
-      {/* Top Clean Thai Header (No CRM210C badge, No buttons on header) */}
-      <div className="shrink-0 flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-xs">
-            <Car className="w-4 h-4" />
+    <div className="flex flex-col h-full overflow-hidden px-3 py-1.5 gap-1.5 bg-slate-50/50 dark:bg-slate-950">
+      {/* Top Clean Thai Header — Single Compact Line */}
+      <div className="shrink-0 flex items-center justify-between gap-2 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="w-6 h-6 rounded-md bg-emerald-600 text-white flex items-center justify-center shadow-xs shrink-0">
+            <Car className="w-3.5 h-3.5" />
           </div>
-          <div>
-            <h1 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-tight">
-              บันทึก/แก้ไข ใบขอซื้อรถยนต์
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              ระบบขายรถยนต์ — บันทึกใบขอซื้อรถยนต์ การจองเลขตัวถัง และเงื่อนไขการเงิน
-            </p>
-          </div>
+          <h1 className="text-sm font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap leading-none">
+            บันทึก/แก้ไข ใบขอซื้อรถยนต์
+          </h1>
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate hidden sm:inline">
+            ระบบขายรถยนต์ — บันทึกใบขอซื้อรถยนต์ การจองเลขตัวถัง และเงื่อนไขการเงิน
+          </span>
         </div>
-        {toastMsg && (
-          <div className="flex items-center gap-1.5 px-3 py-1 rounded-md bg-emerald-50 border border-emerald-300 text-emerald-700 text-xs font-semibold">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>{toastMsg}</span>
-            <button type="button" onClick={() => setToastMsg("")} className="ml-2 text-emerald-500 hover:text-emerald-800">
-              ×
-            </button>
-          </div>
-        )}
+        <div className="flex items-center gap-2 shrink-0">
+          {screen === "form" && (
+            <span className="text-xs font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
+              เลขที่ใบขอซื้อ:{" "}
+              <strong className="text-emerald-700 dark:text-emerald-400">
+                {formMode === "edit"
+                  ? String(form.order_no).padStart(6, "0")
+                  : nextOrderNo > 0
+                    ? String(nextOrderNo).padStart(6, "0")
+                    : "รันอัตโนมัติ"}
+              </strong>
+            </span>
+          )}
+          {toastMsg && (
+            <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-300 text-emerald-700 text-xs font-semibold">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>{toastMsg}</span>
+              <button type="button" onClick={() => setToastMsg("")} className="ml-1 text-emerald-500 hover:text-emerald-800">
+                ×
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {screen === "list" ? (
@@ -709,7 +721,7 @@ export default function Crm210cPage() {
           />
 
           {/* Screen 2 Footer */}
-          <div className="shrink-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3.5 py-2 flex items-center justify-between shadow-xs">
+          <div className="shrink-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-1.5 flex items-center justify-between shadow-xs">
             <div className="text-xs text-slate-600 dark:text-slate-300">
               ราคาสุทธิทั้งสิ้น:{" "}
               <strong className="font-mono text-sm text-emerald-700 dark:text-emerald-400">
@@ -724,7 +736,7 @@ export default function Crm210cPage() {
                   size="sm"
                   disabled={saving}
                   onClick={handleSave}
-                  className="h-8 px-4 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                  className="h-7 px-3.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
                 >
                   <Save className="w-3.5 h-3.5 mr-1" />
                   {saving ? "กำลังบันทึก..." : "บันทึกข้อมูล (F10)"}
@@ -742,7 +754,7 @@ export default function Crm210cPage() {
                       branch_code: form.branch_code,
                     })
                   }
-                  className="h-8 px-3 text-xs"
+                  className="h-7 px-2.5 text-xs"
                 >
                   <Printer className="w-3.5 h-3.5 mr-1" />
                   พิมพ์ใบขอซื้อ
@@ -753,7 +765,7 @@ export default function Crm210cPage() {
                 size="sm"
                 variant="outline"
                 onClick={() => setScreen("list")}
-                className="h-8 px-3 text-xs"
+                className="h-7 px-2.5 text-xs"
               >
                 <ArrowLeft className="w-3.5 h-3.5 mr-1" />
                 กลับหน้ารายการ (F12)

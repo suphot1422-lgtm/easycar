@@ -117,7 +117,7 @@ export function Crm210DetailTabs({
   return (
     <div className="flex-1 min-h-0 flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xs overflow-hidden">
       {/* Tab Header */}
-      <div className="shrink-0 flex items-center gap-1 px-3 pt-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 overflow-x-auto">
+      <div className="shrink-0 flex items-center gap-1 px-3 pt-1 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 overflow-x-auto">
         {tabs.map((t) => {
           const Icon = t.icon
           const active = activeTab === t.id
@@ -126,7 +126,7 @@ export function Crm210DetailTabs({
               key={t.id}
               type="button"
               onClick={() => setActiveTab(t.id)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-t-md border-b-2 transition-colors whitespace-nowrap ${
+              className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-t-md border-b-2 transition-colors whitespace-nowrap ${
                 active
                   ? "border-emerald-600 text-emerald-700 dark:text-emerald-400 bg-white dark:bg-slate-900"
                   : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
@@ -140,11 +140,11 @@ export function Crm210DetailTabs({
       </div>
 
       {/* Tab Body (กระชับจบในหน้าเดียว ไม่ต้องเลื่อน scrollbar) */}
-      <div className="flex-1 min-h-0 overflow-auto p-2.5 text-xs">
+      <div className="flex-1 min-h-0 overflow-auto p-2 text-xs">
         {activeTab === "vehicle" && (
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {/* Vehicle Section — 2 แถวกระชับ ครบทุกฟิลด์ตาม AS/400 CRM210 */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-1.5 border border-slate-200 dark:border-slate-800 rounded-md p-2.5 items-center">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-1.5 border border-slate-200 dark:border-slate-800 rounded-md p-2 items-center">
               <div className="md:col-span-4 flex items-center gap-1.5 min-w-0">
                 <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-16 shrink-0">
                   รุ่นรถยนต์ *
@@ -282,12 +282,9 @@ export function Crm210DetailTabs({
             </div>
 
             {/* Pricing, Finance & Extra Items Section — แบ่ง 3 คอลัมน์ (ราคา/ภาษี | ไฟแนนซ์ | รายการเพิ่ม) */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 border border-slate-200 dark:border-slate-800 rounded-md p-2.5">
-              {/* คอลัมน์ซ้าย: ราคาและภาษี (4 แถว) */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 border border-slate-200 dark:border-slate-800 rounded-md p-2">
+              {/* คอลัมน์ซ้าย: ราคาและภาษี */}
               <div className="md:col-span-4 space-y-1.5">
-                <div className="font-semibold text-[11px] text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800 pb-0.5">
-                  ราคาและภาษี
-                </div>
                 <div className="flex items-center gap-1.5 min-w-0">
                   <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-16 shrink-0">
                     ราคาขาย
@@ -352,11 +349,8 @@ export function Crm210DetailTabs({
                 </div>
               </div>
 
-              {/* คอลัมน์กลาง: เงื่อนไขไฟแนนซ์ (5 แถว) */}
+              {/* คอลัมน์กลาง: เงื่อนไขไฟแนนซ์ */}
               <div className="md:col-span-4 md:border-l md:border-slate-200 dark:md:border-slate-800 md:pl-3 space-y-1.5">
-                <div className="font-semibold text-[11px] text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800 pb-0.5">
-                  เงื่อนไขการชำระ / ไฟแนนซ์
-                </div>
                 <div className="flex items-center gap-1.5 min-w-0">
                   <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-20 shrink-0">
                     ขายแบบ
@@ -464,9 +458,6 @@ export function Crm210DetailTabs({
 
               {/* คอลัมน์ขวา: รายการเพิ่มเติม 5 รายการ (CM2..CM5, CM1) + รวมเพิ่ม */}
               <div className="md:col-span-4 md:border-l md:border-slate-200 dark:md:border-slate-800 md:pl-3 space-y-1.5">
-                <div className="font-semibold text-[11px] text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800 pb-0.5">
-                  รายการเพิ่มเติม
-                </div>
                 <div className="flex items-center gap-1.5 min-w-0">
                   <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-20 shrink-0">
                     เพิ่ม-ประกัน
