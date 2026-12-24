@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useEffect, useState } from "react"
-import { AlertCircle, Ban, Edit2, Printer, X } from "lucide-react"
+import { AlertCircle, Ban, Edit2, Printer } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
@@ -85,7 +85,7 @@ export function Rpm210DetailModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
       <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-900 text-white">
+        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between bg-slate-50 dark:bg-slate-900/80 text-slate-900 dark:text-slate-100">
           <div className="flex items-center gap-3">
             <div>
               <h3 className="text-sm font-bold flex items-center gap-2">
@@ -95,25 +95,18 @@ export function Rpm210DetailModal({
                   className={cn(
                     "text-[11px]",
                     isCancelled
-                      ? "bg-rose-950/60 text-rose-200 border-rose-500"
-                      : "bg-emerald-950/60 text-emerald-200 border-emerald-500"
+                      ? "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-200 border-rose-300 dark:border-rose-700"
+                      : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-200 border-emerald-300 dark:border-emerald-700"
                   )}
                 >
                   {isCancelled ? "ยกเลิก" : "ปกติ"}
                 </Badge>
               </h3>
-              <p className="text-xs text-slate-300 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 บริษัท {detail.company_code} ({detail.company_name}) · สาขา {detail.branch_code} ({detail.branch_name}) · วันที่รับเงิน {detail.receipt_date}
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
 
         <div className="p-5 overflow-y-auto space-y-4 text-xs text-slate-800">

@@ -248,14 +248,24 @@ export function Rpm220EntryView({
     clearErr()
   }
 
-  const toggleAllFiltered = () => {
+  const clearFilteredSelection = () => {
     setSelectedMap((prev) => {
       const next = { ...prev }
-      if (allFilteredSelected) {
-        for (const r of filteredRows) delete next[pendingDepositKey(r)]
-      } else {
-        for (const r of filteredRows) next[pendingDepositKey(r)] = r
-      }
+      for (const r of filteredRows) delete next[pendingDepositKey(r)]
+      return next
+    })
+    setConfirmReady(false)
+    clearErr()
+  }
+
+  const toggleAllFiltered = () => {
+    if (allFilteredSelected) {
+      clearFilteredSelection()
+      return
+    }
+    setSelectedMap((prev) => {
+      const next = { ...prev }
+      for (const r of filteredRows) next[pendingDepositKey(r)] = r
       return next
     })
     setConfirmReady(false)
@@ -499,8 +509,32 @@ export function Rpm220EntryView({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-100">
-          <div className="font-bold text-slate-800 text-xs">
-            รายการรับเงินมัดจำป้ายแดงที่ค้างเบิกทดรอง ({fmtThaiInt(filteredRows.length)} รายการ)
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-bold text-slate-800 text-xs">
+              รายการรับเงินมัดจำป้ายแดงที่ค้างเบิกทดรอง ({fmtThaiInt(filteredRows.length)} รายการ)
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={filteredRows.length === 0 || allFilteredSelected}
+              onClick={() => {
+                if (!allFilteredSelected) toggleAllFiltered()
+              }}
+              className="h-7 px-2 text-[11px]"
+            >
+              เลือกทั้งหมด
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={filteredRows.every((r) => !selectedMap[pendingDepositKey(r)])}
+              onClick={clearFilteredSelection}
+              className="h-7 px-2 text-[11px]"
+            >
+              ไม่เลือกทั้งหมด
+            </Button>
           </div>
           <div className="relative w-72">
             <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -532,15 +566,7 @@ export function Rpm220EntryView({
           <Table className="border-collapse">
             <TableHeader className="sticky top-0 bg-slate-100 dark:bg-slate-800 z-10">
               <TableRow className="h-8 border-b border-slate-200 dark:border-slate-700 divide-x divide-slate-200 dark:divide-slate-700">
-                <TableHead className="w-10 text-center">
-                  <input
-                    type="checkbox"
-                    checked={allFilteredSelected}
-                    onChange={toggleAllFiltered}
-                    title="เลือกทั้งหมดในตาราง"
-                    className="h-3.5 w-3.5 accent-emerald-700 cursor-pointer"
-                  />
-                </TableHead>
+                <TableHead className="w-12 text-center text-xs font-semibold text-slate-700">เลือก</TableHead>
                 <TableHead className="text-center text-xs font-semibold text-slate-700">เลขใบรับมัดจำ</TableHead>
                 <TableHead className="text-center text-xs font-semibold text-slate-700">วันที่รับ</TableHead>
                 <TableHead className="text-center text-xs font-semibold text-slate-700">เลขใบจอง</TableHead>

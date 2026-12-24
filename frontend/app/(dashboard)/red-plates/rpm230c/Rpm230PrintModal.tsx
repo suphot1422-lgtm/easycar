@@ -152,7 +152,7 @@ function ClearingVoucherBody({ data }: { data: Rpr230pData }) {
     <div className="bg-white text-black p-6 border border-slate-300 shadow-sm space-y-4 text-[11px] leading-snug">
       <div className="flex justify-between items-start border-b-2 border-slate-900 pb-2.5">
         <div>
-          <div className="text-sm font-bold">{data.company_name || "บริษัท ระยองอีซูซุเซลส์ จำกัด"}</div>
+          <div className="text-sm font-bold">{data.company_name || ""}</div>
           <div className="text-xs text-slate-700">
             สาขา {data.branch_code} {data.branch_name}
           </div>

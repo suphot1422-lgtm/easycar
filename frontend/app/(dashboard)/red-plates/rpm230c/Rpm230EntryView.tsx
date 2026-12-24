@@ -294,15 +294,19 @@ export function Rpm230EntryView({
     clearErr()
   }
 
+  const clearFilteredSelection = () => {
+    setSelectedMap((prev) => {
+      const next = { ...prev }
+      for (const r of filteredRows) delete next[pendingAdvanceKey(r)]
+      return next
+    })
+    setConfirmReady(false)
+    clearErr()
+  }
+
   const toggleAllFiltered = () => {
     if (allFilteredSelected) {
-      setSelectedMap((prev) => {
-        const next = { ...prev }
-        for (const r of filteredRows) delete next[pendingAdvanceKey(r)]
-        return next
-      })
-      setConfirmReady(false)
-      clearErr()
+      clearFilteredSelection()
       return
     }
     const distinctVouchers = new Set(filteredRows.map(voucherIdOf))
@@ -717,6 +721,36 @@ export function Rpm230EntryView({
             </div>
           </div>
 
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
+            <span className="font-bold text-slate-800 text-xs">
+              รายการเงินทดรองจ่ายที่ค้างคืน ({fmtThaiInt(filteredRows.length)} รายการ)
+            </span>
+            <div className="flex items-center gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={filteredRows.length === 0 || allFilteredSelected}
+                onClick={() => {
+                  if (!allFilteredSelected) toggleAllFiltered()
+                }}
+                className="h-7 px-2 text-[11px]"
+              >
+                เลือกทั้งหมด
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={filteredRows.every((r) => !selectedMap[pendingAdvanceKey(r)])}
+                onClick={clearFilteredSelection}
+                className="h-7 px-2 text-[11px]"
+              >
+                ไม่เลือกทั้งหมด
+              </Button>
+            </div>
+          </div>
+
           {formError && (
             <div className="rounded border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs text-rose-700 font-semibold flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
@@ -736,15 +770,7 @@ export function Rpm230EntryView({
             <Table className="border-collapse">
               <TableHeader className="sticky top-0 bg-slate-100 dark:bg-slate-800 z-10">
                 <TableRow className="h-8 border-b border-slate-200 dark:border-slate-700 divide-x divide-slate-200 dark:divide-slate-700">
-                  <TableHead className="w-10 text-center">
-                    <input
-                      type="checkbox"
-                      checked={allFilteredSelected}
-                      onChange={toggleAllFiltered}
-                      title="เลือกทั้งหมดในตาราง"
-                      className="h-3.5 w-3.5 accent-emerald-700 cursor-pointer"
-                    />
-                  </TableHead>
+                  <TableHead className="w-12 text-center text-xs font-semibold text-slate-700">เลือก</TableHead>
                   <TableHead className="text-center text-xs font-semibold text-slate-700">อ้างอิงใบเบิก</TableHead>
                   <TableHead className="text-left text-xs font-semibold text-slate-700">ชื่อลูกค้า</TableHead>
                   <TableHead className="text-center text-xs font-semibold text-slate-700">เลขเครื่อง</TableHead>

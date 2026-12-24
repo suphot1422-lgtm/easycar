@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useEffect } from "react"
-import { Printer, X } from "lucide-react"
+import { Printer } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { formatDocNo } from "@/lib/utils"
 import { fmtThaiMoney } from "../_shared/redUtils"
@@ -91,7 +91,7 @@ function ReceiptDocumentBody({ data }: { data: PrintReceiptData }) {
     <div className="bg-white text-black p-7 border border-slate-300 shadow-sm space-y-4 text-xs leading-relaxed">
       <div className="flex justify-between items-start border-b-2 border-slate-900 pb-3">
         <div>
-          <div className="text-base font-bold">{data.company_name || "บริษัท ระยองอีซูซุเซลส์ จำกัด"}</div>
+          <div className="text-base font-bold">{data.company_name || ""}</div>
           {data.tax_branch_label ? (
             <div className="text-xs text-slate-700">{data.tax_branch_label}</div>
           ) : data.branch_tax_title ? (
@@ -273,7 +273,7 @@ function CancelReportBody({ data }: { data: PrintCancelData }) {
     <div className="bg-white text-black p-7 border border-slate-300 shadow-sm space-y-4 text-xs leading-relaxed">
       <div className="flex justify-between items-start border-b-2 border-slate-900 pb-3">
         <div>
-          <div className="text-base font-bold">{data.company_name || "บริษัท ระยองอีซูซุเซลส์ จำกัด"}</div>
+          <div className="text-base font-bold">{data.company_name || ""}</div>
           <div className="text-xs text-slate-700">
             สาขา {data.branch_code} {data.branch_name}
           </div>
@@ -397,7 +397,7 @@ export function Rpm210PrintModal({ open, data, onClose }: Props) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
       <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
-        <div className="px-5 py-3 bg-slate-900 text-white flex items-center justify-between">
+        <div className="px-5 py-3 bg-slate-50 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 flex items-center justify-between">
           <div className="text-sm font-bold">
             ตัวอย่างเอกสารก่อนพิมพ์ —{" "}
             {data.form_type === "CRM222P"
@@ -414,13 +414,6 @@ export function Rpm210PrintModal({ open, data, onClose }: Props) {
               <Printer className="w-3.5 h-3.5 mr-1.5" />
               สั่งพิมพ์เอกสาร (A4)
             </Button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800"
-            >
-              <X className="w-4 h-4" />
-            </button>
           </div>
         </div>
 

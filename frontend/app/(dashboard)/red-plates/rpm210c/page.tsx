@@ -102,10 +102,7 @@ function buildEmptyHeader(companyCode: string, branchCode: string): HeaderDraftS
 export default function RPM210CPage() {
   const router = useRouter()
   const [options, setOptions] = useState<Rpm210LookupOptions>({
-    companies: [
-      { code: "99", name: "บ.ระยองอีซูซุเซลส์ จก." },
-      { code: "88", name: "บัญชีผู้บริหาร" },
-    ],
+    companies: [],
     branches: [],
     provinces: [],
     departments: [],
@@ -824,7 +821,7 @@ export default function RPM210CPage() {
             </span>
             <span>
               ยอดรับเงินปกติ{" "}
-              <strong className="text-rose-700 font-mono">฿{fmtThaiMoney(summary.active_amount)}</strong>
+              <strong className="text-rose-700 font-mono">{fmtThaiMoney(summary.active_amount)} บาท</strong>
             </span>
           </div>
           <div className="flex items-center gap-1.5">

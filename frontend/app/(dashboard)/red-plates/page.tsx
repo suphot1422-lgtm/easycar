@@ -1,13 +1,27 @@
 "use client"
 
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { MENU_SYSTEMS } from "@/lib/menu-data"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Folder, FileText, ArrowRight, Building2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
+import { RED_API_BASE } from "./_shared/redUtils"
 
 export default function System11RedPlatesPage() {
   const system = MENU_SYSTEMS.find((s) => s.number === 11)
+  const [companies, setCompanies] = useState<Array<{ code: string; name: string }>>([])
+
+  useEffect(() => {
+    fetch(`${RED_API_BASE}/lookup/options`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (Array.isArray(d?.companies)) {
+          setCompanies(d.companies)
+        }
+      })
+      .catch(() => {})
+  }, [])
 
   if (!system) {
     return (
@@ -45,7 +59,9 @@ export default function System11RedPlatesPage() {
           className="px-3 py-1 bg-white border-slate-300 text-slate-800 text-xs font-semibold gap-1.5 shadow-sm w-fit"
         >
           <Building2 className="w-3.5 h-3.5 text-rose-700" />
-          88 — บัญชีผู้บริหาร / 99 — บ.ระยองอีซูซุเซลส์ จก.
+          {companies.length > 0
+            ? companies.map((c) => `${c.code} — ${c.name}`).join(" / ")
+            : "กำลังโหลดข้อมูลบริษัท..."}
         </Badge>
       </div>
 

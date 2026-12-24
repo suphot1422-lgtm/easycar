@@ -56,10 +56,7 @@ export default function RPM110CPage() {
   const router = useRouter()
 
   const [options, setOptions] = useState<Rpm110LookupOptions>({
-    companies: [
-      { code: "99", name: "บ.ระยองอีซูซุเซลส์ จก." },
-      { code: "88", name: "บัญชีผู้บริหาร" },
-    ],
+    companies: [],
     branches: [],
     provinces: [],
     departments: [],
@@ -603,7 +600,7 @@ export default function RPM110CPage() {
               ถูกใช้งาน <strong className="text-amber-700 font-mono">{fmtThaiInt(summary.in_use_count)}</strong>
             </span>
             <span>
-              รวมมูลค่า <strong className="text-rose-700 font-mono">฿{fmtThaiMoney(summary.total_value)}</strong>
+              รวมมูลค่า <strong className="text-rose-700 font-mono">{fmtThaiMoney(summary.total_value)} บาท</strong>
             </span>
           </div>
           <div className="flex items-center gap-1.5">

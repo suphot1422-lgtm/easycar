@@ -17,10 +17,7 @@ export default function RPM240CPage() {
   const [bannerMsg, setBannerMsg] = useState<string | null>(null)
 
   const [options, setOptions] = useState<RedPlateOptions>({
-    companies: [
-      { code: "99", name: "บ.ระยองอีซูซุเซลส์ จก." },
-      { code: "88", name: "บัญชีผู้บริหาร" },
-    ],
+    companies: [],
     branches: [
       { company_code: "99", code: "00", name: "สำนักงานใหญ่" },
       { company_code: "99", code: "01", name: "ปลวกแดง" },

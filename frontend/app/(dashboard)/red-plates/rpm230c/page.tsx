@@ -72,10 +72,7 @@ function buildEmptyDraft(companyCode: string, branchCode: string): EntryDraftSta
 export default function RPM230CPage() {
   const router = useRouter()
   const [options, setOptions] = useState<Rpm230LookupOptions>({
-    companies: [
-      { code: "99", name: "บ.ระยองอีซูซุเซลส์ จก." },
-      { code: "88", name: "บัญชีผู้บริหาร" },
-    ],
+    companies: [],
     branches: [],
     departments: [{ code: "01", name: "แผนกขาย" }],
   })

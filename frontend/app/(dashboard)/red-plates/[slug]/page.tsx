@@ -19,7 +19,7 @@ export default function RedPlatesFallbackPage() {
         </div>
         <div className="pt-2">
           <Link href="/red-plates">
-            <Button size="sm" className="h-8 text-xs bg-rose-700 hover:bg-rose-800 text-white gap-1.5">
+            <Button size="sm" className="h-7 text-xs bg-rose-700 hover:bg-rose-800 text-white gap-1.5">
               <ArrowLeft className="w-3.5 h-3.5" />
               กลับหน้าหลักระบบป้ายแดง
             </Button>

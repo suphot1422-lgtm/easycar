@@ -111,7 +111,7 @@ function LookupModalShell<T>({
   onSelect,
   maxWidthClass = "max-w-2xl",
   filterBar,
-  headerClassName = "bg-slate-900 text-white",
+  headerClassName = "bg-slate-50 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100",
 }: LookupShellProps<T>) {
   const [query, setQuery] = useState("")
   const [items, setItems] = useState<T[]>([])
@@ -168,7 +168,7 @@ function LookupModalShell<T>({
         className={`${maxWidthClass} p-0 overflow-hidden rounded-xl bg-white border border-slate-300 shadow-2xl text-slate-900`}
       >
         <DialogHeader className={`px-5 py-3 ${headerClassName}`}>
-          <DialogTitle className="text-sm font-bold text-white">{title}</DialogTitle>
+          <DialogTitle className="text-sm font-bold">{title}</DialogTitle>
         </DialogHeader>
 
         <div className="px-4 py-2 bg-slate-50 border-b border-slate-200 space-y-2">
@@ -489,7 +489,6 @@ export function CustomerLookupModal({
       getRowKey={(r, i) => `${r.customer_code}-${i}`}
       onSelect={onSelect}
       maxWidthClass="max-w-3xl"
-      headerClassName="bg-blue-900 text-white"
       filterBar={groupTabs}
       columns={[
         {

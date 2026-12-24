@@ -347,15 +347,15 @@ export function Rpm110Modal({
           showClose={false}
           className="max-w-2xl p-0 overflow-hidden rounded-xl bg-white border border-slate-200 shadow-2xl text-slate-900"
         >
-          <DialogHeader className="px-5 py-3 bg-slate-900 text-white flex flex-row items-center justify-between">
-            <DialogTitle className="text-sm font-bold text-white">
+          <DialogHeader className="px-5 py-3 bg-slate-50 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 flex flex-row items-center justify-between">
+            <DialogTitle className="text-sm font-bold text-slate-900 dark:text-slate-100">
               {step === "confirm"
                 ? "ยืนยันการบันทึกข้อมูลทะเบียนป้ายแดง"
                 : isEdit
                 ? "แก้ไขข้อมูลทะเบียนป้ายแดง"
                 : "เพิ่มข้อมูลทะเบียนป้ายแดงใหม่"}
             </DialogTitle>
-            <span className="text-xs text-slate-300">
+            <span className="text-xs text-slate-500 dark:text-slate-400">
               {companyCode} {companyName ? `— ${companyName}` : ""}
             </span>
           </DialogHeader>
