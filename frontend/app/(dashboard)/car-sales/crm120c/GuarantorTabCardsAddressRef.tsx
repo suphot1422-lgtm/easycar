@@ -3,6 +3,7 @@
 import React from 'react'
 import { Copy, Plus, Trash2 } from 'lucide-react'
 import { AS400DatePicker } from '@/components/ui/as400-date-picker'
+import { AS400AmountInput } from '@/components/ui/as400-amount-input'
 import {
   CarIdCardItem,
   FIELD_CLS,
@@ -222,13 +223,10 @@ export function GuarantorTabAddress({ form, setForm, copyRegToCurrent, copyCurre
           </div>
           <div className={`md:col-span-2 ${FIELD_CLS}`}>
             <label className={LABEL_CLS}>ค่าเช่า:</label>
-            <input
-              type="number"
-              step="0.01"
-              value={form.monthly_rent}
-              onFocus={(e) => e.target.select()}
-              onChange={(e) => setForm({ ...form, monthly_rent: parseFloat(e.target.value) || 0 })}
-              className={`${INPUT_CLS} font-mono text-right`}
+            <AS400AmountInput
+              value={form.monthly_rent || 0}
+              onChange={(v) => setForm({ ...form, monthly_rent: v })}
+              className="flex-1 min-w-0"
             />
           </div>
         </div>
@@ -369,13 +367,10 @@ export function GuarantorTabRef({ form, setForm, lookups }: RefProps) {
           </div>
           <div className={`md:col-span-5 ${FIELD_CLS}`}>
             <label className={LABEL_CLS}>ผ่อนเดือนละ:</label>
-            <input
-              type="number"
-              step="0.01"
-              value={form.monthly_installment}
-              onFocus={(e) => e.target.select()}
-              onChange={(e) => setForm({ ...form, monthly_installment: parseFloat(e.target.value) || 0 })}
-              className={`${INPUT_CLS} font-mono text-right`}
+            <AS400AmountInput
+              value={form.monthly_installment || 0}
+              onChange={(v) => setForm({ ...form, monthly_installment: v })}
+              className="flex-1 min-w-0"
             />
           </div>
         </div>

@@ -18,11 +18,14 @@ export interface AS400AmountInputProps
  */
 export const AS400AmountInput = React.forwardRef<HTMLInputElement, AS400AmountInputProps>(
   ({ value, onChange, decimals = 2, className, onFocus, onBlur, disabled, ...props }, ref) => {
+    const normalize = (v: unknown) => {
+      const n = typeof v === "number" ? v : parseFloat(String(v ?? "0").replace(/,/g, ""))
+      return isNaN(n) || !isFinite(n) ? 0 : n
+    }
+
     const formatValue = (num: number) => {
-      if (isNaN(num) || num === null || num === undefined) {
-        return (0).toFixed(decimals)
-      }
-      return num.toLocaleString("en-US", {
+      const safe = normalize(num)
+      return safe.toLocaleString("en-US", {
         minimumFractionDigits: decimals,
         maximumFractionDigits: decimals,
       })
@@ -66,7 +69,7 @@ export const AS400AmountInput = React.forwardRef<HTMLInputElement, AS400AmountIn
       const parsed = parseFloat(displayVal.replace(/,/g, ""))
       const finalNum = isNaN(parsed) ? 0 : parsed
       setDisplayVal(formatValue(finalNum))
-      if (finalNum !== value) {
+      if (finalNum !== normalize(value)) {
         onChange?.(finalNum)
       }
       onBlur?.(e)
@@ -83,9 +86,9 @@ export const AS400AmountInput = React.forwardRef<HTMLInputElement, AS400AmountIn
         onBlur={handleBlur}
         disabled={disabled}
         className={cn(
-          "flex h-8 w-full rounded border border-slate-300 bg-white px-2.5 py-1 text-xs text-right font-mono text-slate-800 transition-colors",
+          "flex h-7 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-xs text-right font-mono text-slate-800 dark:text-slate-100 transition-colors",
           "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 focus-visible:border-blue-500",
-          "disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500",
+          "disabled:cursor-not-allowed disabled:bg-slate-100 dark:disabled:bg-slate-800/70 disabled:text-slate-500",
           className
         )}
         {...props}

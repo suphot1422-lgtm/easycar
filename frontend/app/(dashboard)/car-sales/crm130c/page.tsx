@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from "react"
 import { useRouter } from "next/navigation"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import {
   Car,
   Gift,
@@ -895,13 +896,10 @@ export default function CRM130CPage() {
                   <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-24">
                     ราคา/หน่วย 1:
                   </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={editForm.unit_price1}
-                    onChange={(e) => setEditForm({ ...editForm, unit_price1: Number(e.target.value) })}
-                    onFocus={(e) => e.target.select()}
-                    className="h-7 flex-1 min-w-0 bg-white border border-slate-300 rounded px-2 font-mono text-right text-slate-900 focus:outline-none focus:ring-1 focus:ring-red-500"
+                  <AS400AmountInput
+                    value={editForm.unit_price1 || 0}
+                    onChange={(v) => setEditForm({ ...editForm, unit_price1: v })}
+                    className="flex-1 min-w-0 focus-visible:ring-red-500"
                   />
                 </div>
               </div>
@@ -921,13 +919,10 @@ export default function CRM130CPage() {
                   <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-24">
                     ราคา/หน่วย 2:
                   </label>
-                  <input
-                    type="number"
-                    step="0.001"
-                    value={editForm.unit_price2}
-                    onChange={(e) => setEditForm({ ...editForm, unit_price2: Number(e.target.value) })}
-                    onFocus={(e) => e.target.select()}
-                    className="h-7 flex-1 min-w-0 bg-white border border-slate-300 rounded px-2 font-mono text-right text-slate-900 focus:outline-none focus:ring-1 focus:ring-red-500"
+                  <AS400AmountInput
+                    value={editForm.unit_price2 || 0}
+                    onChange={(v) => setEditForm({ ...editForm, unit_price2: v })}
+                    className="flex-1 min-w-0 focus-visible:ring-red-500"
                   />
                 </div>
               </div>

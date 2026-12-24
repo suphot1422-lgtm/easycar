@@ -209,12 +209,10 @@ export function Crm220TabTaxWht({
             <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
               อัตราหัก (%)
             </label>
-            <Input
-              type="number"
-              step="0.5"
+            <AS400AmountInput
               disabled={isReadOnly || !wht.enabled}
-              value={wht.wht_rate || ""}
-              onChange={(e) => updateWht({ wht_rate: Number(e.target.value) || 0 })}
+              value={wht.wht_rate || 0}
+              onChange={(v) => updateWht({ wht_rate: v })}
               className="h-7 flex-1 text-xs text-right font-mono"
             />
           </div>

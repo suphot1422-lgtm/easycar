@@ -4,6 +4,7 @@ import { AlertCircle, Search, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { cn } from "@/lib/utils"
 import {
   BRANCH_CASH_BANK,
@@ -267,15 +268,11 @@ export function Crm280HeaderCard({
 
         <div className="md:col-span-3 flex items-center gap-2">
           <span className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">จำนวนเงิน *</span>
-          <Input
-            type="number"
-            step="0.01"
-            min="0"
+          <AS400AmountInput
             disabled={isReadOnly}
-            value={formData.amount || ""}
-            onChange={(e) => onUpdateField({ amount: parseFloat(e.target.value) || 0 }, ["amount"])}
-            placeholder="0.00"
-            className={cn("h-7 flex-1 min-w-0 text-right font-mono font-bold text-xs", fieldErrors.amount && ERR_CLS)}
+            value={formData.amount || 0}
+            onChange={(v) => onUpdateField({ amount: v }, ["amount"])}
+            className={cn("flex-1 min-w-0 font-bold", fieldErrors.amount && ERR_CLS)}
           />
         </div>
 

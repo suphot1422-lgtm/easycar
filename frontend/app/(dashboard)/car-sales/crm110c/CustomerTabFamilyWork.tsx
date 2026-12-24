@@ -2,6 +2,7 @@
 
 import React from 'react'
 import { AS400DatePicker } from '@/components/ui/as400-date-picker'
+import { AS400AmountInput } from '@/components/ui/as400-amount-input'
 import {
   CustomerFormState,
   MasterLookups,
@@ -97,13 +98,10 @@ export function CustomerTabFamily({ form, setForm, spouseAge }: FamilyProps) {
         </div>
         <div className={`md:col-span-4 ${FIELD_CLS}`}>
           <label className={LABEL_CLS}>รายได้/เดือน:</label>
-          <input
-            type="number"
-            step="0.01"
-            value={form.spouse_income}
-            onFocus={(e) => e.target.select()}
-            onChange={(e) => setForm({ ...form, spouse_income: parseFloat(e.target.value) || 0 })}
-            className={`${INPUT_CLS} font-mono text-right`}
+          <AS400AmountInput
+            value={form.spouse_income || 0}
+            onChange={(v) => setForm({ ...form, spouse_income: v })}
+            className="flex-1 min-w-0"
           />
         </div>
       </div>
@@ -330,35 +328,26 @@ export function CustomerTabWork({ form, setForm, lookups, workTenure }: WorkProp
         <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
           <div className={`md:col-span-4 ${FIELD_CLS}`}>
             <label className={LABEL_CLS}>เงินเดือน:</label>
-            <input
-              type="number"
-              step="0.01"
-              value={form.salary}
-              onFocus={(e) => e.target.select()}
-              onChange={(e) => setForm({ ...form, salary: parseFloat(e.target.value) || 0 })}
-              className={`${INPUT_CLS} font-mono text-right`}
+            <AS400AmountInput
+              value={form.salary || 0}
+              onChange={(v) => setForm({ ...form, salary: v })}
+              className="flex-1 min-w-0"
             />
           </div>
           <div className={`md:col-span-4 ${FIELD_CLS}`}>
             <label className={LABEL_CLS}>โบนัส/ปี:</label>
-            <input
-              type="number"
-              step="0.01"
-              value={form.bonus}
-              onFocus={(e) => e.target.select()}
-              onChange={(e) => setForm({ ...form, bonus: parseFloat(e.target.value) || 0 })}
-              className={`${INPUT_CLS} font-mono text-right`}
+            <AS400AmountInput
+              value={form.bonus || 0}
+              onChange={(v) => setForm({ ...form, bonus: v })}
+              className="flex-1 min-w-0"
             />
           </div>
           <div className={`md:col-span-4 ${FIELD_CLS}`}>
             <label className={LABEL_CLS}>รายได้อื่น:</label>
-            <input
-              type="number"
-              step="0.01"
-              value={form.other_income}
-              onFocus={(e) => e.target.select()}
-              onChange={(e) => setForm({ ...form, other_income: parseFloat(e.target.value) || 0 })}
-              className={`${INPUT_CLS} font-mono text-right`}
+            <AS400AmountInput
+              value={form.other_income || 0}
+              onChange={(v) => setForm({ ...form, other_income: v })}
+              className="flex-1 min-w-0"
             />
           </div>
         </div>
@@ -367,13 +356,10 @@ export function CustomerTabWork({ form, setForm, lookups, workTenure }: WorkProp
         <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
           <div className={`md:col-span-4 ${FIELD_CLS}`}>
             <label className={LABEL_CLS}>รายจ่าย/เดือน:</label>
-            <input
-              type="number"
-              step="0.01"
-              value={form.expenses}
-              onFocus={(e) => e.target.select()}
-              onChange={(e) => setForm({ ...form, expenses: parseFloat(e.target.value) || 0 })}
-              className={`${INPUT_CLS} font-mono text-right`}
+            <AS400AmountInput
+              value={form.expenses || 0}
+              onChange={(v) => setForm({ ...form, expenses: v })}
+              className="flex-1 min-w-0"
             />
           </div>
         </div>

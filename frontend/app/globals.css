@@ -78,6 +78,17 @@ table {
 table tbody tr:last-child {
   border-bottom: 1px solid #cbd5e1 !important; /* slate-300 */
 }
+
+/* ── Hide native up/down spinner arrows on all number inputs ──── */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
 table tbody tr:last-child > td,
 table tbody tr:last-child > th {
   border-bottom: 1px solid #cbd5e1 !important;
