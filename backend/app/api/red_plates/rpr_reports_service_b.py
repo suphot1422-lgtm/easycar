@@ -24,7 +24,26 @@ from app.api.red_plates.rpr_reports_service import (
     _fmt_plate,
     _load_bikom5_cache,
     _match_search,
+    _require_ymd,
 )
+
+
+def _find_om5_strict(
+    by_ord: Dict[Tuple[int, str, str, str, int], Dict[str, Any]],
+    yar: int,
+    cmp_code: str,
+    brn: str,
+    dcd: str,
+    ord_no: int,
+) -> Optional[Dict[str, Any]]:
+    """Strict AS/400 SRNOM5 key: (YAR or YAR-1, CMP, BRN, '102', ORDYM4, 0)."""
+    if ord_no <= 0:
+        return None
+    for y in (yar, yar - 1):
+        hit = by_ord.get((y, cmp_code, brn, dcd, ord_no))
+        if hit:
+            return hit
+    return None
 
 
 def _load_rt7_plate_maps(db: Session) -> Tuple[
@@ -62,7 +81,7 @@ def get_rpr340_report(
     Pass 1 ('1'): รอเบิกเงินทดรอง (BIKYM4 120 without BIKAM6 <= as_ymd)
     Pass 2 ('2'): รอเคลียร์เงินทดรอง (BIKOM5 APPOM5='Y' <= as_ymd & BIKAM6 <= as_ymd without BIKAM7 <= as_ymd)
     """
-    as_ymd = ddmmyy_to_yymmdd(as_of_date) or gregorian_ymd_today()
+    as_ymd = _require_ymd(as_of_date, "ณ วันที่")
     sts_flt = s(status_filter) or "ALL"
 
     bn_map = load_bikcde_map(db, "BN")
@@ -126,9 +145,8 @@ def get_rpr340_report(
         WHERE COALESCE(TRIM("STSYM4"), '') != 'I'
           AND TRIM(COALESCE("PRTYM4", '')) != '*'
           AND TRIM(COALESCE("DCDYM4", '')) = '120'
-          AND COALESCE("SEQYM4", 0) = 0
           AND "IDTYM4" <= :as_ymd
-        ORDER BY TRIM("CMPYM4") ASC, TRIM("BRNYM4") ASC, "IDTYM4" ASC, "DNOYM4" ASC
+        ORDER BY "YARYM4" ASC, TRIM("CMPYM4") ASC, TRIM("BRNYM4") ASC, "DNOYM4" ASC, "SEQYM4" ASC
     """), {"as_ymd": as_ymd}).fetchall()
 
     q = (search or "").strip()
@@ -141,9 +159,7 @@ def get_rpr340_report(
         if (cmpc, brnc) not in branch_pairs:
             continue
 
-        om5 = _find_om5(by_ord, idt4, cmpc, brnc, "102", ord4)
-        if not om5 and ser4:
-            om5 = by_ser.get((cmpc, brnc, ser4))
+        om5 = _find_om5_strict(by_ord, yar, cmpc, brnc, "102", ord4)
         prd_code = om5["prd"] if om5 else ""
         cust = resolve_cust(cno4, brnc)
         plate_no, prv_cd = rt7_by_yar.get((yar, cmpc, brnc, dno4)) or rt7_by_doc.get((cmpc, brnc, dno4)) or ("", "")
@@ -237,9 +253,9 @@ def get_rpr350_report(
     RPR350C: รายงานเคลื่อนไหวเงินมัดจำป้ายแดง (3-tier: BIKYM4 120 -> BIKAM6 423 -> BIKAM7 424).
     Tracks Debit (R.V.), Advance (informational, no double-counting), and Credit (Pay) cleanly.
     """
-    f_ymd = ddmmyy_to_yymmdd(date_from)
-    t_ymd = ddmmyy_to_yymmdd(date_to)
-    as_ymd = ddmmyy_to_yymmdd(as_of_date) or gregorian_ymd_today()
+    f_ymd = _require_ymd(date_from, "วันที่เริ่มต้น")
+    t_ymd = _require_ymd(date_to, "วันที่สิ้นสุด")
+    as_ymd = ddmmyy_to_yymmdd(as_of_date) or max(t_ymd, gregorian_ymd_today())
 
     bn_map = load_bikcde_map(db, "BN")
     ac_map = load_bikcde_map(db, "AC")
@@ -263,7 +279,7 @@ def get_rpr350_report(
           AND "IDTAM6" <= :as_ymd
         ORDER BY "IDTAM6" ASC, "DNOAM6" ASC
     """), {"as_ymd": as_ymd}).fetchall():
-        amt6 = (f(r6[8]) + f(r6[9])) or f(r6[10])
+        amt6 = (f(r6[8]) + f(r6[9])) if s(r6[7]) == "C" else 0.0
         am6_map[(s(r6[0]), s(r6[1]), s(r6[2]), i(r6[3]))].append({
             "dno": i(r6[4]), "idt": i(r6[5]), "ser": s(r6[6]), "atp": s(r6[7]), "amt": amt6,
         })
@@ -314,7 +330,7 @@ def get_rpr350_report(
                "ORDYM4", TRIM(COALESCE("SERYM4", '')), COALESCE("AMTYM4", 0)
         FROM iszdta."BIKYM4"
         WHERE {" AND ".join(conds)}
-        ORDER BY TRIM("CMPYM4") ASC, TRIM("BRNYM4") ASC, "IDTYM4" ASC, "DNOYM4" ASC
+        ORDER BY TRIM("CMPYM4") ASC, TRIM("BRNYM4") ASC, TRIM("DCDYM4") ASC, "ORDYM4" ASC, "DNOYM4" ASC
     """), params).fetchall()
 
     q = (search or "").strip()
@@ -344,7 +360,7 @@ def get_rpr350_report(
             "receipt_date": yymmdd_to_ddmmyy(idt4),
             "customer_code": cno4,
             "customer_name": cust["name"] or cno4,
-            "co_no": fmt_doc(om5["ord"] if om5 else ord4),
+            "co_no": fmt_doc(ord4 if ord4 > 0 else (om5["ord"] if om5 else 0)),
             "co_date": yymmdd_to_ddmmyy(om5["odt"]) if om5 else "",
             "product_name": prd_map.get(prd_code, prd_code),
             "engine_no": om5["sty"] if om5 else "",
@@ -371,6 +387,8 @@ def get_rpr350_report(
         g_cr = 0.0
 
         for a in am6_map.get((cmpc, brnc, cno4, dno4), []):
+            if a["atp"] != "C":
+                continue
             g_adv += a["amt"]
             grp_rows.append({
                 **base_info,
@@ -444,9 +462,24 @@ def get_rpr370_report(
     mode '1' = RPR370 (เอกสารการเคลียร์ 991, แสดงเลขที่เคลียร์ RGDRT7)
     mode '2' = RPR371 (เรียงตามเลขที่เอกสารเบิกทดรองจ่าย)
     """
-    f_ymd = ddmmyy_to_yymmdd(date_from)
-    t_ymd = ddmmyy_to_yymmdd(date_to)
-    mode = s(select_mode) or "1"
+    f_ymd = _require_ymd(date_from, "วันที่เริ่มต้น")
+    t_ymd = _require_ymd(date_to, "วันที่สิ้นสุด")
+    raw_mode = s(select_mode).upper()
+    mode = "ALL" if raw_mode in ("", "ALL") else raw_mode
+
+    if mode == "ALL":
+        s1 = get_rpr370_report(db, company_code, branch_code, date_from, date_to, "1", bank_code, search)
+        s2 = get_rpr370_report(db, company_code, branch_code, date_from, date_to, "2", bank_code, search)
+        return {
+            "mode": "ALL",
+            "sections": [
+                {"mode": "1", "title": "1 — เอกสารการเคลียร์ 991", **s1},
+                {"mode": "2", "title": "2 — เอกสารเบิกเงินทดรองจ่าย", **s2},
+            ],
+            "items": s1["items"],
+            "total": s1["total"],
+            "summary": s1["summary"],
+        }
 
     bn_map = load_bikcde_map(db, "BN")
     bk_map = load_bikcde_map(db, "BK")

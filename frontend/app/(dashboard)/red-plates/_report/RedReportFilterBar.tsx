@@ -14,19 +14,24 @@ interface Props {
   options: RedReportOptions
   state: RedFilterState
   hasActiveFilters: boolean
+  invalidFields?: Set<string>
+  onOpenPlateLookup?: (target: "from" | "to") => void
   onChange: (patch: Partial<RedFilterState>) => void
   onReset: () => void
 }
 
 const INPUT_CLS =
-  "h-7 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800 disabled:bg-slate-100 disabled:text-slate-400"
-const LBL_CLS = "text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap"
+  "h-7 px-2 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/60 disabled:text-slate-400"
+const LBL_CLS = "text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap"
+const INVALID_CLS = "border-rose-500 dark:border-rose-500 ring-1 ring-rose-300 dark:ring-rose-700 bg-rose-50/70 dark:bg-rose-950/40"
 
 export function RedReportFilterBar({
   config,
   options,
   state,
   hasActiveFilters,
+  invalidFields,
+  onOpenPlateLookup,
   onChange,
   onReset,
 }: Props) {
@@ -112,8 +117,8 @@ export function RedReportFilterBar({
   )
 
   return (
-    <div className="shrink-0 px-4 py-2 bg-white border-b border-slate-200 space-y-2">
-      {/* Row 1: Main Query Layer — Inline Horizontal h-7 (AGENTS.md #5 / #20 / #62) */}
+    <div className="shrink-0 px-4 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 space-y-2">
+      {/* Row 1: Main Query Layer — Inline Horizontal h-7 */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
         {config.useCompany !== false && (
           <div className="flex items-center gap-2 min-w-0">
@@ -160,8 +165,9 @@ export function RedReportFilterBar({
               <AS400DatePicker
                 value={state.dateFrom}
                 onChange={(val) => onChange({ dateFrom: val })}
-                placeholder="DD/MM/YY"
+                placeholder="วว/ดด/ปป"
                 className="h-7 text-xs"
+                inputClassName={invalidFields?.has("dateFrom") ? INVALID_CLS : undefined}
               />
             </div>
             <span className="text-slate-400 text-[11px]">ถึง</span>
@@ -169,8 +175,9 @@ export function RedReportFilterBar({
               <AS400DatePicker
                 value={state.dateTo}
                 onChange={(val) => onChange({ dateTo: val })}
-                placeholder="DD/MM/YY"
+                placeholder="วว/ดด/ปป"
                 className="h-7 text-xs"
+                inputClassName={invalidFields?.has("dateTo") ? INVALID_CLS : undefined}
               />
             </div>
           </div>
@@ -183,8 +190,9 @@ export function RedReportFilterBar({
               <AS400DatePicker
                 value={state.asOfDate}
                 onChange={(val) => onChange({ asOfDate: val })}
-                placeholder="DD/MM/YY"
+                placeholder="วว/ดด/ปป"
                 className="h-7 text-xs"
+                inputClassName={invalidFields?.has("asOfDate") ? INVALID_CLS : undefined}
               />
             </div>
           </div>
@@ -198,14 +206,14 @@ export function RedReportFilterBar({
               value={state.search}
               onChange={(e) => onChange({ search: e.target.value })}
               placeholder="ค้นหาป้ายแดง, เลขตัวถัง, ลูกค้า, เอกสาร..."
-              className="h-7 w-full pl-7 pr-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
+              className="h-7 w-full pl-7 pr-2 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100"
             />
           </div>
           {!hasSecondaryRow && hasActiveFilters && (
             <button
               type="button"
               onClick={onReset}
-              className="h-7 px-2 rounded border border-slate-300 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-600 inline-flex items-center gap-1 shrink-0"
+              className="h-7 px-2 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-[11px] font-medium text-slate-600 dark:text-slate-300 inline-flex items-center gap-1 shrink-0"
             >
               <RotateCcw className="w-3 h-3" />
               ล้างตัวกรอง
@@ -214,9 +222,9 @@ export function RedReportFilterBar({
         </div>
       </div>
 
-      {/* Row 2: Classification / Option Layer (AGENTS.md #20) */}
+      {/* Row 2: Classification / Option Layer */}
       {hasSecondaryRow && (
-        <div className="pt-1.5 border-t border-slate-100 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+        <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
           {config.usePlateRange && (
             <div className="flex items-center gap-2 min-w-0">
               <label className={LBL_CLS}>ช่วงป้ายแดง</label>
@@ -224,6 +232,7 @@ export function RedReportFilterBar({
                 value={state.plateFrom}
                 onChange={(val) => onChange({ plateFrom: val.toUpperCase() })}
                 onSelect={(opt) => onChange({ plateFrom: opt.code })}
+                onOpenLookup={onOpenPlateLookup ? () => onOpenPlateLookup("from") : undefined}
                 fetchOptions={fetchPlateOptions}
                 placeholder="ก-0001"
                 maxLength={8}
@@ -238,6 +247,7 @@ export function RedReportFilterBar({
                 value={state.plateTo}
                 onChange={(val) => onChange({ plateTo: val.toUpperCase() })}
                 onSelect={(opt) => onChange({ plateTo: opt.code })}
+                onOpenLookup={onOpenPlateLookup ? () => onOpenPlateLookup("to") : undefined}
                 fetchOptions={fetchPlateOptions}
                 placeholder="ก-9999"
                 maxLength={8}
@@ -375,7 +385,7 @@ export function RedReportFilterBar({
             <button
               type="button"
               onClick={onReset}
-              className="ml-auto h-7 px-2.5 rounded border border-slate-300 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-600 inline-flex items-center gap-1 shrink-0"
+              className="ml-auto h-7 px-2.5 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-[11px] font-medium text-slate-600 dark:text-slate-300 inline-flex items-center gap-1 shrink-0"
             >
               <RotateCcw className="w-3 h-3" />
               ล้างตัวกรองทั้งหมด

@@ -23,6 +23,7 @@ export interface RedReportColumn {
   format?: "text" | "mono" | "money" | "number" | "badge" | "blank_zero_money"
   width?: string
   hideOnRepeat?: boolean
+  repeatScope?: "group" | "branch"
 }
 
 export interface RedSummaryDef {
@@ -30,11 +31,20 @@ export interface RedSummaryDef {
   label: string
   format: "count" | "money" | "number"
   unit?: string
+  hideZero?: boolean
 }
 
 export interface SelectOptionDef {
   value: string
   label: string
+}
+
+export interface RedReportSection {
+  mode: string
+  title: string
+  items: Record<string, unknown>[]
+  total: number
+  summary: Record<string, unknown>
 }
 
 export interface RedFilterState {
@@ -83,7 +93,12 @@ export interface RedReportConfig {
   statusFilterOptions?: SelectOptionDef[]
   useBankFilter?: boolean
   useGroupShading?: boolean
+  hideInBranchPrint?: string[]
   getColumns: (filter: RedFilterState) => RedReportColumn[]
+  getPrintColumns?: (filter: RedFilterState) => RedReportColumn[]
+  getSecondaryLineCols?: (filter: RedFilterState) => RedReportColumn[]
+  getModeColumns?: (mode: string, filter: RedFilterState) => RedReportColumn[]
+  getModeSummaryDefs?: (mode: string) => RedSummaryDef[]
   summaryDefs: RedSummaryDef[]
   getSummaryDefs?: (filter: RedFilterState) => RedSummaryDef[]
 }

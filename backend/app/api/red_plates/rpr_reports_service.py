@@ -4,6 +4,7 @@ Reports Service Part A (RPR310, RPR320, RPR330) for Red Plates Management (Syste
 from collections import defaultdict
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
+from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.api.red_plates.red_common import (
@@ -15,10 +16,46 @@ from app.api.red_plates.red_common import (
     load_bikcde_map,
     load_customer_cache,
     load_product_map,
-    load_salesman_map,
     s,
     yymmdd_to_ddmmyy,
 )
+
+
+def _require_ymd(raw: Optional[str], label: str = "วันที่") -> int:
+    ymd = ddmmyy_to_yymmdd(raw) if raw and str(raw).strip() else None
+    if not ymd:
+        raise HTTPException(status_code=400, detail="กรุณาระบุวันที่ให้ครบถ้วน")
+    return ymd
+
+
+def _load_salesman_no_prefix(db: Session, cmp_code: Optional[str] = None) -> Dict[str, str]:
+    """Load PAYMAS salesman name (MASFNM + MASLNM, NO MASPRE title prefix)."""
+    cmp_filter = s(cmp_code) if cmp_code and cmp_code not in ("ALL", "") else ""
+    params: Dict[str, Any] = {}
+    where_sql = 'WHERE "MASEPN" IS NOT NULL'
+    if cmp_filter:
+        params["cmp"] = cmp_filter
+    rows = db.execute(text(f"""
+        SELECT TRIM(COALESCE("MASCMP", '')), "MASEPN",
+               TRIM(COALESCE("MASFNM", '')), TRIM(COALESCE("MASLNM", ''))
+        FROM iszdta."PAYMAS"
+        {where_sql}
+        ORDER BY (CASE WHEN TRIM(COALESCE("MASCMP", '')) = :cmp THEN 0 ELSE 1 END) ASC
+    """ if cmp_filter else f"""
+        SELECT TRIM(COALESCE("MASCMP", '')), "MASEPN",
+               TRIM(COALESCE("MASFNM", '')), TRIM(COALESCE("MASLNM", ''))
+        FROM iszdta."PAYMAS"
+        {where_sql}
+    """), params).fetchall()
+    res: Dict[str, str] = {}
+    for r in rows:
+        epn = i(r[1])
+        full = " ".join(p for p in (s(r[2]), s(r[3])) if p).strip()
+        if full:
+            res[f"{s(r[0])}:{epn}"] = full
+            if f":{epn}" not in res:
+                res[f":{epn}"] = full
+    return res
 
 
 def _fmt_plate(reg: str, rgn: int) -> str:
@@ -137,18 +174,17 @@ def get_rpr310_report(
     """
     RPR310C: ทะเบียนป้ายแดงคงเหลือ ณ วันที่ (Dynamic calculation from BIKRM1 + BIKRM2).
     """
-    as_ymd = ddmmyy_to_yymmdd(as_of_date) or gregorian_ymd_today()
+    as_ymd = _require_ymd(as_of_date, "ณ วันที่")
     opt = s(option) or "1"
     show_addr = s(show_address).upper() == "Y"
     lang_code = s(lang) if s(lang) in ("1", "2", "3") else "1"
     use_en = lang_code == "2"
-    use_both = lang_code == "3"
 
     bn_map = load_bikcde_map(db, "BN")
     ac_map = load_bikcde_map(db, "AC")
     _, by_cno_ord, _ = _load_bikom5_cache(db)
     resolve_cust = load_customer_cache(db)
-    salesman_map = load_salesman_map(db)
+    salesman_map = _load_salesman_no_prefix(db, company_code)
 
     # White plate registration clear lookup (AS/400 RPR310.src:240 chains BIKAM7 with CMPAM7='88')
     am7_white: Dict[Tuple[str, str], Tuple[int, str]] = {}
@@ -225,15 +261,10 @@ def get_rpr310_report(
         ac_info = ac_map.get(prv, {})
         b_th, b_en = bn_info.get("tnm", ""), bn_info.get("enm", "")
         p_th, p_en = ac_info.get("tnm", ""), ac_info.get("enm", "")
-        if use_both:
-            bname = f"{b_th} / {b_en}" if (b_th and b_en and b_th != b_en) else (b_th or b_en)
-            pname = f"{p_th} / {p_en}" if (p_th and p_en and p_th != p_en) else (p_th or p_en)
-        elif use_en:
-            bname = b_en or b_th
-            pname = p_en or p_th
-        else:
-            bname = b_th or b_en
-            pname = p_th or p_en
+        bname = (b_en or b_th) if use_en else (b_th or b_en)
+        pname = (p_en or p_th) if use_en else (p_th or p_en)
+        bname_en = b_en or b_th
+        pname_en = p_en or p_th
 
         # RPR313.src:285-291 always shows BIKRM1.DEPRM1 (master dept), while RPR310 shows DEPOM5 when used
         eng, ser, col, dep_used, co_no_str, co_date_str = "", "", "", (dep1 if (opt == "3" and not show_addr) else ""), "", ""
@@ -266,25 +297,25 @@ def get_rpr310_report(
             tel = cust["phone"]
 
         plate_full = _fmt_plate(reg, rgn)
-        if use_both:
-            sts_lbl = "พร้อมใช้งาน / ON HAND" if avl == "1" else "กำลังใช้งาน / USED"
-        elif use_en:
-            sts_lbl = "ON HAND" if avl == "1" else "USED"
-        else:
-            sts_lbl = "พร้อมใช้งาน" if avl == "1" else "กำลังใช้งาน"
+        sts_lbl_th = "พร้อมใช้งาน" if avl == "1" else "กำลังใช้งาน"
+        sts_lbl_en = "ON HAND" if avl == "1" else "USED"
+        sts_lbl = sts_lbl_en if use_en else sts_lbl_th
         row_obj = {
             "group_key": f"{cmpc}-{brnc}-{avl}",
             "company_code": cmpc,
             "branch_code": brnc,
             "branch_name": bname or brnc,
+            "branch_name_en": bname_en or brnc,
             "status_code": avl,
             "status_label": sts_lbl,
+            "status_label_en": sts_lbl_en,
             "plate_prefix": reg,
             "plate_no": f"{rgn:04d}" if rgn > 0 else "",
             "plate_no_num": rgn,
             "plate_no_full": plate_full,
             "province_code": prv,
             "province_name": pname or prv,
+            "province_name_en": pname_en or prv,
             "last_use_no": fmt_doc(last_no),
             "last_use_date": yymmdd_to_ddmmyy(last_dt),
             "_last_dt_num": last_dt,
@@ -313,7 +344,7 @@ def get_rpr310_report(
     if show_addr or opt == "1":
         items.sort(key=lambda x: (x["company_code"], x["branch_code"], x["status_code"], x["plate_prefix"], x["plate_no_num"], x["province_code"]))
     elif opt == "2":
-        items.sort(key=lambda x: (x["company_code"], x["branch_code"], x["status_code"], x["salesman_name"], x["_last_dt_num"], x["plate_prefix"], x["plate_no_num"]))
+        items.sort(key=lambda x: (x["company_code"], x["branch_code"], x["status_code"], x["salesman_name"] == "", x["salesman_name"], x["_last_dt_num"], x["plate_prefix"], x["plate_no_num"]))
     else:
         items.sort(key=lambda x: (x["company_code"], x["branch_code"], x["status_code"], x["_last_dt_num"], x["last_use_no"], x["plate_prefix"], x["plate_no_num"]))
 
@@ -360,8 +391,8 @@ def get_rpr320_report(
     """
     RPR320C: รายงานประวัติการใช้งาน ทะเบียนป้ายแดง (BIKRT7 DCD='171' + BIKRM2 DCD='424').
     """
-    f_ymd = ddmmyy_to_yymmdd(date_from)
-    t_ymd = ddmmyy_to_yymmdd(date_to)
+    f_ymd = _require_ymd(date_from, "วันที่เริ่มต้น")
+    t_ymd = _require_ymd(date_to, "วันที่สิ้นสุด")
     p_from = _norm_plate_bound(plate_from, is_upper=False)
     p_to = _norm_plate_bound(plate_to, is_upper=True)
     show_addr = s(show_address).upper() == "Y"
@@ -370,7 +401,7 @@ def get_rpr320_report(
     ac_map = load_bikcde_map(db, "AC")
     by_ord, _, _ = _load_bikom5_cache(db)
     resolve_cust = load_customer_cache(db)
-    salesman_map = load_salesman_map(db)
+    salesman_map = _load_salesman_no_prefix(db, company_code)
 
     # Preload BIKRM2 DCD='424' return records — keep LAST matching record per AS/400 RPR320.src:312-322
     ret_map: Dict[Tuple[str, str, str, str, int, int], Tuple[int, int]] = {}
@@ -493,17 +524,20 @@ def get_rpr320_report(
             tot_amt += amt7
 
     _finalize_groups(items)
-    # Count unique plates' final status on last row in group
-    on_hand_cnt = sum(1 for it in items if it["is_last_in_group"] and it["plate_status"] == "ON HAND")
-    used_cnt = sum(1 for it in items if it["is_last_in_group"] and it["plate_status"] == "ON USED")
+    # Count unique plates' final status on last row in group (RPR320.src:246-254 includes ERROR in used_count & total_plates)
+    last_rows = [it for it in items if it["is_last_in_group"]]
+    on_hand_cnt = sum(1 for it in last_rows if it["plate_status"] == "ON HAND")
+    error_cnt = sum(1 for it in last_rows if it["plate_status"] == "ERROR")
+    used_cnt = sum(1 for it in last_rows if it["plate_status"] in ("ON USED", "ERROR"))
     return {
         "items": items,
         "total": len(items),
         "summary": {
             "total_records": len(items),
+            "total_plates": len(last_rows),
             "on_hand_count": on_hand_cnt,
             "used_count": used_cnt,
-            "total_amount": round(tot_amt, 2),
+            "error_count": error_cnt,
         },
     }
 
@@ -524,10 +558,27 @@ def get_rpr330_report(
     mode '2' = RPR331 (Statement by Advance No.)
     mode '3' = RPR332 (Statement Short Form by Advance No.)
     """
-    f_ymd = ddmmyy_to_yymmdd(date_from)
-    t_ymd = ddmmyy_to_yymmdd(date_to)
-    as_ymd = ddmmyy_to_yymmdd(as_of_date) or gregorian_ymd_today()
-    mode = s(select_mode) or "1"
+    f_ymd = _require_ymd(date_from, "วันที่เริ่มต้น")
+    t_ymd = _require_ymd(date_to, "วันที่สิ้นสุด")
+    as_ymd = ddmmyy_to_yymmdd(as_of_date) or max(t_ymd, gregorian_ymd_today())
+    raw_mode = s(select_mode).upper()
+    mode = "ALL" if raw_mode in ("", "ALL") else raw_mode
+
+    if mode == "ALL":
+        s1 = get_rpr330_report(db, company_code, branch_code, date_from, date_to, as_of_date, "1", search)
+        s2 = get_rpr330_report(db, company_code, branch_code, date_from, date_to, as_of_date, "2", search)
+        s3 = get_rpr330_report(db, company_code, branch_code, date_from, date_to, as_of_date, "3", search)
+        return {
+            "mode": "ALL",
+            "sections": [
+                {"mode": "1", "title": "1 — รายการคงค้าง", **s1},
+                {"mode": "2", "title": "2 — รายการเคลื่อนไหว (แบบเต็ม)", **s2},
+                {"mode": "3", "title": "3 — รายการเคลื่อนไหว (แบบย่อ)", **s3},
+            ],
+            "items": s1["items"],
+            "total": s1["total"],
+            "summary": s1["summary"],
+        }
 
     bn_map = load_bikcde_map(db, "BN")
     ac_map = load_bikcde_map(db, "AC")
@@ -592,24 +643,23 @@ def get_rpr330_report(
     for r7 in db.execute(text("""
         SELECT TRIM(COALESCE("CMPAM7", '')), TRIM(COALESCE("BRNAM7", '')),
                "RDNAM7", "RDTAM7", TRIM(COALESCE("SERAM7", '')), "DNOAM7", "IDTAM7",
-               COALESCE("ARGAM7", 0), COALESCE("AOTAM7", 0), COALESCE("ARAAM7", 0), COALESCE("AOAAM7", 0),
+               COALESCE("ARGAM7", 0), COALESCE("AOTAM7", 0),
                TRIM(COALESCE("CNOAM7", '')), TRIM(COALESCE("STYAM7", '')),
                TRIM(COALESCE("RCNAM7", '')), TRIM(COALESCE("RNOAM7", '')), TRIM(COALESCE("PRVAM7", ''))
         FROM iszdta."BIKAM7"
         WHERE COALESCE(TRIM("STSAM7"), '') != 'I'
-          AND TRIM(COALESCE("TYPAM7", '')) = '3'
           AND TRIM(COALESCE("RCDAM7", '')) = '423'
           AND "IDTAM7" <= :as_ymd
         ORDER BY "IDTAM7" ASC, "DNOAM7" ASC, "SEQAM7" ASC
     """), {"as_ymd": as_ymd}).fetchall():
         c7, b7, rdn7, rdt7, ser7, dno7, idt7 = s(r7[0]), s(r7[1]), i(r7[2]), i(r7[3]), s(r7[4]), i(r7[5]), i(r7[6])
-        amt7 = (f(r7[7]) + f(r7[8])) if (f(r7[7]) + f(r7[8])) != 0 else (f(r7[9]) + f(r7[10]))
-        rno7_s = s(r7[14]).zfill(4) if s(r7[14]).isdigit() else s(r7[14])
-        plate7 = f"{s(r7[13])}-{rno7_s}" if s(r7[13]) else rno7_s
+        amt7 = f(r7[7]) + f(r7[8])
+        rno7_s = s(r7[12]).zfill(4) if s(r7[12]).isdigit() else s(r7[12])
+        plate7 = f"{s(r7[11])}-{rno7_s}" if s(r7[11]) else rno7_s
         am7_by_ser.add((c7, b7, rdn7, rdt7, ser7))
         am7_by_doc[(c7, b7, rdn7, rdt7)].append({
-            "dno": dno7, "idt": idt7, "amt": amt7, "cno": s(r7[11]),
-            "ser": ser7, "sty": s(r7[12]), "plate": plate7, "prv": s(r7[15]),
+            "dno": dno7, "idt": idt7, "amt": amt7, "cno": s(r7[9]),
+            "ser": ser7, "sty": s(r7[10]), "plate": plate7, "prv": s(r7[13]),
         })
 
     q = (search or "").strip()
@@ -664,6 +714,8 @@ def get_rpr330_report(
             bal_u = adv_units - pay_sum_u
             bal_c = round(adv_amt - pay_sum_c, 2)
 
+            rec_no_str = f"{rdt_y:02d}/{fmt_doc(rdn_first)}" if rdn_first > 0 else ""
+            # AS/400 RPR331/RPR332: ADV row leaves right-side vehicle/customer/plate blank
             grp_rows: List[Dict[str, Any]] = [{
                 "group_key": gkey,
                 "company_code": cmpc,
@@ -676,21 +728,45 @@ def get_rpr330_report(
                 "units": adv_units,
                 "debit_amt": round(adv_amt, 2),
                 "credit_amt": 0.0,
-                "bal_units": bal_u if not pay_by_dno else None,
-                "bal_amt": bal_c if not pay_by_dno else None,
-                "plate_no": plate_f,
-                "province_code": prv_f,
-                "province_name": ac_map.get(prv_f, {}).get("tnm", ""),
-                "receipt_no": f"{rdt_y:02d}/{fmt_doc(rdn_first)}" if rdn_first > 0 else "",
-                "customer_code": cno_first,
-                "customer_name": cust_first["name"] or cno_first,
-                "chassis_no": ser_first,
-                "engine_no": sty_first,
+                "bal_units": None,
+                "bal_amt": None,
+                "plate_no": "",
+                "province_code": "",
+                "province_name": "",
+                "receipt_no": "",
+                "customer_code": "",
+                "customer_name": "",
+                "chassis_no": "",
+                "engine_no": "",
             }]
+            if not pay_by_dno:
+                grp_rows.append({
+                    "group_key": gkey,
+                    "company_code": cmpc,
+                    "branch_code": brnc,
+                    "branch_name": bname,
+                    "row_kind": "BAL",
+                    "doc_code": "",
+                    "doc_no": "",
+                    "doc_date": "",
+                    "units": None,
+                    "debit_amt": 0.0,
+                    "credit_amt": 0.0,
+                    "bal_units": bal_u,
+                    "bal_amt": bal_c,
+                    "plate_no": "",
+                    "province_code": "",
+                    "province_name": "",
+                    "receipt_no": rec_no_str,
+                    "customer_code": cno_first,
+                    "customer_name": cust_first["name"] or cno_first,
+                    "chassis_no": ser_first,
+                    "engine_no": sty_first,
+                })
             sorted_pays = sorted(pay_by_dno.items(), key=lambda kv: (kv[1]["idt"], kv[0]))
             for pidx, (pdno, pinfo) in enumerate(sorted_pays):
                 is_last = pidx == len(sorted_pays) - 1
-                pcust = resolve_cust(pinfo["cno"], brnc)
+                # AS/400 RPR331.src:291-319: pull customer/chassis/engine from BIKAM6, plate/province from BIKAM7
                 grp_rows.append({
                     "group_key": gkey,
                     "company_code": cmpc,
@@ -705,14 +781,14 @@ def get_rpr330_report(
                     "credit_amt": round(pinfo["cr"], 2),
                     "bal_units": bal_u if is_last else None,
                     "bal_amt": bal_c if is_last else None,
-                    "plate_no": pinfo["plate"] or plate_f,
-                    "province_code": pinfo["prv"] or prv_f,
-                    "province_name": ac_map.get(pinfo["prv"] or prv_f, {}).get("tnm", ""),
-                    "receipt_no": f"{rdt_y:02d}/{fmt_doc(rdn_first)}" if rdn_first > 0 else "",
-                    "customer_code": pinfo["cno"],
-                    "customer_name": pcust["name"] or pinfo["cno"],
-                    "chassis_no": pinfo["ser"],
-                    "engine_no": pinfo["sty"],
+                    "plate_no": pinfo["plate"],
+                    "province_code": pinfo["prv"],
+                    "province_name": ac_map.get(pinfo["prv"], {}).get("tnm", ""),
+                    "receipt_no": rec_no_str,
+                    "customer_code": cno_first,
+                    "customer_name": cust_first["name"] or cno_first,
+                    "chassis_no": ser_first,
+                    "engine_no": sty_first,
                 })
 
             if not q or any(_match_search(rw, q, ("doc_no", "branch_name", "plate_no", "customer_name", "chassis_no", "engine_no", "receipt_no")) for rw in grp_rows):
@@ -723,17 +799,26 @@ def get_rpr330_report(
                 tot_cr += pay_sum_c
 
         _finalize_groups(items)
+        bal_units_total = tot_adv_u - tot_pay_u
+        bal_amt_total = round(tot_dr - tot_cr, 2)
+        summary_out: Dict[str, Any] = {
+            "total_records": len(items),
+            "total_advance_amt": round(tot_dr, 2),
+            "total_debit": round(tot_dr, 2),
+            "total_credit": round(tot_cr, 2),
+            "total_balance": bal_amt_total,
+            "total_units_balance": bal_units_total,
+            "balance_units": bal_units_total,
+            "balance_amt": bal_amt_total,
+        }
+        if mode == "3":
+            # RPR332.src:435-439: totals accumulate total advance units & amount
+            summary_out["total_adv_units"] = tot_adv_u
+            summary_out["total_adv_amt"] = round(tot_dr, 2)
         return {
             "items": items,
             "total": len(items),
-            "summary": {
-                "total_records": len(items),
-                "total_advance_amt": round(tot_dr, 2),
-                "total_debit": round(tot_dr, 2),
-                "total_credit": round(tot_cr, 2),
-                "total_balance": round(tot_dr - tot_cr, 2),
-                "total_units_balance": tot_adv_u - tot_pay_u,
-            },
+            "summary": summary_out,
         }
 
     # Mode '1': RPR330 Outstanding Advances

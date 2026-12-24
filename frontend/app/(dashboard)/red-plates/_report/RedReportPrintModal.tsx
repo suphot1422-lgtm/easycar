@@ -4,12 +4,16 @@ import React, { useEffect, useMemo } from "react"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Printer } from "lucide-react"
+import { printLandscapeArea } from "./printLandscape"
+import { buildBranchSubtotalText, groupByBranch, resolveCompanyTitle } from "./printSectionHelpers"
+import { localizeRpr310Cols } from "./reportConfigs"
 import {
   fmtMoney,
   RedFilterState,
   RedReportColumn,
   RedReportConfig,
   RedReportOptions,
+  RedReportSection,
   RedSummaryDef,
   translateBadgeLabel,
 } from "./types"
@@ -23,192 +27,261 @@ interface Props {
   summaryDefs: RedSummaryDef[]
   items: Record<string, unknown>[]
   summary: Record<string, unknown>
+  sections?: RedReportSection[]
   filter: RedFilterState
 }
 
-/**
- * Isolated hidden iframe A4 Landscape printer using standard #printable-area (AGENTS.md #23).
- * Strictly NO window.print() fallback on the main document.
- */
-function printLandscapePrintableArea(title: string): boolean {
-  if (typeof window === "undefined") return false
-  const element = document.getElementById("printable-area")
-  if (!element) return false
-
-  const iframe = document.createElement("iframe")
-  iframe.style.position = "fixed"
-  iframe.style.left = "-9999px"
-  iframe.style.top = "-9999px"
-  iframe.style.width = "1123px"
-  iframe.style.height = "794px"
-  iframe.style.border = "0"
-  iframe.style.opacity = "0"
-  iframe.style.pointerEvents = "none"
-  document.body.appendChild(iframe)
-
-  const doc = iframe.contentWindow?.document
-  if (!doc) {
-    if (document.body.contains(iframe)) document.body.removeChild(iframe)
-    return false
+function getRowCellValue(row: Record<string, unknown>, col: RedReportColumn, isEn: boolean): unknown {
+  if (isEn) {
+    if (col.key === "status_label" && row.status_label_en) return row.status_label_en
+    if (col.key === "province_name" && row.province_name_en) return row.province_name_en
+    if (col.key === "branch_name" && row.branch_name_en) return row.branch_name_en
   }
-
-  const styles = Array.from(document.querySelectorAll("link[rel='stylesheet'], style"))
-    .map((el) => el.outerHTML)
-    .join("\n")
-
-  doc.open()
-  doc.write(`
-    <!DOCTYPE html>
-    <html lang="th">
-      <head>
-        <meta charset="utf-8" />
-        <title>${title}</title>
-        ${styles}
-        <style>
-          @page { size: A4 landscape; margin: 8mm 10mm; }
-          * {
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-            box-sizing: border-box;
-          }
-          html, body {
-            background: #ffffff !important;
-            color: #000000 !important;
-            padding: 0 !important;
-            margin: 0 !important;
-            font-family: 'Sarabun', 'Inter', -apple-system, sans-serif !important;
-          }
-          #printable-area {
-            display: block !important;
-            width: 100% !important;
-            padding: 0 !important;
-            margin: 0 !important;
-          }
-          table { width: 100% !important; border-collapse: collapse !important; }
-          th, td { page-break-inside: avoid !important; }
-          .summary-container, .signature-container {
-            page-break-inside: avoid !important;
-            break-inside: avoid !important;
-          }
-        </style>
-      </head>
-      <body>
-        <div id="printable-area">${element.innerHTML}</div>
-      </body>
-    </html>
-  `)
-  doc.close()
-
-  setTimeout(() => {
-    try {
-      iframe.contentWindow?.focus()
-      iframe.contentWindow?.print()
-    } finally {
-      setTimeout(() => {
-        if (document.body.contains(iframe)) document.body.removeChild(iframe)
-      }, 1500)
-    }
-  }, 400)
-
-  return true
+  return row[col.key]
 }
 
-interface BranchSection {
-  key: string
-  companyCode: string
-  branchCode: string
-  branchName: string
-  rows: Record<string, unknown>[]
+function formatPrintCell(raw: unknown, col: RedReportColumn, hide: boolean, isEn: boolean): string {
+  if (hide || raw === null || raw === undefined || raw === "") return ""
+  if (col.format === "money") return fmtMoney(raw)
+  if (col.format === "blank_zero_money") return Number(raw) === 0 ? "" : fmtMoney(raw)
+  if (col.format === "number") return Number(raw).toLocaleString("th-TH")
+  if (col.format === "badge") return translateBadgeLabel(String(raw), isEn)
+  return String(raw)
 }
 
-function groupByBranch(items: Record<string, unknown>[]): BranchSection[] {
-  const sections: BranchSection[] = []
-  let current: BranchSection | null = null
-  for (const row of items) {
-    const cmp = String(row.company_code || "")
-    const brn = String(row.branch_code || "")
-    const bnm = String(row.branch_name || brn)
-    const key = `${cmp}-${brn}`
-    if (!current || current.key !== key) {
-      current = { key, companyCode: cmp, branchCode: brn, branchName: bnm, rows: [] }
-      sections.push(current)
-    }
-    current.rows.push(row)
-  }
-  return sections
+interface SectionRenderProps {
+  config: RedReportConfig
+  options: RedReportOptions
+  filter: RedFilterState
+  mode: string
+  sectionTitle: string
+  baseCols: RedReportColumn[]
+  secLineCols: RedReportColumn[]
+  summaryDefs: RedSummaryDef[]
+  items: Record<string, unknown>[]
+  summary: Record<string, unknown>
+  isEn: boolean
+  breakBeforeFirst: boolean
 }
 
-function buildBranchSubtotalText(
-  config: RedReportConfig,
-  filter: RedFilterState,
-  sec: BranchSection
-): string[] {
-  const rows = sec.rows
-  const isEn = config.id === "rpr310" && filter.lang === "2"
-  if (config.id === "rpr310") {
-    const onHand = rows.filter((r) => String(r.status_code) === "1").length
-    const used = rows.filter((r) => String(r.status_code) === "2").length
-    return isEn
-      ? [
-          `On Hand: ${onHand.toLocaleString("th-TH")} Unit`,
-          `On Used: ${used.toLocaleString("th-TH")} Unit`,
-          `Total By Branch (${sec.branchCode}): ${rows.length.toLocaleString("th-TH")} Unit`,
-        ]
-      : [
-          `รวมพร้อมใช้งาน: ${onHand.toLocaleString("th-TH")} ป้าย`,
-          `รวมกำลังใช้งาน: ${used.toLocaleString("th-TH")} ป้าย`,
-          `รวมตามสาขา (${sec.branchCode}): ${rows.length.toLocaleString("th-TH")} ป้าย`,
-        ]
-  }
-  if (config.id === "rpr320") {
-    const lastRows = rows.filter((r) => Boolean(r.is_last_in_group))
-    const onHand = lastRows.filter((r) => String(r.plate_status) === "ON HAND").length
-    const used = lastRows.filter((r) => String(r.plate_status) === "ON USED").length
-    const amt = rows.reduce((acc, r) => acc + (Number(r.amount) || 0), 0)
-    return [
-      `คืนป้ายแล้ว: ${onHand} ป้าย`,
-      `กำลังใช้งาน: ${used} ป้าย`,
-      `รวมตามสาขา (${sec.branchCode}): ${rows.length} รายการ`,
-      `ยอดเงินมัดจำ: ${fmtMoney(amt)} บาท`,
-    ]
-  }
-  if (config.id === "rpr330") {
-    if (filter.selectMode === "1") {
-      const advSum = rows.reduce((acc, r) => acc + (Number(r.advance_amt) || 0), 0)
-      return [`รวมตามสาขา (${sec.branchCode}): ${rows.length} รายการ`, `ยอดเบิกทดรองรวม: ${fmtMoney(advSum)} บาท`]
-    }
-    const dr = rows.reduce((acc, r) => acc + (Number(r.debit_amt) || 0), 0)
-    const cr = rows.reduce((acc, r) => acc + (Number(r.credit_amt) || 0), 0)
-    return [
-      `รวมตามสาขา (${sec.branchCode}): เบิก ${fmtMoney(dr)} บาท`,
-      `คืน ${fmtMoney(cr)} บาท`,
-      `คงเหลือ ${fmtMoney(dr - cr)} บาท`,
-    ]
-  }
-  if (config.id === "rpr340") {
-    const s1 = rows.filter((r) => String(r.status_code) === "1")
-    const s2 = rows.filter((r) => String(r.status_code) === "2")
-    const s1Amt = s1.reduce((acc, r) => acc + (Number(r.amount) || 0), 0)
-    const s2Amt = s2.reduce((acc, r) => acc + (Number(r.amount) || 0), 0)
-    return [
-      `รอเบิกเงินทดรอง: ${s1.length} รายการ (${fmtMoney(s1Amt)} บาท)`,
-      `รอเคลียร์เงินทดรอง: ${s2.length} รายการ (${fmtMoney(s2Amt)} บาท)`,
-      `รวมสาขา (${sec.branchCode}): ${fmtMoney(s1Amt + s2Amt)} บาท`,
-    ]
-  }
-  if (config.id === "rpr350") {
-    const dr = rows.reduce((acc, r) => acc + (Number(r.dr_amt) || 0), 0)
-    const adv = rows.reduce((acc, r) => acc + (Number(r.adv_amt) || 0), 0)
-    const cr = rows.reduce((acc, r) => acc + (Number(r.cr_amt) || 0), 0)
-    return [
-      `รวมตามสาขา (${sec.branchCode}): เดบิต ${fmtMoney(dr)}`,
-      `เบิกทดรอง ${fmtMoney(adv)}`,
-      `เครดิต ${fmtMoney(cr)}`,
-      `คงเหลือ ${fmtMoney(dr - cr)} บาท`,
-    ]
-  }
-  const amt = rows.reduce((acc, r) => acc + (Number(r.amount) || 0), 0)
-  return [`รวมตามสาขา (${sec.branchCode}): ${rows.length} รายการ`, `ยอดเงินรวม: ${fmtMoney(amt)} บาท`]
+function PrintSectionBlock({
+  config,
+  options,
+  filter,
+  mode,
+  sectionTitle,
+  baseCols,
+  secLineCols,
+  summaryDefs,
+  items,
+  summary,
+  isEn,
+  breakBeforeFirst,
+}: SectionRenderProps) {
+  const hideSet = useMemo(() => new Set(config.hideInBranchPrint || []), [config.hideInBranchPrint])
+  const printCols = useMemo(() => {
+    const filtered = baseCols.filter((c) => !hideSet.has(c.key))
+    return config.id === "rpr310" && isEn ? localizeRpr310Cols(filtered, "2") : filtered
+  }, [baseCols, hideSet, config.id, isEn])
+
+  const branchSections = useMemo(() => groupByBranch(items), [items])
+  const multiCompany = useMemo(
+    () => new Set(branchSections.map((b) => b.companyCode)).size > 1,
+    [branchSections]
+  )
+  const heading = isEn && config.englishTitle ? config.englishTitle : sectionTitle
+  let rowNo = 0
+
+  const renderInlineSubtotal = (label: string, valueText: string, keyStr: string) => (
+    <tr key={keyStr} className="bg-slate-100 border-t border-b border-slate-400 font-semibold">
+      <td colSpan={printCols.length + 1} className="px-2 py-1 text-right font-mono text-[10px]">
+        {label}: {valueText}
+      </td>
+    </tr>
+  )
+
+  return (
+    <div className={breakBeforeFirst ? "print-page-break" : ""}>
+      {branchSections.map((sec, secIdx) => {
+        const branchCompName = resolveCompanyTitle(options, sec.companyCode || filter.companyCode, isEn)
+        const branchHasNoOnHand =
+          config.id === "rpr310" && !sec.rows.some((r) => String(r.status_code) === "1")
+        const subtotals = buildBranchSubtotalText(config, mode, isEn, sec)
+        const nextSec = branchSections[secIdx + 1]
+        const showCompanyTotal =
+          config.id === "rpr350" && multiCompany && (!nextSec || nextSec.companyCode !== sec.companyCode)
+
+        const companyRows = showCompanyTotal ? items.filter((r) => String(r.company_code) === sec.companyCode) : []
+        const cmpDr = companyRows.reduce((a, r) => a + (Number(r.dr_amt) || 0), 0)
+        const cmpAdv = companyRows.reduce((a, r) => a + (Number(r.adv_amt) || 0), 0)
+        const cmpCr = companyRows.reduce((a, r) => a + (Number(r.cr_amt) || 0), 0)
+        const cmpVar = companyRows.reduce((a, r) => a + (Number(r.variance_amt) || 0), 0)
+
+        return (
+          <div
+            key={`${mode}-${isEn ? "en" : "th"}-${sec.key}`}
+            className={secIdx > 0 ? "print-page-break mt-4" : "mb-4"}
+          >
+            {/* Repeated Company / Branch Header per Page (SKIPB(002)) */}
+            <div className="border-b-2 border-slate-900 pb-2 mb-2 flex justify-between items-start text-xs">
+              <div>
+                <div className="text-sm font-bold">{branchCompName}</div>
+                <div className="text-xs font-semibold mt-0.5">{heading}</div>
+                <div className="text-[10px] text-slate-600 mt-0.5 flex flex-wrap gap-x-3">
+                  <span>
+                    {isEn ? `Branch ${sec.branchCode} — ${sec.branchNameEn || sec.branchName}` : `สาขา ${sec.branchCode} — ${sec.branchName}`}
+                  </span>
+                  {config.useDateRange && (filter.dateFrom || filter.dateTo) && (
+                    <span>{config.dateRangeLabel || "ช่วงวันที่"}: {filter.dateFrom || "-"} ถึง {filter.dateTo || "-"}</span>
+                  )}
+                  {config.useAsOfDate && filter.asOfDate && (
+                    <span>{config.asOfDateLabel || "ณ วันที่"}: {filter.asOfDate}</span>
+                  )}
+                  {config.usePlateRange && (filter.plateFrom || filter.plateTo) && (
+                    <span>ช่วงป้ายแดง: {filter.plateFrom || "-"} ถึง {filter.plateTo || "-"}</span>
+                  )}
+                </div>
+              </div>
+              <div className="text-right text-[10px] font-mono shrink-0 ml-4">
+                <div>{isEn ? "Print Date" : "วันที่พิมพ์"}: {new Date().toLocaleDateString("th-TH")}</div>
+                <div>{isEn ? "Rows" : "จำนวนรายการ"}: {sec.rows.length.toLocaleString("th-TH")}</div>
+              </div>
+            </div>
+
+            {branchHasNoOnHand && (
+              <div className="px-2 py-1 border border-b-0 border-slate-400 text-[10px] italic text-slate-600 bg-slate-50">
+                {isEn
+                  ? "*** No Red Plate On-Hand *** (Total Red Plate On Hand: 0 Unit)"
+                  : "*** ไม่มีป้ายแดงคงเหลือพร้อมใช้งาน *** (รวมป้ายแดงพร้อมใช้งาน: 0 ป้าย)"}
+              </div>
+            )}
+
+            <table className="w-full text-[10px] border-collapse border border-slate-400">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-400">
+                  <th className="border border-slate-400 px-1 py-1 text-center w-8">#</th>
+                  {printCols.map((c) => (
+                    <th
+                      key={c.key}
+                      className={`border border-slate-400 px-1 py-1 font-bold ${
+                        c.align === "right" ? "text-right" : c.align === "center" ? "text-center" : "text-left"
+                      }`}
+                    >
+                      {c.header}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {sec.rows.map((row, rIdx) => {
+                  rowNo += 1
+                  const isFirst = row.is_first_in_group !== false || rIdx === 0
+                  const nextRow = sec.rows[rIdx + 1]
+                  const statusCode = String(row.status_code || "")
+                  const nextStatusCode = nextRow ? String(nextRow.status_code || "") : ""
+                  const isStatusBreak = (config.id === "rpr310" || config.id === "rpr340") && statusCode !== nextStatusCode
+                  const isAdvVoucherBreak = config.id === "rpr330" && mode === "1" && Boolean(row.is_last_in_group)
+                  const secLineParts = secLineCols
+                    .map((sc) => {
+                      const v = String(row[sc.key] ?? "").trim()
+                      return v ? `${sc.header}: ${v}` : ""
+                    })
+                    .filter(Boolean)
+
+                  let inlineSub: React.ReactNode = null
+                  if (isStatusBreak && config.id === "rpr310") {
+                    const cnt = sec.rows.filter((x) => String(x.status_code) === statusCode).length
+                    const lbl = isEn
+                      ? (statusCode === "1" ? "Total Red Plate On Hand" : "Total Red Plate On Used")
+                      : (statusCode === "1" ? "รวมป้ายแดงพร้อมใช้งาน" : "รวมป้ายแดงกำลังใช้งาน")
+                    inlineSub = renderInlineSubtotal(lbl, `${cnt.toLocaleString("th-TH")} ${isEn ? "Unit" : "ป้าย"}`, `st-${rIdx}`)
+                  } else if (isStatusBreak && config.id === "rpr340") {
+                    const groupRows = sec.rows.filter((x) => String(x.status_code) === statusCode)
+                    const sumAmt = groupRows.reduce((a, x) => a + (Number(x.amount) || 0), 0)
+                    const lbl = statusCode === "1" ? "รวมตามสถานะ — รอเบิกเงินทดรอง" : "รวมตามสถานะ — รอเคลียร์เงินทดรอง"
+                    inlineSub = renderInlineSubtotal(lbl, `${groupRows.length} รายการ / ${fmtMoney(sumAmt)} บาท`, `st-${rIdx}`)
+                  } else if (isAdvVoucherBreak) {
+                    const grpSum = Number(row.group_net_total) || 0
+                    inlineSub = renderInlineSubtotal(
+                      `รวมตามใบเบิกทดรอง ADV-${String(row.doc_no || "")}`,
+                      `${fmtMoney(grpSum)} บาท`,
+                      `adv-${rIdx}`
+                    )
+                  }
+
+                  return (
+                    <React.Fragment key={rIdx}>
+                      <tr className={row.is_first_in_group && rIdx > 0 ? "border-t-2 border-slate-400" : ""}>
+                        <td className="border border-slate-300 px-1 py-0.5 text-center font-mono">{rowNo}</td>
+                        {printCols.map((c) => {
+                          const raw = getRowCellValue(row, c, isEn)
+                          const hide = Boolean(c.hideOnRepeat && !isFirst)
+                          return (
+                            <td
+                              key={c.key}
+                              className={`border border-slate-300 px-1 py-0.5 ${
+                                c.align === "right" ? "text-right font-mono" : c.align === "center" ? "text-center" : "text-left"
+                              }`}
+                            >
+                              {formatPrintCell(raw, c, hide, isEn)}
+                            </td>
+                          )
+                        })}
+                      </tr>
+                      {secLineParts.length > 0 && (
+                        <tr className="bg-slate-50/60">
+                          <td className="border border-slate-300 px-1 py-0.5" />
+                          <td colSpan={printCols.length} className="border border-slate-300 px-2 py-0.5 text-[9.5px] text-slate-700">
+                            {secLineParts.join("   |   ")}
+                          </td>
+                        </tr>
+                      )}
+                      {inlineSub}
+                    </React.Fragment>
+                  )
+                })}
+              </tbody>
+            </table>
+
+            <div className="px-2 py-1 border border-t-0 border-slate-400 bg-slate-50 text-[10px] font-semibold flex flex-wrap justify-end gap-x-4 gap-y-0.5 font-mono">
+              {subtotals.map((txt, sIdx) => <span key={sIdx}>{txt}</span>)}
+            </div>
+
+            {showCompanyTotal && (
+              <div className="mt-1.5 px-2 py-1 border border-slate-500 bg-slate-100 text-[10px] font-bold flex flex-wrap justify-end gap-x-4 font-mono">
+                <span>รวมบริษัท ({sec.companyCode}):</span>
+                <span>เดบิต {fmtMoney(cmpDr)}</span>
+                <span>เบิกทดรอง {fmtMoney(cmpAdv)}</span>
+                <span>เครดิต {fmtMoney(cmpCr)}</span>
+                <span>คงเหลือ {fmtMoney(cmpDr - cmpCr)}</span>
+                <span>ส่วนต่าง {fmtMoney(cmpVar)} บาท</span>
+              </div>
+            )}
+          </div>
+        )
+      })}
+
+      <div className="summary-container mt-3 pt-2 border-t-2 border-slate-800 flex flex-wrap gap-5 justify-end text-xs font-bold">
+        {summaryDefs.map((sdef) => {
+          const val = summary[sdef.key]
+          if (val === undefined || val === null) return null
+          if (sdef.hideZero && Number(val) === 0) return null
+          return (
+            <div key={sdef.key} className="font-mono">
+              {sdef.label}:{" "}
+              {sdef.format === "money"
+                ? `${fmtMoney(val)} บาท`
+                : `${Number(val).toLocaleString("th-TH")} ${sdef.unit || ""}`}
+            </div>
+          )
+        })}
+      </div>
+
+      <div className="text-center text-[11px] font-semibold text-slate-600 mt-3 font-mono">
+        {isEn ? "*** End Of Report ***" : "*** จบรายงาน ***"}
+      </div>
+    </div>
+  )
 }
 
 export function RedReportPrintModal({
@@ -220,6 +293,7 @@ export function RedReportPrintModal({
   summaryDefs,
   items,
   summary,
+  sections,
   filter,
 }: Props) {
   useEffect(() => {
@@ -234,234 +308,119 @@ export function RedReportPrintModal({
     return () => window.removeEventListener("keydown", onKey)
   }, [open, onOpenChange])
 
-  const sections = useMemo(() => groupByBranch(items), [items])
-  const isEn = config.id === "rpr310" && filter.lang === "2"
-  const preserveEnglishBadge = config.id === "rpr310" && (filter.lang === "2" || filter.lang === "3")
-
-  const companyLabel = useMemo(() => {
-    if (filter.companyCode === "ALL") return "ทั้งหมด"
-    const hit = options.companies.find((c) => c.code === filter.companyCode)
-    return hit ? `${hit.code} — ${hit.name}` : filter.companyCode
-  }, [filter.companyCode, options.companies])
-
-  const branchLabel = useMemo(() => {
-    if (filter.branchCode === "ALL") return "ทั้งหมด"
-    const hit = options.branches.find(
-      (b) =>
-        b.code === filter.branchCode &&
-        (filter.companyCode === "ALL" || !b.company_code || b.company_code === filter.companyCode)
-    )
-    return hit ? `${hit.code} — ${hit.name}` : filter.branchCode
-  }, [filter.branchCode, filter.companyCode, options.branches])
-
-  const bankLabel = useMemo(() => {
-    if (!filter.bankCode || filter.bankCode === "ALL") return "ทั้งหมด"
-    const hit = options.banks.find((b) => b.code === filter.bankCode)
-    return hit ? `${hit.code} — ${hit.name}` : filter.bankCode
-  }, [filter.bankCode, options.banks])
-
-  const sortLabel = config.sortOptions?.find((o) => o.value === filter.option)?.label
-  const modeLabel = config.modes?.find((m) => m.value === filter.selectMode)?.label
-  const statusLabel = config.statusFilterOptions?.find((o) => o.value === filter.statusFilter)?.label
-  const langLabel =
-    filter.lang === "2" ? "อังกฤษ" : filter.lang === "3" ? "ไทย + อังกฤษ" : "ไทย"
-
-  const reportHeading = isEn && config.englishTitle ? config.englishTitle : config.title
+  const isAllMode = Boolean(sections && sections.length > 0)
+  const isDualLang = config.id === "rpr310" && filter.lang === "3"
+  const isSingleEn = config.id === "rpr310" && filter.lang === "2"
+  const secLineCols = useMemo(
+    () => (config.getSecondaryLineCols ? config.getSecondaryLineCols(filter) : []),
+    [config, filter]
+  )
+  const basePrintCols = useMemo(
+    () => (config.getPrintColumns ? config.getPrintColumns(filter) : columns),
+    [config, filter, columns]
+  )
+  const reportHeading = isSingleEn && config.englishTitle ? config.englishTitle : config.title
+  const totalCount = isAllMode
+    ? (sections || []).reduce((acc, s) => acc + s.total, 0)
+    : items.length
 
   const handlePrint = () => {
-    printLandscapePrintableArea(reportHeading)
+    printLandscapeArea("printable-area", reportHeading)
   }
-
-  let globalRowNo = 0
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showClose={false}
-        className="max-w-6xl w-[95vw] p-0 overflow-hidden rounded-xl bg-white border border-slate-200 shadow-2xl"
+        className="max-w-6xl w-[95vw] p-0 overflow-hidden rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl"
       >
-        <DialogHeader className="px-5 py-3 bg-slate-50 border-b border-slate-200 flex flex-row items-center justify-between">
-          <DialogTitle className="text-sm font-bold text-slate-900">
+        <DialogHeader className="px-5 py-3 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex flex-row items-center justify-between">
+          <DialogTitle className="text-sm font-bold text-slate-900 dark:text-slate-100">
             ตัวอย่างก่อนพิมพ์ — {reportHeading}
           </DialogTitle>
-          <span className="text-xs text-slate-500">
-            ทั้งหมด {items.length.toLocaleString("th-TH")} รายการ
+          <span className="text-xs text-slate-500 dark:text-slate-400">
+            ทั้งหมด {totalCount.toLocaleString("th-TH")} รายการ
           </span>
         </DialogHeader>
 
-        <div className="max-h-[75vh] overflow-auto p-5 bg-slate-100">
+        <div className="max-h-[75vh] overflow-auto p-5 bg-slate-100 dark:bg-slate-950">
           <div
             id="printable-area"
             className="bg-white text-black p-6 shadow-sm border border-slate-200 mx-auto"
           >
-            <div className="border-b-2 border-slate-900 pb-3 mb-3 flex justify-between items-start text-xs">
-              <div>
-                <div className="text-base font-bold">
-                  {isEn ? "Rayong Isuzu Sales Co.,Ltd." : "บริษัท ระยองอีซูซุเซลส์ จำกัด"}
-                </div>
-                <div className="text-sm font-semibold mt-0.5">{reportHeading}</div>
-                <div className="text-[11px] text-slate-600 mt-1 flex flex-wrap gap-x-4 gap-y-1">
-                  {config.useCompany !== false && <span>บริษัท: {companyLabel}</span>}
-                  {config.useBranch !== false && <span>สาขา: {branchLabel}</span>}
-                  {config.useDateRange && (filter.dateFrom || filter.dateTo) && (
-                    <span>
-                      {config.dateRangeLabel || "ช่วงวันที่"}: {filter.dateFrom || "-"} ถึง {filter.dateTo || "-"}
-                    </span>
-                  )}
-                  {config.useAsOfDate && filter.asOfDate && (
-                    <span>
-                      {config.asOfDateLabel || "ณ วันที่"}: {filter.asOfDate}
-                    </span>
-                  )}
-                  {config.usePlateRange && (filter.plateFrom || filter.plateTo) && (
-                    <span>
-                      ช่วงเลขป้ายแดง: {filter.plateFrom || "-"} ถึง {filter.plateTo || "-"}
-                    </span>
-                  )}
-                  {config.useSortOption && sortLabel && (
-                    <span>
-                      {config.sortOptionLabel || "เรียงตาม"}:{" "}
-                      {filter.showAddress === "Y" ? "1 — เลขที่ป้ายแดง (แสดงที่อยู่)" : sortLabel}
-                    </span>
-                  )}
-                  {config.useShowAddress && (
-                    <span>
-                      {config.showAddressLabel || "แสดงที่อยู่"}: {filter.showAddress === "Y" ? "แสดง" : "ไม่แสดง"}
-                    </span>
-                  )}
-                  {config.useLang && <span>ภาษา: {langLabel}</span>}
-                  {config.modes && modeLabel && (
-                    <span>
-                      {config.modeLabel || "รูปแบบรายงาน"}: {modeLabel}
-                    </span>
-                  )}
-                  {config.useStatusFilter && statusLabel && (
-                    <span>
-                      {config.statusFilterLabel || "สถานะ"}: {statusLabel}
-                    </span>
-                  )}
-                  {config.useBankFilter && <span>ธนาคาร: {bankLabel}</span>}
-                  {filter.search.trim() && <span>คำค้นหา: {filter.search.trim()}</span>}
-                </div>
-              </div>
-              <div className="text-right text-[11px] font-mono shrink-0 ml-4">
-                <div>วันที่พิมพ์: {new Date().toLocaleDateString("th-TH")}</div>
-                <div>จำนวนรายการ: {items.length.toLocaleString("th-TH")}</div>
-              </div>
-            </div>
-
-            {sections.map((sec) => {
-              const branchHasNoOnHand =
-                config.id === "rpr310" && !sec.rows.some((r) => String(r.status_code) === "1")
-              const subtotals = buildBranchSubtotalText(config, filter, sec)
-
-              return (
-                <div key={sec.key} className="mb-4 last:mb-0">
-                  <div className="px-2 py-1 bg-slate-100 border border-b-0 border-slate-400 text-[11px] font-bold flex justify-between">
-                    <span>
-                      บริษัท {sec.companyCode} · สาขา {sec.branchCode} — {sec.branchName}
-                    </span>
-                    <span className="font-mono">{sec.rows.length.toLocaleString("th-TH")} รายการ</span>
-                  </div>
-
-                  {branchHasNoOnHand && (
-                    <div className="px-2 py-1 border border-b-0 border-slate-400 text-[11px] italic text-slate-600 bg-slate-50">
-                      {isEn
-                        ? "*** No Red Plate On-Hand *** (Total Red Plate On Hand: 0 Unit)"
-                        : "*** ไม่มีป้ายแดงคงเหลือพร้อมใช้งาน *** (รวมป้ายแดงพร้อมใช้งาน: 0 ป้าย)"}
-                    </div>
-                  )}
-
-                  <table className="w-full text-[11px] border-collapse border border-slate-400">
-                    <thead>
-                      <tr className="bg-slate-50 border-b border-slate-400">
-                        <th className="border border-slate-400 px-1.5 py-1 text-center w-9">#</th>
-                        {columns.map((c) => (
-                          <th
-                            key={c.key}
-                            className={`border border-slate-400 px-1.5 py-1 font-bold ${
-                              c.align === "right"
-                                ? "text-right"
-                                : c.align === "center"
-                                ? "text-center"
-                                : "text-left"
-                            }`}
-                          >
-                            {c.header}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {sec.rows.map((row, rIdx) => {
-                        globalRowNo += 1
-                        const isFirst = row.is_first_in_group !== false || rIdx === 0
-                        return (
-                          <tr
-                            key={rIdx}
-                            className={row.is_first_in_group && rIdx > 0 ? "border-t-2 border-slate-400" : ""}
-                          >
-                            <td className="border border-slate-300 px-1.5 py-1 text-center font-mono">
-                              {globalRowNo}
-                            </td>
-                            {columns.map((c) => {
-                              const raw = row[c.key]
-                              const hide = Boolean(c.hideOnRepeat && !isFirst)
-                              let textVal = ""
-                              if (!hide && raw !== null && raw !== undefined && raw !== "") {
-                                if (c.format === "money") textVal = fmtMoney(raw)
-                                else if (c.format === "blank_zero_money")
-                                  textVal = Number(raw) === 0 ? "" : fmtMoney(raw)
-                                else if (c.format === "number")
-                                  textVal = Number(raw).toLocaleString("th-TH")
-                                else if (c.format === "badge")
-                                  textVal = translateBadgeLabel(String(raw), preserveEnglishBadge)
-                                else textVal = String(raw)
-                              }
-                              return (
-                                <td
-                                  key={c.key}
-                                  className={`border border-slate-300 px-1.5 py-1 ${
-                                    c.align === "right"
-                                      ? "text-right font-mono"
-                                      : c.align === "center"
-                                      ? "text-center"
-                                      : "text-left"
-                                  }`}
-                                >
-                                  {textVal}
-                                </td>
-                              )
-                            })}
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
-
-                  <div className="px-2 py-1 border border-t-0 border-slate-400 bg-slate-50 text-[11px] font-semibold flex flex-wrap justify-end gap-x-5 gap-y-0.5 font-mono">
-                    {subtotals.map((txt, sIdx) => (
-                      <span key={sIdx}>{txt}</span>
-                    ))}
-                  </div>
-                </div>
-              )
-            })}
-
-            <div className="summary-container mt-4 pt-3 border-t-2 border-slate-800 flex flex-wrap gap-6 justify-end text-xs font-bold">
-              {summaryDefs.map((sdef) => {
-                const val = summary[sdef.key]
-                if (val === undefined || val === null) return null
+            {isAllMode && sections ? (
+              sections.map((sec, idx) => {
+                const modeCols = config.getModeColumns ? config.getModeColumns(sec.mode, filter) : columns
+                const modeSumDefs = config.getModeSummaryDefs ? config.getModeSummaryDefs(sec.mode) : summaryDefs
                 return (
-                  <div key={sdef.key} className="font-mono">
-                    {sdef.label}:{" "}
-                    {sdef.format === "money"
-                      ? `${fmtMoney(val)} บาท`
-                      : `${Number(val).toLocaleString("th-TH")} ${sdef.unit || ""}`}
-                  </div>
+                  <PrintSectionBlock
+                    key={sec.mode}
+                    config={config}
+                    options={options}
+                    filter={filter}
+                    mode={sec.mode}
+                    sectionTitle={`${config.title} — ${sec.title}`}
+                    baseCols={modeCols}
+                    secLineCols={[]}
+                    summaryDefs={modeSumDefs}
+                    items={sec.items}
+                    summary={sec.summary}
+                    isEn={false}
+                    breakBeforeFirst={idx > 0}
+                  />
                 )
-              })}
-            </div>
+              })
+            ) : isDualLang ? (
+              <>
+                <PrintSectionBlock
+                  config={config}
+                  options={options}
+                  filter={filter}
+                  mode={filter.selectMode}
+                  sectionTitle={config.title}
+                  baseCols={basePrintCols}
+                  secLineCols={secLineCols}
+                  summaryDefs={summaryDefs}
+                  items={items}
+                  summary={summary}
+                  isEn={false}
+                  breakBeforeFirst={false}
+                />
+                <PrintSectionBlock
+                  config={config}
+                  options={options}
+                  filter={filter}
+                  mode={filter.selectMode}
+                  sectionTitle={config.englishTitle || config.title}
+                  baseCols={basePrintCols}
+                  secLineCols={secLineCols}
+                  summaryDefs={summaryDefs.map((s) => ({
+                    ...s,
+                    label: s.key === "total_records" ? "Total" : s.key === "on_hand_count" ? "On Hand" : s.key === "used_count" ? "Used" : s.label,
+                    unit: "Unit",
+                  }))}
+                  items={items}
+                  summary={summary}
+                  isEn={true}
+                  breakBeforeFirst={true}
+                />
+              </>
+            ) : (
+              <PrintSectionBlock
+                config={config}
+                options={options}
+                filter={filter}
+                mode={filter.selectMode}
+                sectionTitle={reportHeading}
+                baseCols={basePrintCols}
+                secLineCols={secLineCols}
+                summaryDefs={summaryDefs}
+                items={items}
+                summary={summary}
+                isEn={isSingleEn}
+                breakBeforeFirst={false}
+              />
+            )}
 
             <div className="signature-container mt-8 grid grid-cols-3 gap-8 text-center text-[11px] text-slate-700">
               <div>
@@ -480,12 +439,12 @@ export function RedReportPrintModal({
           </div>
         </div>
 
-        <DialogFooter className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+        <DialogFooter className="px-5 py-2.5 bg-slate-50 dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between sm:justify-between">
           <Button
             type="button"
             variant="outline"
             size="sm"
-            className="h-8 text-xs"
+            className="h-7 text-xs px-3 border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200"
             onClick={() => onOpenChange(false)}
           >
             ปิด (F3)
@@ -493,7 +452,7 @@ export function RedReportPrintModal({
           <Button
             type="button"
             size="sm"
-            className="h-8 text-xs bg-slate-900 hover:bg-slate-800 text-white gap-1.5"
+            className="h-7 text-xs px-3 bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 gap-1.5"
             onClick={handlePrint}
           >
             <Printer className="w-3.5 h-3.5" />

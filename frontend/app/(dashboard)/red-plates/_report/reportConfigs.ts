@@ -23,7 +23,7 @@ const RPR310_EN_HEADERS: Record<string, string> = {
   telephone: "Telephone",
 }
 
-function localizeRpr310Cols(cols: RedReportColumn[], lang: string): RedReportColumn[] {
+export function localizeRpr310Cols(cols: RedReportColumn[], lang: string): RedReportColumn[] {
   if (lang !== "2") return cols
   return cols.map((c) => ({
     ...c,
@@ -150,8 +150,8 @@ const RPR331_COLS: RedReportColumn[] = [
   { key: "doc_no", header: "เลขที่เอกสาร", align: "center", width: "110px", format: "mono" },
   { key: "doc_date", header: "วันที่เอกสาร", align: "center", width: "85px", format: "mono" },
   { key: "units", header: "จำนวนคัน", align: "right", width: "75px", format: "number" },
-  { key: "debit_amt", header: "ยอดเบิก (เดบิต)", align: "right", width: "115px", format: "money" },
-  { key: "credit_amt", header: "ยอดคืน (เครดิต)", align: "right", width: "115px", format: "money" },
+  { key: "debit_amt", header: "ยอดเบิก (เดบิต)", align: "right", width: "115px", format: "blank_zero_money" },
+  { key: "credit_amt", header: "ยอดคืน (เครดิต)", align: "right", width: "115px", format: "blank_zero_money" },
   { key: "bal_units", header: "คงเหลือ (คัน)", align: "right", width: "85px", format: "number" },
   { key: "bal_amt", header: "คงเหลือ (บาท)", align: "right", width: "115px", format: "blank_zero_money" },
   { key: "plate_no", header: "เลขที่ป้ายแดง", align: "center", width: "95px", format: "mono" },
@@ -166,8 +166,8 @@ const RPR332_COLS: RedReportColumn[] = [
   { key: "branch_code", header: "สาขา", align: "center", width: "60px", hideOnRepeat: true },
   { key: "doc_no", header: "เลขที่เอกสาร", align: "center", width: "110px", format: "mono" },
   { key: "doc_date", header: "วันที่เอกสาร", align: "center", width: "85px", format: "mono" },
-  { key: "debit_amt", header: "ยอดเบิก (เดบิต)", align: "right", width: "115px", format: "money" },
-  { key: "credit_amt", header: "ยอดคืน (เครดิต)", align: "right", width: "115px", format: "money" },
+  { key: "debit_amt", header: "ยอดเบิก (เดบิต)", align: "right", width: "115px", format: "blank_zero_money" },
+  { key: "credit_amt", header: "ยอดคืน (เครดิต)", align: "right", width: "115px", format: "blank_zero_money" },
   { key: "plate_no", header: "เลขที่ป้ายแดง", align: "center", width: "95px", format: "mono" },
   { key: "province_name", header: "จังหวัด", width: "100px" },
   { key: "receipt_no", header: "เลขที่ใบรับเงิน", align: "center", width: "95px", format: "mono" },
@@ -221,7 +221,7 @@ const RPR350_COLS: RedReportColumn[] = [
 
 // C-2 & m-3: clear_date hideOnRepeat now scoped per (branch, clear_date) group; add branch_net_total
 const RPR370_COLS: RedReportColumn[] = [
-  { key: "branch_code", header: "สาขา", align: "center", width: "60px", hideOnRepeat: true },
+  { key: "branch_code", header: "สาขา", align: "center", width: "60px", hideOnRepeat: true, repeatScope: "branch" },
   { key: "clear_date", header: "วันที่ตัดบัญชี", align: "center", width: "90px", format: "mono", hideOnRepeat: true },
   { key: "clear_no", header: "เลขที่ใบเคลียร์เช็ค", align: "center", width: "105px", format: "mono" },
   { key: "adv_no", header: "เลขที่ใบเบิกทดรอง", align: "center", width: "105px", format: "mono" },
@@ -264,6 +264,7 @@ export const RPR310_CONFIG: RedReportConfig = {
   showAddressLabel: "แสดงที่อยู่",
   useLang: true,
   useGroupShading: true,
+  hideInBranchPrint: ["branch_code"],
   getColumns: (f: RedFilterState) => {
     const base =
       f.showAddress === "Y"
@@ -275,6 +276,26 @@ export const RPR310_CONFIG: RedReportConfig = {
         : RPR310_COLS
     return localizeRpr310Cols(base, f.lang)
   },
+  getPrintColumns: (f: RedFilterState) => {
+    const base = f.showAddress === "Y"
+      ? RPR311_COLS.filter((c) => c.key !== "address" && c.key !== "telephone")
+      : f.option === "2"
+      ? RPR312_COLS
+      : f.option === "3"
+      ? RPR313_COLS
+      : RPR310_COLS
+    return localizeRpr310Cols(base, f.lang)
+  },
+  getSecondaryLineCols: (f: RedFilterState) =>
+    f.showAddress === "Y"
+      ? localizeRpr310Cols(
+          [
+            { key: "address", header: "ที่อยู่" },
+            { key: "telephone", header: "เบอร์โทร", format: "mono" },
+          ],
+          f.lang
+        )
+      : [],
   summaryDefs: [
     { key: "total_records", label: "ทั้งหมด", format: "count", unit: "ป้าย" },
     { key: "on_hand_count", label: "พร้อมใช้งาน", format: "count", unit: "ป้าย" },
@@ -297,12 +318,16 @@ export const RPR320_CONFIG: RedReportConfig = {
   useShowAddress: true,
   showAddressLabel: "แสดงที่อยู่ลูกค้า",
   useGroupShading: true,
+  hideInBranchPrint: ["branch_code"],
   getColumns: (f: RedFilterState) => (f.showAddress === "Y" ? RPR321_COLS : RPR320_COLS),
+  getPrintColumns: () => RPR320_COLS,
+  getSecondaryLineCols: (f: RedFilterState) =>
+    f.showAddress === "Y" ? [{ key: "address", header: "ที่อยู่ลูกค้า" }] : [],
   summaryDefs: [
-    { key: "total_records", label: "จำนวนรายการ", format: "count", unit: "รายการ" },
+    { key: "total_plates", label: "รวมทั้งสิ้น", format: "count", unit: "ป้าย" },
     { key: "on_hand_count", label: "คืนป้ายแล้ว", format: "count", unit: "ป้าย" },
     { key: "used_count", label: "กำลังใช้งาน", format: "count", unit: "ป้าย" },
-    { key: "total_amount", label: "ยอดเงินมัดจำรวม", format: "money" },
+    { key: "error_count", label: "ข้อมูลไม่สมบูรณ์", format: "count", unit: "ป้าย", hideZero: true },
   ],
 }
 
@@ -325,27 +350,55 @@ export const RPR330_CONFIG: RedReportConfig = {
     { value: "1", label: "1 — รายการคงค้าง" },
     { value: "2", label: "2 — รายการเคลื่อนไหว (แบบเต็ม)" },
     { value: "3", label: "3 — รายการเคลื่อนไหว (แบบย่อ)" },
+    { value: "ALL", label: "ทั้งหมด (1+2+3)" },
   ],
   useGroupShading: true,
+  hideInBranchPrint: ["branch_code", "group_net_total"],
   getColumns: (f: RedFilterState) =>
     f.selectMode === "2" ? RPR331_COLS : f.selectMode === "3" ? RPR332_COLS : RPR330_COLS,
-  summaryDefs: [
-    { key: "total_records", label: "จำนวนรายการ", format: "count", unit: "รายการ" },
-    { key: "total_advance_amt", label: "ยอดเบิกทดรองค้างคืนรวม", format: "money" },
-  ],
-  // M-7: Mode-specific summaries (no duplicated 3x totals on Mode 1)
-  getSummaryDefs: (f: RedFilterState) =>
-    f.selectMode === "1"
+  getModeColumns: (mode: string) =>
+    mode === "2" ? RPR331_COLS : mode === "3" ? RPR332_COLS : RPR330_COLS,
+  getModeSummaryDefs: (mode: string) =>
+    mode === "1"
       ? [
           { key: "total_records", label: "จำนวนรายการ", format: "count", unit: "รายการ" },
           { key: "total_advance_amt", label: "ยอดเบิกทดรองค้างคืนรวม", format: "money" },
+        ]
+      : mode === "3"
+      ? [
+          { key: "total_records", label: "จำนวนรายการ", format: "count", unit: "รายการ" },
+          { key: "total_adv_units", label: "รวมเบิกทดรอง", format: "count", unit: "คัน" },
+          { key: "total_adv_amt", label: "ยอดเบิกทดรองรวม", format: "money" },
         ]
       : [
           { key: "total_records", label: "จำนวนรายการ", format: "count", unit: "รายการ" },
           { key: "total_debit", label: "ยอดเบิกสะสม", format: "money" },
           { key: "total_credit", label: "ยอดคืนสะสม", format: "money" },
-          { key: "total_balance", label: "คงเหลือค้างคืน", format: "money" },
-          { key: "total_units_balance", label: "คงเหลือ", format: "count", unit: "คัน" },
+          { key: "balance_amt", label: "คงเหลือค้างคืน", format: "money" },
+          { key: "balance_units", label: "คงเหลือ", format: "count", unit: "คัน" },
+        ],
+  summaryDefs: [
+    { key: "total_records", label: "จำนวนรายการ", format: "count", unit: "รายการ" },
+    { key: "total_advance_amt", label: "ยอดเบิกทดรองค้างคืนรวม", format: "money" },
+  ],
+  getSummaryDefs: (f: RedFilterState) =>
+    f.selectMode === "2"
+      ? [
+          { key: "total_records", label: "จำนวนรายการ", format: "count", unit: "รายการ" },
+          { key: "total_debit", label: "ยอดเบิกสะสม", format: "money" },
+          { key: "total_credit", label: "ยอดคืนสะสม", format: "money" },
+          { key: "balance_amt", label: "คงเหลือค้างคืน", format: "money" },
+          { key: "balance_units", label: "คงเหลือ", format: "count", unit: "คัน" },
+        ]
+      : f.selectMode === "3"
+      ? [
+          { key: "total_records", label: "จำนวนรายการ", format: "count", unit: "รายการ" },
+          { key: "total_adv_units", label: "รวมเบิกทดรอง", format: "count", unit: "คัน" },
+          { key: "total_adv_amt", label: "ยอดเบิกทดรองรวม", format: "money" },
+        ]
+      : [
+          { key: "total_records", label: "จำนวนรายการ", format: "count", unit: "รายการ" },
+          { key: "total_advance_amt", label: "ยอดเบิกทดรองค้างคืนรวม", format: "money" },
         ],
 }
 
@@ -360,14 +413,8 @@ export const RPR340_CONFIG: RedReportConfig = {
   useAsOfDate: true,
   asOfDateLabel: "ณ วันที่",
   defaultAsOfToday: true,
-  useStatusFilter: true,
-  statusFilterLabel: "สถานะ",
-  statusFilterOptions: [
-    { value: "ALL", label: "ทั้งหมด" },
-    { value: "1", label: "1 — รอเบิกเงินทดรอง" },
-    { value: "2", label: "2 — รอเคลียร์เงินทดรอง" },
-  ],
   useGroupShading: true,
+  hideInBranchPrint: ["branch_code", "group_net_total"],
   getColumns: () => RPR340_COLS,
   summaryDefs: [
     { key: "total_records", label: "ทั้งหมด", format: "count", unit: "รายการ" },
@@ -394,6 +441,7 @@ export const RPR350_CONFIG: RedReportConfig = {
   asOfDateLabel: "ณ วันที่",
   defaultAsOfToday: true,
   useGroupShading: true,
+  hideInBranchPrint: ["branch_code"],
   getColumns: () => RPR350_COLS,
   summaryDefs: [
     { key: "total_receipts", label: "จำนวนใบรับเงิน", format: "count", unit: "ใบ" },
@@ -401,6 +449,7 @@ export const RPR350_CONFIG: RedReportConfig = {
     { key: "total_adv", label: "ยอดเบิกทดรองรวม", format: "money" },
     { key: "total_cr", label: "ยอดเครดิตรวม", format: "money" },
     { key: "total_balance", label: "ยอดคงเหลือสุทธิ", format: "money" },
+    { key: "total_variance", label: "ส่วนต่าง", format: "money" },
   ],
 }
 
@@ -417,12 +466,18 @@ export const RPR370_CONFIG: RedReportConfig = {
   defaultDateRangeCurrentMonth: true,
   modeLabel: "รูปแบบรายงาน",
   modes: [
-    { value: "1", label: "1 — เอกสารการเคลียร์เช็ค" },
+    { value: "1", label: "1 — เอกสารการเคลียร์ 991" },
     { value: "2", label: "2 — เอกสารเบิกเงินทดรองจ่าย" },
+    { value: "ALL", label: "ทั้งหมด (1+2)" },
   ],
-  useBankFilter: true,
   useGroupShading: true,
+  hideInBranchPrint: ["branch_code", "branch_net_total"],
   getColumns: (f: RedFilterState) => (f.selectMode === "2" ? RPR371_COLS : RPR370_COLS),
+  getModeColumns: (mode: string) => (mode === "2" ? RPR371_COLS : RPR370_COLS),
+  getModeSummaryDefs: () => [
+    { key: "total_records", label: "จำนวนรายการ", format: "count", unit: "รายการ" },
+    { key: "total_amount", label: "ยอดเงินรวมทั้งสิ้น", format: "money" },
+  ],
   summaryDefs: [
     { key: "total_records", label: "จำนวนรายการ", format: "count", unit: "รายการ" },
     { key: "total_amount", label: "ยอดเงินรวมทั้งสิ้น", format: "money" },
