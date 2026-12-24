@@ -3,6 +3,7 @@
 import React from "react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import {
   Table,
   TableBody,
@@ -134,12 +135,11 @@ export function Crm210TabExpenses({
                     </div>
                   </TableCell>
                   <TableCell className="p-1">
-                    <Input
-                      type="number"
+                    <AS400AmountInput
                       disabled={isReadOnly}
-                      value={exp.amount || ""}
-                      onChange={(e) => updateRow(idx, { amount: Number(e.target.value) || 0 })}
-                      className="h-7 text-xs text-right font-mono"
+                      value={exp.amount || 0}
+                      onChange={(v) => updateRow(idx, { amount: v })}
+                      className="h-7 text-xs text-right font-mono px-1.5 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
                     />
                   </TableCell>
                   <TableCell className="p-1">

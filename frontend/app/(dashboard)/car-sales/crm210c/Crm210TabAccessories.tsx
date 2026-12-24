@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import {
   Table,
   TableBody,
@@ -14,6 +15,17 @@ import {
 import { Gift, Plus, Search, Trash2 } from "lucide-react"
 import { formatCurrency } from "@/lib/utils"
 import { AccessoryItem, FreeGiftModelOption, createEmptyAccessory } from "./types"
+
+function calcAccTotal(acc: AccessoryItem): number {
+  const q1 = Number(acc.quantity) || 0
+  const q2 = Number(acc.quantity2) || 0
+  const u1 = Number(acc.unit_price) || 0
+  const u2 = Number(acc.unit_price2) || 0
+  const dp = Number(acc.discount_pct) || 0
+  const gross = q1 * u1 + q2 * u2
+  const disc = (gross * dp) / 100
+  return Math.max(0, Math.round((gross - disc) * 100) / 100)
+}
 
 interface Crm210TabAccessoriesProps {
   accessories: AccessoryItem[]
@@ -50,14 +62,7 @@ export function Crm210TabAccessories({
   const updateRow = (idx: number, patch: Partial<AccessoryItem>) => {
     const list = [...accessories]
     const curr = { ...list[idx], ...patch }
-    const q1 = Number(curr.quantity) || 0
-    const q2 = Number(curr.quantity2) || 0
-    const u1 = Number(curr.unit_price) || 0
-    const u2 = Number(curr.unit_price2) || 0
-    const dp = Number(curr.discount_pct) || 0
-    const gross = q1 * u1 + q2 * u2
-    const disc = (gross * dp) / 100
-    curr.total_amount = Math.max(0, Math.round((gross - disc) * 100) / 100)
+    curr.total_amount = calcAccTotal(curr)
     list[idx] = curr
     onChange(list)
   }
@@ -97,7 +102,7 @@ export function Crm210TabAccessories({
 
   const totalAmount = accessories
     .filter((a) => (a.status || "A") !== "I")
-    .reduce((sum, a) => sum + (Number(a.total_amount) || 0), 0)
+    .reduce((sum, a) => sum + calcAccTotal(a), 0)
 
   return (
     <div className="space-y-2.5">
@@ -273,34 +278,31 @@ export function Crm210TabAccessories({
                   />
                 </TableCell>
                 <TableCell className="p-0.5">
-                  <Input
-                    type="number"
+                  <AS400AmountInput
                     disabled={isReadOnly}
-                    value={acc.unit_price || ""}
-                    onChange={(e) => updateRow(idx, { unit_price: Number(e.target.value) || 0 })}
-                    className="h-7 text-xs text-right font-mono"
+                    value={acc.unit_price || 0}
+                    onChange={(v) => updateRow(idx, { unit_price: v })}
+                    className="h-7 text-xs text-right font-mono px-1.5 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
                   />
                 </TableCell>
                 <TableCell className="p-0.5">
-                  <Input
-                    type="number"
+                  <AS400AmountInput
                     disabled={isReadOnly}
-                    value={acc.unit_price2 || ""}
-                    onChange={(e) => updateRow(idx, { unit_price2: Number(e.target.value) || 0 })}
-                    className="h-7 text-xs text-right font-mono"
+                    value={acc.unit_price2 || 0}
+                    onChange={(v) => updateRow(idx, { unit_price2: v })}
+                    className="h-7 text-xs text-right font-mono px-1.5 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
                   />
                 </TableCell>
                 <TableCell className="p-0.5">
-                  <Input
-                    type="number"
+                  <AS400AmountInput
                     disabled={isReadOnly}
-                    value={acc.discount_pct || ""}
-                    onChange={(e) => updateRow(idx, { discount_pct: Number(e.target.value) || 0 })}
-                    className="h-7 text-xs text-right font-mono"
+                    value={acc.discount_pct || 0}
+                    onChange={(v) => updateRow(idx, { discount_pct: v })}
+                    className="h-7 text-xs text-right font-mono px-1.5 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
                   />
                 </TableCell>
                 <TableCell className="p-0.5 text-right font-mono font-semibold pr-2">
-                  {formatCurrency(acc.total_amount)}
+                  {formatCurrency(calcAccTotal(acc))}
                 </TableCell>
                 <TableCell className="p-0.5 text-center">
                   <button

@@ -806,25 +806,31 @@ def get_crm210_order_detail(
         {"yar": ord_yar, "cmp": ord_cmp, "brn": ord_brn, "ord": order_no},
     ).mappings().fetchall()
 
-    accessories = [
-        {
+    accessories = []
+    for a in acc_rows:
+        q1 = float(a["quantity"] or 0)
+        q2 = float(a["quantity2"] or 0)
+        u1 = float(a["unit_price"] or 0)
+        u2 = float(a["unit_price2"] or 0)
+        dp = float(a["discount_pct"] or 0)
+        gross = q1 * u1 + q2 * u2
+        computed_total = round(max(0.0, gross - (gross * dp / 100.0)), 2)
+        accessories.append({
             "seq_no": int(a["seq_no"]),
             "item_code": a["item_code"] or "",
             "item_name": a["item_name"] or a["item_code"] or "",
             "color_code": a["color_code"] or "",
             "serial_no": a["serial_no"] or "",
             "quantity": float(a["quantity"] or 1),
-            "quantity2": float(a["quantity2"] or 0),
-            "unit_price": float(a["unit_price"] or 0),
-            "unit_price2": float(a["unit_price2"] or 0),
-            "discount_pct": float(a["discount_pct"] or 0),
-            "total_amount": float(a["total_amount"] or 0),
+            "quantity2": q2,
+            "unit_price": u1,
+            "unit_price2": u2,
+            "discount_pct": dp,
+            "total_amount": computed_total,
             "is_free": (a["is_free_raw"] or "1") in ("1", "Y", "0", ""),
             "warehouse": a["warehouse"] or "GD1",
             "status": (a["status"] or "A").strip() or "A",
-        }
-        for a in acc_rows
-    ]
+        })
 
     # Expenses from iszdta."BIKEXP" (SCRN06)
     exp_rows = db.execute(
