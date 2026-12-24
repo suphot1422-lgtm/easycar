@@ -1,29 +1,300 @@
 """
-MRM210 / MRM220 / MRM230 / MRM240 Service — ตรวจสอบ/แก้ไขเอกสารนำเข้าประจำวัน/เดือน
-- MRM210: รับเงินค่าอะไหล่ (LCPSDHMX + LCPSDHMD, GL Lock 411/'P')
-- MRM220: รับเงินค่าบริการ (ASEAREPX, GL Lock 411/'S')
-- MRM230: เจ้าหนี้ค่าอะไหล่ (LBPINACX)
-- MRM240: เจ้าหนี้ค่าบริการ (ASDGREPX)
+MRM210 Service — รับเงินค่าอะไหล่ (Maintain Daily Received Voucher - Part)
+Tables: iszdta.LCPSDHMX + iszdta.LCPSDHMD (CALCST), GL Lock 411/'P'.
+Also hosts thin backward-compatible dispatchers for MRM210-MRM240.
 """
 from typing import Any, Dict, List, Optional
+
 from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.api.service_center.mirai_voucher_common import (
+    audit_stamps,
+    build_summary,
+    filter_items_by_search,
+    gl_lock_for_filter,
+    gl_lock_for_ymd8,
+    normalize_status_filter,
+    normalize_status_value,
+    normalize_year2,
+    parse_optional_ymd8,
+    parse_required_ymd8,
+    resolve_save_mode,
+    safe_opt_int,
+    validate_company_branch,
+    validate_num_11_2,
+)
+from app.api.service_center.mrm220_service import list_mrm220, lookup_mrm220, save_mrm220
+from app.api.service_center.mrm230_service import list_mrm230, lookup_mrm230, save_mrm230
+from app.api.service_center.mrm240_service import list_mrm240, lookup_mrm240, save_mrm240
 from app.api.service_center.service_common import (
-    check_gl_411_lock, f, fmt_ymd8, i, now_hhmmss,
-    parse_date_to_ymd8, parse_dmy_components, s, today_ymd6,
+    ebcdic_order_sql,
+    f,
+    fmt_ymd8,
+    i,
+    s,
 )
 
+DOC_CODE = "171"
+VAT_FLAG = "P"
 
-def _gl_lock_flag(db: Session, prog: str, cmp_code: str, brn_code: str, date_str: Optional[str]) -> bool:
-    if prog not in ("mrm210", "mrm220"):
-        return False
-    comps = parse_dmy_components(date_str)
-    if not comps:
-        return False
-    vat_flag = "P" if prog == "mrm210" else "S"
-    return check_gl_411_lock(db, cmp_code, brn_code, comps[0], comps[1], vat_flag)
+_CALCST_JOIN = """
+    LEFT JOIN (
+        SELECT COALESCE("CDYEAR", 0) AS cd_year,
+               TRIM(COALESCE("CDDEPT", '')) AS cd_dept,
+               TRIM(COALESCE("CDBRCD", '')) AS cd_brcd,
+               TRIM(COALESCE("CDDOCD", '')) AS cd_docd,
+               TRIM(COALESCE("CDDNNO", '')) AS cd_dnno,
+               TRIM(COALESCE("CDSATP", '')) AS cd_satp,
+               SUM(COALESCE("CDTOTC", 0)) AS detail_cost
+        FROM iszdta."LCPSDHMD"
+        WHERE COALESCE(NULLIF(TRIM("CDSTAT"), ''), 'A') = 'A'
+        GROUP BY COALESCE("CDYEAR", 0), TRIM(COALESCE("CDDEPT", '')),
+                 TRIM(COALESCE("CDBRCD", '')), TRIM(COALESCE("CDDOCD", '')),
+                 TRIM(COALESCE("CDDNNO", '')), TRIM(COALESCE("CDSATP", ''))
+    ) d
+      ON d.cd_year = COALESCE(h."CJYEAR", 0)
+     AND d.cd_dept = TRIM(COALESCE(h."CJDEPT", ''))
+     AND d.cd_brcd = TRIM(COALESCE(h."CJBRCD", ''))
+     AND d.cd_docd = TRIM(COALESCE(h."CJDOCD", ''))
+     AND d.cd_dnno = TRIM(COALESCE(h."CJDNNO", ''))
+     AND d.cd_satp = TRIM(COALESCE(h."CJSATP", ''))
+"""
+
+
+def _row_to_item(r: Any) -> Dict[str, Any]:
+    raw_cost = f(r["CJTOTC"])
+    detail_cost = f(r["detail_cost"])
+    effective_cost = raw_cost if raw_cost != 0 else detail_cost
+    return {
+        "year": i(r["CJYEAR"]),
+        "seq": i(r["CJDSEQ"]) or 1,
+        "company_code": s(r["CJDEPT"]),
+        "branch_code": s(r["CJBRCD"]),
+        "doc_no": s(r["CJDNNO"]),
+        "doc_date": fmt_ymd8(r["CJDNDT"]),
+        "party_code": s(r["CJCUST"]),
+        "party_name": s(r["CJCNAM"]),
+        "ref_no": s(r["CJINVN"]),
+        "rec_date": fmt_ymd8(r["CJDNDT"]),
+        "before_vat": round(f(r["CJXAMT"]), 2),
+        "vat_amt": round(f(r["CJVAMT"]), 2),
+        "total_amt": round(f(r["CJTOTN"]), 2),
+        "cost_amt": round(effective_cost, 2),
+        "detail_cost": round(detail_cost, 2),
+        "parts_cost": 0.0,
+        "acc_cost": 0.0,
+        "sale_type": "1" if s(r["CJSATP"]) == "24" else "2",
+        "status": s(r["sts"]) or "A",
+    }
+
+
+def list_mrm210(
+    db: Session,
+    *,
+    company_code: str = "99",
+    branch_code: str = "00",
+    date_from: Optional[str] = None,
+    status: str = "ALL",
+    sale_type: str = "1",
+    search: Optional[str] = None,
+    limit: int = 500,
+) -> Dict[str, Any]:
+    cmp_c = s(company_code) or "99"
+    brn_c = s(branch_code)
+    satp = "24" if s(sale_type) != "2" else "25"
+    sts_f = normalize_status_filter(status)
+
+    d1 = parse_optional_ymd8(date_from, "วันที่รับเงิน")
+    is_locked = gl_lock_for_filter(db, cmp_c, brn_c, date_from, VAT_FLAG)
+
+    where = ['TRIM(COALESCE(h."CJSATP",\'\')) = :satp']
+    params: Dict[str, Any] = {"satp": satp, "limit": limit}
+    if cmp_c.upper() != "ALL":
+        where.append('TRIM(COALESCE(h."CJDEPT",\'\')) = :cmp')
+        params["cmp"] = cmp_c
+    if brn_c and brn_c.upper() != "ALL":
+        where.append('TRIM(COALESCE(h."CJBRCD",\'\')) = :brn')
+        params["brn"] = brn_c
+    if d1 is not None:
+        where.append('COALESCE(h."CJDNDT",0) = :d1')
+        params["d1"] = d1
+    if sts_f != "ALL":
+        where.append('COALESCE(NULLIF(TRIM(h."CJSTAT"),\'\'),\'A\') = :sts')
+        params["sts"] = sts_f
+
+    order_doc = ebcdic_order_sql('h."CJDNNO"')
+    rows = db.execute(
+        text(f"""
+            SELECT h."CJYEAR",h."CJDSEQ",h."CJDEPT",h."CJBRCD",h."CJDOCD",h."CJDNNO",h."CJDNDT",
+                   h."CJCUST",h."CJCNAM",h."CJINVN",h."CJXAMT",h."CJVAMT",h."CJTOTN",h."CJTOTC",
+                   h."CJSATP",
+                   COALESCE(d.detail_cost, 0) AS detail_cost,
+                   COALESCE(NULLIF(TRIM(h."CJSTAT"),''),'A') AS sts
+            FROM iszdta."LCPSDHMX" h
+            {_CALCST_JOIN}
+            WHERE {' AND '.join(where)}
+            ORDER BY h."CJDNDT" ASC, {order_doc}
+            LIMIT :limit
+        """),
+        params,
+    ).mappings().all()
+
+    items: List[Dict[str, Any]] = filter_items_by_search([_row_to_item(r) for r in rows], search)
+    return {
+        "total": len(items),
+        "is_gl_locked": is_locked,
+        "summary": build_summary(items, include_cost=True),
+        "items": items,
+    }
+
+
+def lookup_mrm210(
+    db: Session,
+    year: int,
+    company_code: str,
+    branch_code: str,
+    doc_no: str,
+) -> Dict[str, Any]:
+    y2 = normalize_year2(year)
+    cmp_c, brn_c, dno = s(company_code), s(branch_code), s(doc_no)
+    if not cmp_c or not brn_c or not dno:
+        return {"found": False, "item": None}
+    row = db.execute(
+        text(f"""
+            SELECT h."CJYEAR",h."CJDSEQ",h."CJDEPT",h."CJBRCD",h."CJDOCD",h."CJDNNO",h."CJDNDT",
+                   h."CJCUST",h."CJCNAM",h."CJINVN",h."CJXAMT",h."CJVAMT",h."CJTOTN",h."CJTOTC",
+                   h."CJSATP",
+                   COALESCE(d.detail_cost, 0) AS detail_cost,
+                   COALESCE(NULLIF(TRIM(h."CJSTAT"),''),'A') AS sts
+            FROM iszdta."LCPSDHMX" h
+            {_CALCST_JOIN}
+            WHERE COALESCE(h."CJYEAR",0) = :y
+              AND TRIM(COALESCE(h."CJDEPT",'')) = :c
+              AND TRIM(COALESCE(h."CJBRCD",'')) = :b
+              AND TRIM(COALESCE(h."CJDOCD",'')) = :dcd
+              AND TRIM(COALESCE(h."CJDNNO",'')) = :dno
+            ORDER BY COALESCE(h."CJDSEQ", 1) ASC
+            LIMIT 1
+        """),
+        {"y": y2, "c": cmp_c, "b": brn_c, "dcd": DOC_CODE, "dno": dno},
+    ).mappings().first()
+    if not row:
+        return {"found": False, "item": None}
+    return {"found": True, "item": _row_to_item(row)}
+
+
+def save_mrm210(db: Session, payload: Dict[str, Any]) -> Dict[str, Any]:
+    cmp_c, brn_c = validate_company_branch(db, payload.get("company_code", ""), payload.get("branch_code", ""))
+    doc_no = s(payload.get("doc_no"))[:15]
+    if not doc_no:
+        raise HTTPException(status_code=400, detail="กรุณาระบุเลขที่ใบรับเงิน")
+
+    ymd8 = parse_required_ymd8(payload.get("doc_date"), "วันที่รับเงิน")
+    yar2 = (ymd8 // 10000) % 100
+    sts = normalize_status_value(payload.get("status"))
+
+    party_code = s(payload.get("party_code"))[:14]
+    party_name = s(payload.get("party_name"))[:80]
+    ref_no = s(payload.get("ref_no"))[:15]
+    if not party_name:
+        raise HTTPException(status_code=400, detail="กรุณาระบุชื่อลูกค้า")
+
+    # Lenient EDIT02: party_code, ref_no, before_vat=0 are allowed
+    bef = validate_num_11_2(payload.get("before_vat"), "ยอดเงินก่อนภาษี")
+    vat = validate_num_11_2(payload.get("vat_amt"), "ภาษีมูลค่าเพิ่ม")
+    tot = validate_num_11_2(round(bef + vat, 2), "ยอดรวมทั้งสิ้น")
+    cst = validate_num_11_2(payload.get("cost_amt"), "ต้นทุนอะไหล่")
+    satp = "24" if s(payload.get("sale_type")) != "2" else "25"
+    usr, prdt, tim = audit_stamps(payload)
+
+    if gl_lock_for_ymd8(db, cmp_c, brn_c, ymd8, VAT_FLAG):
+        raise HTTPException(status_code=400, detail="งวดเดือนนี้ถูกโอนเข้าบัญชีแยกประเภทแล้ว ไม่สามารถบันทึกได้")
+
+    mode = resolve_save_mode(payload)
+    orig_year = safe_opt_int(payload.get("orig_year"))
+    orig_seq = safe_opt_int(payload.get("orig_seq"))
+    orig_doc_no = s(payload.get("orig_doc_no"))[:15] or doc_no
+
+    def _find_by_key(y_val: int, d_no: str, sq: Optional[int]):
+        sql = """
+            SELECT "CJYEAR","CJDSEQ","CJDNNO","CJDNDT"
+            FROM iszdta."LCPSDHMX"
+            WHERE COALESCE("CJYEAR",0) = :y
+              AND TRIM(COALESCE("CJDEPT",'')) = :c
+              AND TRIM(COALESCE("CJBRCD",'')) = :b
+              AND TRIM(COALESCE("CJDOCD",'')) = :dcd
+              AND TRIM(COALESCE("CJDNNO",'')) = :dno
+        """
+        p: Dict[str, Any] = {"y": y_val, "c": cmp_c, "b": brn_c, "dcd": DOC_CODE, "dno": d_no}
+        if sq is not None:
+            sql += ' AND COALESCE("CJDSEQ",1) = :sq'
+            p["sq"] = sq
+        return db.execute(text(sql + ' ORDER BY COALESCE("CJDSEQ",1) ASC LIMIT 1'), p).mappings().first()
+
+    target_existing = _find_by_key(yar2, doc_no, None)
+    orig_row = None
+    if mode == "update":
+        oy = normalize_year2(orig_year) if orig_year is not None else yar2
+        orig_row = _find_by_key(oy, orig_doc_no, orig_seq)
+        if not orig_row:
+            raise HTTPException(status_code=404, detail="ไม่พบเอกสารเดิมที่ต้องการแก้ไข")
+        if gl_lock_for_ymd8(db, cmp_c, brn_c, i(orig_row["CJDNDT"]), VAT_FLAG):
+            raise HTTPException(status_code=400, detail="งวดเดือนของเอกสารเดิมถูกโอนเข้าบัญชีแยกประเภทแล้ว ไม่สามารถแก้ไขได้")
+        key_changed = (yar2 != i(orig_row["CJYEAR"]) or doc_no != s(orig_row["CJDNNO"]))
+        if key_changed and target_existing:
+            raise HTTPException(status_code=409, detail=f"พบเลขที่เอกสาร {doc_no} ในปี {yar2:02d} อยู่แล้ว")
+    elif mode == "create":
+        if target_existing:
+            raise HTTPException(status_code=409, detail=f"พบเลขที่เอกสาร {doc_no} ในปี {yar2:02d} อยู่แล้ว กรุณาใช้โหมดแก้ไข")
+    else:
+        orig_row = target_existing
+        if orig_row and gl_lock_for_ymd8(db, cmp_c, brn_c, i(orig_row["CJDNDT"]), VAT_FLAG):
+            raise HTTPException(status_code=400, detail="งวดเดือนของเอกสารเดิมถูกโอนเข้าบัญชีแยกประเภทแล้ว ไม่สามารถแก้ไขได้")
+
+    vals: Dict[str, Any] = {
+        "y": yar2, "c": cmp_c, "b": brn_c, "dcd": DOC_CODE, "dno": doc_no, "sts": sts,
+        "dt": ymd8, "pc": party_code, "pn": party_name, "satp": satp,
+        "bef": bef, "vat": vat, "tot": tot, "cst": cst, "ref": ref_no,
+        "usr": usr, "prdt": prdt, "tim": tim,
+    }
+    if orig_row:
+        seq_out = i(orig_row["CJDSEQ"]) or 1
+        vals.update({"oy": i(orig_row["CJYEAR"]), "od": s(orig_row["CJDNNO"]), "osq": seq_out})
+        db.execute(
+            text("""
+                UPDATE iszdta."LCPSDHMX"
+                SET "CJSTAT"=:sts,"CJYEAR"=:y,"CJDNNO"=:dno,"CJDNDT"=:dt,"CJCUST"=:pc,"CJCNAM"=:pn,
+                    "CJSATP"=:satp,"CJPAYX"='01',"CJPROC"='Y',"CJPRNT"='U',
+                    "CJXAMT"=:bef,"CJVAMT"=:vat,"CJTOTN"=:tot,"CJTOTC"=:cst,
+                    "CJINVN"=:ref,"CJUSER"=:usr,"CJPRDT"=:prdt,"CJTIME"=:tim
+                WHERE COALESCE("CJYEAR",0)=:oy AND TRIM(COALESCE("CJDEPT",''))=:c
+                  AND TRIM(COALESCE("CJBRCD",''))=:b AND TRIM(COALESCE("CJDOCD",''))=:dcd
+                  AND TRIM(COALESCE("CJDNNO",''))=:od AND COALESCE("CJDSEQ",1)=:osq
+            """),
+            vals,
+        )
+    else:
+        seq_out = 1
+        db.execute(
+            text("""
+                INSERT INTO iszdta."LCPSDHMX" (
+                    "CJSTAT","CJYEAR","CJDEPT","CJBRCD","CJDOCD","CJDNNO","CJDSEQ",
+                    "CJDNDT","CJCUST","CJCNAM","CJSATP","CJPAYX","CJPROC","CJPRNT",
+                    "CJXAMT","CJVAMT","CJTOTN","CJTOTC","CJINVN","CJUSER","CJPRDT","CJTIME"
+                ) VALUES (
+                    :sts,:y,:c,:b,:dcd,:dno,1,:dt,:pc,:pn,:satp,'01','Y','U',
+                    :bef,:vat,:tot,:cst,:ref,:usr,:prdt,:tim
+                )
+            """),
+            vals,
+        )
+    db.commit()
+    return {
+        "ok": True, "doc_no": doc_no, "year": yar2, "seq": seq_out,
+        "company_code": cmp_c, "branch_code": brn_c, "total_amt": tot, "status": sts,
+    }
 
 
 def list_mirai_vouchers(
@@ -35,376 +306,64 @@ def list_mirai_vouchers(
     date_from: Optional[str] = None,
     date_to: Optional[str] = None,
     sale_type: str = "1",
+    status: str = "ALL",
     search: Optional[str] = None,
     limit: int = 500,
 ) -> Dict[str, Any]:
-    cmp_c, brn_c = s(company_code) or "99", s(branch_code)
-    d1 = parse_date_to_ymd8(date_from)
-    d2 = parse_date_to_ymd8(date_to) if date_to else d1
-    satp = "24" if sale_type == "1" else "25"
-    is_locked = _gl_lock_flag(db, prog, cmp_c, brn_c, date_from)
-
-    params: Dict[str, Any] = {"cmp": cmp_c, "limit": limit}
-    items: List[Dict[str, Any]] = []
-
     if prog == "mrm210":
-        where = ['TRIM(COALESCE("CJDEPT",\'\')) = :cmp', 'TRIM(COALESCE("CJSATP",\'\')) = :satp']
-        params["satp"] = satp
-        if brn_c and brn_c.upper() != "ALL":
-            where.append('TRIM(COALESCE("CJBRCD",\'\')) = :brn')
-            params["brn"] = brn_c
-        if d1 is not None:
-            where.append('COALESCE("CJDNDT",0) >= :d1')
-            params["d1"] = d1
-        if d2 is not None:
-            where.append('COALESCE("CJDNDT",0) <= :d2')
-            params["d2"] = d2
-        rows = db.execute(
-            text(f"""
-                SELECT "CJYEAR","CJDEPT","CJBRCD","CJDOCD","CJDNNO","CJDNDT",
-                       "CJCUST","CJCNAM","CJINVN","CJXAMT","CJVAMT","CJTOTN","CJTOTC",
-                       "CJSATP",COALESCE(NULLIF(TRIM("CJSTAT"),''),'A') AS sts
-                FROM iszdta."LCPSDHMX"
-                WHERE {' AND '.join(where)}
-                ORDER BY "CJDNDT" DESC, "CJDNNO"
-                LIMIT :limit
-            """),
-            params,
-        ).mappings().all()
-        for r in rows:
-            items.append({
-                "year": i(r["CJYEAR"]), "company_code": s(r["CJDEPT"]), "branch_code": s(r["CJBRCD"]),
-                "doc_no": s(r["CJDNNO"]), "doc_date": fmt_ymd8(r["CJDNDT"]),
-                "party_code": s(r["CJCUST"]), "party_name": s(r["CJCNAM"]),
-                "ref_no": s(r["CJINVN"]), "rec_date": fmt_ymd8(r["CJDNDT"]),
-                "before_vat": round(f(r["CJXAMT"]), 2), "vat_amt": round(f(r["CJVAMT"]), 2),
-                "total_amt": round(f(r["CJTOTN"]), 2), "cost_amt": round(f(r["CJTOTC"]), 2),
-                "parts_cost": 0.0, "acc_cost": 0.0,
-                "sale_type": "1" if s(r["CJSATP"]) == "24" else "2",
-                "status": s(r["sts"]) or "A",
-            })
+        return list_mrm210(
+            db, company_code=company_code, branch_code=branch_code,
+            date_from=date_from, status=status, sale_type=sale_type, search=search, limit=limit,
+        )
+    if prog == "mrm220":
+        return list_mrm220(
+            db, company_code=company_code, branch_code=branch_code,
+            date_from=date_from, date_to=date_to, status=status, sale_type=sale_type, search=search, limit=limit,
+        )
+    if prog == "mrm230":
+        return list_mrm230(
+            db, company_code=company_code, branch_code=branch_code,
+            date_from=date_from, date_to=date_to, status=status, search=search, limit=limit,
+        )
+    if prog == "mrm240":
+        return list_mrm240(
+            db, company_code=company_code, branch_code=branch_code,
+            date_from=date_from, date_to=date_to, status=status, search=search, limit=limit,
+        )
+    raise HTTPException(status_code=404, detail="Not Found")
 
-    elif prog == "mrm220":
-        where = ['TRIM(COALESCE("EADYCD",\'\')) = :cmp', 'TRIM(COALESCE("EASATP",\'\')) = :satp']
-        params["satp"] = satp
-        if brn_c and brn_c.upper() != "ALL":
-            where.append('TRIM(COALESCE("EAC8CD",\'\')) = :brn')
-            params["brn"] = brn_c
-        if d1 is not None:
-            where.append('COALESCE("EAAADT",0) >= :d1')
-            params["d1"] = d1
-        if d2 is not None:
-            where.append('COALESCE("EAAADT",0) <= :d2')
-            params["d2"] = d2
-        rows = db.execute(
-            text(f"""
-                SELECT "EAYEAR","EADYCD","EAC8CD","EADOCD","EADNNO","EAAADT",
-                       "EACUST","EACNAM","EAINVN","EANCVA","EATUVA","EANAVA",
-                       "EATOTP","EATOTA","EASATP",COALESCE(NULLIF(TRIM("EASTAT"),''),'A') AS sts
-                FROM iszdta."ASEAREPX"
-                WHERE {' AND '.join(where)}
-                ORDER BY "EAAADT" DESC, "EADNNO"
-                LIMIT :limit
-            """),
-            params,
-        ).mappings().all()
-        for r in rows:
-            items.append({
-                "year": i(r["EAYEAR"]), "company_code": s(r["EADYCD"]), "branch_code": s(r["EAC8CD"]),
-                "doc_no": s(r["EADNNO"]), "doc_date": fmt_ymd8(r["EAAADT"]),
-                "party_code": s(r["EACUST"]), "party_name": s(r["EACNAM"]),
-                "ref_no": s(r["EAINVN"]), "rec_date": fmt_ymd8(r["EAAADT"]),
-                "before_vat": round(f(r["EANCVA"]), 2), "vat_amt": round(f(r["EATUVA"]), 2),
-                "total_amt": round(f(r["EANAVA"]), 2), "cost_amt": 0.0,
-                "parts_cost": round(f(r["EATOTP"]), 2), "acc_cost": round(f(r["EATOTA"]), 2),
-                "sale_type": "1" if s(r["EASATP"]) == "24" else "2",
-                "status": s(r["sts"]) or "A",
-            })
 
-    elif prog == "mrm230":
-        where = ['TRIM(COALESCE("B1DEPT",\'\')) = :cmp']
-        if brn_c and brn_c.upper() != "ALL":
-            where.append('TRIM(COALESCE("B1CB09",\'\')) = :brn')
-            params["brn"] = brn_c
-        if d1 is not None:
-            where.append('COALESCE("B1RCDT",0) >= :d1')
-            params["d1"] = d1
-        if d2 is not None:
-            where.append('COALESCE("B1RCDT",0) <= :d2')
-            params["d2"] = d2
-        rows = db.execute(
-            text(f"""
-                SELECT "B1YEAR","B1DEPT","B1CB09","B1DOCD","B1INVN","B1INDT",
-                       "B1VEND","B1NAME","B1TXNO","B1RCDT","B1BAMT","B1VAMT","B1CGAB",
-                       COALESCE(NULLIF(TRIM("B1STAT"),''),'A') AS sts
-                FROM iszdta."LBPINACX"
-                WHERE {' AND '.join(where)}
-                ORDER BY "B1RCDT" DESC, "B1INVN"
-                LIMIT :limit
-            """),
-            params,
-        ).mappings().all()
-        for r in rows:
-            items.append({
-                "year": i(r["B1YEAR"]), "company_code": s(r["B1DEPT"]), "branch_code": s(r["B1CB09"]),
-                "doc_no": s(r["B1INVN"]), "doc_date": fmt_ymd8(r["B1INDT"]),
-                "party_code": s(r["B1VEND"]), "party_name": s(r["B1NAME"]),
-                "ref_no": s(r["B1TXNO"]), "rec_date": fmt_ymd8(r["B1RCDT"]),
-                "before_vat": round(f(r["B1BAMT"]), 2), "vat_amt": round(f(r["B1VAMT"]), 2),
-                "total_amt": round(f(r["B1CGAB"]), 2), "cost_amt": 0.0,
-                "parts_cost": 0.0, "acc_cost": 0.0, "sale_type": "1",
-                "status": s(r["sts"]) or "A",
-            })
-
-    elif prog == "mrm240":
-        where = ['TRIM(COALESCE("DGDYCD",\'\')) = :cmp']
-        if brn_c and brn_c.upper() != "ALL":
-            where.append('TRIM(COALESCE("DGC8CD",\'\')) = :brn')
-            params["brn"] = brn_c
-        if d1 is not None:
-            where.append('COALESCE("DGINDT",0) >= :d1')
-            params["d1"] = d1
-        if d2 is not None:
-            where.append('COALESCE("DGINDT",0) <= :d2')
-            params["d2"] = d2
-        rows = db.execute(
-            text(f"""
-                SELECT "DGEXNB","DGDYCD","DGC8CD","DGDOCD","DGDCNO","DGINDT",
-                       "DGVEND","DGNAME","DGRPNO","DGRCDT","DGHEVA","DGA3VA","DGA0VA",
-                       COALESCE(NULLIF(TRIM("DGSTAT"),''),'A') AS sts
-                FROM iszdta."ASDGREPX"
-                WHERE {' AND '.join(where)}
-                ORDER BY "DGINDT" DESC, "DGDCNO"
-                LIMIT :limit
-            """),
-            params,
-        ).mappings().all()
-        for r in rows:
-            items.append({
-                "year": i(r["DGEXNB"]), "company_code": s(r["DGDYCD"]), "branch_code": s(r["DGC8CD"]),
-                "doc_no": s(r["DGDCNO"]), "doc_date": fmt_ymd8(r["DGINDT"]),
-                "party_code": s(r["DGVEND"]), "party_name": s(r["DGNAME"]),
-                "ref_no": s(r["DGRPNO"]) or s(r["DGDCNO"]), "rec_date": fmt_ymd8(r["DGRCDT"]),
-                "before_vat": round(f(r["DGHEVA"]), 2), "vat_amt": round(f(r["DGA3VA"]), 2),
-                "total_amt": round(f(r["DGA0VA"]), 2), "cost_amt": 0.0,
-                "parts_cost": 0.0, "acc_cost": 0.0, "sale_type": "1",
-                "status": s(r["sts"]) or "A",
-            })
-
-    q_low = s(search).lower()
-    if q_low:
-        items = [
-            x for x in items
-            if q_low in f"{x['doc_no']} {x['party_code']} {x['party_name']} {x['ref_no']}".lower()
-        ]
-
-    active = [x for x in items if x["status"] == "A"]
-    return {
-        "total": len(items),
-        "is_gl_locked": is_locked,
-        "summary": {
-            "active_count": len(active),
-            "before_vat": round(sum(x["before_vat"] for x in active), 2),
-            "vat_amt": round(sum(x["vat_amt"] for x in active), 2),
-            "total_amt": round(sum(x["total_amt"] for x in active), 2),
-            "cost_amt": round(sum(x["cost_amt"] for x in active), 2),
-        },
-        "items": items,
-    }
+def save_mirai_voucher(db: Session, *, prog: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+    if prog == "mrm210":
+        return save_mrm210(db, payload)
+    if prog == "mrm220":
+        return save_mrm220(db, payload)
+    if prog == "mrm230":
+        return save_mrm230(db, payload)
+    if prog == "mrm240":
+        return save_mrm240(db, payload)
+    raise HTTPException(status_code=404, detail="Not Found")
 
 
 def upsert_mirai_voucher(db: Session, *, prog: str, payload: Dict[str, Any]) -> Dict[str, Any]:
-    cmp_c = s(payload.get("company_code")) or "99"
-    brn_c = s(payload.get("branch_code")) or "00"
-    doc_no = s(payload.get("doc_no"))
-    if not doc_no:
-        raise HTTPException(status_code=400, detail="กรุณาระบุเลขที่เอกสาร")
+    return save_mirai_voucher(db, prog=prog, payload=payload)
 
-    ymd8 = parse_date_to_ymd8(payload.get("doc_date"))
-    if ymd8 is None:
-        raise HTTPException(status_code=400, detail="กรุณาระบุวันที่เอกสารให้ถูกต้อง")
-    yar2 = (ymd8 // 10000) % 100
 
-    if _gl_lock_flag(db, prog, cmp_c, brn_c, payload.get("doc_date")):
-        raise HTTPException(status_code=400, detail="งวดเดือนนี้ถูกโอนเข้าบัญชีแยกประเภทแล้ว ไม่สามารถแก้ไขได้")
-
-    sts = s(payload.get("status")).upper() or "A"
-    if sts not in ("A", "I"):
-        raise HTTPException(status_code=400, detail="สถานะต้องเป็น ปกติ หรือ ยกเลิก เท่านั้น")
-
-    party_code = s(payload.get("party_code"))
-    party_name = s(payload.get("party_name"))
-    ref_no = s(payload.get("ref_no"))
-    if not party_name:
-        raise HTTPException(status_code=400, detail="กรุณาระบุชื่อลูกค้า/ผู้จำหน่าย")
-
-    bef = round(f(payload.get("before_vat")), 2)
-    vat = round(f(payload.get("vat_amt")), 2)
-    tot = round(bef + vat, 2)
-    usr = (s(payload.get("user_id")) or "ADMIN")[:10]
-    prdt, tim = today_ymd6(), now_hhmmss()
-
+def lookup_mirai_voucher(
+    db: Session,
+    *,
+    prog: str,
+    year: int,
+    company_code: str,
+    branch_code: str,
+    doc_no: str,
+) -> Dict[str, Any]:
     if prog == "mrm210":
-        satp = "24" if s(payload.get("sale_type")) != "2" else "25"
-        cst = round(f(payload.get("cost_amt")), 2)
-        exists = db.execute(
-            text('SELECT 1 FROM iszdta."LCPSDHMX" WHERE COALESCE("CJYEAR",0)=:y AND TRIM("CJDEPT")=:c AND TRIM("CJBRCD")=:b AND TRIM("CJDOCD")=\'171\' AND TRIM("CJDNNO")=:dno AND COALESCE("CJDSEQ",0)=1 LIMIT 1'),
-            {"y": yar2, "c": cmp_c, "b": brn_c, "dno": doc_no},
-        ).fetchone()
-        vals = {
-            "y": yar2, "c": cmp_c, "b": brn_c, "dno": doc_no[:15], "sts": sts, "dt": ymd8,
-            "pc": party_code[:14], "pn": party_name[:80], "satp": satp, "bef": bef, "vat": vat,
-            "tot": tot, "cst": cst, "ref": ref_no[:15], "usr": usr, "prdt": prdt, "tim": tim,
-        }
-        if exists:
-            db.execute(
-                text("""
-                    UPDATE iszdta."LCPSDHMX"
-                    SET "CJSTAT"=:sts,"CJDNDT"=:dt,"CJCUST"=:pc,"CJCNAM"=:pn,"CJSATP"=:satp,
-                        "CJPAYX"='01',"CJPROC"='Y',"CJPRNT"='U',"CJXAMT"=:bef,"CJVAMT"=:vat,
-                        "CJTOTN"=:tot,"CJTOTC"=:cst,"CJINVN"=:ref,"CJUSER"=:usr,"CJPRDT"=:prdt,"CJTIME"=:tim
-                    WHERE COALESCE("CJYEAR",0)=:y AND TRIM("CJDEPT")=:c AND TRIM("CJBRCD")=:b
-                      AND TRIM("CJDOCD")='171' AND TRIM("CJDNNO")=:dno AND COALESCE("CJDSEQ",0)=1
-                """),
-                vals,
-            )
-        else:
-            db.execute(
-                text("""
-                    INSERT INTO iszdta."LCPSDHMX" (
-                        "CJSTAT","CJYEAR","CJDEPT","CJBRCD","CJDOCD","CJDNNO","CJDSEQ",
-                        "CJDNDT","CJCUST","CJCNAM","CJSATP","CJPAYX","CJPROC","CJPRNT",
-                        "CJXAMT","CJVAMT","CJTOTN","CJTOTC","CJINVN","CJUSER","CJPRDT","CJTIME"
-                    ) VALUES (
-                        :sts,:y,:c,:b,'171',:dno,1,:dt,:pc,:pn,:satp,'01','Y','U',
-                        :bef,:vat,:tot,:cst,:ref,:usr,:prdt,:tim
-                    )
-                """),
-                vals,
-            )
-
-    elif prog == "mrm220":
-        if not party_code or not ref_no or bef == 0:
-            raise HTTPException(status_code=400, detail="กรุณาระบุรหัสลูกค้า เลขที่ใบกำกับอ้างอิง และยอดเงินก่อนภาษีให้ครบถ้วน")
-        satp = "24" if s(payload.get("sale_type")) != "2" else "25"
-        payx = "01" if satp == "24" else "02"
-        pcost = round(f(payload.get("parts_cost")), 2)
-        acost = round(f(payload.get("acc_cost")), 2)
-        exists = db.execute(
-            text('SELECT 1 FROM iszdta."ASEAREPX" WHERE COALESCE("EAYEAR",0)=:y AND TRIM("EADYCD")=:c AND TRIM("EAC8CD")=:b AND TRIM("EADOCD")=\'171\' AND TRIM("EADNNO")=:dno AND COALESCE("EADSEQ",0)=1 LIMIT 1'),
-            {"y": yar2, "c": cmp_c, "b": brn_c, "dno": doc_no},
-        ).fetchone()
-        vals = {
-            "y": yar2, "c": cmp_c, "b": brn_c, "dno": doc_no[:15], "sts": sts, "dt": ymd8,
-            "pc": party_code[:12], "pn": party_name[:80], "satp": satp, "payx": payx,
-            "bef": bef, "vat": vat, "tot": tot, "pcost": pcost, "acost": acost,
-            "ref": ref_no[:15], "usr": usr, "prdt": prdt, "tim": tim,
-        }
-        if exists:
-            db.execute(
-                text("""
-                    UPDATE iszdta."ASEAREPX"
-                    SET "EASTAT"=:sts,"EAAADT"=:dt,"EACUST"=:pc,"EACNAM"=:pn,"EASATP"=:satp,"EAPAYX"=:payx,
-                        "EAPROC"='Y',"EAPRNT"='U',"EANCVA"=:bef,"EATUVA"=:vat,"EANAVA"=:tot,
-                        "EATOTP"=:pcost,"EATOTA"=:acost,"EAINVN"=:ref,"EAUSER"=:usr,"EAPRDT"=:prdt,"EATIME"=:tim
-                    WHERE COALESCE("EAYEAR",0)=:y AND TRIM("EADYCD")=:c AND TRIM("EAC8CD")=:b
-                      AND TRIM("EADOCD")='171' AND TRIM("EADNNO")=:dno AND COALESCE("EADSEQ",0)=1
-                """),
-                vals,
-            )
-        else:
-            db.execute(
-                text("""
-                    INSERT INTO iszdta."ASEAREPX" (
-                        "EASTAT","EAYEAR","EADYCD","EAC8CD","EADOCD","EADNNO","EADSEQ",
-                        "EAAADT","EACUST","EACNAM","EASATP","EAPAYX","EAPROC","EAPRNT",
-                        "EANCVA","EATUVA","EANAVA","EATOTP","EATOTA","EAINVN","EAUSER","EAPRDT","EATIME"
-                    ) VALUES (
-                        :sts,:y,:c,:b,'171',:dno,1,:dt,:pc,:pn,:satp,:payx,'Y','U',
-                        :bef,:vat,:tot,:pcost,:acost,:ref,:usr,:prdt,:tim
-                    )
-                """),
-                vals,
-            )
-
-    elif prog == "mrm230":
-        if not party_code or not ref_no or bef == 0:
-            raise HTTPException(status_code=400, detail="กรุณาระบุรหัสผู้จำหน่าย เลขที่ใบกำกับภาษี และยอดก่อนภาษีให้ครบถ้วน")
-        rec_dt = parse_date_to_ymd8(payload.get("rec_date")) or ymd8
-        yar2 = (rec_dt // 10000) % 100
-        exists = db.execute(
-            text('SELECT 1 FROM iszdta."LBPINACX" WHERE COALESCE("B1YEAR",0)=:y AND TRIM("B1DEPT")=:c AND TRIM("B1CB09")=:b AND TRIM("B1DOCD")=\'602\' AND TRIM("B1INVN")=:dno LIMIT 1'),
-            {"y": yar2, "c": cmp_c, "b": brn_c, "dno": doc_no},
-        ).fetchone()
-        vals = {
-            "y": yar2, "c": cmp_c, "b": brn_c, "dno": doc_no[:15], "sts": sts, "dt": ymd8,
-            "rdt": rec_dt, "pc": party_code[:10], "pn": party_name[:60], "bef": bef,
-            "vat": vat, "tot": tot, "ref": ref_no[:15], "usr": usr, "prdt": prdt, "tim": tim,
-        }
-        if exists:
-            db.execute(
-                text("""
-                    UPDATE iszdta."LBPINACX"
-                    SET "B1STAT"=:sts,"B1INDT"=:dt,"B1VEND"=:pc,"B1NAME"=:pn,
-                        "B1BAMT"=:bef,"B1VAMT"=:vat,"B1CGAB"=:tot,"B1TXNO"=:ref,
-                        "B1RCDT"=:rdt,"B1IDDT"=:rdt,"B1USER"=:usr,"B1PRDT"=:prdt,"B1TIME"=:tim
-                    WHERE COALESCE("B1YEAR",0)=:y AND TRIM("B1DEPT")=:c AND TRIM("B1CB09")=:b
-                      AND TRIM("B1DOCD")='602' AND TRIM("B1INVN")=:dno
-                """),
-                vals,
-            )
-        else:
-            db.execute(
-                text("""
-                    INSERT INTO iszdta."LBPINACX" (
-                        "B1STAT","B1YEAR","B1DEPT","B1CB09","B1DOCD","B1INVN","B1INSQ",
-                        "B1INDT","B1TXNO","B1VEND","B1NAME","B1IDDT","B1BAMT","B1VAMT",
-                        "B1CGAB","B1RCDT","B1USER","B1PRDT","B1TIME"
-                    ) VALUES (
-                        :sts,:y,:c,:b,'602',:dno,1,:dt,:ref,:pc,:pn,:rdt,:bef,:vat,:tot,:rdt,:usr,:prdt,:tim
-                    )
-                """),
-                vals,
-            )
-
-    elif prog == "mrm240":
-        if not party_code or not ref_no or bef == 0:
-            raise HTTPException(status_code=400, detail="กรุณาระบุรหัสผู้จำหน่าย เลขที่ใบสั่งซ่อม และยอดก่อนภาษีให้ครบถ้วน")
-        rec_dt = parse_date_to_ymd8(payload.get("rec_date")) or ymd8
-        exists = db.execute(
-            text('SELECT 1 FROM iszdta."ASDGREPX" WHERE COALESCE("DGEXNB",0)=:y AND TRIM("DGDYCD")=:c AND TRIM("DGC8CD")=:b AND TRIM("DGDOCD")=\'602\' AND TRIM("DGDCNO")=:dno LIMIT 1'),
-            {"y": yar2, "c": cmp_c, "b": brn_c, "dno": doc_no},
-        ).fetchone()
-        vals = {
-            "y": yar2, "c": cmp_c, "b": brn_c, "dno": doc_no[:15], "sts": sts, "dt": ymd8,
-            "rdt": rec_dt, "pc": party_code[:10], "pn": party_name[:60], "bef": bef,
-            "vat": vat, "tot": tot, "ref": ref_no[:15], "usr": usr, "prdt": prdt, "tim": tim,
-        }
-        if exists:
-            db.execute(
-                text("""
-                    UPDATE iszdta."ASDGREPX"
-                    SET "DGSTAT"=:sts,"DGINDT"=:dt,"DGVEND"=:pc,"DGNAME"=:pn,"DGRPNO"=:ref,
-                        "DGHEVA"=:bef,"DGA3VA"=:vat,"DGA0VA"=:tot,"DGRCDT"=:rdt,
-                        "DGUSER"=:usr,"DGPRDT"=:prdt,"DGTIME"=:tim
-                    WHERE COALESCE("DGEXNB",0)=:y AND TRIM("DGDYCD")=:c AND TRIM("DGC8CD")=:b
-                      AND TRIM("DGDOCD")='602' AND TRIM("DGDCNO")=:dno
-                """),
-                vals,
-            )
-        else:
-            db.execute(
-                text("""
-                    INSERT INTO iszdta."ASDGREPX" (
-                        "DGSTAT","DGEXNB","DGDYCD","DGC8CD","DGINSQ","DGDOCD","DGDCNO",
-                        "DGINDT","DGRPNO","DGVEND","DGNAME","DGHEVA","DGA3VA","DGA0VA",
-                        "DGRCDT","DGUSER","DGPRDT","DGTIME"
-                    ) VALUES (
-                        :sts,:y,:c,:b,1,'602',:dno,:dt,:ref,:pc,:pn,:bef,:vat,:tot,:rdt,:usr,:prdt,:tim
-                    )
-                """),
-                vals,
-            )
-
-    db.commit()
-    return {"ok": True, "doc_no": doc_no, "total_amt": tot, "status": sts}
+        return lookup_mrm210(db, year, company_code, branch_code, doc_no)
+    if prog == "mrm220":
+        return lookup_mrm220(db, year, company_code, branch_code, doc_no)
+    if prog == "mrm230":
+        return lookup_mrm230(db, year, company_code, branch_code, doc_no)
+    if prog == "mrm240":
+        return lookup_mrm240(db, year, company_code, branch_code, doc_no)
+    raise HTTPException(status_code=404, detail="Not Found")
