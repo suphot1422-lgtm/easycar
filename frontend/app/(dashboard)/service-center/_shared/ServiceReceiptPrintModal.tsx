@@ -1,6 +1,6 @@
 "use client"
 
-import React from "react"
+import React, { useEffect } from "react"
 import { Printer } from "lucide-react"
 import { fmtMoney } from "./service-utils"
 
@@ -8,6 +8,8 @@ export interface ReceiptDetail {
   year: number
   company_code: string
   company_name: string
+  company_address?: string
+  company_tax_id?: string
   branch_code: string
   branch_name: string
   branch_abbr: string
@@ -22,6 +24,7 @@ export interface ReceiptDetail {
   address_1: string
   address_2: string
   tax_id: string
+  phone?: string
   pay_method: string
   pay_method_label: string
   print_pay_label: string
@@ -34,6 +37,7 @@ export interface ReceiptDetail {
   amount_thai: string
   narration: string
   status: string
+  is_editable?: boolean
   is_cancellable: boolean
   gl_entries: {
     seq: number
@@ -54,11 +58,34 @@ interface Props {
 }
 
 function escapeHtml(t: string): string {
-  return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+  return (t || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 }
 
 export function ServiceReceiptPrintModal({ open, detail, title, onClose }: Props) {
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "F3" || e.key === "Escape") {
+        e.preventDefault()
+        e.stopPropagation()
+        onClose()
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [open, onClose])
+
   if (!open || !detail) return null
+
+  const addrText = [detail.address_1, detail.address_2].filter(Boolean).join(" ") || "-"
+  const payDesc = [
+    detail.print_pay_label,
+    detail.bank_name ? `(${detail.bank_name})` : detail.bank_code ? `(${detail.bank_code})` : "",
+    detail.cheque_no ? `เลขที่ ${detail.cheque_no}` : "",
+    detail.due_date ? `ลว. ${detail.due_date}` : "",
+  ]
+    .filter(Boolean)
+    .join(" ")
 
   const handlePrint = () => {
     const html = `<!DOCTYPE html>
@@ -73,14 +100,14 @@ export function ServiceReceiptPrintModal({ open, detail, title, onClose }: Props
   .box { border: 1.5px solid #1e293b; padding: 18px; border-radius: 4px; }
   .top { display: flex; justify-content: space-between; border-bottom: 1.5px solid #1e293b; padding-bottom: 10px; margin-bottom: 12px; }
   .title { font-size: 20px; font-weight: 700; text-align: right; }
-  .row { display: flex; justify-content: space-between; margin-bottom: 4px; }
+  .row { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 4px; }
   table { width: 100%; border-collapse: collapse; margin-top: 14px; }
   th, td { border: 1px solid #334155; padding: 8px 10px; }
   th { background: #f8fafc; text-align: left; }
   .right { text-align: right; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-  .footer { margin-top: 14px; border-top: 1px solid #334155; padding-top: 10px; display: flex; justify-content: space-between; }
-  .sig { margin-top: 36px; display: flex; justify-content: space-around; text-align: center; }
+  .footer { margin-top: 14px; border-top: 1px solid #334155; padding-top: 10px; display: flex; justify-content: space-between; gap: 12px; }
+  .sig { margin-top: 38px; display: flex; justify-content: space-around; text-align: center; }
 </style>
 </head>
 <body>
@@ -88,6 +115,7 @@ export function ServiceReceiptPrintModal({ open, detail, title, onClose }: Props
     <div class="top">
       <div>
         <div style="font-size:16px;font-weight:700;">${escapeHtml(detail.company_name || "บริษัท ระยองอีซูซุเซลส์ จำกัด")}</div>
+        ${detail.company_address ? `<div style="font-size:12px;">${escapeHtml(detail.company_address)}</div>` : ""}
         <div>ออกโดย: ${escapeHtml(detail.branch_abbr || detail.branch_name || detail.branch_code)}</div>
       </div>
       <div>
@@ -96,8 +124,14 @@ export function ServiceReceiptPrintModal({ open, detail, title, onClose }: Props
         <div>วันที่: <strong class="mono">${escapeHtml(detail.receipt_date)}</strong></div>
       </div>
     </div>
-    <div class="row"><span><strong>ได้รับเงินจาก:</strong> ${escapeHtml(detail.customer_name)} (${escapeHtml(detail.customer_code)})</span><span><strong>เลขผู้เสียภาษี:</strong> <span class="mono">${escapeHtml(detail.tax_id || "-")}</span></span></div>
-    <div class="row"><span><strong>ที่อยู่:</strong> ${escapeHtml([detail.address_1, detail.address_2].filter(Boolean).join(" "))}</span></div>
+    <div class="row">
+      <span><strong>ได้รับเงินจาก:</strong> ${escapeHtml(detail.customer_name)} (${escapeHtml(detail.customer_code)})</span>
+      <span><strong>เลขผู้เสียภาษี:</strong> <span class="mono">${escapeHtml(detail.tax_id || "-")}</span></span>
+    </div>
+    <div class="row">
+      <span><strong>ที่อยู่:</strong> ${escapeHtml(addrText)}</span>
+      ${detail.phone ? `<span><strong>โทร.</strong> <span class="mono">${escapeHtml(detail.phone)}</span></span>` : ""}
+    </div>
     <table>
       <thead>
         <tr>
@@ -109,7 +143,7 @@ export function ServiceReceiptPrintModal({ open, detail, title, onClose }: Props
       <tbody>
         <tr>
           <td style="text-align:center;">1</td>
-          <td>${escapeHtml(detail.pay_type_label)}${detail.narration ? ` — ${escapeHtml(detail.narration)}` : ""}</td>
+          <td>${escapeHtml(detail.pay_type_label)}</td>
           <td class="right mono">${escapeHtml(fmtMoney(detail.amount))}</td>
         </tr>
         <tr>
@@ -119,7 +153,7 @@ export function ServiceReceiptPrintModal({ open, detail, title, onClose }: Props
       </tbody>
     </table>
     <div class="footer">
-      <span><strong>ชำระโดย:</strong> ${escapeHtml(detail.print_pay_label)}${detail.bank_name ? ` (${escapeHtml(detail.bank_name)})` : ""}${detail.cheque_no ? ` เลขที่ ${escapeHtml(detail.cheque_no)}` : ""}</span>
+      <span><strong>ชำระโดย:</strong> ${escapeHtml(payDesc)}</span>
       <span><strong>หมายเหตุ:</strong> ${escapeHtml(detail.narration || "-")}</span>
     </div>
     <div class="sig">
@@ -152,41 +186,59 @@ export function ServiceReceiptPrintModal({ open, detail, title, onClose }: Props
 
   return (
     <div className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-slate-100 w-full max-w-3xl rounded-lg shadow-2xl border border-slate-300 flex flex-col overflow-hidden">
-        <div className="px-4 py-2.5 bg-white border-b border-slate-200 flex items-center justify-between">
+      <div
+        role="dialog"
+        aria-modal="true"
+        className="bg-slate-100 dark:bg-slate-900 w-full max-w-3xl rounded-lg shadow-2xl border border-slate-300 dark:border-slate-700 flex flex-col overflow-hidden"
+      >
+        <div className="px-4 py-2.5 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-bold text-slate-900">ตัวอย่างใบเสร็จรับเงิน — {title}</h2>
-            <p className="text-[11px] text-slate-500">เลขที่ {detail.print_no} • วันที่ {detail.receipt_date}</p>
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">ตัวอย่างใบเสร็จรับเงิน — {title}</h2>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              เลขที่ {detail.print_no} • วันที่ {detail.receipt_date}
+            </p>
           </div>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={handlePrint} className="h-8 px-3.5 rounded bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
+            <button
+              type="button"
+              onClick={handlePrint}
+              className="h-7 px-3.5 rounded bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            >
               <Printer className="w-3.5 h-3.5" />
               <span>พิมพ์ใบเสร็จ</span>
             </button>
-            <button type="button" onClick={onClose} className="h-8 px-3.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold cursor-pointer">
+            <button
+              type="button"
+              onClick={onClose}
+              className="h-7 px-3.5 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+            >
               ปิด (F3)
             </button>
           </div>
         </div>
         <div className="p-6 overflow-auto max-h-[75vh]">
-          <div className="bg-white border border-slate-300 shadow p-6 rounded text-xs space-y-4">
-            <div className="flex justify-between border-b border-slate-300 pb-3">
+          <div className="bg-white border border-slate-300 shadow p-6 rounded text-xs text-slate-900 space-y-4">
+            <div className="flex justify-between border-b border-slate-300 pb-3 gap-4">
               <div>
                 <div className="text-base font-bold">{detail.company_name || "บริษัท ระยองอีซูซุเซลส์ จำกัด"}</div>
+                {detail.company_address && <div className="text-[11px] text-slate-600">{detail.company_address}</div>}
                 <div className="text-slate-600">ออกโดย: {detail.branch_abbr || detail.branch_name || detail.branch_code}</div>
               </div>
-              <div className="text-right">
+              <div className="text-right shrink-0">
                 <div className="text-lg font-bold">ใบเสร็จรับเงิน</div>
                 <div>เลขที่: <strong className="font-mono">{detail.print_no}</strong></div>
                 <div>วันที่: <strong className="font-mono">{detail.receipt_date}</strong></div>
               </div>
             </div>
             <div className="space-y-1">
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-4">
                 <span><strong>ได้รับเงินจาก:</strong> {detail.customer_name} ({detail.customer_code})</span>
-                <span><strong>เลขผู้เสียภาษี:</strong> <span className="font-mono">{detail.tax_id || "-"}</span></span>
+                <span className="shrink-0"><strong>เลขผู้เสียภาษี:</strong> <span className="font-mono">{detail.tax_id || "-"}</span></span>
               </div>
-              <div><strong>ที่อยู่:</strong> {[detail.address_1, detail.address_2].filter(Boolean).join(" ") || "-"}</div>
+              <div className="flex justify-between gap-4">
+                <span><strong>ที่อยู่:</strong> {addrText}</span>
+                {detail.phone && <span className="shrink-0"><strong>โทร.</strong> <span className="font-mono">{detail.phone}</span></span>}
+              </div>
             </div>
             <table className="w-full border-collapse border border-slate-300">
               <thead className="bg-slate-50">
@@ -208,8 +260,8 @@ export function ServiceReceiptPrintModal({ open, detail, title, onClose }: Props
                 </tr>
               </tbody>
             </table>
-            <div className="flex justify-between text-slate-700 pt-1">
-              <span><strong>ชำระโดย:</strong> {detail.print_pay_label} {detail.bank_name ? `(${detail.bank_name})` : ""} {detail.cheque_no}</span>
+            <div className="flex justify-between gap-4 text-slate-700 pt-1">
+              <span><strong>ชำระโดย:</strong> {payDesc}</span>
               <span><strong>หมายเหตุ:</strong> {detail.narration || "-"}</span>
             </div>
           </div>

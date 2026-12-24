@@ -1,36 +1,59 @@
 "use client"
 
-import React, { useCallback, useEffect, useState } from "react"
+import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, CheckCircle2, Link2, Loader2, RefreshCw, Search } from "lucide-react"
+import {
+  ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, Link2,
+  Loader2, RefreshCw, Search,
+} from "lucide-react"
 import { useNavigationGuard } from "@/lib/navigation-guard"
-import { ServiceOptions, fmtMoney } from "../_shared/service-utils"
-import { CreditNoteRow, InvoiceRow, Mrm250MatchModal } from "./Mrm250MatchModal"
+import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import {
+  ServiceOptions, fmtMoney, getMonthStartCeDmy, getStatusBadgeClass,
+  getStatusLabel, getTodayCeDmy,
+} from "../_shared/service-utils"
+import { Mrm250EntryView } from "./Mrm250EntryView"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || ""
+const PAGE_SIZE = 10
+
+interface HistoryRow {
+  status: string
+  year: number
+  company_code: string
+  branch_code: string
+  department_code: string
+  department_name: string
+  match_doc_no: string
+  match_doc_no_int: number
+  seq: number
+  match_date: string
+  customer_code: string
+  customer_name: string
+  cn_doc_no: string
+  inv_doc_no: string
+  inv_date: string
+  matched_amount: number
+  currency_amount: number
+}
 
 export default function MRM250CreditNoteMatchPage() {
   const router = useRouter()
   const { clearGuard } = useNavigationGuard()
 
+  const [view, setView] = useState<"history" | "entry">("history")
   const [options, setOptions] = useState<ServiceOptions>({ companies: [], branches: [], banks: [], departments: [] })
-  const [companyCode, setCompanyCode] = useState("99")
-  const [branchCode, setBranchCode] = useState("00")
-  const [customerCode, setCustomerCode] = useState("")
-  const [customerName, setCustomerName] = useState("")
+  const [companyCode, setCompanyCode] = useState("ALL")
+  const [branchCode, setBranchCode] = useState("ALL")
+  const [dateFrom, setDateFrom] = useState(getMonthStartCeDmy)
+  const [dateTo, setDateTo] = useState(getTodayCeDmy)
+  const [search, setSearch] = useState("")
 
-  const [creditNotes, setCreditNotes] = useState<CreditNoteRow[]>([])
-  const [invoices, setInvoices] = useState<InvoiceRow[]>([])
-  const [nextMatchNo, setNextMatchNo] = useState("")
-  const [selectedCN, setSelectedCN] = useState<CreditNoteRow | null>(null)
-  const [selectedInv, setSelectedInv] = useState<InvoiceRow | null>(null)
+  const [items, setItems] = useState<HistoryRow[]>([])
+  const [totalMatched, setTotalMatched] = useState(0)
   const [loading, setLoading] = useState(true)
-  const [matchOpen, setMatchOpen] = useState(false)
+  const [page, setPage] = useState(1)
   const [toastMsg, setToastMsg] = useState<string | null>(null)
-
-  const [custModalOpen, setCustModalOpen] = useState(false)
-  const [custQuery, setCustQuery] = useState("")
-  const [custResults, setCustResults] = useState<{ code: string; name: string }[]>([])
 
   useEffect(() => {
     fetch(`${API_BASE}/api/v1/service-center/options`)
@@ -39,42 +62,31 @@ export default function MRM250CreditNoteMatchPage() {
       .catch(() => {})
   }, [])
 
-  const fetchData = useCallback(async () => {
+  const fetchHistory = useCallback(async () => {
     setLoading(true)
     try {
-      const qs = new URLSearchParams({ company_code: companyCode, branch_code: branchCode })
-      if (customerCode.trim()) qs.set("customer_code", customerCode.trim())
-      const res = await fetch(`${API_BASE}/api/v1/service-center/mrm250?${qs.toString()}`)
+      const qs = new URLSearchParams()
+      if (companyCode !== "ALL") qs.set("company_code", companyCode)
+      if (branchCode !== "ALL") qs.set("branch_code", branchCode)
+      if (dateFrom.trim()) qs.set("date_from", dateFrom.trim())
+      if (dateTo.trim()) qs.set("date_to", dateTo.trim())
+      if (search.trim()) qs.set("search", search.trim())
+      const res = await fetch(`${API_BASE}/api/v1/service-center/mrm250/history?${qs.toString()}`)
       const data = await res.json()
-      setCreditNotes(Array.isArray(data.credit_notes) ? data.credit_notes : [])
-      setInvoices(Array.isArray(data.invoices) ? data.invoices : [])
-      setNextMatchNo(data.next_match_no || "")
-      if (data.customer?.name) setCustomerName(data.customer.name)
-      setSelectedCN(null)
-      setSelectedInv(null)
+      setItems(Array.isArray(data.items) ? data.items : [])
+      setTotalMatched(Number(data.total_matched_amount) || 0)
+      setPage(1)
     } catch {
-      setCreditNotes([])
-      setInvoices([])
+      setItems([])
     } finally {
       setLoading(false)
     }
-  }, [companyCode, branchCode, customerCode])
+  }, [companyCode, branchCode, dateFrom, dateTo, search])
 
   useEffect(() => {
-    const t = setTimeout(fetchData, 150)
+    const t = setTimeout(fetchHistory, 150)
     return () => clearTimeout(t)
-  }, [fetchData])
-
-  useEffect(() => {
-    if (!custModalOpen) return
-    const t = setTimeout(() => {
-      fetch(`${API_BASE}/api/v1/service-center/mrm110/obss-customers?search=${encodeURIComponent(custQuery)}`)
-        .then((r) => (r.ok ? r.json() : { items: [] }))
-        .then((d) => setCustResults(Array.isArray(d.items) ? d.items : []))
-        .catch(() => setCustResults([]))
-    }, 150)
-    return () => clearTimeout(t)
-  }, [custModalOpen, custQuery])
+  }, [fetchHistory])
 
   const handleExit = useCallback(() => {
     clearGuard()
@@ -82,161 +94,173 @@ export default function MRM250CreditNoteMatchPage() {
   }, [clearGuard, router])
 
   useEffect(() => {
+    if (view !== "history") return
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "F3") { e.preventDefault(); handleExit() }
-      else if (e.key === "F5") { e.preventDefault(); fetchData() }
+      if (e.key === "F1") { e.preventDefault(); setView("entry") }
+      else if (e.key === "F3") { e.preventDefault(); handleExit() }
+      else if (e.key === "F5") { e.preventDefault(); fetchHistory() }
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [handleExit, fetchData])
+  }, [view, handleExit, fetchHistory])
 
-  const canMatch = Boolean(selectedCN && selectedInv && selectedCN.customer_code === selectedInv.customer_code)
+  const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE))
+  const pagedItems = useMemo(() => items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), [items, page])
+
+  if (view === "entry") {
+    return (
+      <div className="h-[calc(100vh-3.5rem)] flex flex-col overflow-hidden">
+        <Mrm250EntryView
+          options={options}
+          initialCompany={companyCode !== "ALL" ? companyCode : "99"}
+          initialBranch={branchCode !== "ALL" ? branchCode : "00"}
+          onBack={() => setView("history")}
+          onMatched={(docNo) => {
+            setView("history")
+            setToastMsg(docNo ? `จับคู่ตัดยอดเครดิตโน้ตเลขที่ ${docNo} เรียบร้อยแล้ว` : "จับคู่ตัดยอดเครดิตโน้ตเรียบร้อยแล้ว")
+            fetchHistory()
+          }}
+        />
+      </div>
+    )
+  }
 
   return (
-    <div className="h-[calc(100vh-3.5rem)] flex flex-col bg-slate-50 overflow-hidden">
-      <div className="shrink-0 px-4 py-2 border-b border-slate-200 bg-slate-50/80 flex items-center justify-between">
-        <h1 className="text-sm font-bold text-slate-900">รับเงินเครดิตโน้ตล่วงหน้า</h1>
-        {nextMatchNo && <span className="text-[11px] font-mono text-slate-500">เลขที่อ้างอิงถัดไป: <strong>{nextMatchNo}</strong></span>}
+    <div className="h-[calc(100vh-3.5rem)] flex flex-col bg-slate-50 dark:bg-slate-950 overflow-hidden">
+      <div className="shrink-0 px-4 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <h1 className="text-sm font-bold text-slate-900 dark:text-slate-100">รับเงินเครดิตโน้ตล่วงหน้า</h1>
+          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+            ทั้งหมด <strong className="text-slate-700 dark:text-slate-200">{items.length.toLocaleString()}</strong> รายการ • ยอดตัดรวม{" "}
+            <strong className="font-mono text-emerald-700 dark:text-emerald-400">{fmtMoney(totalMatched)}</strong> บาท
+          </span>
+        </div>
       </div>
 
-      <div className="shrink-0 px-4 py-2 bg-white border-b border-slate-200 flex flex-wrap items-center gap-2 text-xs">
-        <select value={companyCode} onChange={(e) => setCompanyCode(e.target.value)} className="h-7 px-2 rounded border border-slate-300 bg-white text-xs">
-          {options.companies.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.name}</option>)}
-        </select>
-        <select value={branchCode} onChange={(e) => setBranchCode(e.target.value)} className="h-7 px-2 rounded border border-slate-300 bg-white text-xs">
-          {options.branches.filter((b) => !b.company_code || b.company_code === companyCode).map((b) => (
-            <option key={`${b.company_code}-${b.code}`} value={b.code}>{b.code} — {b.name}</option>
-          ))}
-        </select>
-        <div className="flex items-center gap-1">
-          <input type="text" value={customerCode} onChange={(e) => { setCustomerCode(e.target.value); setCustomerName("") }} placeholder="รหัสลูกค้า (เว้นว่าง=ทั้งหมด)" className="h-7 w-40 px-2 rounded border border-slate-300 font-mono text-xs" />
-          <button type="button" onClick={() => { setCustQuery(""); setCustModalOpen(true) }} className="h-7 px-2 rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 cursor-pointer">
-            <Search className="w-3.5 h-3.5" />
-          </button>
-          {customerName && <span className="text-xs font-medium text-slate-700">{customerName}</span>}
+      <div className="shrink-0 px-4 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-xs">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">บริษัท</label>
+            <select value={companyCode} onChange={(e) => { setCompanyCode(e.target.value); setBranchCode("ALL") }} className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100">
+              <option value="ALL">ทุกบริษัท</option>
+              {options.companies.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.name}</option>)}
+            </select>
+          </div>
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">สาขา</label>
+            <select value={branchCode} onChange={(e) => setBranchCode(e.target.value)} className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100">
+              <option value="ALL">ทุกสาขา</option>
+              {options.branches
+                .filter((b) => companyCode === "ALL" || !b.company_code || b.company_code === companyCode)
+                .map((b) => <option key={`${b.company_code}-${b.code}`} value={b.code}>{b.code} — {b.name}</option>)}
+            </select>
+          </div>
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">จากวันที่</label>
+            <div className="flex-1 min-w-0"><AS400DatePicker value={dateFrom} onChange={setDateFrom} placeholder="" maxLength={8} inputClassName="h-7 font-mono" /></div>
+          </div>
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">ถึงวันที่</label>
+            <div className="flex-1 min-w-0"><AS400DatePicker value={dateTo} onChange={setDateTo} placeholder="" maxLength={8} inputClassName="h-7 font-mono" /></div>
+          </div>
+          <div className="md:col-span-9 flex items-center gap-2 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">ค้นหา</label>
+            <div className="relative flex-1 min-w-0 max-w-md">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2 top-1/2 -translate-y-1/2" />
+              <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} className="h-7 w-full pl-7 pr-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100" />
+            </div>
+          </div>
+          <div className="md:col-span-3 flex items-center justify-end">
+            <button type="button" onClick={fetchHistory} className="h-7 px-2.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 text-xs font-medium text-slate-700 dark:text-slate-200 flex items-center gap-1 cursor-pointer">
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+              <span>ดึงข้อมูล (F5)</span>
+            </button>
+          </div>
         </div>
-        <button type="button" onClick={fetchData} className="h-7 px-2.5 rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-medium flex items-center gap-1 cursor-pointer">
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-          <span>ดึงข้อมูล (F5)</span>
-        </button>
       </div>
 
       {toastMsg && (
-        <div className="shrink-0 mx-4 mt-2 rounded border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800 font-semibold flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-          <span>{toastMsg}</span>
+        <div className="shrink-0 mx-3 mt-2 rounded border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 px-3 py-1.5 text-xs text-emerald-800 dark:text-emerald-300 font-semibold flex items-center justify-between gap-2">
+          <span className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />{toastMsg}</span>
+          <button type="button" onClick={() => setToastMsg(null)} className="text-[11px] underline cursor-pointer">ปิด</button>
         </div>
       )}
 
-      <div className="flex-1 overflow-auto p-3 grid grid-cols-1 lg:grid-cols-2 gap-3">
-        <div className="bg-white border border-slate-200 rounded-md flex flex-col overflow-hidden">
-          <div className="px-3 py-2 bg-emerald-50/70 border-b border-slate-200 text-xs font-bold text-emerald-900">
-            1. รายการเครดิตโน้ตคงเหลือ ({creditNotes.length})
-          </div>
-          <div className="flex-1 overflow-auto">
-            <table className="w-full text-xs">
-              <thead className="sticky top-0 bg-slate-100 border-b">
-                <tr><th className="py-1.5 px-2 text-left">เลขที่</th><th className="py-1.5 px-2 text-center">วันที่</th><th className="py-1.5 px-2 text-left">ลูกค้า</th><th className="py-1.5 px-2 text-right">คงเหลือ</th></tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {loading ? (
-                  <tr><td colSpan={4} className="py-8 text-center text-slate-500"><Loader2 className="w-4 h-4 animate-spin inline mr-1" />กำลังโหลด...</td></tr>
-                ) : creditNotes.length === 0 ? (
-                  <tr><td colSpan={4} className="py-8 text-center text-slate-400">ไม่พบเครดิตโน้ตคงเหลือ</td></tr>
-                ) : creditNotes.map((cn) => {
-                  const active = selectedCN?.doc_no === cn.doc_no && selectedCN?.seq === cn.seq
-                  return (
-                    <tr key={`${cn.doc_no}-${cn.seq}`} onClick={() => setSelectedCN(cn)} className={`cursor-pointer ${active ? "bg-emerald-100/70 font-semibold" : "hover:bg-slate-50"}`}>
-                      <td className="py-1.5 px-2 font-mono text-emerald-700">{cn.doc_no}</td>
-                      <td className="py-1.5 px-2 text-center font-mono">{cn.doc_date}</td>
-                      <td className="py-1.5 px-2">{cn.customer_code} {cn.customer_name}</td>
-                      <td className="py-1.5 px-2 text-right font-mono">{fmtMoney(cn.balance)}</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-md flex flex-col overflow-hidden">
-          <div className="px-3 py-2 bg-blue-50/70 border-b border-slate-200 text-xs font-bold text-blue-900">
-            2. รายการใบแจ้งหนี้ค้างชำระ ({invoices.length})
-          </div>
-          <div className="flex-1 overflow-auto">
-            <table className="w-full text-xs">
-              <thead className="sticky top-0 bg-slate-100 border-b">
-                <tr><th className="py-1.5 px-2 text-left">เลขที่ใบแจ้งหนี้</th><th className="py-1.5 px-2 text-center">วันที่</th><th className="py-1.5 px-2 text-left">ลูกค้า</th><th className="py-1.5 px-2 text-right">ค้างชำระ</th></tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {loading ? (
-                  <tr><td colSpan={4} className="py-8 text-center text-slate-500"><Loader2 className="w-4 h-4 animate-spin inline mr-1" />กำลังโหลด...</td></tr>
-                ) : invoices.length === 0 ? (
-                  <tr><td colSpan={4} className="py-8 text-center text-slate-400">ไม่พบใบแจ้งหนี้ค้างชำระ</td></tr>
-                ) : invoices.map((inv) => {
-                  const active = selectedInv?.doc_no === inv.doc_no
-                  return (
-                    <tr key={inv.doc_no} onClick={() => setSelectedInv(inv)} className={`cursor-pointer ${active ? "bg-blue-100/70 font-semibold" : "hover:bg-slate-50"}`}>
-                      <td className="py-1.5 px-2 font-mono text-blue-700">{inv.doc_no}</td>
-                      <td className="py-1.5 px-2 text-center font-mono">{inv.doc_date}</td>
-                      <td className="py-1.5 px-2">{inv.customer_code} {inv.customer_name}</td>
-                      <td className="py-1.5 px-2 text-right font-mono">{fmtMoney(inv.balance)}</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+      <div className="flex-1 overflow-auto p-3">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md overflow-hidden shadow-xs">
+          <table className="w-full text-xs border-collapse">
+            <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
+              <tr>
+                <th className="py-2 px-2.5 text-center w-10">#</th>
+                <th className="py-2 px-2.5 text-center w-20">สถานะ</th>
+                <th className="py-2 px-2.5 text-left w-24">เลขที่ตัดยอด</th>
+                <th className="py-2 px-2.5 text-center w-24">วันที่ตัดยอด</th>
+                <th className="py-2 px-2.5 text-left w-28">แผนก</th>
+                <th className="py-2 px-2.5 text-left">ลูกค้า</th>
+                <th className="py-2 px-2.5 text-left w-36">เลขที่เครดิตโน้ต</th>
+                <th className="py-2 px-2.5 text-left w-36">เลขที่ใบแจ้งหนี้</th>
+                <th className="py-2 px-2.5 text-right w-28">ยอดตัดชำระ (บาท)</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {loading ? (
+                <tr><td colSpan={9} className="py-10 text-center text-slate-500"><Loader2 className="w-4 h-4 animate-spin inline mr-2 text-blue-600" />กำลังโหลดข้อมูล...</td></tr>
+              ) : pagedItems.length === 0 ? (
+                <tr><td colSpan={9} className="py-10 text-center text-slate-400">ไม่พบประวัติการจับคู่ตัดยอดเครดิตโน้ตในช่วงวันที่ที่เลือก</td></tr>
+              ) : (
+                pagedItems.map((row, idx) => (
+                  <tr key={`${row.year}-${row.company_code}-${row.branch_code}-${row.match_doc_no_int}-${row.seq}`} className="hover:bg-blue-50/40 dark:hover:bg-slate-800/60">
+                    <td className="py-1.5 px-2.5 text-center font-mono text-slate-400">{(page - 1) * PAGE_SIZE + idx + 1}</td>
+                    <td className="py-1.5 px-2.5 text-center">
+                      <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold border ${getStatusBadgeClass(row.status)}`}>
+                        {getStatusLabel(row.status)}
+                      </span>
+                    </td>
+                    <td className="py-1.5 px-2.5 font-mono font-bold text-red-700 dark:text-red-400">{row.match_doc_no}</td>
+                    <td className="py-1.5 px-2.5 text-center font-mono text-slate-800 dark:text-slate-200">{row.match_date || "-"}</td>
+                    <td className="py-1.5 px-2.5 text-slate-800 dark:text-slate-200">{row.department_code} {row.department_name !== row.department_code ? row.department_name : ""}</td>
+                    <td className="py-1.5 px-2.5">
+                      <div className="font-medium text-slate-900 dark:text-slate-100">{row.customer_name || "-"}</div>
+                      <div className="text-[10.5px] text-slate-400 font-mono">{row.customer_code} (บ.{row.company_code} ส.{row.branch_code})</div>
+                    </td>
+                    <td className="py-1.5 px-2.5 font-mono text-emerald-700 dark:text-emerald-400">{row.cn_doc_no}</td>
+                    <td className="py-1.5 px-2.5 font-mono text-blue-700 dark:text-blue-400">{row.inv_doc_no}</td>
+                    <td className="py-1.5 px-2.5 text-right font-mono font-semibold text-slate-900 dark:text-slate-100">{fmtMoney(row.matched_amount)}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
 
-      <div className="shrink-0 px-4 py-2 bg-white border-t border-slate-200 flex items-center justify-between text-xs">
-        <span className="text-[11px] text-slate-500">เลือกเครดิตโน้ตและใบแจ้งหนี้ของลูกค้ารายเดียวกัน เพื่อจับคู่ตัดยอด</span>
-        <div className="flex items-center gap-2">
-          <button type="button" disabled={!canMatch} onClick={() => setMatchOpen(true)} className="h-8 px-3.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-40">
+      <div className="shrink-0 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 text-xs">
+        <div className="px-4 py-1.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400">
+          <span>หน้า <strong className="text-slate-900 dark:text-slate-100">{page}</strong> / {totalPages} (รวม {items.length.toLocaleString()} รายการ)</span>
+          <div className="flex items-center gap-1.5">
+            <button type="button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:opacity-40 cursor-pointer"><ChevronLeft className="w-3.5 h-3.5" /></button>
+            <button type="button" disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className="h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:opacity-40 cursor-pointer"><ChevronRight className="w-3.5 h-3.5" /></button>
+          </div>
+        </div>
+        <div className="px-4 py-2 flex items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => setView("entry")}
+            className="h-7 px-3.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+          >
             <Link2 className="w-3.5 h-3.5" />
-            <span>จับคู่ตัดยอด</span>
+            <span>จับคู่ตัดยอด (F1)</span>
           </button>
-          <button type="button" onClick={handleExit} className="h-8 px-3.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
+          <button
+            type="button"
+            onClick={handleExit}
+            className="h-7 px-3.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer"
+          >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>ออก (F3)</span>
           </button>
         </div>
       </div>
-
-      <Mrm250MatchModal
-        open={matchOpen}
-        creditNote={selectedCN}
-        invoice={selectedInv}
-        onClose={() => setMatchOpen(false)}
-        onMatched={() => {
-          setMatchOpen(false)
-          setToastMsg("จับคู่ตัดยอดเครดิตโน้ตกับใบแจ้งหนี้เรียบร้อยแล้ว")
-          fetchData()
-        }}
-      />
-
-      {custModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3">
-          <div className="bg-white border border-slate-200 rounded-lg shadow-2xl w-full max-w-xl overflow-hidden text-xs">
-            <div className="px-4 py-2.5 bg-slate-50 border-b flex items-center justify-between">
-              <h3 className="text-sm font-bold">เลือกลูกค้า</h3>
-              <input type="text" autoFocus value={custQuery} onChange={(e) => setCustQuery(e.target.value)} placeholder="ค้นหารหัสหรือชื่อ..." className="h-7 w-60 px-2 rounded border border-slate-300 text-xs" />
-            </div>
-            <div className="max-h-72 overflow-auto divide-y divide-slate-100">
-              {custResults.map((c) => (
-                <div key={c.code} onClick={() => { setCustomerCode(c.code); setCustomerName(c.name); setCustModalOpen(false) }} className="px-4 py-2 hover:bg-blue-50/50 cursor-pointer flex gap-3">
-                  <span className="font-mono font-bold text-red-700 w-24">{c.code}</span>
-                  <span>{c.name}</span>
-                </div>
-              ))}
-            </div>
-            <div className="px-4 py-2 bg-slate-50 border-t flex justify-end">
-              <button type="button" onClick={() => setCustModalOpen(false)} className="h-7 px-3 rounded border border-slate-300 bg-white text-xs font-semibold cursor-pointer">ปิด</button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
