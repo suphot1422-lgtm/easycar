@@ -31,10 +31,16 @@ PAY_CATEGORY_TYPE_MAP = {
 }
 
 PAYMENT_METHOD_LABELS = {
-    "1": "เงินสด",
-    "2": "เช็ค",
-    "3": "โอนเงิน",
+    "1": "สด",
+    "2": "โอน",
+    "3": "เช็ค",
     "4": "บัตรเครดิต",
+}
+
+SERVICE_TYPE_DEFAULTS = {
+    "1": "ค่าล้างรถ",
+    "2": "ค่าแคมเปญ",
+    "3": "ค่าจดทะเบียน",
 }
 
 
@@ -729,9 +735,32 @@ def _validate_and_prepare(db: Session, payload: Dict[str, Any]) -> Dict[str, Any
         db, cmp_c, cust_type, cust_code[:7], str(payload.get("credit_account_code") or "")
     )
 
+    order_no = int(payload.get("order_no") or 0)
+    order_year_raw = payload.get("order_year")
+    order_year_int = int(order_year_raw) if order_year_raw else year_2d
+    chassis_no = ""
+    if pay_cat == "2" and order_no > 0:
+        om5 = db.execute(text("""
+            SELECT TRIM(COALESCE("STYOM5", '')) AS sty
+            FROM iszdta."BIKOM5"
+            WHERE "YAROM5" = :yar AND TRIM("CMPOM5") = '99' AND TRIM("BRNOM5") = :brn
+              AND TRIM("DCDOM5") = '102' AND "ORDOM5" = :ord AND "SEQOM5" = 0
+              AND ("STSOM5" IS NULL OR TRIM("STSOM5") <> 'I')
+            LIMIT 1
+        """), {"yar": order_year_int, "brn": brn_c, "ord": order_no}).mappings().fetchone()
+        if not om5:
+            raise HTTPException(status_code=400, detail="ไม่พบเลขที่ใบคำขอซื้อรถยนต์")
+        chassis_no = om5["sty"] or ""
+
+    service_type_desc = (payload.get("service_type_desc") or "").strip() or SERVICE_TYPE_DEFAULTS.get(pay_cat, "")
     narr = (payload.get("narration") or "").strip()
     if not narr:
-        narr = f"รับเงิน {cust_name}".strip()
+        if pay_cat == "2":
+            narr = " ".join(p for p in (chassis_no, service_type_desc, cust_name) if p).strip()
+        elif service_type_desc and service_type_desc != cust_name:
+            narr = f"{service_type_desc} {cust_name}".strip()
+        else:
+            narr = (service_type_desc or cust_name).strip()
 
     return {
         "cmp": cmp_c,
@@ -743,8 +772,8 @@ def _validate_and_prepare(db: Session, payload: Dict[str, Any]) -> Dict[str, Any
         "typ": PAY_CATEGORY_TYPE_MAP.get(pay_cat, "27"),
         "cust_code": cust_code[:7],
         "cust_name": cust_name,
-        "order_year": str(payload.get("order_year") or year_2d)[:3],
-        "order_no": int(payload.get("order_no") or 0),
+        "order_year": str(order_year_int)[:3],
+        "order_no": order_no,
         "amount": amount,
         "pt": pt,
         "bank_code": bank_code[:3],

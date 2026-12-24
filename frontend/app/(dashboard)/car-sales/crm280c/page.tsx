@@ -30,7 +30,6 @@ import { cn, formatCurrency } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
 import { Crm280FilterBar } from "./Crm280FilterBar"
 import { Crm280HeaderCard } from "./Crm280HeaderCard"
-import { Crm280DetailTabs } from "./Crm280DetailTabs"
 import {
   BankLookupModal,
   CancelConfirmModal,
@@ -63,7 +62,7 @@ function createBlankForm(company = "99", branch = "00"): OtherReceiptFormState {
     order_no: 0,
     customer_type: "2",
     customer_code: "2994499",
-    customer_name: "เงินรับอื่นๆ ทั่วไป",
+    customer_name: "ค่าล้างรถ",
     customer_address: "",
     chassis_no: "",
     model_name: "",
@@ -74,7 +73,8 @@ function createBlankForm(company = "99", branch = "00"): OtherReceiptFormState {
     bank_name: "",
     cheque_no: "",
     cheque_date: "",
-    narration: "",
+    service_type_desc: "ค่าล้างรถ",
+    narration: "ค่าล้างรถ",
     is_editable: true,
     is_cancellable: true,
   }
@@ -109,6 +109,7 @@ export default function OtherReceiptsPage() {
 
   // Screen 2 Entry Form
   const [formData, setFormData] = useState<OtherReceiptFormState>(createBlankForm())
+  const [nextDocNo, setNextDocNo] = useState<number>(0)
   const [isEditMode, setIsEditMode] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState("")
@@ -174,6 +175,51 @@ export default function OtherReceiptsPage() {
   useEffect(() => {
     fetchReceipts()
   }, [fetchReceipts])
+
+  useEffect(() => {
+    if (screen !== "entry" || isEditMode) return
+    const q = new URLSearchParams({
+      company_code: formData.company_code,
+      branch_code: formData.branch_code,
+      receipt_date: formData.receipt_date,
+    })
+    fetch(`/api/car/crm280c/next-no?${q.toString()}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && typeof d.next_doc_no === "number") setNextDocNo(d.next_doc_no)
+      })
+      .catch(() => {})
+  }, [screen, isEditMode, formData.company_code, formData.branch_code, formData.receipt_date])
+
+  const handleLookupOrderByNo = useCallback(async (yr: number, ordNo: number) => {
+    if (!ordNo || ordNo <= 0) return
+    try {
+      const q = new URLSearchParams({
+        company_code: formData.company_code,
+        branch_code: formData.branch_code,
+        search: String(ordNo),
+        limit: "10",
+      })
+      const res = await fetch(`/api/car/crm280c/lookups/booking-orders?${q.toString()}`)
+      if (!res.ok) return
+      const d = await res.json()
+      const items = Array.isArray(d?.items) ? d.items : []
+      const match = items.find((o: { order_no: number; order_year: number }) => o.order_no === ordNo && (!yr || o.order_year === yr)) || items.find((o: { order_no: number }) => o.order_no === ordNo)
+      if (!match) {
+        setFormError(`ไม่พบเลขที่ใบคำขอซื้อรถยนต์ ${yr}/${ordNo}`)
+        return
+      }
+      setFormError("")
+      setFormData((prev) => ({
+        ...prev,
+        order_year: match.order_year,
+        order_no: match.order_no,
+        chassis_no: match.chassis_no || match.frame_no || "",
+        model_name: match.model_name || match.model_code || "",
+        customer_name: prev.pay_category === "2" ? (match.customer_name || prev.customer_name) : prev.customer_name,
+      }))
+    } catch {}
+  }, [formData.company_code, formData.branch_code])
 
 
   const handleOpenNew = useCallback(() => {
@@ -632,6 +678,7 @@ export default function OtherReceiptsPage() {
               formData={formData}
               isReadOnly={isReadOnly}
               isEditMode={isEditMode}
+              nextDocNo={nextDocNo}
               companies={companies}
               branches={branches}
               formError={formError}
@@ -648,10 +695,10 @@ export default function OtherReceiptsPage() {
                 }
               }}
               onOpenOrderLookup={() => setOrderLookupOpen(true)}
+              onLookupOrderByNo={handleLookupOrderByNo}
               onOpenPayerLookup={() => setPayerLookupOpen(true)}
               onOpenBankLookup={() => setBankLookupOpen(true)}
             />
-            <Crm280DetailTabs formData={formData} banks={banks} />
           </div>
 
           {/* Screen 2 Footer */}

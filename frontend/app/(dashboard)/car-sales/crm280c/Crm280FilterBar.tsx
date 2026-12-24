@@ -90,10 +90,10 @@ export function Crm280FilterBar({
             className="h-7 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs"
           >
             <option value="ALL">ทั้งหมด</option>
-            <option value="1">เงินสด</option>
-            <option value="2">เช็ค</option>
-            <option value="3">โอนเงิน</option>
-            <option value="4">บัตรเครดิต</option>
+            <option value="1">1 — สด</option>
+            <option value="2">2 — โอน</option>
+            <option value="3">3 — เช็ค</option>
+            <option value="4">4 — บัตรเครดิต</option>
           </select>
         </div>
       </div>

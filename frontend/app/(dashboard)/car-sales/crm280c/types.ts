@@ -128,15 +128,21 @@ export interface BookingOrderLookupItem {
 }
 
 export const PAY_CATEGORY_OPTIONS = [
-  { value: "1", label: "1 — รับเงินอื่นๆ ทั่วไป" },
-  { value: "2", label: "2 — รับเงินค่าจอง / ผ่านใบสั่งจอง" },
-  { value: "3", label: "3 — รับเงินจากลูกค้า / พนักงาน" },
+  { value: "1", label: "1 — ล้างรถ" },
+  { value: "2", label: "2 — แคมเปญ" },
+  { value: "3", label: "3 — จดทะเบียน" },
 ]
 
+export const SERVICE_TYPE_DEFAULTS: Record<string, string> = {
+  "1": "ค่าล้างรถ",
+  "2": "ค่าแคมเปญ",
+  "3": "ค่าจดทะเบียน",
+}
+
 export const PAYMENT_METHOD_OPTIONS = [
-  { value: "1", label: "1 — เงินสด" },
-  { value: "2", label: "2 — เช็ค" },
-  { value: "3", label: "3 — โอนเงิน" },
+  { value: "1", label: "1 — สด" },
+  { value: "2", label: "2 — โอน" },
+  { value: "3", label: "3 — เช็ค" },
   { value: "4", label: "4 — บัตรเครดิต" },
 ]
 

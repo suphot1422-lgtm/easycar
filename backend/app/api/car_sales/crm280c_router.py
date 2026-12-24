@@ -26,6 +26,7 @@ class OtherReceiptPayload(BaseModel):
     bank_code: Optional[str] = ""
     cheque_no: Optional[str] = ""
     cheque_date: Optional[str] = ""
+    service_type_desc: Optional[str] = ""
     credit_account_code: Optional[str] = ""
     narration: Optional[str] = ""
     user_id: Optional[str] = "WEBUSER"
