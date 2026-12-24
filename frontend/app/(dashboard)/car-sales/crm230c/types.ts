@@ -59,6 +59,13 @@ export interface Chk04Result {
   }
 }
 
+export type Crm230ActionFlow =
+  | "approve_step1"
+  | "approve_step2"
+  | "reprint"
+  | "cancel"
+  | "inquiry"
+
 export interface CarOrderDetail extends CarOrderItem {
   customer_address1: string
   customer_address2: string
@@ -66,6 +73,7 @@ export interface CarOrderDetail extends CarOrderItem {
   customer_tax_id: string
   warehouse: string
   warehouse_name: string
+  sale_price?: number
   unit_price: number
   discount_pct: number
   discount_amount: number
@@ -74,6 +82,11 @@ export interface CarOrderDetail extends CarOrderItem {
   interest_rate: number
   monthly_payment: number
   credit_days: number
+  commission1: number
+  commission2: number
+  next_approval_no: number
+  default_note1: string
+  default_note2: string
   other_expenses: number
   red_plate_deposit: number
   reg_fee: number
@@ -100,6 +113,8 @@ export interface CarOrderDetail extends CarOrderItem {
     code: string
     name: string
     amount: number
+    payer_name: string
+    receiver_name: string
     dc_flag: string
   }>
   deposits: Array<{

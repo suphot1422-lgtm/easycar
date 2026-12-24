@@ -114,6 +114,36 @@ def generate_next_doc_no_from_biknb1(
     return next_no
 
 
+def preview_next_doc_no_from_biknb1(
+    db: Session,
+    cmp_code: str,
+    brn_code: str,
+    dcd_code: str,
+    doc_date_int: int,
+) -> int:
+    """Read-only preview of next monthly document number from iszdta."BIKNB1"."""
+    s = str(int(doc_date_int)).zfill(6)
+    yy = int(s[0:2])
+    mm = int(s[2:4])
+    if mm < 1 or mm > 12:
+        mm = datetime.datetime.now().month
+    col_name = f"N{mm:02d}NB1"
+
+    row = db.execute(text(f"""
+        SELECT "{col_name}" AS cur_no
+        FROM iszdta."BIKNB1"
+        WHERE TRIM("CMPNB1") = :cmp
+          AND TRIM("BRNNB1") = :brn
+          AND TRIM("DCDNB1") = :dcd
+          AND "YARNB1" = :yar
+        LIMIT 1
+    """), {"cmp": cmp_code.strip(), "brn": brn_code.strip(), "dcd": dcd_code.strip(), "yar": yy}).mappings().fetchone()
+
+    if row:
+        return int(row["cur_no"] or (mm * 10000)) + 1
+    return mm * 10000 + 1
+
+
 def _customer_name_sql(alias: str = "o") -> str:
     return f"""
         COALESCE(
@@ -210,7 +240,7 @@ def list_orders(
         elif mode == "APPROVED":
             conditions.append('(COALESCE(TRIM(om."APPOM5"), TRIM(o."APPOT5"), \'\') = \'Y\')')
         elif mode == "REJECTED":
-            conditions.append('(COALESCE(TRIM(om."APPOM5"), TRIM(o."APPOT5"), \'\') = \'N\' AND COALESCE(TRIM(om."REJOM5"), TRIM(o."REJOT5"), \'\') != \'\')')
+            conditions.append('(COALESCE(TRIM(om."APPOM5"), TRIM(o."APPOT5"), \'\') = \'N\' AND COALESCE(TRIM(om."REJOM5"), TRIM(o."REJOT5"), \'\') NOT IN (\'\', \'N\'))')
 
     if date_from:
         num_from = parse_date_to_as400(date_from)
@@ -318,6 +348,8 @@ def list_orders(
         d["tax_amount"] = float(d.get("tax_amount") or 0)
         d["down_payment"] = float(d.get("down_payment") or 0)
         d["approval_no"] = int(d.get("approval_no") or 0)
+        raw_rej = (d.get("reject_code") or "").strip()
+        d["reject_code"] = "" if raw_rej in ("", "N") else raw_rej
         d["is_approved"] = d.get("app_flag") == "Y"
         d["is_printed"] = d.get("print_status") == "Y"
         items.append(d)
@@ -547,6 +579,7 @@ def get_order_detail(
     order_year: Optional[int] = None,
     company_code: Optional[str] = None,
     branch_code: Optional[str] = None,
+    approval_date: Optional[str] = None,
 ) -> Dict[str, Any]:
     cust_name_expr = _customer_name_sql("o")
     key_conds = ['o."ORDOT5" = :ord', 'o."SEQOT5" = 0', 'TRIM(o."DCDOT5") = \'102\'']
@@ -583,6 +616,7 @@ def get_order_detail(
             TRIM(o."STYOT5") AS engine_no,
             TRIM(o."WHSOT5") AS warehouse,
             COALESCE(TRIM(wh."TNMCDE"), '') AS warehouse_name,
+            COALESCE(o."QO1OT5", 1) AS qty_car,
             COALESCE(o."UP1OT5", 0) AS unit_price,
             COALESCE(o."PDCOT5", 0) AS discount_pct,
             COALESCE(o."PDAOT5", 0) AS discount_amount,
@@ -597,6 +631,8 @@ def get_order_detail(
             COALESCE(o."RATOT5", 0) AS interest_rate,
             COALESCE(o."PMMOT5", 0) AS monthly_payment,
             COALESCE(o."CRTOT5", 0) AS credit_days,
+            COALESCE(om."CM1OM5", o."CM1OT5", 0) AS commission1,
+            COALESCE(om."CM2OM5", o."CM2OT5", 0) AS commission2,
             COALESCE(o."CM1OT5", 0) AS other_expenses,
             COALESCE(o."CM2OT5", 0) AS red_plate_deposit,
             COALESCE(om."CM3OM5", 0) AS reg_fee,
@@ -604,7 +640,7 @@ def get_order_detail(
             COALESCE(om."CM5OM5", 0) AS insurance_fee,
             o."SMNOT5" AS salesman_code,
             COALESCE(NULLIF(TRIM(sm."MASFNM") || ' ' || TRIM(sm."MASLNM"), ' '), '') AS salesman_name,
-            o."RDTOT5" AS delivery_date,
+            COALESCE(om."EPDOM5", o."EPDOT5", 0) AS delivery_date,
             COALESCE(NULLIF(TRIM(om."APPOM5"), ''), NULLIF(TRIM(o."APPOT5"), ''), 'N') AS app_flag,
             COALESCE(om."APDOM5", o."APDOT5", 0) AS approved_date,
             COALESCE(NULLIF(TRIM(om."USROM5"), ''), TRIM(o."USROT5"), '') AS approved_by,
@@ -642,21 +678,39 @@ def get_order_detail(
     data["approved_date_formatted"] = format_as400_date(data.get("approved_date"))
     for k in ("unit_price", "discount_pct", "discount_amount", "net_amount", "tax_amount",
               "down_payment", "finance_amount", "monthly_payment", "interest_rate",
+              "commission1", "commission2",
               "other_expenses", "red_plate_deposit", "reg_fee", "booking_deposit", "insurance_fee"):
         data[k] = float(data.get(k) or 0)
+    qty_car = float(data.pop("qty_car", 1) or 1)
+    data["sale_price"] = round(qty_car * data["unit_price"], 2)
+    # AS/400 CRM230 HDR03 L967: NET# SUB DWAMT# BGAMT#
+    data["finance_amount"] = (
+        max(0.0, round(data["net_amount"] - data["down_payment"], 2))
+        if (data.get("sale_type") or "").strip() == "F"
+        else 0.0
+    )
+    raw_rej = (data.get("reject_code") or "").strip()
+    data["reject_code"] = "" if raw_rej in ("", "N") else raw_rej
+    app_dt_preview = parse_date_to_as400(approval_date) if approval_date else None
+    data["next_approval_no"] = preview_next_doc_no_from_biknb1(
+        db, data["company_code"], data["branch_code"], "115", app_dt_preview or get_today_yymmdd()
+    )
+    data["default_note1"] = "แถมทะเบียน ประกันภัยชั้น 1"
+    data["default_note2"] = "อุปกรณ์ตกแต่งมูลค่า"
     data["terms_months"] = int(data.get("terms_months") or 0)
     data["credit_days"] = int(data.get("credit_days") or 0)
     data["approval_no"] = int(data.get("approval_no") or 0)
     data["is_approved"] = data.get("app_flag") == "Y"
     data["is_printed"] = data.get("print_status") == "Y"
 
-    # Accessories (SCRDA02)
+    # Accessories (SCRDA01 / SF1DSP L1409-1425)
     acc_rows = db.execute(text("""
         SELECT "SEQOT5" AS seq_no, TRIM("FPDOT5") AS item_code,
                COALESCE(TRIM(pm."TN1PM1"), TRIM("FPDOT5")) AS item_name,
                COALESCE("FQ1OT5", 0) AS qty1, COALESCE("FQ2OT5", 0) AS qty2,
                COALESCE("FU1OT5", 0) AS unit_price1, COALESCE("FU2OT5", 0) AS unit_price2,
-               COALESCE("FPAOT5", 0) AS total_amount, TRIM("FGDOT5") AS is_free_raw,
+               COALESCE("FDSOT5", 0) AS disc_pct, COALESCE("FPAOT5", 0) AS disc_amt,
+               TRIM("FGDOT5") AS is_free_raw,
                TRIM("FWHOT5") AS warehouse, COALESCE(TRIM("STSOT5"), 'A') AS status
         FROM iszdta."BIKOT5" a
         LEFT JOIN iszdta."BIKPM1" pm ON TRIM(a."FPDOT5") = TRIM(pm."ITNPM1")
@@ -664,37 +718,53 @@ def get_order_detail(
           AND TRIM(a."DCDOT5") = '102' AND a."ORDOT5" = :ord AND a."SEQOT5" > 0
         ORDER BY a."SEQOT5" ASC
     """), {"yar": data["order_year"], "cmp": data["company_code"], "brn": data["branch_code"], "ord": order_no}).mappings().fetchall()
-    data["accessories"] = [{
-        "seq_no": int(a["seq_no"] or 0),
-        "item_code": a["item_code"] or "",
-        "item_name": a["item_name"] or "",
-        "qty1": float(a["qty1"] or 0),
-        "qty2": float(a["qty2"] or 0),
-        "unit_price1": float(a["unit_price1"] or 0),
-        "unit_price2": float(a["unit_price2"] or 0),
-        "total_amount": float(a["total_amount"] or 0),
-        "is_free": (a["is_free_raw"] or "") == "Y",
-        "warehouse": a["warehouse"] or "",
-        "status": a["status"] or "A",
-    } for a in acc_rows]
+    accessories = []
+    for a in acc_rows:
+        q1 = float(a["qty1"] or 0)
+        q2 = float(a["qty2"] or 0)
+        u1 = float(a["unit_price1"] or 0)
+        u2 = float(a["unit_price2"] or 0)
+        disc_pct = float(a["disc_pct"] or 0)
+        disc_amt = float(a["disc_amt"] or 0)
+        gross = q1 * u1 + q2 * u2
+        total_amt = round(gross - (gross * disc_pct / 100.0), 2) if disc_amt == 0 else round(gross - disc_amt, 2)
+        accessories.append({
+            "seq_no": int(a["seq_no"] or 0),
+            "item_code": a["item_code"] or "",
+            "item_name": a["item_name"] or "",
+            "qty1": q1,
+            "qty2": q2,
+            "unit_price1": u1,
+            "unit_price2": u2,
+            "total_amount": total_amt,
+            "is_free": (a["is_free_raw"] or "") == "Y",
+            "warehouse": a["warehouse"] or "",
+            "status": a["status"] or "A",
+        })
+    data["accessories"] = accessories
 
-    # Expenses & Other Income (IDSSFL / BIKEXP)
+    # Expenses & Other Income (IDFSFL / PRCSFL L1650-1672)
     exp_rows = db.execute(text("""
         SELECT e."SEQEXP" AS seq_no, TRIM(e."CDCEXP") AS code,
                COALESCE(TRIM(c."TNMCDE"), TRIM(e."CDCEXP")) AS name,
                COALESCE(e."AMTEXP", 0) AS amount,
-               TRIM(e."DCREXP") AS dc_flag
+               TRIM(COALESCE(e."TP1EXP", '')) AS tp1,
+               TRIM(COALESCE(e."TP2EXP", '')) AS tp2,
+               TRIM(COALESCE(e."DCREXP", '')) AS dc_flag
         FROM iszdta."BIKEXP" e
         LEFT JOIN iszdta."BIKCDE" c ON TRIM(c."CIDCDE") = 'ET' AND TRIM(c."CNOCDE") = TRIM(e."CDCEXP")
-        WHERE e."ORDEXP" = :ord AND TRIM(e."CMPEXP") = :cmp AND TRIM(e."BRNEXP") = :brn
+        WHERE e."YAREXP" = :yar AND TRIM(e."CMPEXP") = :cmp AND TRIM(e."BRNEXP") = :brn
+          AND TRIM(e."DCDEXP") = '102' AND e."ORDEXP" = :ord
         ORDER BY e."SEQEXP" ASC
-    """), {"ord": order_no, "cmp": data["company_code"], "brn": data["branch_code"]}).mappings().fetchall()
+    """), {"yar": data["order_year"], "ord": order_no, "cmp": data["company_code"], "brn": data["branch_code"]}).mappings().fetchall()
     data["bikexp_items"] = [{
         "seq_no": int(r["seq_no"] or 0),
         "code": r["code"] or "",
         "name": r["name"] or "",
         "amount": float(r["amount"] or 0),
-        "dc_flag": r["dc_flag"] or "+",
+        "payer_name": "ลูกค้า" if r["tp1"] == "1" else ("บริษัท" if r["tp1"] == "2" else "TMT"),
+        "receiver_name": "บริษัท" if r["tp2"] == "1" else "ไฟแนนซ์",
+        "dc_flag": r["dc_flag"] or "",
     } for r in exp_rows]
 
     # Deposits / Advance Receipts (BIKAM5 DCDAM5 IN ('171','172'))
