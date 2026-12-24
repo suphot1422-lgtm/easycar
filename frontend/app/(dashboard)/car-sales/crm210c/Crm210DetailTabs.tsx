@@ -496,65 +496,68 @@ export function Crm210DetailTabs({
                 </div>
               </div>
 
-              {/* ฝั่งขวา: รายการเพิ่มเติม 5 รายการ (CM2..CM5, CM1) + รวมเพิ่ม */}
-              <div className="md:col-span-5 md:border-l md:border-slate-200 dark:md:border-slate-800 md:pl-4 space-y-2">
-                <div className="flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
-                    เพิ่ม-ประกัน
-                  </label>
-                  <AS400AmountInput
-                    disabled={isReadOnly}
-                    value={form.red_plate_deposit || 0}
-                    onChange={(v) => recalcFinancials({ red_plate_deposit: v })}
-                    className="h-7 flex-1 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
-                  />
+              {/* ฝั่งขวา: รายการเพิ่มเติม 5 รายการ (ครึ่งความกว้าง) + รวมเพิ่มวางขวาด้านล่าง */}
+              <div className="md:col-span-5 md:border-l md:border-slate-200 dark:md:border-slate-800 md:pl-4 grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                <div className="space-y-2 min-w-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-20 shrink-0">
+                      เพิ่ม-ประกัน
+                    </label>
+                    <AS400AmountInput
+                      disabled={isReadOnly}
+                      value={form.red_plate_deposit || 0}
+                      onChange={(v) => recalcFinancials({ red_plate_deposit: v })}
+                      className="h-7 flex-1 min-w-0 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-20 shrink-0">
+                      แม็คยาง
+                    </label>
+                    <AS400AmountInput
+                      disabled={isReadOnly}
+                      value={form.reg_fee || 0}
+                      onChange={(v) => recalcFinancials({ reg_fee: v })}
+                      className="h-7 flex-1 min-w-0 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-20 shrink-0">
+                      ซัพดาวน์
+                    </label>
+                    <AS400AmountInput
+                      disabled={isReadOnly}
+                      value={form.booking_deposit || 0}
+                      onChange={(v) => recalcFinancials({ booking_deposit: v })}
+                      className="h-7 flex-1 min-w-0 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-20 shrink-0">
+                      ไลเนอร์
+                    </label>
+                    <AS400AmountInput
+                      disabled={isReadOnly}
+                      value={form.insurance_fee || 0}
+                      onChange={(v) => recalcFinancials({ insurance_fee: v })}
+                      className="h-7 flex-1 min-w-0 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-20 shrink-0">
+                      อื่นๆ
+                    </label>
+                    <AS400AmountInput
+                      disabled={isReadOnly}
+                      value={form.other_expenses || 0}
+                      onChange={(v) => recalcFinancials({ other_expenses: v })}
+                      className="h-7 flex-1 min-w-0 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
+                    />
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
-                    แม็คยาง
-                  </label>
-                  <AS400AmountInput
-                    disabled={isReadOnly}
-                    value={form.reg_fee || 0}
-                    onChange={(v) => recalcFinancials({ reg_fee: v })}
-                    className="h-7 flex-1 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
-                  />
-                </div>
-                <div className="flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
-                    ซัพดาวน์
-                  </label>
-                  <AS400AmountInput
-                    disabled={isReadOnly}
-                    value={form.booking_deposit || 0}
-                    onChange={(v) => recalcFinancials({ booking_deposit: v })}
-                    className="h-7 flex-1 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
-                  />
-                </div>
-                <div className="flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
-                    ไลเนอร์
-                  </label>
-                  <AS400AmountInput
-                    disabled={isReadOnly}
-                    value={form.insurance_fee || 0}
-                    onChange={(v) => recalcFinancials({ insurance_fee: v })}
-                    className="h-7 flex-1 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
-                  />
-                </div>
-                <div className="flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
-                    อื่นๆ
-                  </label>
-                  <AS400AmountInput
-                    disabled={isReadOnly}
-                    value={form.other_expenses || 0}
-                    onChange={(v) => recalcFinancials({ other_expenses: v })}
-                    className="h-7 flex-1 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
-                  />
-                </div>
-                <div className="flex items-center gap-2 pt-1.5 border-t border-slate-200 dark:border-slate-700">
-                  <label className="font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap w-24">
+
+                <div className="flex items-center gap-2 min-w-0">
+                  <label className="font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0">
                     รวมเพิ่ม
                   </label>
                   <Input
@@ -566,7 +569,7 @@ export function Crm210DetailTabs({
                         (Number(form.insurance_fee) || 0) +
                         (Number(form.other_expenses) || 0)
                     )}
-                    className="h-7 flex-1 text-xs text-right font-mono font-bold bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300"
+                    className="h-7 flex-1 min-w-0 text-xs text-right font-mono font-bold bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300"
                   />
                 </div>
               </div>
