@@ -349,13 +349,10 @@ export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
 
                     {/* 11. ส่วนลด (%) */}
                     <TableCell className="text-right px-0.5 py-1">
-                      <Input
-                        type="number"
-                        step="0.1"
+                      <AS400AmountInput
                         value={ln.discount_pct}
                         disabled={isReadOnly}
-                        onFocus={(e) => e.target.select()}
-                        onChange={(e) => onUpdateLine(idx, { discount_pct: parseFloat(e.target.value) || 0 })}
+                        onChange={(val) => onUpdateLine(idx, { discount_pct: val })}
                         className={cn("h-7 text-xs text-right font-mono px-1 w-full bg-white dark:bg-slate-800", isReadOnly && LOCKED_INPUT_CLS)}
                       />
                     </TableCell>

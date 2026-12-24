@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { useNavigationGuard } from "@/lib/navigation-guard"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { Badge } from "@/components/ui/badge"
 import {
   Dialog,
@@ -690,14 +691,9 @@ export default function FNM150CPage() {
                   <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-28">
                     สัดส่วนปันส่วน (%)
                   </label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    min={0}
-                    max={100}
+                  <AS400AmountInput
                     value={percent}
-                    onFocus={(e) => e.target.select()}
-                    onChange={(e) => setPercent(parseFloat(e.target.value) || 0)}
+                    onChange={(val) => setPercent(val)}
                     className="h-7 flex-1 min-w-0 text-xs font-mono font-bold text-right"
                   />
                 </div>

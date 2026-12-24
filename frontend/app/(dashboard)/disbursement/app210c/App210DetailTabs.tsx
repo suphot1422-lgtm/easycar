@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { cn } from "@/lib/utils"
 import {
   App210ChangeFormState,
@@ -285,28 +286,20 @@ export function App210DetailTabs({
                         />
                       </td>
                       <td className="px-2.5 py-1.5">
-                        <Input
-                          type="number"
-                          step="0.01"
+                        <AS400AmountInput
                           value={gl.debit_amount}
                           disabled={isCleared}
-                          onFocus={(e) => e.currentTarget.select()}
-                          onChange={(e) => {
-                            const v = parseFloat(e.target.value) || 0
+                          onChange={(v) => {
                             onUpdateGlLine(idx, { debit_amount: v, ...(v > 0 ? { credit_amount: 0 } : {}) })
                           }}
                           className={cn("h-7 text-xs font-mono text-right font-bold", isCleared && LOCKED_INPUT_CLS)}
                         />
                       </td>
                       <td className="px-2.5 py-1.5">
-                        <Input
-                          type="number"
-                          step="0.01"
+                        <AS400AmountInput
                           value={gl.credit_amount}
                           disabled={isCleared}
-                          onFocus={(e) => e.currentTarget.select()}
-                          onChange={(e) => {
-                            const v = parseFloat(e.target.value) || 0
+                          onChange={(v) => {
                             onUpdateGlLine(idx, { credit_amount: v, ...(v > 0 ? { debit_amount: 0 } : {}) })
                           }}
                           className={cn("h-7 text-xs font-mono text-right font-bold", isCleared && LOCKED_INPUT_CLS)}

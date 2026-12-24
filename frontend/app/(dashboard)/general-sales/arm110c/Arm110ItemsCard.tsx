@@ -407,19 +407,14 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                     </TableCell>
 
                     <TableCell className="p-0.5">
-                      <Input
-                        type="number"
-                        min="0"
-                        max="99.9"
-                        step="0.1"
+                      <AS400AmountInput
                         disabled={isRowLocked}
                         value={item.discount_pct}
-                        onFocus={(e) => e.target.select()}
-                        onChange={(e) =>
-                          onUpdateItemLine(item.id, "discount_pct", parseFloat(e.target.value) || 0)
+                        onChange={(val) =>
+                          onUpdateItemLine(item.id, "discount_pct", Math.min(99.99, Math.max(0, val)))
                         }
                         className={cn(
-                          "h-7 text-xs font-mono text-right px-1.5 bg-white dark:bg-slate-800 disabled:opacity-100 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none",
+                          "h-7 text-xs font-mono text-right px-1.5 bg-white dark:bg-slate-800 disabled:opacity-100",
                           isRowLocked &&
                             "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                         )}

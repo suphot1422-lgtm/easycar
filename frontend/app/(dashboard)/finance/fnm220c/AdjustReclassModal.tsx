@@ -10,6 +10,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { Button } from "@/components/ui/button"
 import {
   AlertCircle,
@@ -268,13 +269,9 @@ export function AdjustReclassModal({
                     <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">
                       จำนวนเงิน
                     </label>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      min={0}
+                    <AS400AmountInput
                       value={primaryAmt}
-                      onFocus={(e) => e.target.select()}
-                      onChange={(e) => setPrimaryAmt(parseFloat(e.target.value) || 0)}
+                      onChange={(val) => setPrimaryAmt(val)}
                       className="h-7 flex-1 min-w-0 text-xs font-mono font-bold text-right bg-white"
                     />
                   </div>
@@ -399,16 +396,12 @@ export function AdjustReclassModal({
                       </div>
 
                       <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
-                        <Input
-                          type="number"
-                          step="0.01"
-                          min={0}
+                        <AS400AmountInput
                           value={leg.amount}
-                          onFocus={(e) => e.target.select()}
-                          onChange={(e) =>
+                          onChange={(val) =>
                             setOffsets((prev) =>
                               prev.map((x) =>
-                                x.id === leg.id ? { ...x, amount: parseFloat(e.target.value) || 0 } : x
+                                x.id === leg.id ? { ...x, amount: val } : x
                               )
                             )
                           }

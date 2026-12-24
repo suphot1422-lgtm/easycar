@@ -28,6 +28,7 @@ import {
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { printElement } from "@/lib/print-utils"
 import { StandardGlPrintView } from "@/components/StandardGlPrintView"
 import { Badge } from "@/components/ui/badge"
@@ -1645,14 +1646,10 @@ export default function APM136Page() {
 
                 <div className="md:col-span-2 flex items-center gap-1">
                   <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">ยอดก่อนภาษี</label>
-                  <Input
-                    type="number"
-                    step="0.01"
+                  <AS400AmountInput
                     disabled={isEditMode && !isEditable}
                     value={formInvoiceAmount}
-                    onFocus={(e) => e.target.select()}
-                    onChange={(e) => {
-                      const val = parseFloat(e.target.value || "0")
+                    onChange={(val) => {
                       setFormInvoiceAmount(isNaN(val) ? 0 : val)
                       setIsInvoiceAmountManual(true)
                     }}
@@ -1662,14 +1659,10 @@ export default function APM136Page() {
 
                 <div className="md:col-span-2 flex items-center gap-1">
                   <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">VAT 7%</label>
-                  <Input
-                    type="number"
-                    step="0.01"
+                  <AS400AmountInput
                     disabled={(isEditMode && !isEditable) || formVatType === "N"}
                     value={formVatAmount}
-                    onFocus={(e) => e.target.select()}
-                    onChange={(e) => {
-                      const val = parseFloat(e.target.value || "0")
+                    onChange={(val) => {
                       setFormVatAmount(isNaN(val) ? 0 : val)
                       setIsVatAutoCalculated(false)
                     }}

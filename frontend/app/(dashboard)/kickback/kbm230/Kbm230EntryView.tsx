@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { AlertCircle, Save, Search } from "lucide-react"
 import { kbFetch, fmtMoney, KbOptionsResponse, todayDmy } from "../_shared/kb-utils"
 import { KbLookupModal, LookupKind } from "../_shared/KbLookupModal"
@@ -293,10 +294,10 @@ export function Kbm230EntryView({ opts, initialDetail, onCancelBack, onSaved }: 
                   <Input type="number" value={qty1} onChange={(e) => setQty1(e.target.value)} disabled={readOnly} className="h-7 text-xs text-right font-mono" />
                 </td>
                 <td className="px-2 py-2">
-                  <Input type="number" step="0.01" value={unitPrice1} onChange={(e) => setUnitPrice1(e.target.value)} disabled={readOnly} className="h-7 text-xs text-right font-mono" />
+                  <AS400AmountInput value={parseFloat(unitPrice1) || 0} onChange={(val) => setUnitPrice1(String(val))} disabled={readOnly} className="h-7 text-xs text-right font-mono" />
                 </td>
                 <td className="px-2 py-2">
-                  <Input type="number" step="0.1" value={discPct} onChange={(e) => setDiscPct(e.target.value)} disabled={readOnly} className="h-7 text-xs text-right font-mono" />
+                  <AS400AmountInput value={parseFloat(discPct) || 0} onChange={(val) => setDiscPct(String(val))} disabled={readOnly} className="h-7 text-xs text-right font-mono" />
                 </td>
                 <td className="px-3 py-2 text-right font-mono font-bold text-slate-900">
                   {fmtMoney(netAmount)}
@@ -320,11 +321,9 @@ export function Kbm230EntryView({ opts, initialDetail, onCancelBack, onSaved }: 
               {vatFlag === "Y" && (
                 <div className="flex items-center justify-between w-64">
                   <span className="text-slate-600">ภาษีมูลค่าเพิ่ม 7%:</span>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    value={vatAmount}
-                    onChange={(e) => { setVatAmount(e.target.value); setVatTouched(true) }}
+                  <AS400AmountInput
+                    value={parseFloat(vatAmount) || 0}
+                    onChange={(val) => { setVatAmount(String(val)); setVatTouched(true) }}
                     disabled={readOnly}
                     className="h-7 w-28 text-right font-mono"
                   />

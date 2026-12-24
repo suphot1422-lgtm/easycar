@@ -5,6 +5,7 @@ import { AlertCircle, PackageCheck, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { cn } from "@/lib/utils"
 import { CurrencyOption, ERROR_INPUT_CLS, HEADER_LOCKED_CLS, LookupOption } from "./types"
 import { CodeLookupKind } from "./Arm130Modals"
@@ -394,14 +395,11 @@ export function Arm130HeaderCard(p: Arm130HeaderCardProps) {
 
         <div className="md:col-span-2 flex items-center gap-2 min-w-0">
           <span className={LBL}>อัตราแลกเปลี่ยน</span>
-          <Input
-            type="number"
-            min={0.0001}
-            step="0.0001"
+          <AS400AmountInput
+            decimals={4}
             disabled={p.isReadOnly || p.currencyCode === "BHT"}
             value={p.exchangeRate}
-            onFocus={(e) => e.target.select()}
-            onChange={(e) => p.onExchangeRateChange(Number(e.target.value) || 1)}
+            onChange={(val) => p.onExchangeRateChange(val || 1)}
             className={cn(
               "h-7 flex-1 min-w-0 text-right text-xs font-mono",
               (p.isReadOnly || p.currencyCode === "BHT") && HEADER_LOCKED_CLS

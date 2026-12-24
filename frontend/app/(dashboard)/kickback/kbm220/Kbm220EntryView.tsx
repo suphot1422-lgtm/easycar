@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { Badge } from "@/components/ui/badge"
 import { AlertCircle, Plus, Save, Search, Trash2 } from "lucide-react"
 import { kbFetch, fmtMoney, KbOptionsResponse, todayDmy } from "../_shared/kb-utils"
@@ -323,7 +324,7 @@ export function Kbm220EntryView({
                         <option value="C">เครดิต</option>
                       </select>
                     </td>
-                    <td className="px-2 py-1"><Input type="number" step="0.01" value={ln.amount} onChange={(e) => setGlLines((p) => p.map((x, i) => (i === idx ? { ...x, amount: e.target.value } : x)))} disabled={readOnly} className="h-7 text-xs text-right font-mono" /></td>
+                    <td className="px-2 py-1"><AS400AmountInput value={parseFloat(ln.amount) || 0} onChange={(val) => setGlLines((p) => p.map((x, i) => (i === idx ? { ...x, amount: String(val) } : x)))} disabled={readOnly} className="h-7 text-xs text-right font-mono" /></td>
                     <td className="px-2 py-1"><Input value={ln.narration} onChange={(e) => setGlLines((p) => p.map((x, i) => (i === idx ? { ...x, narration: e.target.value } : x)))} disabled={readOnly} className="h-7 text-xs" /></td>
                     {!readOnly && (
                       <td className="px-1 text-center"><Button variant="ghost" size="sm" onClick={() => setGlLines((p) => p.filter((_, i) => i !== idx))} className="h-6 px-1 text-rose-600"><Trash2 className="w-3.5 h-3.5" /></Button></td>

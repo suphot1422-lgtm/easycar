@@ -31,6 +31,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
 import {
@@ -1317,13 +1318,11 @@ export default function SSM200Page() {
               </div>
               <div className="space-y-1">
                 <Label className="text-[10px] font-semibold text-muted-foreground">อัตราแลกเปลี่ยน</Label>
-                <Input
+                <AS400AmountInput
                   className="h-7 text-xs font-mono text-right"
-                  type="number"
-                  step={0.0001}
+                  decimals={4}
                   value={form.exchange_rate ?? 1.0}
-                  onFocus={e => e.target.select()}
-                  onChange={e => setF("exchange_rate", Number(e.target.value) || 1.0)}
+                  onChange={val => setF("exchange_rate", val || 1.0)}
                 />
               </div>
 

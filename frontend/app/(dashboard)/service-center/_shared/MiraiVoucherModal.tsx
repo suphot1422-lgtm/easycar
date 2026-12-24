@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react"
 import { AlertCircle } from "lucide-react"
 import { fmtMoney } from "./service-utils"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || ""
 
@@ -192,11 +193,11 @@ export function MiraiVoucherModal({
           )}
           <div>
             <label className={LBL}>ยอดเงินก่อนภาษี (บาท) *</label>
-            <input type="number" step="0.01" value={befVat} onChange={(e) => setBefVat(e.target.value)} className={`${INPUT} text-right font-mono`} />
+            <AS400AmountInput value={parseFloat(befVat) || 0} onChange={(val) => setBefVat(String(val))} className={`${INPUT} text-right font-mono`} />
           </div>
           <div>
             <label className={LBL}>ภาษีมูลค่าเพิ่ม (บาท)</label>
-            <input type="number" step="0.01" value={vatAmt} onChange={(e) => setVatAmt(e.target.value)} className={`${INPUT} text-right font-mono`} />
+            <AS400AmountInput value={parseFloat(vatAmt) || 0} onChange={(val) => setVatAmt(String(val))} className={`${INPUT} text-right font-mono`} />
           </div>
           <div>
             <label className={LBL}>ยอดรวมทั้งสิ้น (บาท)</label>
@@ -207,18 +208,18 @@ export function MiraiVoucherModal({
           {prog === "mrm210" && (
             <div>
               <label className={LBL}>ต้นทุนอะไหล่ (บาท)</label>
-              <input type="number" step="0.01" value={costAmt} onChange={(e) => setCostAmt(e.target.value)} className={`${INPUT} text-right font-mono`} />
+              <AS400AmountInput value={parseFloat(costAmt) || 0} onChange={(val) => setCostAmt(String(val))} className={`${INPUT} text-right font-mono`} />
             </div>
           )}
           {prog === "mrm220" && (
             <>
               <div>
                 <label className={LBL}>ต้นทุนอะไหล่ (บาท)</label>
-                <input type="number" step="0.01" value={partsCost} onChange={(e) => setPartsCost(e.target.value)} className={`${INPUT} text-right font-mono`} />
+                <AS400AmountInput value={parseFloat(partsCost) || 0} onChange={(val) => setPartsCost(String(val))} className={`${INPUT} text-right font-mono`} />
               </div>
               <div>
                 <label className={LBL}>ต้นทุนวัสดุ/ตกแต่ง (บาท)</label>
-                <input type="number" step="0.01" value={accCost} onChange={(e) => setAccCost(e.target.value)} className={`${INPUT} text-right font-mono`} />
+                <AS400AmountInput value={parseFloat(accCost) || 0} onChange={(val) => setAccCost(String(val))} className={`${INPUT} text-right font-mono`} />
               </div>
             </>
           )}

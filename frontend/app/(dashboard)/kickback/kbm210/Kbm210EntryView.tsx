@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { AlertCircle, CheckSquare, Plus, Save, Search, Trash2 } from "lucide-react"
 import { kbFetch, fmtMoney, KbOptionsResponse, todayDmy } from "../_shared/kb-utils"
 import { KbLookupModal, LookupKind } from "../_shared/KbLookupModal"
@@ -293,7 +294,7 @@ export function Kbm210EntryView({ opts, initialDetail, onCancelBack, onSaved }: 
                 <option value="Y">หัก</option>
                 <option value="N">ไม่หัก</option>
               </select>
-              <Input type="number" step="0.5" value={whtPct} onChange={(e) => setWhtPct(e.target.value)} disabled={readOnly || whtFlag === "N"} className="h-7 w-16 text-right font-mono" />
+              <AS400AmountInput value={parseFloat(whtPct) || 0} onChange={(val) => setWhtPct(String(val))} disabled={readOnly || whtFlag === "N"} className="h-7 w-16 text-right font-mono" />
               <span>%</span>
             </div>
           </div>
@@ -362,11 +363,9 @@ export function Kbm210EntryView({ opts, initialDetail, onCancelBack, onSaved }: 
                     <td className="px-2 py-1.5 text-center font-mono">{r.doc_date_dmy}</td>
                     <td className="px-2 py-1.5 text-right font-mono">{fmtMoney(r.balance_amount)}</td>
                     <td className="px-3 py-1.5">
-                      <Input
-                        type="number"
-                        step="0.01"
-                        value={r.receive_amount}
-                        onChange={(e) => setOpenAr((prev) => prev.map((it, i) => (i === idx ? { ...it, selected: true, receive_amount: e.target.value } : it)))}
+                      <AS400AmountInput
+                        value={parseFloat(r.receive_amount || "0") || 0}
+                        onChange={(val) => setOpenAr((prev) => prev.map((it, i) => (i === idx ? { ...it, selected: true, receive_amount: String(val) } : it)))}
                         className="h-7 text-xs text-right font-mono"
                       />
                     </td>
@@ -431,7 +430,7 @@ export function Kbm210EntryView({ opts, initialDetail, onCancelBack, onSaved }: 
                         <option value="C">เครดิต</option>
                       </select>
                     </td>
-                    <td className="px-2 py-1"><Input type="number" step="0.01" value={ln.amount} onChange={(e) => setGlLines((p) => p.map((x, i) => (i === idx ? { ...x, amount: e.target.value } : x)))} disabled={readOnly} className="h-7 text-xs text-right font-mono" /></td>
+                    <td className="px-2 py-1"><AS400AmountInput value={parseFloat(ln.amount) || 0} onChange={(val) => setGlLines((p) => p.map((x, i) => (i === idx ? { ...x, amount: String(val) } : x)))} disabled={readOnly} className="h-7 text-xs text-right font-mono" /></td>
                     <td className="px-2 py-1"><Input value={ln.narration} onChange={(e) => setGlLines((p) => p.map((x, i) => (i === idx ? { ...x, narration: e.target.value } : x)))} disabled={readOnly} className="h-7 text-xs" /></td>
                     {!readOnly && (
                       <td className="px-1 text-center">

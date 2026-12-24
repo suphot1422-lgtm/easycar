@@ -25,6 +25,7 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { Badge } from "@/components/ui/badge"
 import {
   Table,
@@ -1033,14 +1034,11 @@ export default function APM240CPage() {
                       <label className="text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1 block">
                         ค่าธรรมเนียมธนาคาร / หักปรับ
                       </label>
-                      <Input
-                        type="number"
+                      <AS400AmountInput
                         value={formData.bank_fee}
-                        onChange={(e) => {
-                          const val = parseFloat(e.target.value) || 0
+                        onChange={(val) =>
                           setFormData(p => ({ ...p, bank_fee: Math.max(0, val) }))
-                        }}
-                        onFocus={(e) => e.target.select()}
+                        }
                         className="h-8 text-xs font-mono text-right bg-background"
                       />
                     </div>

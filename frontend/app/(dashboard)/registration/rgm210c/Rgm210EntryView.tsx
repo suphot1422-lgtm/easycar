@@ -5,6 +5,7 @@ import { AlertCircle, ArrowLeft, CheckCircle2, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import {
   AdvanceVoucherDetail,
   EligibleVehicleRow,
@@ -302,18 +303,18 @@ export function Rgm210EntryView({ options, editDetail, onCancel, onSaved }: Prop
                     <td className="px-3 py-2">{row.customer_name}</td>
                     <td className="px-3 py-2 text-right">{fmtMoney(row.actual_amt)}</td>
                     <td className="px-3 py-2">
-                      <Input
-                        type="number" step="0.01" disabled={!sel}
-                        value={sel ? sel.reg : String(row.reg_amt)}
-                        onChange={(e) => setSelectedMap((p) => ({ ...p, [k]: { ...p[k], reg: e.target.value } }))}
+                      <AS400AmountInput
+                        disabled={!sel}
+                        value={parseFloat(sel ? sel.reg : String(row.reg_amt)) || 0}
+                        onChange={(val) => setSelectedMap((p) => ({ ...p, [k]: { ...p[k], reg: String(val) } }))}
                         className="h-7 text-xs text-right"
                       />
                     </td>
                     <td className="px-3 py-2">
-                      <Input
-                        type="number" step="0.01" disabled={!sel}
-                        value={sel ? sel.oth : String(row.oth_amt)}
-                        onChange={(e) => setSelectedMap((p) => ({ ...p, [k]: { ...p[k], oth: e.target.value } }))}
+                      <AS400AmountInput
+                        disabled={!sel}
+                        value={parseFloat(sel ? sel.oth : String(row.oth_amt)) || 0}
+                        onChange={(val) => setSelectedMap((p) => ({ ...p, [k]: { ...p[k], oth: String(val) } }))}
                         className="h-7 text-xs text-right"
                       />
                     </td>

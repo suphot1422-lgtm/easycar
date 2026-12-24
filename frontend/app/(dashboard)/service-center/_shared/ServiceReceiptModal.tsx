@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react"
 import { AlertCircle, Printer, Search, Trash2 } from "lucide-react"
 import { ServiceOptions, fmtMoney, getTodayCeDmy } from "./service-utils"
 import { ReceiptDetail } from "./ServiceReceiptPrintModal"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || ""
 
@@ -302,7 +303,7 @@ export function ServiceReceiptModal({ open, mode, options, detail, onClose, onSa
                 </div>
                 <div>
                   <label className={LBL}>จำนวนเงินรับ (บาท) *</label>
-                  <input type="number" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${INPUT} text-right font-mono font-bold`} />
+                  <AS400AmountInput value={parseFloat(amount) || 0} onChange={(val) => setAmount(String(val))} className={`${INPUT} text-right font-mono font-bold`} />
                 </div>
                 {(payMethod === "2" || payMethod === "3") && (
                   <>

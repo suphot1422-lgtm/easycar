@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import {
   Table,
   TableBody,
@@ -543,22 +544,16 @@ export function Rgm220EntryView({ options, editDetail, onBack, onSaved }: Props)
                           />
                         </TableCell>
                         <TableCell className="p-0.5">
-                          <Input
-                            type="number"
-                            step="0.01"
+                          <AS400AmountInput
                             value={ln.reg_amt}
-                            onFocus={(e) => e.target.select()}
-                            onChange={(e) => updateLine(ln.key, { reg_amt: parseFloat(e.target.value) || 0, selected: true })}
+                            onChange={(val) => updateLine(ln.key, { reg_amt: val, selected: true })}
                             className="h-7 px-1 text-xs font-mono text-right"
                           />
                         </TableCell>
                         <TableCell className="p-0.5">
-                          <Input
-                            type="number"
-                            step="0.01"
+                          <AS400AmountInput
                             value={ln.other_amt}
-                            onFocus={(e) => e.target.select()}
-                            onChange={(e) => updateLine(ln.key, { other_amt: parseFloat(e.target.value) || 0, selected: true })}
+                            onChange={(val) => updateLine(ln.key, { other_amt: val, selected: true })}
                             className="h-7 px-1 text-xs font-mono text-right"
                           />
                         </TableCell>

@@ -7,6 +7,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { cn, formatCurrency, thaiBahtText } from "@/lib/utils"
 import {
   Arm240FormMode,
@@ -521,14 +522,10 @@ export function Arm240FormView({
                   <label className="w-28 text-[11px] font-semibold text-muted-foreground text-right shrink-0">
                     จำนวนเงิน (บาท) <span className="text-rose-500">*</span>
                   </label>
-                  <Input
+                  <AS400AmountInput
                     disabled={isView}
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={form.amount || ""}
-                    onChange={(e) => {
-                      const v = parseFloat(e.target.value)
+                    value={form.amount || 0}
+                    onChange={(v) => {
                       setForm((p) => ({ ...p, amount: isNaN(v) ? 0 : v }))
                       onClearError("amount")
                     }}

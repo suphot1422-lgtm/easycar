@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { Label } from "@/components/ui/label"
 import {
   Table,
@@ -422,28 +423,21 @@ export function RateFormModal({
             <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Label className="text-[11px] text-slate-700 font-medium shrink-0 whitespace-nowrap w-40">ค่าจดทะเบียน (จ่าย)</Label>
-                <Input
-                  type="number"
-                  step="0.01"
+                <AS400AmountInput
                   value={expenseReg}
-                  onChange={(e) => setExpenseReg(parseFloat(e.target.value) || 0)}
-                  onFocus={(e) => e.target.select()}
+                  onChange={(val) => setExpenseReg(val)}
                   className="h-7 flex-1 min-w-0 text-xs font-mono text-right bg-white border-slate-300"
                 />
               </div>
               <div className="flex items-center gap-2 min-w-0">
                 <Label className="text-[11px] text-slate-700 font-medium shrink-0 whitespace-nowrap w-40">ค่าใช้จ่ายอื่น (สูงสุด 999.99)</Label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  max={999.99}
+                <AS400AmountInput
                   value={expenseOther}
-                  onChange={(e) => {
-                    setExpenseOther(parseFloat(e.target.value) || 0)
+                  onChange={(val) => {
+                    setExpenseOther(val)
                     setErrorMsg(null)
                     setInvalidField(null)
                   }}
-                  onFocus={(e) => e.target.select()}
                   className={cn(
                     "h-7 flex-1 min-w-0 text-xs font-mono text-right",
                     invalidField === "other" ? "!bg-rose-50 !border-rose-400 ring-1 ring-rose-300 text-rose-700" : "bg-white border-slate-300"
@@ -452,12 +446,9 @@ export function RateFormModal({
               </div>
               <div className="flex items-center gap-2 min-w-0">
                 <Label className="text-[11px] text-slate-700 font-medium shrink-0 whitespace-nowrap w-40">ค่ารับ / รายได้</Label>
-                <Input
-                  type="number"
-                  step="0.01"
+                <AS400AmountInput
                   value={incomeReg}
-                  onChange={(e) => setIncomeReg(parseFloat(e.target.value) || 0)}
-                  onFocus={(e) => e.target.select()}
+                  onChange={(val) => setIncomeReg(val)}
                   className="h-7 flex-1 min-w-0 text-xs font-mono text-right font-bold text-emerald-700 bg-white border-slate-300"
                 />
               </div>

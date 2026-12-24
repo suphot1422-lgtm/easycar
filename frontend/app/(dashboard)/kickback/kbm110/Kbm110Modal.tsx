@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { AlertCircle, Search } from "lucide-react"
 import { kbFetch, fmtMoney, KbOptionsResponse, todayDmy, currentMmYy } from "../_shared/kb-utils"
 import { KbLookupModal } from "../_shared/KbLookupModal"
@@ -212,7 +213,7 @@ export function Kbm110Modal({ open, initial, opts, onClose, onSaved }: Kbm110Mod
             </div>
             <div className="flex items-center gap-2">
               <span className="w-24 shrink-0 font-semibold text-slate-600">เงินจ่ายคืน *</span>
-              <Input type="number" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} disabled={readOnly} className="h-7 flex-1 text-right font-mono font-bold" />
+              <AS400AmountInput value={parseFloat(amount) || 0} onChange={(val) => setAmount(String(val))} disabled={readOnly} className="h-7 flex-1 text-right font-mono font-bold" />
             </div>
             <div className="col-span-2 flex items-center gap-2">
               <span className="w-24 shrink-0 font-semibold text-slate-600">หมายเหตุ</span>

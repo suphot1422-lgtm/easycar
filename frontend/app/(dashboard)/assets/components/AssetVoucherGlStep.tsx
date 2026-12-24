@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import {
   Dialog,
   DialogContent,
@@ -173,32 +174,26 @@ export function AssetVoucherGlStep({
                   />
                 </TableCell>
                 <TableCell>
-                  <Input
-                    type="number"
-                    step="0.01"
+                  <AS400AmountInput
                     value={ln.debit}
-                    onChange={(e) =>
+                    onChange={(val) =>
                       updateLine(idx, {
-                        debit: parseFloat(e.target.value) || 0,
-                        credit: parseFloat(e.target.value) > 0 ? 0 : ln.credit,
+                        debit: val,
+                        credit: val > 0 ? 0 : ln.credit,
                       })
                     }
-                    onFocus={(e) => e.target.select()}
                     className="h-7 text-xs font-mono text-right font-bold"
                   />
                 </TableCell>
                 <TableCell>
-                  <Input
-                    type="number"
-                    step="0.01"
+                  <AS400AmountInput
                     value={ln.credit}
-                    onChange={(e) =>
+                    onChange={(val) =>
                       updateLine(idx, {
-                        credit: parseFloat(e.target.value) || 0,
-                        debit: parseFloat(e.target.value) > 0 ? 0 : ln.debit,
+                        credit: val,
+                        debit: val > 0 ? 0 : ln.debit,
                       })
                     }
-                    onFocus={(e) => e.target.select()}
                     className="h-7 text-xs font-mono text-right font-bold"
                   />
                 </TableCell>

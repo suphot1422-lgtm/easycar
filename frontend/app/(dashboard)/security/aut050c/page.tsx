@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 
 interface UserOption {
   user_id: string
@@ -277,12 +278,9 @@ function AUT050CContent() {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   วงเงินอนุมัติ (บาท) *
                 </label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  value={approvalAmount}
-                  onChange={(e) => setApprovalAmount(e.target.value)}
-                  onFocus={(e) => e.target.select()}
+                <AS400AmountInput
+                  value={parseFloat(approvalAmount) || 0}
+                  onChange={(val) => setApprovalAmount(String(val))}
                   className="h-8 text-xs font-mono text-right bg-white border-slate-300 font-bold"
                   required
                 />

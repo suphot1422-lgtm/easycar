@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { Badge } from "@/components/ui/badge"
 import {
   Table,
@@ -435,12 +436,10 @@ export default function ARM310CPage() {
                 <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1">
                   อัตราแลกเปลี่ยน (Exchange Rate)
                 </label>
-                <Input
-                  type="number"
-                  step="0.0001"
+                <AS400AmountInput
+                  decimals={4}
                   value={exchangeRate}
-                  onChange={(e) => setExchangeRate(parseFloat(e.target.value) || 1.0)}
-                  onFocus={(e) => e.target.select()}
+                  onChange={(val) => setExchangeRate(val || 1.0)}
                   className="h-8 font-mono text-xs w-28"
                 />
               </div>

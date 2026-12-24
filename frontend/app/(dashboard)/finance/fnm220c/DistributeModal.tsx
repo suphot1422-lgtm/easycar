@@ -10,6 +10,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { Button } from "@/components/ui/button"
 import { AlertCircle, PieChart, RefreshCw, Save, Search } from "lucide-react"
 import { AccountLookupModal, AccountLookupItem } from "../components/AccountLookupModal"
@@ -280,13 +281,9 @@ export function DistributeModal({
                   <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap w-28">
                     จำนวนเงินปันส่วน
                   </label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    min={0}
+                  <AS400AmountInput
                     value={amount}
-                    onFocus={(e) => e.target.select()}
-                    onChange={(e) => setAmount(parseFloat(e.target.value) || 0)}
+                    onChange={(val) => setAmount(val)}
                     className="h-7 flex-1 min-w-0 text-xs font-mono font-bold text-right"
                   />
                 </div>

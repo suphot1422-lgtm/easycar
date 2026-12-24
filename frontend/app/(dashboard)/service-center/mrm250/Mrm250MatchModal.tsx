@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react"
 import { AlertCircle } from "lucide-react"
 import { fmtMoney } from "../_shared/service-utils"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || ""
 
@@ -116,11 +117,9 @@ export function Mrm250MatchModal({ open, creditNote, invoice, onClose, onMatched
 
           <div>
             <label className="block text-[11px] font-semibold text-slate-600 mb-1">จำนวนเงินที่ต้องการตัดยอด (บาท) *</label>
-            <input
-              type="number"
-              step="0.01"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+            <AS400AmountInput
+              value={parseFloat(amount) || 0}
+              onChange={(val) => setAmount(String(val))}
               className="h-8 w-full px-2.5 rounded border border-slate-300 text-right font-mono font-bold text-sm"
             />
           </div>

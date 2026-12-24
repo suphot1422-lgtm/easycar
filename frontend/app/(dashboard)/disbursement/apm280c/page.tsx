@@ -15,6 +15,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow
 } from "@/components/ui/table"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { cn, formatCurrency, as400SortCompare, thaiBahtText } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
 import { SearchLookupDialog, LookupItem } from "../components/SearchLookupDialog"
@@ -1138,12 +1139,9 @@ export default function APM280CPage() {
               {/* Amount */}
               <div>
                 <label className="block text-muted-foreground mb-1 font-medium">จำนวนเงินโอน (บาท)</label>
-                <Input
-                  type="number"
-                  step="0.01"
+                <AS400AmountInput
                   value={formData.amount}
-                  onChange={(e) => handleAmountChange(parseFloat(e.target.value) || 0)}
-                  onFocus={(e) => e.target.select()}
+                  onChange={(val) => handleAmountChange(val)}
                   className="h-7 text-xs font-mono font-bold text-right bg-background text-emerald-700 dark:text-emerald-400"
                 />
                 {formData.amount > 0 && (
@@ -1378,20 +1376,16 @@ export default function APM280CPage() {
                             </select>
                           </TableCell>
                           <TableCell>
-                            <Input
-                              type="number"
-                              step="0.01"
+                            <AS400AmountInput
                               disabled={gl.debit_credit !== "D"}
                               value={gl.debit_credit === "D" ? gl.amount : 0}
-                              onChange={(e) => {
-                                const val = parseFloat(e.target.value) || 0
+                              onChange={(val) => {
                                 setFormGLEntries((prev) => {
                                   const next = [...prev]
                                   next[idx].amount = val
                                   return next
                                 })
                               }}
-                              onFocus={(e) => e.target.select()}
                               className={cn(
                                 "h-6 text-xs font-mono text-right",
                                 gl.debit_credit === "D"
@@ -1401,20 +1395,16 @@ export default function APM280CPage() {
                             />
                           </TableCell>
                           <TableCell>
-                            <Input
-                              type="number"
-                              step="0.01"
+                            <AS400AmountInput
                               disabled={gl.debit_credit !== "C"}
                               value={gl.debit_credit === "C" ? gl.amount : 0}
-                              onChange={(e) => {
-                                const val = parseFloat(e.target.value) || 0
+                              onChange={(val) => {
                                 setFormGLEntries((prev) => {
                                   const next = [...prev]
                                   next[idx].amount = val
                                   return next
                                 })
                               }}
-                              onFocus={(e) => e.target.select()}
                               className={cn(
                                 "h-6 text-xs font-mono text-right",
                                 gl.debit_credit === "C"

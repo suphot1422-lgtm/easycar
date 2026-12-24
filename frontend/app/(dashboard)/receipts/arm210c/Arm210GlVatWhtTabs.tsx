@@ -9,6 +9,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { cn, formatCurrency } from "@/lib/utils"
 import { Arm210GlLine, Arm210Lookups, Arm210VatRow, Arm210WhtRow } from "./types"
 
@@ -382,11 +383,11 @@ export function Arm210VatWhtTab({
                   <div className="md:col-span-2 flex items-center gap-1.5">
                     <span className="text-[11px] text-slate-600 shrink-0">สกุลเงิน</span>
                     <Input disabled={isReadOnly} value={v.currency_code} maxLength={3} onChange={(e) => onUpdateVat(v.id, "currency_code", e.target.value)} className="h-7 w-14 text-center font-mono text-xs bg-white dark:bg-slate-800" />
-                    <Input type="number" step="0.0001" disabled={isReadOnly} value={v.exchange_rate} onChange={(e) => onUpdateVat(v.id, "exchange_rate", parseFloat(e.target.value) || 1)} className="h-7 flex-1 text-right font-mono text-xs bg-white dark:bg-slate-800" />
+                    <AS400AmountInput decimals={4} disabled={isReadOnly} value={v.exchange_rate} onChange={(val) => onUpdateVat(v.id, "exchange_rate", val || 1)} className="h-7 flex-1 text-right font-mono text-xs bg-white dark:bg-slate-800" />
                   </div>
                   <div className="md:col-span-2 flex items-center gap-1.5">
                     <span className="text-[11px] text-slate-600 shrink-0">มูลค่าก่อนภาษี</span>
-                    <Input type="number" step="0.01" disabled={isReadOnly} value={v.amount} onChange={(e) => onUpdateVat(v.id, "amount", parseFloat(e.target.value) || 0)} className="h-7 flex-1 text-right font-mono font-bold text-xs bg-white dark:bg-slate-800" />
+                    <AS400AmountInput disabled={isReadOnly} value={v.amount} onChange={(val) => onUpdateVat(v.id, "amount", val)} className="h-7 flex-1 text-right font-mono font-bold text-xs bg-white dark:bg-slate-800" />
                   </div>
                   <div className="md:col-span-2 flex items-center gap-1.5">
                     <span className="text-[11px] text-slate-600 shrink-0">อัตราภาษี</span>
@@ -398,7 +399,7 @@ export function Arm210VatWhtTab({
                   </div>
                   <div className="md:col-span-2 flex items-center gap-1.5">
                     <span className="text-[11px] text-slate-600 shrink-0">ยอดภาษี</span>
-                    <Input type="number" step="0.01" disabled={isReadOnly} value={v.vat_amount} onChange={(e) => onUpdateVat(v.id, "vat_amount", parseFloat(e.target.value) || 0)} className="h-7 flex-1 text-right font-mono font-bold text-xs text-blue-700 bg-white dark:bg-slate-800" />
+                    <AS400AmountInput disabled={isReadOnly} value={v.vat_amount} onChange={(val) => onUpdateVat(v.id, "vat_amount", val)} className="h-7 flex-1 text-right font-mono font-bold text-xs text-blue-700 bg-white dark:bg-slate-800" />
                   </div>
                 </div>
               </div>
@@ -499,7 +500,7 @@ export function Arm210VatWhtTab({
                   </div>
                   <div className="md:col-span-2 flex items-center gap-1.5">
                     <span className="text-[11px] text-slate-600 shrink-0">อัตรา (%)</span>
-                    <Input type="number" step="0.1" disabled={isReadOnly} value={w.wht_rate} onChange={(e) => onUpdateWht(w.id, "wht_rate", parseFloat(e.target.value) || 0)} className="h-7 flex-1 text-right font-mono text-xs bg-white dark:bg-slate-800" />
+                    <AS400AmountInput disabled={isReadOnly} value={w.wht_rate} onChange={(val) => onUpdateWht(w.id, "wht_rate", val)} className="h-7 flex-1 text-right font-mono text-xs bg-white dark:bg-slate-800" />
                   </div>
                   <div className="md:col-span-3 flex items-center gap-1.5">
                     <span className="text-[11px] text-slate-600 shrink-0">ฐานเงินได้ (ก่อนภาษี)</span>

@@ -382,15 +382,10 @@ export function Arm130DetailTabs({
                         />
                       </TableCell>
                       <TableCell className="px-1 py-1.5">
-                        <Input
-                          type="number"
-                          min={0}
-                          max={99.9}
-                          step="0.1"
+                        <AS400AmountInput
                           disabled={isReadOnly}
                           value={it.discount_pct}
-                          onFocus={(e) => e.target.select()}
-                          onChange={(e) => onUpdateItem(idx, "discount_pct", Number(e.target.value) || 0)}
+                          onChange={(val) => onUpdateItem(idx, "discount_pct", Math.min(99.99, Math.max(0, val)))}
                           className={cn(
                             "h-7 px-1.5 text-right text-xs font-mono",
                             isReadOnly && LOCKED_INPUT_CLS
@@ -515,28 +510,18 @@ export function Arm130DetailTabs({
                         />
                       </TableCell>
                       <TableCell>
-                        <Input
-                          type="number"
-                          min={0}
-                          max={999.99}
-                          step="0.01"
+                        <AS400AmountInput
                           disabled={isReadOnly}
                           value={it.net_weight}
-                          onFocus={(e) => e.target.select()}
-                          onChange={(e) => onUpdateItem(idx, "net_weight", Number(e.target.value) || 0)}
+                          onChange={(val) => onUpdateItem(idx, "net_weight", Math.max(0, val))}
                           className={cn("h-7 text-right text-xs font-mono", isReadOnly && LOCKED_INPUT_CLS)}
                         />
                       </TableCell>
                       <TableCell>
-                        <Input
-                          type="number"
-                          min={0}
-                          max={999.99}
-                          step="0.01"
+                        <AS400AmountInput
                           disabled={isReadOnly}
                           value={it.gross_weight}
-                          onFocus={(e) => e.target.select()}
-                          onChange={(e) => onUpdateItem(idx, "gross_weight", Number(e.target.value) || 0)}
+                          onChange={(val) => onUpdateItem(idx, "gross_weight", Math.max(0, val))}
                           className={cn("h-7 text-right text-xs font-mono", isReadOnly && LOCKED_INPUT_CLS)}
                         />
                       </TableCell>

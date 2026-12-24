@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
 
@@ -980,18 +981,14 @@ export default function SSM160Page() {
                         const val = activeTab === "product" ? (productForm as any)[k] : (customerForm as any)[k]
                         return (
                           <TableCell key={i} className="p-1">
-                            <Input
-                              className="h-7 text-xs text-right font-mono w-full p-1"
-                              type="number"
-                              min={0}
-                              value={val === undefined ? 0 : val}
-                              onFocus={e => e.target.select()}
-                              onChange={e => {
-                                const v = Number(e.target.value) || 0
+                            <AS400AmountInput
+                              className="h-7 text-xs px-1 w-full"
+                              value={val ?? 0}
+                              onChange={v => {
                                 if (activeTab === "product") {
-                                  setProductF(k as any, v)
+                                  setProductF(k as any, Math.max(0, v))
                                 } else {
-                                  setCustomerF(k as any, v)
+                                  setCustomerF(k as any, Math.max(0, v))
                                 }
                               }}
                             />

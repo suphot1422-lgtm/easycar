@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react"
 import { Users, Layers, FileText, Pencil, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
@@ -1038,14 +1039,10 @@ export function Ssm120CustomerDialog({ open, onOpenChange, editTarget, lookups, 
                         <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
                           วงเงินเครดิต (บาท) (OD)
                         </label>
-                        <Input
-                          type="number"
+                        <AS400AmountInput
                           value={deptForm.credit_limit}
-                          onChange={(e) => setDeptForm({ ...deptForm, credit_limit: parseFloat(e.target.value) || 0 })}
-                          onFocus={(e) => e.target.select()}
+                          onChange={(val) => setDeptForm({ ...deptForm, credit_limit: Math.max(0, val) })}
                           className="h-8 text-xs text-right font-mono"
-                          min={0}
-                          step={100}
                         />
                       </div>
 

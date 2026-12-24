@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import {
   fmtMoney,
   getCurrentPeriodMmyy,
@@ -369,9 +370,9 @@ export function Rgm260EntryView({ options, editDetail, onCancel, onSaved }: Prop
             </div>
             <div className="md:col-span-3 flex items-center gap-2 min-w-0">
               <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ยอดรับรวม *</label>
-              <Input
-                type="number" step="0.01" value={amount}
-                onChange={(e) => { setAmount(e.target.value); if (errField === "amount") setErrField("") }}
+              <AS400AmountInput
+                value={parseFloat(amount) || 0}
+                onChange={(val) => { setAmount(String(val)); if (errField === "amount") setErrField("") }}
                 className={`h-7 flex-1 min-w-0 text-xs text-right font-semibold ${errField === "amount" ? ERR_CLS : ""}`}
               />
             </div>
@@ -509,7 +510,7 @@ export function Rgm260EntryView({ options, editDetail, onCancel, onSaved }: Prop
                         </select>
                       </td>
                       <td className="px-3 py-2">
-                        <Input type="number" step="0.01" value={a.amount} onChange={(e) => setAllocations((p) => p.map((x, i) => (i === idx ? { ...x, amount: e.target.value } : x)))} className="h-7 text-xs text-right font-semibold" />
+                        <AS400AmountInput value={parseFloat(a.amount) || 0} onChange={(val) => setAllocations((p) => p.map((x, i) => (i === idx ? { ...x, amount: String(val) } : x)))} className="h-7 text-xs text-right font-semibold" />
                       </td>
                       <td className="px-3 py-2 text-center">
                         <button onClick={() => setAllocations((p) => p.filter((_, i) => i !== idx))} className="text-rose-500 hover:text-rose-700"><Trash2 className="w-4 h-4" /></button>
@@ -579,7 +580,7 @@ export function Rgm260EntryView({ options, editDetail, onCancel, onSaved }: Prop
                         <option value="C">เครดิต</option>
                       </select>
                     </td>
-                    <td className="px-2 py-1.5"><Input type="number" step="0.01" value={g.amount} onChange={(e) => setGlLines((p) => p.map((x, i) => (i === idx ? { ...x, amount: parseFloat(e.target.value) || 0 } : x)))} className="h-7 text-xs text-right font-semibold" /></td>
+                    <td className="px-2 py-1.5"><AS400AmountInput value={g.amount} onChange={(val) => setGlLines((p) => p.map((x, i) => (i === idx ? { ...x, amount: val } : x)))} className="h-7 text-xs text-right font-semibold" /></td>
                     <td className="px-2 py-1.5"><Input value={g.narration} onChange={(e) => setGlLines((p) => p.map((x, i) => (i === idx ? { ...x, narration: e.target.value } : x)))} className="h-7 text-xs" /></td>
                     <td className="px-2 py-1.5 text-center">
                       <button type="button" onClick={() => setGlLines((p) => p.filter((_, i) => i !== idx))} className="text-rose-500 hover:text-rose-700"><Trash2 className="w-3.5 h-3.5" /></button>
