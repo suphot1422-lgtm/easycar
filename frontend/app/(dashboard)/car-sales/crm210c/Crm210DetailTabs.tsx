@@ -852,50 +852,6 @@ export function Crm210DetailTabs({
 
         {activeTab === "summary" && (
           <div className="space-y-3">
-            {/* แถบสรุปข้อมูลรถยนต์และเงื่อนไขการผ่อน (ตรงตามหน้าบันทึกช่วยจำ) */}
-            <div className="border border-slate-200 dark:border-slate-800 rounded-md p-3 bg-slate-50/70 dark:bg-slate-950/50 grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-1.5 text-xs">
-              <div className="md:col-span-6 flex items-center gap-2">
-                <span className="font-semibold text-slate-500 w-20 shrink-0">รุ่นรถยนต์:</span>
-                <span className="font-mono font-semibold text-slate-800 dark:text-slate-100">
-                  {form.model_code ? `${form.model_code}${form.model_name ? ` — ${form.model_name}` : ""}` : "-"}
-                </span>
-              </div>
-              <div className="md:col-span-6 flex items-center gap-2">
-                <span className="font-semibold text-slate-500 w-20 shrink-0">สีรถยนต์:</span>
-                <span className="text-slate-800 dark:text-slate-100">
-                  {form.color_name || form.color_code || "-"}
-                </span>
-              </div>
-              <div className="md:col-span-6 flex items-center gap-2">
-                <span className="font-semibold text-slate-500 w-20 shrink-0">เลขตัวถัง:</span>
-                <span className="font-mono text-slate-800 dark:text-slate-100">{form.chassis_no || "-"}</span>
-              </div>
-              <div className="md:col-span-6 flex items-center gap-2">
-                <span className="font-semibold text-slate-500 w-20 shrink-0">เลขเครื่อง:</span>
-                <span className="font-mono text-slate-800 dark:text-slate-100">{form.engine_no || "-"}</span>
-              </div>
-              <div className="md:col-span-4 flex items-center gap-2">
-                <span className="font-semibold text-slate-500 w-20 shrink-0">ราคาสุทธิ:</span>
-                <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
-                  {formatCurrency(form.net_price)} บาท
-                </span>
-              </div>
-              <div className="md:col-span-4 flex items-center gap-2">
-                <span className="font-semibold text-slate-500 w-20 shrink-0">เงินดาวน์:</span>
-                <span className="font-mono font-semibold text-slate-800 dark:text-slate-100">
-                  {formatCurrency(form.down_payment)} บาท
-                </span>
-              </div>
-              <div className="md:col-span-4 flex items-center gap-2">
-                <span className="font-semibold text-slate-500 shrink-0">ผ่อน:</span>
-                <span className="font-mono font-semibold text-slate-800 dark:text-slate-100">
-                  {form.sale_type === "F"
-                    ? `${form.terms_months || 0} งวด @ ${formatCurrency(form.monthly_payment)} บาท`
-                    : "ขายเงินสด"}
-                </span>
-              </div>
-            </div>
-
             {/* บันทึกช่วยจำ 6 บรรทัด */}
             <div className="border border-slate-200 dark:border-slate-800 rounded-md p-3 space-y-2">
               <div className="font-bold text-slate-700 dark:text-slate-200">
