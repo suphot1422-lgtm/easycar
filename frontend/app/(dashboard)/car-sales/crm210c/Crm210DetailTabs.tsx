@@ -98,14 +98,24 @@ export function Crm210DetailTabs({
       monthly = Math.ceil((finAmt + totalInterest) / terms)
     }
 
+    const clearFinance = next.sale_type === "S"
     onChange({
       ...next,
+      ...(clearFinance
+        ? {
+            finance_code: "",
+            finance_name: "",
+            down_payment: 0,
+            terms_months: 0,
+            interest_rate: 0,
+          }
+        : {}),
       discount_pct: discPct,
       discount_amount: discAmt,
       net_price: net,
       tax_amount: vat,
-      finance_amount: finAmt,
-      monthly_payment: monthly,
+      finance_amount: clearFinance ? 0 : finAmt,
+      monthly_payment: clearFinance ? 0 : monthly,
     })
   }
 
@@ -326,36 +336,38 @@ export function Crm210DetailTabs({
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4 border border-slate-200 dark:border-slate-800 rounded-md p-3">
               {/* ฝั่งซ้าย: ราคาขาย ส่วนลด ราคาสุทธิ ภาษี ขายแบบ ไฟแนนซ์ เงินดาวน์ เงินต้น งวด ดอกเบี้ย */}
               <div className="md:col-span-7 space-y-2">
-                <div className="flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
-                    ราคาขาย
-                  </label>
-                  <AS400AmountInput
-                    disabled={isReadOnly}
-                    value={form.car_price || 0}
-                    onChange={(v) => recalcFinancials({ car_price: v })}
-                    className="h-7 flex-1 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
-                  />
-                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                  <div className="sm:col-span-5 flex items-center gap-2 min-w-0">
+                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24 shrink-0">
+                      ราคาขาย
+                    </label>
+                    <AS400AmountInput
+                      disabled={isReadOnly}
+                      value={form.car_price || 0}
+                      onChange={(v) => recalcFinancials({ car_price: v })}
+                      className="h-7 flex-1 min-w-0 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
+                    />
+                  </div>
 
-                <div className="flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
-                    ส่วนลด
-                  </label>
-                  <AS400AmountInput
-                    disabled={isReadOnly}
-                    value={form.discount_pct || 0}
-                    onChange={(v) => recalcFinancials({ discount_pct: v })}
-                    className="h-7 w-20 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
-                  />
-                  <span className="text-slate-500 font-semibold">%</span>
-                  <AS400AmountInput
-                    disabled={isReadOnly}
-                    value={form.discount_amount || 0}
-                    onChange={(v) => recalcFinancials({ discount_amount: v })}
-                    className="h-7 flex-1 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
-                  />
-                  <span className="text-slate-500 whitespace-nowrap">บาท</span>
+                  <div className="sm:col-span-7 flex items-center gap-1.5 min-w-0">
+                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
+                      ส่วนลด
+                    </label>
+                    <AS400AmountInput
+                      disabled={isReadOnly}
+                      value={form.discount_pct || 0}
+                      onChange={(v) => recalcFinancials({ discount_pct: v })}
+                      className="h-7 w-16 shrink-0 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
+                    />
+                    <span className="text-slate-500 font-semibold shrink-0">%</span>
+                    <AS400AmountInput
+                      disabled={isReadOnly}
+                      value={form.discount_amount || 0}
+                      onChange={(v) => recalcFinancials({ discount_amount: v })}
+                      className="h-7 flex-1 min-w-0 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
+                    />
+                    <span className="text-slate-500 whitespace-nowrap shrink-0">บาท</span>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
@@ -407,97 +419,103 @@ export function Crm210DetailTabs({
                     </select>
                   </div>
 
-                  <div className="sm:col-span-7 flex items-center gap-2 min-w-0">
-                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
-                      บริษัทไฟแนนซ์
-                    </label>
-                    <div className="relative flex-1 min-w-0">
-                      <Input
-                        readOnly
-                        value={
-                          form.finance_code
-                            ? `${form.finance_code}${form.finance_name ? ` - ${form.finance_name}` : ""}`
-                            : ""
-                        }
-                        placeholder={form.sale_type === "F" ? "กดค้นหาบริษัทไฟแนนซ์..." : "ขายเงินสด"}
-                        className={`h-7 w-full text-xs bg-slate-50 dark:bg-slate-950 ${
-                          !isReadOnly && form.sale_type === "F" ? "pr-7" : ""
-                        }`}
-                      />
-                      {!isReadOnly && form.sale_type === "F" && (
-                        <button
-                          type="button"
-                          onClick={onOpenFinanceModal}
-                          title="ค้นหาบริษัทไฟแนนซ์"
-                          className="absolute right-1 top-1/2 -translate-y-1/2 p-1 rounded text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
-                        >
-                          <Search className="w-3.5 h-3.5" />
-                        </button>
-                      )}
+                  {form.sale_type === "F" && (
+                    <div className="sm:col-span-7 flex items-center gap-2 min-w-0">
+                      <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
+                        บริษัทไฟแนนซ์
+                      </label>
+                      <div className="relative flex-1 min-w-0">
+                        <Input
+                          readOnly
+                          value={
+                            form.finance_code
+                              ? `${form.finance_code}${form.finance_name ? ` - ${form.finance_name}` : ""}`
+                              : ""
+                          }
+                          placeholder="กดค้นหาบริษัทไฟแนนซ์..."
+                          className={`h-7 w-full text-xs bg-slate-50 dark:bg-slate-950 ${
+                            !isReadOnly ? "pr-7" : ""
+                          }`}
+                        />
+                        {!isReadOnly && (
+                          <button
+                            type="button"
+                            onClick={onOpenFinanceModal}
+                            title="ค้นหาบริษัทไฟแนนซ์"
+                            className="absolute right-1 top-1/2 -translate-y-1/2 p-1 rounded text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
+                          >
+                            <Search className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <div className="flex items-center gap-2">
-                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
-                      เงินดาวน์
-                    </label>
-                    <AS400AmountInput
-                      disabled={isReadOnly || form.sale_type !== "F"}
-                      value={form.down_payment || 0}
-                      onChange={(v) => recalcFinancials({ down_payment: v })}
-                      className="h-7 flex-1 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-950"
-                    />
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-20">
-                      เงินต้น
-                    </label>
-                    <Input
-                      readOnly
-                      value={formatCurrency(form.finance_amount)}
-                      className="h-7 flex-1 text-xs text-right font-mono bg-slate-50 dark:bg-slate-950 font-semibold"
-                    />
-                  </div>
-                </div>
+                {form.sale_type === "F" && (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div className="flex items-center gap-2">
+                        <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
+                          เงินดาวน์
+                        </label>
+                        <AS400AmountInput
+                          disabled={isReadOnly}
+                          value={form.down_payment || 0}
+                          onChange={(v) => recalcFinancials({ down_payment: v })}
+                          className="h-7 flex-1 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-950"
+                        />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-20">
+                          เงินต้น
+                        </label>
+                        <Input
+                          readOnly
+                          value={formatCurrency(form.finance_amount)}
+                          className="h-7 flex-1 text-xs text-right font-mono bg-slate-50 dark:bg-slate-950 font-semibold"
+                        />
+                      </div>
+                    </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <div className="flex items-center gap-2">
-                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24 sm:w-auto">
-                      จำนวนงวด
-                    </label>
-                    <Input
-                      type="number"
-                      disabled={isReadOnly || form.sale_type !== "F"}
-                      value={form.terms_months || ""}
-                      onChange={(e) => recalcFinancials({ terms_months: Number(e.target.value) || 0 })}
-                      className="h-7 flex-1 text-xs text-right font-mono disabled:bg-slate-50 dark:disabled:bg-slate-950"
-                    />
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                      อัตราดอกเบี้ย
-                    </label>
-                    <AS400AmountInput
-                      disabled={isReadOnly || form.sale_type !== "F"}
-                      value={form.interest_rate || 0}
-                      onChange={(v) => recalcFinancials({ interest_rate: v })}
-                      className="h-7 flex-1 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-950"
-                    />
-                    <span className="text-slate-500 font-semibold">%</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                      ค่างวด/ด.
-                    </label>
-                    <Input
-                      readOnly
-                      value={formatCurrency(form.monthly_payment)}
-                      className="h-7 flex-1 text-xs text-right font-mono bg-emerald-50 dark:bg-emerald-950/30 font-bold text-emerald-700 dark:text-emerald-300"
-                    />
-                  </div>
-                </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <div className="flex items-center gap-2">
+                        <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24 sm:w-auto">
+                          จำนวนงวด
+                        </label>
+                        <Input
+                          type="number"
+                          disabled={isReadOnly}
+                          value={form.terms_months || ""}
+                          onChange={(e) => recalcFinancials({ terms_months: Number(e.target.value) || 0 })}
+                          className="h-7 flex-1 text-xs text-right font-mono disabled:bg-slate-50 dark:disabled:bg-slate-950"
+                        />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                          อัตราดอกเบี้ย
+                        </label>
+                        <AS400AmountInput
+                          disabled={isReadOnly}
+                          value={form.interest_rate || 0}
+                          onChange={(v) => recalcFinancials({ interest_rate: v })}
+                          className="h-7 flex-1 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-950"
+                        />
+                        <span className="text-slate-500 font-semibold">%</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                          ค่างวด/ด.
+                        </label>
+                        <Input
+                          readOnly
+                          value={formatCurrency(form.monthly_payment)}
+                          className="h-7 flex-1 text-xs text-right font-mono bg-emerald-50 dark:bg-emerald-950/30 font-bold text-emerald-700 dark:text-emerald-300"
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
 
               {/* ฝั่งขวา: รายการเพิ่มเติม 5 รายการ (ครึ่งความกว้าง) + รวมเพิ่มวางขวาด้านล่าง */}
