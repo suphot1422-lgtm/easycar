@@ -153,6 +153,7 @@ def _load_gl_991_and_rt7_maps(db: Session) -> Tuple[
                TRIM(COALESCE("RVCGT1", '')), "DNOGT1", "DDTGT1"
         FROM iszdta."GSKGT1"
         WHERE TRIM(COALESCE("DCDGT1", '')) = '991'
+          AND TRIM(COALESCE("RCDGT1", '')) = '175'
           AND COALESCE(TRIM("STSGT1"), '') != 'I'
         ORDER BY "SEQGT1" ASC
     """)).fetchall():
@@ -166,7 +167,8 @@ def _load_gl_991_and_rt7_maps(db: Session) -> Tuple[
         SELECT "YARRT7", TRIM(COALESCE("CMPRT7", '')), TRIM(COALESCE("BRNRT7", '')),
                TRIM(COALESCE("DCDRT7", '')), "DNORT7", COALESCE("RGDRT7", 0), "IDTRT7"
         FROM iszdta."BIKRT7"
-        WHERE COALESCE("SEQRT7", 1) = 1
+        WHERE TRIM(COALESCE("DCDRT7", '')) = '175'
+          AND COALESCE("SEQRT7", 1) = 1
           AND COALESCE(TRIM("STSRT7"), '') != 'I'
     """)).fetchall():
         rt7_map[(i(r[0]), s(r[1]), s(r[2]), s(r[3]), i(r[4]))] = (i(r[5]), i(r[6]))
@@ -383,7 +385,8 @@ def get_cleared_cheque_detail(
     gl_hit = db.execute(text("""
         SELECT "DNOGT1", "DDTGT1", "YARGT1", "PRDGT1"
         FROM iszdta."GSKGT1"
-        WHERE TRIM("CMPGT1") = :cmp AND TRIM("BRNGT1") = :brn
+        WHERE "YARGT1" IN (:yar, :yar_next)
+          AND TRIM("CMPGT1") = :cmp AND TRIM("BRNGT1") = :brn
           AND TRIM(COALESCE("DCDGT1", '')) = '991'
           AND TRIM(COALESCE("RCDGT1", '')) = :dcd
           AND (
@@ -394,6 +397,7 @@ def get_cleared_cheque_detail(
           AND COALESCE(TRIM("STSGT1"), '') != 'I'
         ORDER BY "YARGT1" DESC, "SEQGT1" ASC LIMIT 1
     """), {
+        "yar": yar, "yar_next": yar + 1,
         "cmp": s(row[1]), "brn": s(row[2]), "dcd": dcd,
         "rno_fmt": fmt_doc(dno), "rno_raw": str(dno), "rvc": cno,
     }).fetchone()
@@ -414,7 +418,9 @@ def get_cleared_cheque_detail(
     gl_lines: List[Dict[str, Any]] = []
     if gl_dno > 0 and 1 <= gl_prd <= 12:
         g_rows = db.execute(text("""
-            SELECT "SEQGT1", TRIM(COALESCE("PFXGT1", '')), TRIM(COALESCE("ACCGT1", '')),
+            SELECT "SEQGT1", TRIM(COALESCE("PFXGT1", '')),
+                   TRIM(COALESCE("AGPGT1", '')) || TRIM(COALESCE("ASGGT1", '')) ||
+                   TRIM(COALESCE("ATPGT1", '')) || TRIM(COALESCE("ARNGT1", '')),
                    TRIM(COALESCE("DCRGT1", '')), COALESCE("AMTGT1", 0),
                    TRIM(COALESCE("NARGT1", '')), COALESCE(TRIM("STSGT1"), '')
             FROM iszdta."GSKGT1"
@@ -550,7 +556,8 @@ def clear_cheques_batch(
         gl_dno = 0
         if amt != 0:
             gl_dno = next_biknb1_doc_no(db, clear_yy, cmp_c, brn_c, "991", clear_mm, commit_increment=True)
-            cust_nm = resolve_cust(cno, brn_c).get("name", "") or cno
+            cust_info = resolve_cust(cno, brn_c)
+            cust_nm = cust_info.get("short_name") or cust_info.get("name") or cno
             nar = f"จ่ายชำระหนี้ {cust_nm}"
             pfx = f"{brn_c}00"
             cr_acct = "021310 " if bnk == "SCB" else "021211 "
@@ -668,7 +675,8 @@ def cancel_clear_cheques_batch(
         if gl_dno <= 0 or gl_mm <= 0:
             gl_row = db.execute(text("""
                 SELECT "DNOGT1", "YARGT1", "PRDGT1" FROM iszdta."GSKGT1"
-                WHERE TRIM("CMPGT1") = :cmp AND TRIM("BRNGT1") = :brn
+                WHERE "YARGT1" IN (:yar, :yar_next)
+                  AND TRIM("CMPGT1") = :cmp AND TRIM("BRNGT1") = :brn
                   AND TRIM(COALESCE("DCDGT1", '')) = '991'
                   AND TRIM(COALESCE("RCDGT1", '')) = :dcd
                   AND (
@@ -679,6 +687,8 @@ def cancel_clear_cheques_batch(
                   AND COALESCE(TRIM("STSGT1"), '') != 'I'
                 ORDER BY "YARGT1" DESC LIMIT 1
             """), {
+                "yar": yar,
+                "yar_next": yar + 1,
                 "cmp": cmp_c,
                 "brn": brn_c,
                 "dcd": dcd,

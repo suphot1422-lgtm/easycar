@@ -135,17 +135,18 @@ export function Rpm240CancelView({
   )
   const allSelected = items.length > 0 && selectedItems.length === items.length
 
-  const toggleAll = () => {
+  const selectAll = () => {
     setFormError(null)
-    if (allSelected) {
-      setSelectedKeys({})
-    } else {
-      const next: Record<string, boolean> = {}
-      items.forEach((it) => {
-        next[getClearedKey(it)] = true
-      })
-      setSelectedKeys(next)
-    }
+    const next: Record<string, boolean> = {}
+    items.forEach((it) => {
+      next[getClearedKey(it)] = true
+    })
+    setSelectedKeys(next)
+  }
+
+  const clearSelection = () => {
+    setFormError(null)
+    setSelectedKeys({})
   }
 
   const toggleRow = (it: ClearedChequeItem) => {
@@ -216,9 +217,6 @@ export function Rpm240CancelView({
         e.preventDefault()
         if (step === "select") handleEnterPreview()
         else handleConfirmCancel()
-      } else if (e.key === "F5") {
-        e.preventDefault()
-        if (step === "select") fetchCleared()
       } else if (e.key === "F12" || e.key === "Escape") {
         e.preventDefault()
         if (step === "preview") {
@@ -231,12 +229,17 @@ export function Rpm240CancelView({
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [step, handleEnterPreview, handleConfirmCancel, fetchCleared, onBack])
+  }, [step, handleEnterPreview, handleConfirmCancel, onBack])
+
+  const lockedInputCls =
+    step === "preview"
+      ? "text-red-700 dark:text-red-300 font-bold bg-slate-50 dark:bg-slate-800/70 [&:disabled]:[-webkit-text-fill-color:currentColor] [&:disabled]:opacity-100"
+      : ""
 
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
       {/* Clean White Header + Inline Horizontal Filter Bar (h-7) */}
-      <div className="shrink-0 bg-white border-b border-slate-200 px-4 py-2.5 space-y-2 text-xs">
+      <div className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 space-y-2 text-xs">
         <div className="flex items-center gap-2.5">
           <div className="p-1.5 rounded-lg bg-rose-50 text-rose-700">
             <RotateCcw className="w-4 h-4" />
@@ -258,7 +261,10 @@ export function Rpm240CancelView({
               value={companyCode}
               disabled={step === "preview"}
               onChange={(e) => onChangeCompany(e.target.value)}
-              className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 bg-white text-xs"
+              className={cn(
+                "h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs",
+                lockedInputCls
+              )}
             >
               <option value="ALL">ทั้งหมด</option>
               {companies.map((c) => (
@@ -275,7 +281,10 @@ export function Rpm240CancelView({
               value={branchCode}
               disabled={step === "preview"}
               onChange={(e) => onChangeBranch(e.target.value)}
-              className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 bg-white text-xs"
+              className={cn(
+                "h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs",
+                lockedInputCls
+              )}
             >
               <option value="ALL">ทั้งหมด</option>
               {branches.map((b) => (
@@ -296,7 +305,7 @@ export function Rpm240CancelView({
                   setDateFrom(v)
                   setPage(1)
                 }}
-                inputClassName="h-7"
+                inputClassName={cn("h-7", lockedInputCls)}
               />
             </div>
             <span className="text-slate-400 shrink-0">ถึง</span>
@@ -308,7 +317,7 @@ export function Rpm240CancelView({
                   setDateTo(v)
                   setPage(1)
                 }}
-                inputClassName="h-7"
+                inputClassName={cn("h-7", lockedInputCls)}
               />
             </div>
           </div>
@@ -322,7 +331,10 @@ export function Rpm240CancelView({
                 setBankCode(e.target.value)
                 setPage(1)
               }}
-              className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 bg-white text-xs"
+              className={cn(
+                "h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs",
+                lockedInputCls
+              )}
             >
               <option value="ALL">ทั้งหมด</option>
               {banks.map((b) => (
@@ -344,20 +356,12 @@ export function Rpm240CancelView({
                   setPage(1)
                 }}
                 placeholder="ค้นหา..."
-                className="h-7 pl-7 text-xs bg-white border-slate-300"
+                className={cn(
+                  "h-7 pl-7 text-xs bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-700",
+                  lockedInputCls
+                )}
               />
             </div>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-7 px-2 text-xs shrink-0"
-              onClick={fetchCleared}
-              disabled={loading || step === "preview"}
-              title="โหลดใหม่ (F5)"
-            >
-              <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
-            </Button>
           </div>
         </div>
 
@@ -385,26 +389,49 @@ export function Rpm240CancelView({
       </div>
 
       {/* Table Area */}
-      <div className="flex-1 min-h-0 overflow-hidden p-3 flex flex-col">
-        <div className="flex-1 min-h-0 bg-white rounded-lg border border-slate-200 shadow-sm overflow-auto">
+      <div className="flex-1 min-h-0 overflow-hidden p-3 flex flex-col gap-2">
+        {step === "select" && items.length > 0 && (
+          <div className="shrink-0 flex items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs border-slate-300 dark:border-slate-700"
+                disabled={allSelected}
+                onClick={selectAll}
+              >
+                เลือกทั้งหมด
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs border-slate-300 dark:border-slate-700"
+                disabled={selectedItems.length === 0}
+                onClick={clearSelection}
+              >
+                ยกเลิกการเลือก
+              </Button>
+            </div>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              เลือกแล้ว <strong className="font-mono text-rose-700 dark:text-rose-400">{selectedItems.length}</strong> / {items.length} ฉบับ
+            </span>
+          </div>
+        )}
+        <div className="flex-1 min-h-0 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm overflow-auto">
           <Table className="text-xs">
-            <TableHeader className="sticky top-0 bg-slate-100 z-10">
-              <TableRow className="h-8 border-b border-slate-200">
+            <TableHeader className="sticky top-0 bg-slate-100 dark:bg-slate-800 z-10">
+              <TableRow className="h-8 border-b border-slate-200 dark:border-slate-700">
                 {step === "select" && (
-                  <TableHead className="w-10 text-center">
-                    <input
-                      type="checkbox"
-                      aria-label="เลือกทั้งหมด"
-                      checked={allSelected}
-                      onChange={toggleAll}
-                      className="cursor-pointer"
-                    />
+                  <TableHead className="w-12 text-center font-bold text-slate-700 dark:text-slate-200">
+                    เลือก
                   </TableHead>
                 )}
-                <TableHead className="w-11 text-center font-bold text-slate-700">#</TableHead>
-                <TableHead className="w-20 text-center font-bold text-slate-700">สถานะ</TableHead>
-                <TableHead className="w-24 text-center font-bold text-slate-700">วันที่เช็ค</TableHead>
-                <TableHead className="w-24 text-center font-bold text-slate-700">ธนาคาร</TableHead>
+                <TableHead className="w-11 text-center font-bold text-slate-700 dark:text-slate-200">#</TableHead>
+                <TableHead className="w-20 text-center font-bold text-slate-700 dark:text-slate-200">สถานะ</TableHead>
+                <TableHead className="w-24 text-center font-bold text-slate-700 dark:text-slate-200">วันที่เช็ค</TableHead>
+                <TableHead className="w-28 text-center font-bold text-slate-700 dark:text-slate-200">ธนาคาร</TableHead>
                 <TableHead className="w-24 text-center font-bold text-slate-700">เลขที่เช็ค</TableHead>
                 <TableHead className="w-24 text-center font-bold text-slate-700">เลขที่ใบสำคัญ</TableHead>
                 <TableHead className="w-24 text-center font-bold text-slate-700">วันที่ใบสำคัญ</TableHead>
@@ -467,6 +494,11 @@ export function Rpm240CancelView({
                       <TableCell className="text-center font-mono">{it.cheque_date || "-"}</TableCell>
                       <TableCell className="text-center">
                         <span className="font-mono font-semibold">{it.bank_code || "-"}</span>
+                        {it.bank_name && it.bank_name !== it.bank_code ? (
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400 ml-1">
+                            ({it.bank_name})
+                          </span>
+                        ) : null}
                       </TableCell>
                       <TableCell className="text-center font-mono font-bold text-slate-900">
                         {it.cheque_no || "-"}

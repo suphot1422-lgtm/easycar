@@ -379,8 +379,8 @@ export function Rpm240ClearedList({
               <TableRow className="h-8 border-b border-slate-200">
                 <TableHead className="w-11 text-center font-bold text-slate-700">#</TableHead>
                 <TableHead className="w-20 text-center font-bold text-slate-700">สถานะ</TableHead>
-                <TableHead className="w-24 text-center font-bold text-slate-700">วันที่เช็ค</TableHead>
-                <TableHead className="w-24 text-center font-bold text-slate-700">ธนาคาร</TableHead>
+                <TableHead className="w-24 text-center font-bold text-slate-700 dark:text-slate-200">วันที่เช็ค</TableHead>
+                <TableHead className="w-28 text-center font-bold text-slate-700 dark:text-slate-200">ธนาคาร</TableHead>
                 <TableHead className="w-24 text-center font-bold text-slate-700">เลขที่เช็ค</TableHead>
                 <TableHead className="w-24 text-center font-bold text-slate-700">เลขที่ใบสำคัญ</TableHead>
                 <TableHead className="w-24 text-center font-bold text-slate-700">วันที่ใบสำคัญ</TableHead>
@@ -439,7 +439,14 @@ export function Rpm240ClearedList({
                         </Badge>
                       </TableCell>
                       <TableCell className="text-center font-mono">{it.cheque_date || "-"}</TableCell>
-                      <TableCell className="text-center font-mono font-semibold">{it.bank_code || "-"}</TableCell>
+                      <TableCell className="text-center">
+                        <span className="font-mono font-semibold">{it.bank_code || "-"}</span>
+                        {it.bank_name && it.bank_name !== it.bank_code ? (
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400 ml-1">
+                            ({it.bank_name})
+                          </span>
+                        ) : null}
+                      </TableCell>
                       <TableCell className="text-center font-mono font-bold text-slate-900">
                         {it.cheque_no || "-"}
                       </TableCell>
@@ -504,7 +511,8 @@ export function Rpm240ClearedList({
         <div className="flex flex-wrap items-center justify-between gap-3 text-slate-600">
           <div className="flex items-center gap-4">
             <span>
-              ทั้งหมด <strong className="text-slate-900 font-mono">{fmtThaiInt(items.length)}</strong> ฉบับ
+              ทั้งหมด <strong className="text-slate-900 dark:text-slate-100 font-mono">{fmtThaiInt(items.length)}</strong> ฉบับ{" "}
+              <span className="text-slate-500 dark:text-slate-400">(แสดงหน้าละ {PAGE_SIZE} แถว)</span>
             </span>
             <span>
               ยอดรวมสะสม <strong className="text-emerald-700 font-mono text-sm">{fmtThaiMoney(totalAmount)}</strong> บาท
