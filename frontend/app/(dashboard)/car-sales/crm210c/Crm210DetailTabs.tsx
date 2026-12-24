@@ -501,7 +501,7 @@ export function Crm210DetailTabs({
               </div>
 
               {/* ฝั่งขวา: รายการเพิ่มเติม 5 รายการ (ครึ่งความกว้าง) + รวมเพิ่มวางขวาด้านล่าง */}
-              <div className="md:col-span-5 md:border-l md:border-slate-200 dark:md:border-slate-800 md:pl-4 grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+              <div className="md:col-span-5 md:border-l md:border-slate-200 dark:md:border-slate-800 md:pl-4 grid grid-cols-1 sm:grid-cols-2 gap-3 items-end content-start">
                 <div className="space-y-2 min-w-0">
                   <div className="flex items-center gap-2 min-w-0">
                     <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-20 shrink-0">
