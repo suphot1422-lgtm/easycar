@@ -462,8 +462,79 @@ def validate_chk04(
 
     if ord_row["sts"] in ("C", "I"):
         errors.append("ไม่สามารถอนุมัติเอกสารที่ถูกยกเลิกแล้วได้")
+        return {"valid": False, "errors": errors, "warnings": warnings, "checks": checks}
+
+    # Check lock date (BIKCDE DA/102)
+    lock_dt = get_lock_date_yymmdd(db)
+    if flag == "Y" and approval_date_int and lock_dt and approval_date_int < lock_dt:
+        checks["date_ok"] = False
+        errors.append("วันที่อนุมัติน้อยกว่าวันที่ปิดงวดระบบ")
+        return {"valid": False, "errors": errors, "warnings": warnings, "checks": checks}
 
     if flag == "Y" and ord_row["sts"] == "A":
+        stp = (ord_row["stp"] or "").strip().upper()
+        cno = (ord_row["cno"] or "").strip()
+        dwt = float(ord_row["dwt"] or 0)
+
+        # 1) *IN65: ขายเงินสด + บุคคลธรรมดา เช็ค BIKAM4 SEQAM4 = 0
+        if stp == "S" and cno.startswith("1"):
+            am4_0 = db.execute(text("""
+                SELECT COALESCE("BALAM4", 0) AS bal
+                FROM iszdta."BIKAM4"
+                WHERE "YARAM4" = :yar AND TRIM("CMPAM4") = :cmp AND TRIM("BRNAM4") = :brn
+                  AND TRIM("DCDAM4") = :dcd AND "DNOAM4" = :ord AND "SEQAM4" = 0
+                LIMIT 1
+            """), {
+                "yar": int(ord_row["yar"] or 0),
+                "cmp": (ord_row["cmp"] or "").strip(),
+                "brn": (ord_row["brn"] or "").strip(),
+                "dcd": (ord_row["dcd"] or "102").strip(),
+                "ord": order_no,
+            }).mappings().fetchone()
+            bal0 = float(am4_0["bal"] or 0) if am4_0 else 0.0
+            if bal0 > 0:
+                checks["ar_balance_ok"] = False
+                checks["ar_balance"] = bal0
+                return {
+                    "valid": False,
+                    "errors": [f"ขายเงินสด (บุคคลธรรมดา) มียอดค้างชำระค่ารถคงเหลือ {bal0:,.2f} บาท"],
+                    "warnings": warnings,
+                    "checks": checks,
+                }
+
+        # 2) *IN64: วันที่รับเงินมัดจำล่าสุด > วันที่อนุมัติ (BIKAM5)
+        am5 = db.execute(text(f"""
+            SELECT
+                COALESCE(SUM(CASE WHEN TRIM("TYPAM5") IN ('01', '02') THEN "AMTAM5" ELSE 0 END), 0) AS dwn_paid,
+                COALESCE(SUM(CASE WHEN TRIM("TYPAM5") = 'A5' THEN "AMTAM5" ELSE 0 END), 0) AS a5_amt,
+                COALESCE(MAX("IDTAM5"), 0) AS max_idt
+            FROM iszdta."BIKAM5"
+            WHERE TRIM("CMPAM5") = :cmp AND TRIM("BRNAM5") = :brn
+              AND TRIM("CNOAM5") = :cno
+              AND TRIM("RDCAM5") = :dcd
+              AND TRIM("RDNAM5") IN (:ord_str, :ord_pad)
+              AND "RDTAM5" = :odt
+              AND TRIM("DCDAM5") IN ('171', '172')
+              AND {active_sql('"STSAM5"')}
+        """), {
+            "cmp": (ord_row["cmp"] or "").strip(),
+            "brn": (ord_row["brn"] or "").strip(),
+            "cno": cno,
+            "dcd": (ord_row["dcd"] or "102").strip(),
+            "ord_str": str(order_no),
+            "ord_pad": str(order_no).zfill(6),
+            "odt": int(ord_row["odt"] or 0),
+        }).mappings().fetchone()
+
+        if approval_date_int and am5 and int(am5["max_idt"] or 0) > approval_date_int:
+            checks["date_ok"] = False
+            return {
+                "valid": False,
+                "errors": ["วันที่รับเงินมัดจำล่าสุดมากกว่าวันที่อนุมัติ"],
+                "warnings": warnings,
+                "checks": checks,
+            }
+
         pm1 = db.execute(text("""
             SELECT TRIM("STKPM1") AS stk, COALESCE("UP1PM1", 0) AS up1,
                    TRIM("ITCPM1") AS itc, COALESCE("CVTPM1", 1) AS cvt
@@ -476,7 +547,42 @@ def validate_chk04(
         stk_flag = (pm1["stk"] or "").strip() if pm1 else ""
         std_up1 = float(pm1["up1"] or 0) if pm1 else 0.0
         itc = (pm1["itc"] or "").strip() if pm1 else ""
+        ord_up1 = float(ord_row["up1"] or 0)
+        checks["std_price"] = std_up1
+        checks["order_price"] = ord_up1
 
+        # 3) *IN56: ราคาขายต่ำกว่าราคามาตรฐาน
+        if stk_flag == "Y" and std_up1 > 0 and itc not in ("2", "3") and ord_up1 < std_up1:
+            checks["price_ok"] = False
+            return {
+                "valid": False,
+                "errors": [f"ราคาขาย ({ord_up1:,.2f}) ต่ำกว่าราคามาตรฐาน ({std_up1:,.2f})"],
+                "warnings": warnings,
+                "checks": checks,
+            }
+
+        # 4) *IN58: รับเงินดาวน์ไม่ครบ (ขายไฟแนนซ์) — หยุดแจ้งเฉพาะเงินดาวน์ก่อนไปเช็คสต็อก
+        dwn_paid = float(am5["dwn_paid"] or 0) if am5 else 0.0
+        a5_amt = float(am5["a5_amt"] or 0) if am5 else 0.0
+        checks["down_payment"] = dwt
+        checks["down_paid"] = dwn_paid
+        if stp == "F" and dwt > 0 and dwn_paid < dwt and not (a5_amt > dwt):
+            shortfall = round(dwt - dwn_paid, 2)
+            checks["down_payment_ok"] = False
+            checks["ar_balance_ok"] = False
+            checks["ar_balance"] = shortfall
+            return {
+                "valid": False,
+                "errors": [
+                    f"รับเงินดาวน์ไม่ครบตามเงื่อนไข (รับแล้ว {dwn_paid:,.2f} / เงินดาวน์ {dwt:,.2f} บาท ขาดอีก {shortfall:,.2f} บาท)"
+                ],
+                "warnings": warnings,
+                "checks": checks,
+            }
+        checks["ar_balance_ok"] = True
+        checks["ar_balance"] = 0.0
+
+        # 5) *IN59: เช็คสต็อกรถยนต์ (BIKIM1) — รันหลังผ่านเงื่อนไขเงิน/เงินดาวน์แล้วเท่านั้น
         if stk_flag == "Y":
             im1 = db.execute(text("""
                 SELECT COALESCE("QT1IM1", 0) AS qt1, COALESCE("QT2IM1", 0) AS qt2
@@ -497,77 +603,28 @@ def validate_chk04(
 
             if not im1:
                 checks["stock_ok"] = False
-                errors.append("ไม่พบยอดสต็อกรถยนต์ตามเลขตัวถัง/คลังสินค้าที่ระบุ")
-            else:
-                tot_qty = int(im1["qt1"] or 0) * wcnv + int(im1["qt2"] or 0)
-                ord_qty = int(ord_row["qo1"] or 0) * wcnv + int(ord_row["qo2"] or 0)
-                rem_qty = tot_qty - ord_qty
-                checks["stock_qty"] = tot_qty
-                if rem_qty < 0:
-                    checks["stock_ok"] = False
-                    errors.append(f"จำนวนสต็อกคงเหลือไม่เพียงพอ (คงเหลือ {tot_qty} คัน)")
-
-        ord_up1 = float(ord_row["up1"] or 0)
-        checks["std_price"] = std_up1
-        checks["order_price"] = ord_up1
-        if stk_flag == "Y" and std_up1 > 0 and itc not in ("2", "3") and ord_up1 < std_up1:
-            checks["price_ok"] = False
-            errors.append(f"ราคาขาย ({ord_up1:,.2f}) ต่ำกว่าราคามาตรฐาน ({std_up1:,.2f})")
-
-        # Check advance receipts (BIKAM5) & down payment completeness (AS/400 CRM230 ADVSFL / CHK04)
-        am5 = db.execute(text(f"""
-            SELECT
-                COALESCE(SUM(CASE WHEN TRIM("TYPAM5") IN ('01', '02') THEN "AMTAM5" ELSE 0 END), 0) AS dwn_paid,
-                COALESCE(SUM(CASE WHEN TRIM("TYPAM5") = 'A5' THEN "AMTAM5" ELSE 0 END), 0) AS a5_amt,
-                COALESCE(MAX("IDTAM5"), 0) AS max_idt
-            FROM iszdta."BIKAM5"
-            WHERE TRIM("CMPAM5") = :cmp AND TRIM("BRNAM5") = :brn
-              AND TRIM("CNOAM5") = :cno
-              AND TRIM("RDCAM5") = :dcd
-              AND TRIM("RDNAM5") IN (:ord_str, :ord_pad)
-              AND "RDTAM5" = :odt
-              AND TRIM("DCDAM5") IN ('171', '172')
-              AND {active_sql('"STSAM5"')}
-        """), {
-            "cmp": (ord_row["cmp"] or "").strip(),
-            "brn": (ord_row["brn"] or "").strip(),
-            "cno": (ord_row["cno"] or "").strip(),
-            "dcd": (ord_row["dcd"] or "102").strip(),
-            "ord_str": str(order_no),
-            "ord_pad": str(order_no).zfill(6),
-            "odt": int(ord_row["odt"] or 0),
-        }).mappings().fetchone()
-
-        if approval_date_int and am5 and int(am5["max_idt"] or 0) > approval_date_int:
-            checks["date_ok"] = False
-            errors.append("วันที่รับเงินมัดจำล่าสุดมากกว่าวันที่อนุมัติ")
-
-        stp = (ord_row["stp"] or "").strip().upper()
-        dwt = float(ord_row["dwt"] or 0)
-        dwn_paid = float(am5["dwn_paid"] or 0) if am5 else 0.0
-        a5_amt = float(am5["a5_amt"] or 0) if am5 else 0.0
-        checks["down_payment"] = dwt
-        checks["down_paid"] = dwn_paid
-        if stp == "F" and dwt > 0 and dwn_paid < dwt and not (a5_amt > dwt):
-            shortfall = round(dwt - dwn_paid, 2)
-            checks["ar_balance_ok"] = False
-            checks["ar_balance"] = shortfall
-            errors.append(
-                f"รับเงินดาวน์ไม่ครบตามเงื่อนไข (รับแล้ว {dwn_paid:,.2f} / เงินดาวน์ {dwt:,.2f} บาท ขาดอีก {shortfall:,.2f} บาท)"
-            )
-        else:
-            checks["ar_balance_ok"] = True
-            checks["ar_balance"] = 0.0
-
-    # Check lock date (BIKCDE DA/102)
-    lock_dt = get_lock_date_yymmdd(db)
-    if flag == "Y" and approval_date_int and lock_dt and approval_date_int < lock_dt:
-        checks["date_ok"] = False
-        errors.append("วันที่อนุมัติน้อยกว่าวันที่ปิดงวดระบบ")
+                return {
+                    "valid": False,
+                    "errors": ["ไม่พบยอดสต็อกรถยนต์ตามเลขตัวถัง/คลังสินค้าที่ระบุ"],
+                    "warnings": warnings,
+                    "checks": checks,
+                }
+            tot_qty = int(im1["qt1"] or 0) * wcnv + int(im1["qt2"] or 0)
+            ord_qty = int(ord_row["qo1"] or 0) * wcnv + int(ord_row["qo2"] or 0)
+            rem_qty = tot_qty - ord_qty
+            checks["stock_qty"] = tot_qty
+            if rem_qty < 0:
+                checks["stock_ok"] = False
+                return {
+                    "valid": False,
+                    "errors": [f"จำนวนสต็อกคงเหลือไม่เพียงพอ (คงเหลือ {tot_qty} คัน)"],
+                    "warnings": warnings,
+                    "checks": checks,
+                }
 
     return {
-        "valid": len(errors) == 0,
-        "errors": errors,
+        "valid": True,
+        "errors": [],
         "warnings": warnings,
         "checks": checks,
     }
