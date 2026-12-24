@@ -68,6 +68,10 @@ export interface OrderAccessory {
   seq_no: number
   item_code: string
   item_name: string
+  qty1?: number
+  qty2?: number
+  unit_price1?: number
+  unit_price2?: number
   quantity: number
   unit_price: number
   total_amount: number
@@ -91,11 +95,22 @@ export interface OrderExpense {
   dcr: string
 }
 
+export interface OrderBikexpItem {
+  seq_no: number
+  code: string
+  name: string
+  amount: number
+  payer_name: string
+  receiver_name: string
+  dc_flag: string
+}
+
 export interface OrderDetail extends CarOrder {
   customer_address1: string
   customer_address2: string
   customer_phone: string
   warehouse_name: string
+  sale_price?: number
   min_unit_price: number
   stock_control: string
   stock_available: number
@@ -103,9 +118,13 @@ export interface OrderDetail extends CarOrder {
   note4: string
   commission1: number
   commission2: number
+  next_approval_no: number
+  default_note1: string
+  default_note2: string
   accessories: OrderAccessory[]
   deposits: OrderDeposit[]
   expenses: OrderExpense[]
+  bikexp_items: OrderBikexpItem[]
 }
 
 export const RELEASE_REMARK_CHIPS = [

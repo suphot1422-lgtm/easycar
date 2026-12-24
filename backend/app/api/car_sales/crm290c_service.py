@@ -122,6 +122,29 @@ def next_approval_no_from_biknb1(
     return next_no
 
 
+def preview_next_approval_no_from_biknb1(
+    db: Session, cmp_code: str, brn_code: str, doc_date_int: int
+) -> int:
+    """Read-only preview of next monthly approval number from iszdta."BIKNB1" (DCDNB1 = '115')."""
+    s = str(int(doc_date_int)).zfill(6)
+    yy = int(s[0:2])
+    mm = int(s[2:4])
+    if mm < 1 or mm > 12:
+        mm = datetime.datetime.now().month
+    col = f"N{mm:02d}NB1"
+    row = db.execute(text(f"""
+        SELECT "{col}" FROM iszdta."BIKNB1"
+        WHERE TRIM("CMPNB1") = :cmp
+          AND TRIM("BRNNB1") = :brn
+          AND TRIM("DCDNB1") = '115'
+          AND "YARNB1" = :yar
+        LIMIT 1
+    """), {"cmp": cmp_code.strip(), "brn": brn_code.strip(), "yar": yy}).fetchone()
+    if row:
+        return int(row[0] or (mm * 10000)) + 1
+    return mm * 10000 + 1
+
+
 def get_master_options(db: Session) -> Dict[str, Any]:
     """Fetch companies (CM), branches (BN), reject reasons (RS), lock date (DA/102)."""
     cm_rows = db.execute(text("""
@@ -298,6 +321,7 @@ def list_orders(
             TRIM(o."SEROM5") AS chassis_no,
             TRIM(o."STYOM5") AS engine_no,
             TRIM(o."WHSOM5") AS warehouse,
+            COALESCE(o."QO1OM5", 1) AS qty_car,
             COALESCE(o."UP1OM5", 0) AS unit_price,
             COALESCE(o."PDCOM5", 0) AS discount_pct,
             COALESCE(o."PDAOM5", 0) AS discount_amount,
@@ -312,7 +336,7 @@ def list_orders(
             COALESCE(o."PMMOM5", 0) AS monthly_payment,
             COALESCE(o."SMNOM5", 0) AS salesman_code,
             TRIM(CONCAT(COALESCE(sm."MASFNM", ''), ' ', COALESCE(sm."MASLNM", ''))) AS salesman_name,
-            COALESCE(o."EDTOM5", 0) AS delivery_date,
+            COALESCE(o."EPDOM5", o."EDTOM5", 0) AS delivery_date,
             TRIM(COALESCE(o."APPOM5", 'N')) AS app_flag,
             COALESCE(o."APDOM5", 0) AS approved_date,
             COALESCE(o."APNOM5", 0) AS approval_no,
@@ -358,8 +382,12 @@ def list_orders(
             pending_cnt += 1
         total_net += float(r["net_amount"] or 0)
 
+        raw_rej = (r["reject_code"] or "").strip()
+        clean_rej = "" if raw_rej in ("", "N") else raw_rej
         items.append({
             **dict(r),
+            "reject_code": clean_rej,
+            "reject_reason": "" if not clean_rej else (r["reject_reason"] or ""),
             "order_year": int(r["order_year"] or 0),
             "order_no": int(r["order_no"]),
             "order_date": int(r["order_date"] or 0),
@@ -405,6 +433,7 @@ def get_order_detail(
     order_year: Optional[int] = None,
     company_code: Optional[str] = None,
     branch_code: Optional[str] = None,
+    approval_date: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Fetch full order detail from BIKOM5, accessories, deposits (BIKAM4/5), expenses (BIKEXP), stock (BIKIM1)."""
     key_conds = ['o."ORDOM5" = :ord', 'o."SEQOM5" = 0', 'TRIM(o."DCDOM5") = \'102\'']
@@ -449,6 +478,7 @@ def get_order_detail(
             TRIM(o."STYOM5") AS engine_no,
             TRIM(o."WHSOM5") AS warehouse,
             COALESCE(TRIM(wh."TNMCDE"), '') AS warehouse_name,
+            COALESCE(o."QO1OM5", 1) AS qty_car,
             COALESCE(o."UP1OM5", 0) AS unit_price,
             COALESCE(o."PDCOM5", 0) AS discount_pct,
             COALESCE(o."PDAOM5", 0) AS discount_amount,
@@ -464,7 +494,7 @@ def get_order_detail(
             COALESCE(o."PMMOM5", 0) AS monthly_payment,
             COALESCE(o."SMNOM5", 0) AS salesman_code,
             TRIM(CONCAT(COALESCE(sm."MASFNM", ''), ' ', COALESCE(sm."MASLNM", ''))) AS salesman_name,
-            COALESCE(o."EDTOM5", 0) AS delivery_date,
+            COALESCE(o."EPDOM5", o."EDTOM5", 0) AS delivery_date,
             TRIM(COALESCE(o."APPOM5", 'N')) AS app_flag,
             COALESCE(o."APDOM5", 0) AS approved_date,
             COALESCE(o."APNOM5", 0) AS approval_no,
@@ -494,7 +524,7 @@ def get_order_detail(
     if not row:
         raise HTTPException(status_code=404, detail=f"ไม่พบใบสั่งจองรถยนต์เลขที่ {order_no}")
 
-    # Accessories (SCRDA02: SEQOM5 > 0)
+    # Accessories (SCRDA01 / SF1DSP: SEQOM5 > 0)
     acc_rows = db.execute(text("""
         SELECT
             o."SEQOM5" AS seq_no,
@@ -504,6 +534,8 @@ def get_order_detail(
             COALESCE(o."FQ2OM5", 0) AS qty2,
             COALESCE(o."FU1OM5", 0) AS unit_cost1,
             COALESCE(o."FU2OM5", 0) AS unit_cost2,
+            COALESCE(o."FDSOM5", 0) AS disc_pct,
+            COALESCE(o."FPAOM5", 0) AS disc_amt,
             TRIM(COALESCE(o."FWHOM5", '')) AS warehouse,
             TRIM(COALESCE(o."STSOM5", 'A')) AS status
         FROM iszdta."BIKOM5" o
@@ -513,33 +545,60 @@ def get_order_detail(
         ORDER BY o."SEQOM5"
     """), {"yar": int(row["order_year"]), "cmp": row["company_code"], "brn": row["branch_code"], "ord": order_no}).mappings().all()
 
-    accessories = [
-        {
+    accessories = []
+    for a in acc_rows:
+        q1 = float(a["qty1"] or 0)
+        q2 = float(a["qty2"] or 0)
+        u1 = float(a["unit_cost1"] or 0)
+        u2 = float(a["unit_cost2"] or 0)
+        disc_pct = float(a["disc_pct"] or 0)
+        disc_amt = float(a["disc_amt"] or 0)
+        gross = q1 * u1 + q2 * u2
+        total_amt = round(gross - (gross * disc_pct / 100.0), 2) if disc_amt == 0 else round(gross - disc_amt, 2)
+        accessories.append({
             "seq_no": int(a["seq_no"]),
             "item_code": a["item_code"],
             "item_name": a["item_name"],
-            "quantity": float(a["qty1"] or 0),
-            "unit_price": float(a["unit_cost1"] or 0),
-            "total_amount": float(a["qty1"] or 0) * float(a["unit_cost1"] or 0) + float(a["qty2"] or 0) * float(a["unit_cost2"] or 0),
-            "is_free": float(a["unit_cost1"] or 0) == 0 and float(a["unit_cost2"] or 0) == 0,
+            "qty1": q1,
+            "qty2": q2,
+            "unit_price1": u1,
+            "unit_price2": u2,
+            "quantity": q1,
+            "unit_price": u1,
+            "total_amount": total_amt,
+            "is_free": u1 == 0 and u2 == 0,
             "warehouse": a["warehouse"],
             "status": a["status"],
-        }
-        for a in acc_rows
-    ]
+        })
 
-    # Expenses (IDSSFL: BIKEXP)
+    # Expenses (IDFSFL / PRCSFL: BIKEXP with CIDCDE='ET')
     exp_rows = db.execute(text("""
         SELECT
+            e."SEQEXP" AS seq_no,
             TRIM(e."CDCEXP") AS code,
             COALESCE(TRIM(c."TNMCDE"), TRIM(e."CDCEXP")) AS name,
             COALESCE(e."AMTEXP", 0) AS amount,
+            TRIM(COALESCE(e."TP1EXP", '')) AS tp1,
+            TRIM(COALESCE(e."TP2EXP", '')) AS tp2,
             TRIM(COALESCE(e."DCREXP", '')) AS dcr
         FROM iszdta."BIKEXP" e
-        LEFT JOIN iszdta."BIKCDE" c ON c."CIDCDE" = 'EC' AND TRIM(c."CNOCDE") = TRIM(e."CDCEXP")
-        WHERE e."ORDEXP" = :ord AND TRIM(e."CMPEXP") = :cmp AND TRIM(e."BRNEXP") = :brn
+        LEFT JOIN iszdta."BIKCDE" c ON TRIM(c."CIDCDE") = 'ET' AND TRIM(c."CNOCDE") = TRIM(e."CDCEXP")
+        WHERE e."YAREXP" = :yar AND TRIM(e."CMPEXP") = :cmp AND TRIM(e."BRNEXP") = :brn
+          AND TRIM(e."DCDEXP") = '102' AND e."ORDEXP" = :ord
         ORDER BY e."SEQEXP"
-    """), {"ord": order_no, "cmp": row["company_code"], "brn": row["branch_code"]}).mappings().all()
+    """), {"yar": int(row["order_year"]), "ord": order_no, "cmp": row["company_code"], "brn": row["branch_code"]}).mappings().all()
+    bikexp_items = [
+        {
+            "seq_no": int(e["seq_no"] or 0),
+            "code": e["code"] or "",
+            "name": e["name"] or "",
+            "amount": float(e["amount"] or 0),
+            "payer_name": "ลูกค้า" if e["tp1"] == "1" else ("บริษัท" if e["tp1"] == "2" else "TMT"),
+            "receiver_name": "บริษัท" if e["tp2"] == "1" else "ไฟแนนซ์",
+            "dc_flag": e["dcr"] or "",
+        }
+        for e in exp_rows
+    ]
 
     # Deposits / AR advances (BIKAM4)
     dep_rows = db.execute(text("""
@@ -576,20 +635,42 @@ def get_order_detail(
             db, row["company_code"], row["branch_code"], app_no, row["sale_type"], row["chassis_no"], int(row["approved_date"] or 0)
         )
 
+    raw_rej = (row["reject_code"] or "").strip()
+    clean_rej = "" if raw_rej in ("", "N") else raw_rej
+    net_val = float(row["net_amount"] or 0)
+    dwn_val = float(row["down_payment"] or 0)
+    qty_car = float(row["qty_car"] or 1)
+    unit_p = float(row["unit_price"] or 0)
+    sale_type = (row["sale_type"] or "").strip()
+    finance_amt = max(0.0, round(net_val - dwn_val, 2)) if sale_type == "F" else 0.0
+    today_yymmdd = int(datetime.datetime.now().strftime("%y%m%d"))
+    app_dt_preview = parse_date_to_yymmdd(approval_date) if approval_date else None
+    next_app_no = preview_next_approval_no_from_biknb1(
+        db, row["company_code"], row["branch_code"], app_dt_preview or today_yymmdd
+    )
+
     return {
         **dict(row),
+        "reject_code": clean_rej,
+        "reject_reason": "" if not clean_rej else (row["reject_reason"] or ""),
         "order_year": int(row["order_year"] or 0),
         "order_no": int(row["order_no"]),
         "order_date": int(row["order_date"] or 0),
         "order_date_formatted": format_as400_date(row["order_date"]),
-        "unit_price": float(row["unit_price"] or 0),
+        "sale_price": round(qty_car * unit_p, 2),
+        "unit_price": unit_p,
         "min_unit_price": float(row["min_unit_price"] or 0),
         "discount_pct": float(row["discount_pct"] or 0),
         "discount_amount": float(row["discount_amount"] or 0),
-        "net_amount": float(row["net_amount"] or 0),
+        "net_amount": net_val,
         "tax_amount": float(row["tax_amount"] or 0),
-        "down_payment": float(row["down_payment"] or 0),
-        "finance_amount": float(row["finance_amount"] or 0),
+        "down_payment": dwn_val,
+        "finance_amount": finance_amt,
+        "commission1": float(row["commission1"] or 0),
+        "commission2": float(row["commission2"] or 0),
+        "next_approval_no": next_app_no,
+        "default_note1": "แถมทะเบียน ประกันภัยชั้น 1",
+        "default_note2": "อุปกรณ์ตกแต่งมูลค่า",
         "interest_rate": float(row["interest_rate"] or 0),
         "monthly_payment": float(row["monthly_payment"] or 0),
         "salesman_code": int(row["salesman_code"] or 0),
@@ -606,7 +687,8 @@ def get_order_detail(
         "stock_available": float(im1["qt1"] or 0) + float(im1["qt2"] or 0) if im1 else 0.0,
         "accessories": accessories,
         "accessories_count": len(accessories),
-        "expenses": [{"code": e["code"], "name": e["name"], "amount": float(e["amount"]), "dcr": e["dcr"]} for e in exp_rows],
+        "bikexp_items": bikexp_items,
+        "expenses": [{"code": e["code"], "name": e["name"], "amount": e["amount"], "dcr": e["dc_flag"]} for e in bikexp_items],
         "deposits": [
             {
                 "deposit_doc_no": d["doc_no"],

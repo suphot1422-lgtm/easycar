@@ -105,9 +105,10 @@ def get_order_detail(
     order_year: Optional[int] = Query(None),
     company_code: Optional[str] = Query(None),
     branch_code: Optional[str] = Query(None),
+    approval_date: Optional[str] = Query(None),
     db: Session = Depends(get_db),
 ):
-    return svc.get_order_detail(db, order_no, order_year, company_code, branch_code)
+    return svc.get_order_detail(db, order_no, order_year, company_code, branch_code, approval_date)
 
 
 @router.post("/orders/{order_no}/approve")
