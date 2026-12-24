@@ -632,7 +632,7 @@ export function Crm210DetailTabs({
         )}
 
         {activeTab === "insurance" && (
-          <div className="space-y-3">
+          <div className="space-y-2">
             {/* พ.ร.บ. */}
             <div className="border border-slate-200 dark:border-slate-800 rounded-md p-3 space-y-2">
               <div className="font-bold text-slate-700 dark:text-slate-200">
@@ -798,10 +798,7 @@ export function Crm210DetailTabs({
             </div>
 
             {/* การรับเอกสารและชำระเงิน */}
-            <div className="border border-slate-200 dark:border-slate-800 rounded-md p-3 space-y-2">
-              <div className="font-bold text-slate-700 dark:text-slate-200">
-                รายละเอียดการรับเอกสารและชำระเงิน
-              </div>
+            <div className="border border-slate-200 dark:border-slate-800 rounded-md p-2.5">
               <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2">
                 <div className="md:col-span-3 flex items-center gap-2">
                   <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
