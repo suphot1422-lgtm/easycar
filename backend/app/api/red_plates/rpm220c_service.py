@@ -26,6 +26,7 @@ from app.api.red_plates.red_common import (
     s,
     thai_baht_text,
     validate_yymmdd,
+    void_dual_gl,
     yymmdd_to_ddmmyy,
 )
 
@@ -101,7 +102,13 @@ def _load_om5_st3_rt7_maps(db: Session) -> Tuple[
           AND COALESCE("SEQRT7", 1) = 1
           AND COALESCE(TRIM("STSRT7"), '') != 'I'
     """)).fetchall():
-        plate = f"{s(r[4])}-{i(r[5])}" if s(r[4]) or i(r[5]) else ""
+        reg_s, rgn_val = s(r[4]), i(r[5])
+        if reg_s and rgn_val > 0:
+            plate = f"{reg_s}-{rgn_val:04d}"
+        elif rgn_val > 0:
+            plate = f"{rgn_val:04d}"
+        else:
+            plate = reg_s
         if plate:
             rt7_plate_map[(i(r[0]), s(r[1]), s(r[2]), i(r[3]))] = plate
 
@@ -478,6 +485,7 @@ def _enrich_advance_rows(
     yar: int,
     cmp_c: str,
     brn_c: str,
+    include_ym4_bal: bool = False,
 ) -> List[Dict[str, Any]]:
     """Enrich BIKAM6 rows with BIKOM5, BIKST3('115'), BIKRT7('171'), BIKPM1, and customer names."""
     om_by_ser, om_by_ord, st3_map, rt7_plate_map = _load_om5_st3_rt7_maps(db)
@@ -510,6 +518,22 @@ def _enrich_advance_rows(
         plate = rt7_plate_map.get((rdt_yar, cmp_c, brn_c, rdn)) or rt7_plate_map.get((yar, cmp_c, brn_c, rdn), "")
         cust_nm = resolve_cust(cno, brn_c).get("name", "") or cno
         amt = round(f(r["amt"]), 2)
+        ym4_bal = 0.0
+        ym4_dep = amt
+        if include_ym4_bal and rdn > 0:
+            ym4_row = db.execute(text("""
+                SELECT COALESCE("BALYM4", 0), COALESCE("AMTYM4", 0)
+                FROM iszdta."BIKYM4"
+                WHERE "YARYM4" = :yar AND TRIM("CMPYM4") = :cmp AND TRIM("BRNYM4") = :brn
+                  AND TRIM("DCDYM4") = :dcd AND "DNOYM4" = :dno AND COALESCE("SEQYM4", 0) = :seq
+                LIMIT 1
+            """), {
+                "yar": rdt_yar, "cmp": cmp_c, "brn": brn_c,
+                "dcd": s(r["rcd"]) or "120", "dno": rdn, "seq": i(r["rsq"]),
+            }).fetchone()
+            if ym4_row:
+                ym4_bal = round(f(ym4_row[0]), 2)
+                ym4_dep = round(f(ym4_row[1]), 2)
         enriched.append({
             "seq": i(r["seq"]),
             "adv_rec_yar": rdt_yar,
@@ -531,6 +555,8 @@ def _enrich_advance_rows(
             "tax_inv_date": yymmdd_to_ddmmyy(ap_dt) if ap_dt > 0 else "",
             "red_plate": plate or "-",
             "amount": amt,
+            "ym4_balance": ym4_bal,
+            "ym4_deposit_amount": ym4_dep,
             "prt_flag": s(r["prt"]),
         })
     return enriched
@@ -554,17 +580,19 @@ def get_advance_detail(
                COALESCE("RSQAM6", 0) AS rsq, "RDTAM6" AS rdt,
                COALESCE("ARGAM6", "ARSAM6", 0) AS amt,
                TRIM(COALESCE("SERAM6", '')) AS ser, TRIM(COALESCE("STYAM6", '')) AS sty,
-               "ORDAM6" AS ord_no
+               "ORDAM6" AS ord_no, COALESCE(TRIM("STSAM6"), '') AS sts
         FROM iszdta."BIKAM6"
         WHERE "YARAM6" = :yar AND TRIM("CMPAM6") = :cmp AND TRIM("BRNAM6") = :brn
           AND TRIM("DCDAM6") = '423' AND "DNOAM6" = :dno
-          AND COALESCE(TRIM("STSAM6"), '') != 'I'
         ORDER BY "SEQAM6" ASC
     """), {"yar": yar, "cmp": cmp_c, "brn": brn_c, "dno": dno}).mappings().fetchall()
     if not rows:
         raise HTTPException(status_code=404, detail="ไม่พบใบเบิกเงินทดรองจ่ายในระบบ")
 
-    h = rows[0]
+    active_rows = [x for x in rows if s(x["sts"]) != "I"]
+    is_active = len(active_rows) > 0
+    show_rows = active_rows if is_active else rows
+    h = show_rows[0]
     idt_ymd = i(h["idt"])
     idt_yy = idt_ymd // 10000 if idt_ymd > 0 else yar
     idt_mm = (idt_ymd // 100) % 100 if idt_ymd > 0 else 1
@@ -574,13 +602,15 @@ def get_advance_detail(
     dp_map = load_bikcde_map(db, "DP")
     bk_map = load_bikcde_map(db, "BK")
 
-    items = _enrich_advance_rows(db, rows, yar, cmp_c, brn_c)
+    items = _enrich_advance_rows(db, show_rows, yar, cmp_c, brn_c, include_ym4_bal=is_active)
     tot_amt = round(sum(it["amount"] for it in items), 2)
     ym5 = _load_ym5_175_map(db).get((yar, cmp_c, brn_c, dno))
     chq_cleared = ym5 is not None and (s(ym5["prt_flag"]) != "Y" or s(ym5["prc_flag"]) != "U")
-    is_editable = all(s(x["prt"]) == "Y" for x in rows) and not chq_cleared
+    is_editable = is_active and all(s(x["prt"]) == "Y" for x in show_rows) and not chq_cleared
     is_cancellable = is_editable
-    if chq_cleared:
+    if not is_active:
+        lock_reason = "เอกสารนี้ถูกยกเลิกแล้ว ไม่สามารถแก้ไขหรือยกเลิกได้"
+    elif chq_cleared:
         lock_reason = "เช็คของใบเบิกนี้ถูกหักบัญชีแล้ว ไม่สามารถแก้ไขหรือยกเลิกได้"
     elif not is_editable:
         lock_reason = "เอกสารนี้ถูกนำไปคืนเงินทดรองหรือตัดยอดแล้ว ไม่สามารถแก้ไขหรือยกเลิกได้"
@@ -641,9 +671,9 @@ def get_advance_detail(
         "department_name": dp_map.get(dep, {}).get("tnm", dep),
         "item_count": len(items),
         "total_amount": tot_amt,
-        "status_flag": "A",
-        "status_text": "ปกติ",
-        "status_label": "ปกติ",
+        "status_flag": "A" if is_active else "I",
+        "status_text": "ปกติ" if is_active else "ยกเลิก",
+        "status_label": "ปกติ" if is_active else "ยกเลิก",
         "is_editable": is_editable,
         "is_cancellable": is_cancellable,
         "lock_reason": lock_reason,
@@ -684,11 +714,14 @@ def _reverse_advance_voucher(
     cmp_c: str,
     brn_c: str,
     dno: int,
+    *,
+    soft_void: bool = False,
 ) -> None:
     """
     AS/400 RETAM6 + RETGT1 + RETGMM reversal:
-    Restore BIKYM4 (PRCYM4='U', BALYM4 += ARSAM6, BCYYM4 = BALYM4 — fixing AS/400 double-add bug),
-    delete BIKAM6 rows, and delete GSKGT1 + GSKGMM rows for DCD='423'.
+    Restore BIKYM4 (PRCYM4='U', BALYM4 += ARSAM6, BCYYM4 = BALYM4 — fixing AS/400 double-add bug).
+    When soft_void=True (cancel): mark BIKAM6/GSKGT1/GSKGMM STS='I'.
+    When soft_void=False (F5 edit rebuild): delete BIKAM6/GSKGT1/GSKGMM.
     """
     am6_rows = db.execute(text("""
         SELECT "IDTAM6", TRIM(COALESCE("RCDAM6", '120')), "RDNAM6", COALESCE("RSQAM6", 0),
@@ -722,14 +755,24 @@ def _reverse_advance_voucher(
                   AND TRIM("DCDYM4") = :dcd AND "DNOYM4" = :dno AND COALESCE("SEQYM4", 0) = :seq
             """), {"bal": new_bal, "yar": ym4_yar, "cmp": cmp_c, "brn": brn_c, "dcd": rcd, "dno": rdn, "seq": rsq})
 
-    db.execute(text("""
-        DELETE FROM iszdta."BIKAM6"
-        WHERE "YARAM6" = :yar AND TRIM("CMPAM6") = :cmp AND TRIM("BRNAM6") = :brn
-          AND TRIM("DCDAM6") = '423' AND "DNOAM6" = :dno
-    """), {"yar": yar, "cmp": cmp_c, "brn": brn_c, "dno": dno})
-
-    for gl_yy, gl_mm in (gl_periods or {(yar, 1)}):
-        delete_dual_gl(db, yar=gl_yy, cmp_code=cmp_c, brn_code=brn_c, prd=gl_mm, dcd="423", dno=dno)
+    if soft_void:
+        db.execute(text("""
+            UPDATE iszdta."BIKAM6"
+            SET "STSAM6" = 'I'
+            WHERE "YARAM6" = :yar AND TRIM("CMPAM6") = :cmp AND TRIM("BRNAM6") = :brn
+              AND TRIM("DCDAM6") = '423' AND "DNOAM6" = :dno
+              AND COALESCE(TRIM("STSAM6"), '') != 'I'
+        """), {"yar": yar, "cmp": cmp_c, "brn": brn_c, "dno": dno})
+        for gl_yy, gl_mm in (gl_periods or {(yar, 1)}):
+            void_dual_gl(db, yar=gl_yy, cmp_code=cmp_c, brn_code=brn_c, prd=gl_mm, dcd="423", dno=dno)
+    else:
+        db.execute(text("""
+            DELETE FROM iszdta."BIKAM6"
+            WHERE "YARAM6" = :yar AND TRIM("CMPAM6") = :cmp AND TRIM("BRNAM6") = :brn
+              AND TRIM("DCDAM6") = '423' AND "DNOAM6" = :dno
+        """), {"yar": yar, "cmp": cmp_c, "brn": brn_c, "dno": dno})
+        for gl_yy, gl_mm in (gl_periods or {(yar, 1)}):
+            delete_dual_gl(db, yar=gl_yy, cmp_code=cmp_c, brn_code=brn_c, prd=gl_mm, dcd="423", dno=dno)
 
 
 def _write_advance_voucher(
@@ -998,7 +1041,7 @@ def cancel_advance(
     dno: int,
     reason: str = "",
 ) -> Dict[str, Any]:
-    """Cancel RPM220C advance voucher: block if PRTAM6!='Y' or cheque cleared, restore BIKYM4, delete BIKAM6+GL."""
+    """Cancel RPM220C advance voucher: block if PRTAM6!='Y' or cheque cleared, restore BIKYM4, soft-void BIKAM6+GL."""
     cmp_c, brn_c = s(cmp_c), s(brn_c)
     existing = db.execute(text("""
         SELECT "IDTAM6", TRIM(COALESCE("PRTAM6", ''))
@@ -1032,7 +1075,7 @@ def cancel_advance(
               AND TRIM("DCDYM5") = '175' AND "DNOYM5" = :dno AND COALESCE("SEQYM5", 1) = 1
         """), {"yar": yar, "cmp": cmp_c, "brn": brn_c, "dno": dno})
 
-    _reverse_advance_voucher(db, yar, cmp_c, brn_c, dno)
+    _reverse_advance_voucher(db, yar, cmp_c, brn_c, dno, soft_void=True)
     db.commit()
     return {
         "success": True,
@@ -1193,7 +1236,7 @@ def build_print_payload(
         c_mm = (c_ymd // 100) % 100
         c_dd = c_ymd % 100
         m_name = _resolve_thai_month(db, c_mm)
-        thai_date = f"{c_dd:02d} {m_name} {2500 + c_yy + 43}" if m_name else ym5["cheque_date"]
+        thai_date = f"{c_dd} {m_name} {2500 + c_yy + 43}" if m_name else ym5["cheque_date"]
         c_info = resolve_cust(last_item["customer_code"], brn_c)
         raw_payee = (
             c_info.get("short_name") if last_item["customer_code"].startswith("1") else c_info.get("name")
@@ -1210,7 +1253,7 @@ def build_print_payload(
             "raw_payee_name": raw_payee,
             "payee_name": f"{raw_payee}////",
             "amount": tot_amt,
-            "amount_masked": f"***{tot_amt:,.2f}",
+            "amount_masked": f"{tot_amt:,.2f}**",
             "thai_baht_text": thai_baht_text(tot_amt),
             "is_ac_payee_only": True,
             "is_editable": s(ym5["prc_flag"]) == "U",

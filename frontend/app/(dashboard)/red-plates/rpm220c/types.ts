@@ -121,6 +121,8 @@ export interface AdvanceDetailItem {
   tax_inv_date: string
   red_plate: string
   amount: number
+  ym4_balance?: number
+  ym4_deposit_amount?: number
   prt_flag: string
 }
 

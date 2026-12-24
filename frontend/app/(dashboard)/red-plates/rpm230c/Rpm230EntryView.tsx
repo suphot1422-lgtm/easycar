@@ -80,6 +80,10 @@ export function Rpm230EntryView({
   const [formError, setFormError] = useState<string | null>(null)
   const [invalidField, setInvalidField] = useState<InvalidEntryField>(null)
   const [provinceTargetKey, setProvinceTargetKey] = useState<string | null>(null)
+  const [focusedProvinceKey, setFocusedProvinceKey] = useState<string | null>(null)
+  const [provinceOverrides, setProvinceOverrides] = useState<
+    Record<string, { province_code: string; province_name: string }>
+  >({})
 
   const clearErr = useCallback(() => {
     setFormError(null)
@@ -106,7 +110,19 @@ export function Rpm230EntryView({
       init[pendingAdvanceKey(it)] = it
     }
     setSelectedMap(init)
+    setProvinceOverrides({})
   }, [isEdit, existingItems])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "F2" && focusedProvinceKey && !provinceTargetKey) {
+        e.preventDefault()
+        setProvinceTargetKey(focusedProvinceKey)
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [focusedProvinceKey, provinceTargetKey])
 
   useEffect(() => {
     if (isEdit) return
@@ -139,12 +155,16 @@ export function Rpm230EntryView({
           setInvalidField("doc_date")
           setFormError(info.error_message || "วันที่คืนทดรองไม่อยู่ในช่วงที่อนุญาตให้บันทึก")
         } else {
-          setFormError((prev) => (invalidField === "doc_date" ? null : prev))
+          setFormError((prev) =>
+            prev && (prev.includes("วันที่") || prev.includes("งวด") || prev.includes("เลขที่เอกสาร"))
+              ? null
+              : prev
+          )
           setInvalidField((prev) => (prev === "doc_date" ? null : prev))
         }
       })
       .catch(() => {})
-  }, [isEdit, draft.company_code, draft.branch_code, draft.doc_date, onChangeDraft, invalidField])
+  }, [isEdit, draft.company_code, draft.branch_code, draft.doc_date, onChangeDraft])
 
   const loadPendingAdvances = useCallback(async () => {
     if (!draft.company_code || !draft.branch_code) return
@@ -186,15 +206,24 @@ export function Rpm230EntryView({
     const map = new Map<string, PendingAdvanceItem>()
     if (isEdit) {
       for (const it of existingItems) {
-        map.set(pendingAdvanceKey(it), { ...it, is_existing_in_voucher: true })
+        const k = pendingAdvanceKey(it)
+        const ov = provinceOverrides[k]
+        map.set(k, {
+          ...it,
+          ...(ov ? { province_code: ov.province_code, province_name: ov.province_name } : {}),
+          is_existing_in_voucher: true,
+        })
       }
     }
     for (const it of pendingList) {
       const k = pendingAdvanceKey(it)
-      if (!map.has(k)) map.set(k, it)
+      if (!map.has(k)) {
+        const ov = provinceOverrides[k]
+        map.set(k, ov ? { ...it, province_code: ov.province_code, province_name: ov.province_name } : it)
+      }
     }
     return Array.from(map.values())
-  }, [isEdit, existingItems, pendingList])
+  }, [isEdit, existingItems, pendingList, provinceOverrides])
 
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -300,6 +329,10 @@ export function Rpm230EntryView({
   }
 
   const updateRowProvince = (key: string, provCode: string, provName: string) => {
+    setProvinceOverrides((prev) => ({
+      ...prev,
+      [key]: { province_code: provCode, province_name: provName },
+    }))
     setPendingList((prev) =>
       prev.map((it) =>
         pendingAdvanceKey(it) === key
@@ -423,19 +456,19 @@ export function Rpm230EntryView({
     <>
       <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
         {/* Clean White Header + Inline Horizontal Form (h-7) */}
-        <div className="shrink-0 bg-white border-b border-slate-200 px-4 py-2 space-y-2 text-xs">
+        <div className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2 space-y-2 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <div className="p-1.5 rounded-lg bg-rose-50 text-rose-700">
+              <div className="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400">
                 <Wallet className="w-4 h-4" />
               </div>
               <div>
-                <h2 className="text-sm font-bold text-slate-900 leading-tight">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-tight">
                   {isEdit
                     ? `แก้ไขใบคืนเงินทดรองจ่าย เลขที่ ${draft.doc_no_fmt}`
                     : "บันทึกใบคืนเงินทดรองจ่าย เงินมัดจำป้ายแดง"}
                 </h2>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   เลือกประเภทปี ระบุหัวเอกสาร และติ๊กเลือกรายการค้างคืนจากใบเบิกทดรองเดียวกัน (1 ใบคืนต่อ 1 ใบเบิก)
                 </p>
               </div>
@@ -696,13 +729,13 @@ export function Rpm230EntryView({
         <div className="flex-1 min-h-0 overflow-hidden p-3 flex flex-col">
           <div
             className={cn(
-              "flex-1 min-h-0 bg-white rounded-lg border shadow-sm overflow-auto",
-              invalidField === "items" ? "border-rose-400 ring-1 ring-rose-300" : "border-slate-200"
+              "flex-1 min-h-0 bg-white dark:bg-slate-900 rounded-lg border shadow-sm overflow-auto",
+              invalidField === "items" ? "border-rose-400 ring-1 ring-rose-300" : "border-slate-200 dark:border-slate-800"
             )}
           >
-            <Table>
-              <TableHeader className="sticky top-0 bg-slate-100 z-10">
-                <TableRow className="h-8 border-b border-slate-200">
+            <Table className="border-collapse">
+              <TableHeader className="sticky top-0 bg-slate-100 dark:bg-slate-800 z-10">
+                <TableRow className="h-8 border-b border-slate-200 dark:border-slate-700 divide-x divide-slate-200 dark:divide-slate-700">
                   <TableHead className="w-10 text-center">
                     <input
                       type="checkbox"
@@ -748,12 +781,12 @@ export function Rpm230EntryView({
                         key={key}
                         onClick={() => toggleRow(row)}
                         className={cn(
-                          "cursor-pointer text-xs border-b border-slate-100 transition-colors",
+                          "cursor-pointer text-xs border-b border-slate-200 dark:border-slate-800 divide-x divide-slate-200 dark:divide-slate-800 transition-colors",
                           checked
-                            ? "bg-emerald-50/70 font-medium"
+                            ? "bg-emerald-50/70 dark:bg-emerald-950/30 font-medium"
                             : differentVoucher
-                            ? "opacity-60 hover:bg-slate-50"
-                            : "hover:bg-slate-50"
+                            ? "opacity-60 hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                            : "hover:bg-slate-50 dark:hover:bg-slate-800/60"
                         )}
                       >
                         <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
@@ -789,40 +822,45 @@ export function Rpm230EntryView({
                         <TableCell className="text-center font-mono font-bold text-rose-700">
                           {row.red_plate || "-"}
                         </TableCell>
-                        <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
-                          <div className="w-40 mx-auto">
-                            <AS400LiveSearchInput
-                              value={row.province_code || ""}
-                              displayValue={
-                                row.province_name
-                                  ? `${row.province_code} — ${row.province_name}`
-                                  : row.province_code || ""
-                              }
-                              maxLength={2}
-                              placeholder="รหัสจังหวัด"
-                              inputClassName="h-7 text-xs"
-                              onChange={(val) => updateRowProvince(key, val.toUpperCase(), "")}
-                              onSelect={(opt: AS400LiveSearchOption) =>
-                                updateRowProvince(key, opt.code, opt.label)
-                              }
-                              onOpenLookup={() => setProvinceTargetKey(key)}
-                              fetchOptions={async (q) => {
-                                const res = await fetch(
-                                  `${RED_API_BASE}/lookup/provinces?search=${encodeURIComponent(q)}&limit=12`
-                                )
-                                if (!res.ok) return []
-                                const d = await res.json()
-                                return (d.items || []).map(
-                                  (p: { code: string; name?: string; eng_name?: string }) => ({
-                                    key: p.code,
-                                    code: p.code,
-                                    label: p.name || p.eng_name || p.code,
-                                    raw: p,
-                                  })
-                                )
-                              }}
-                            />
-                          </div>
+                        <TableCell
+                          className="p-0.5 text-center"
+                          onClick={(e) => e.stopPropagation()}
+                          onFocus={() => setFocusedProvinceKey(key)}
+                          onBlur={() =>
+                            setFocusedProvinceKey((prev) => (prev === key ? null : prev))
+                          }
+                        >
+                          <AS400LiveSearchInput
+                            value={row.province_code || ""}
+                            displayValue={
+                              row.province_name
+                                ? `${row.province_code} — ${row.province_name}`
+                                : row.province_code || ""
+                            }
+                            maxLength={2}
+                            placeholder="รหัสจังหวัด"
+                            inputClassName="h-7 w-full text-xs"
+                            onChange={(val) => updateRowProvince(key, val.toUpperCase(), "")}
+                            onSelect={(opt: AS400LiveSearchOption) =>
+                              updateRowProvince(key, opt.code, opt.label)
+                            }
+                            onOpenLookup={() => setProvinceTargetKey(key)}
+                            fetchOptions={async (q) => {
+                              const res = await fetch(
+                                `${RED_API_BASE}/lookup/provinces?search=${encodeURIComponent(q)}&limit=12`
+                              )
+                              if (!res.ok) return []
+                              const d = await res.json()
+                              return (d.items || []).map(
+                                (p: { code: string; name?: string; eng_name?: string }) => ({
+                                  key: p.code,
+                                  code: p.code,
+                                  label: p.name || p.eng_name || p.code,
+                                  raw: p,
+                                })
+                              )
+                            }}
+                          />
                         </TableCell>
                         <TableCell className="text-center font-mono text-slate-700">
                           <div>{row.adv_rec_no_fmt || "-"}</div>
@@ -843,7 +881,7 @@ export function Rpm230EntryView({
         </div>
 
         {/* Pinned Sticky Footer */}
-        <div className="shrink-0 bg-white border-t border-slate-200 px-4 py-2 space-y-2 text-xs select-none">
+        <div className="shrink-0 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 py-2 space-y-2 text-xs select-none">
           {confirmReady && (
             <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-start gap-2 text-emerald-900 font-semibold">

@@ -59,6 +59,8 @@ export interface ReturnListItem {
   status_flag: string
   status_text?: string
   status_label: string
+  vat_posted?: boolean
+  lock_reason?: string | null
   is_editable: boolean
   is_cancellable: boolean
   can_reprint: boolean
@@ -167,9 +169,14 @@ export interface ReturnVatLine {
   doc_no?: string
   customer_code?: string
   chassis_no?: string
+  adv_rec_no?: string
+  adv_rec_date?: string
   base_amount?: number
   vat_amount?: number
+  vat_rate?: number
   description?: string
+  vat_posted?: boolean
+  vat_status_label?: string
 }
 
 export interface ReturnDetail {
@@ -198,6 +205,7 @@ export interface ReturnDetail {
   status_flag: string
   status_text?: string
   status_label: string
+  vat_posted?: boolean
   is_editable: boolean
   is_cancellable: boolean
   lock_reason?: string | null

@@ -86,6 +86,7 @@ export default function RPM220CPage() {
   const [dateFrom, setDateFrom] = useState(getMonthStartDmy)
   const [dateTo, setDateTo] = useState(getTodayDmy)
   const [statusFilter, setStatusFilter] = useState("ALL")
+  const [chequeFilter, setChequeFilter] = useState("ALL")
   const [actionFilter, setActionFilter] = useState("ALL")
   const [search, setSearch] = useState("")
   const [page, setPage] = useState(1)
@@ -171,10 +172,16 @@ export default function RPM220CPage() {
     return matched.length > 0 ? matched : options.branches.filter((b) => b.company_code === "99")
   }, [options.branches, companyCode])
 
-  const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE))
+  const displayItems = useMemo(() => {
+    if (chequeFilter === "WITH_CHEQUE") return items.filter((r) => r.has_cheque)
+    if (chequeFilter === "NO_CHEQUE") return items.filter((r) => !r.has_cheque)
+    return items
+  }, [items, chequeFilter])
+
+  const totalPages = Math.max(1, Math.ceil(displayItems.length / PAGE_SIZE))
   const pagedItems = useMemo(
-    () => items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
-    [items, page]
+    () => displayItems.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [displayItems, page]
   )
 
   const rowKey = (r: { yar: number; company_code: string; branch_code: string; doc_no: number }) =>
@@ -240,8 +247,9 @@ export default function RPM220CPage() {
               plate_prefix: "",
               plate_no: "",
               full_plate: it.red_plate,
-              deposit_amount: it.amount,
-              balance_amount: it.amount,
+              deposit_amount: Number(it.ym4_deposit_amount ?? (Number(it.amount || 0) + Number(it.ym4_balance || 0))),
+              balance_amount: Number(it.amount || 0) + Number(it.ym4_balance || 0),
+              pay_amount: Number(it.amount || 0),
               is_existing_in_voucher: true,
             }))
           )
@@ -328,7 +336,7 @@ export default function RPM220CPage() {
   ])
 
   const handleExportExcel = useCallback(() => {
-    if (items.length === 0) return
+    if (displayItems.length === 0) return
     exportReportToExcel({
       reportCode: "เบิกเงินทดรองป้ายแดง",
       reportTitle: "รายการบันทึก/แก้ไข เบิกเงินทดรองจ่าย เงินมัดจำป้ายแดง",
@@ -348,7 +356,7 @@ export default function RPM220CPage() {
         "ยอดรวมเบิก",
         "สถานะเช็ค",
       ],
-      rows: items.map((r, i) => [
+      rows: displayItems.map((r, i) => [
         i + 1,
         r.status_flag === "I" ? "ยกเลิก" : "ปกติ",
         r.doc_no_fmt,
@@ -360,11 +368,11 @@ export default function RPM220CPage() {
         r.cheque_status_label || (r.has_cheque ? `ออกเช็ค ${r.cheque_no}` : "ยังไม่ออกเช็ค"),
       ]),
     })
-  }, [items, companyCode, branchCode, dateFrom, dateTo])
+  }, [displayItems, companyCode, branchCode, dateFrom, dateTo])
 
   if (screen === "entry") {
     return (
-      <div className="h-[calc(100vh-3.5rem)] flex flex-col overflow-hidden bg-slate-50 text-slate-800">
+      <div className="h-[calc(100vh-3.5rem)] flex flex-col overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100">
         <Rpm220EntryView
           isEdit={isEdit}
           options={options}
@@ -384,33 +392,33 @@ export default function RPM220CPage() {
   }
 
   return (
-    <div className="h-[calc(100vh-3.5rem)] flex flex-col overflow-hidden bg-slate-50 text-slate-800">
-      <div className="shrink-0 bg-white border-b border-slate-200 px-4 py-2.5 space-y-2">
+    <div className="h-[calc(100vh-3.5rem)] flex flex-col overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100">
+      <div className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 space-y-2">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-rose-50 text-rose-700">
+          <div className="p-2 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400">
             <Wallet className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-base font-bold text-slate-900 leading-tight">
+            <h1 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-tight">
               บันทึก/แก้ไข เบิกเงินทดรองจ่าย เงินมัดจำป้ายแดง
             </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               เบิกเงินทดรองจ่ายจากรายการรับเงินมัดจำป้ายแดง พิมพ์รายงานขออนุมัติ และออกเช็คสั่งจ่าย
             </p>
           </div>
         </div>
 
-        <div className="pt-2 border-t border-slate-100 space-y-2 text-xs">
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
             <div className="md:col-span-3 flex items-center gap-2 min-w-0">
-              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">บริษัท:</label>
+              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">บริษัท:</label>
               <select
                 value={companyCode}
                 onChange={(e) => {
                   setCompanyCode(e.target.value)
                   setBranchCode("ALL")
                 }}
-                className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
+                className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100"
               >
                 <option value="ALL">ทั้งหมด</option>
                 {options.companies.map((c) => (
@@ -422,11 +430,11 @@ export default function RPM220CPage() {
             </div>
 
             <div className="md:col-span-3 flex items-center gap-2 min-w-0">
-              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">สาขา:</label>
+              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">สาขา:</label>
               <select
                 value={branchCode}
                 onChange={(e) => setBranchCode(e.target.value)}
-                className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
+                className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100"
               >
                 <option value="ALL">ทั้งหมด</option>
                 {filteredBranches.map((b) => (
@@ -438,11 +446,11 @@ export default function RPM220CPage() {
             </div>
 
             <div className="md:col-span-2 flex items-center gap-2 min-w-0">
-              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">แผนก:</label>
+              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">แผนก:</label>
               <select
                 value={department}
                 onChange={(e) => setDepartment(e.target.value)}
-                className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
+                className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100"
               >
                 <option value="ALL">ทั้งหมด</option>
                 {options.departments.map((d) => (
@@ -454,7 +462,7 @@ export default function RPM220CPage() {
             </div>
 
             <div className="md:col-span-4 flex items-center gap-1.5 min-w-0">
-              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ช่วงวันที่:</label>
+              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">ช่วงวันที่:</label>
               <div className="flex-1 min-w-[96px]">
                 <AS400DatePicker value={dateFrom} onChange={setDateFrom} inputClassName="h-7" />
               </div>
@@ -467,40 +475,54 @@ export default function RPM220CPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
             <div className="md:col-span-3 flex items-center gap-2 min-w-0">
-              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">สถานะเอกสาร:</label>
+              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">สถานะเอกสาร:</label>
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
+                className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100"
               >
                 <option value="ALL">ทั้งหมด</option>
                 <option value="ACTIVE">ปกติ</option>
                 <option value="CANCELLED">ยกเลิก</option>
+              </select>
+            </div>
+
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">สถานะเช็ค:</label>
+              <select
+                value={chequeFilter}
+                onChange={(e) => {
+                  setChequeFilter(e.target.value)
+                  setPage(1)
+                }}
+                className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100"
+              >
+                <option value="ALL">ทั้งหมด</option>
                 <option value="WITH_CHEQUE">ออกเช็คแล้ว</option>
                 <option value="NO_CHEQUE">ยังไม่ออกเช็ค</option>
               </select>
             </div>
 
-            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
-              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">การจัดการ:</label>
+            <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">การจัดการ:</label>
               <select
                 value={actionFilter}
                 onChange={(e) => setActionFilter(e.target.value)}
-                className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 bg-white text-xs text-slate-800"
+                className="h-7 flex-1 min-w-0 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100"
               >
                 <option value="ALL">ทั้งหมด</option>
-                <option value="EDITABLE">แก้ไขได้ (รอเคลียร์)</option>
+                <option value="EDITABLE">แก้ไขได้</option>
                 <option value="VIEW_ONLY">ดูข้อมูลอย่างเดียว</option>
               </select>
             </div>
 
-            <div className="md:col-span-6 relative min-w-0">
+            <div className="md:col-span-4 relative min-w-0">
               <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="ค้นหาเลขที่ใบเบิกทดรอง ป้ายแดง ชื่อลูกค้า หรือเลขที่เช็ค..."
-                className="h-7 pl-8 text-xs bg-white border-slate-300"
+                className="h-7 pl-8 text-xs bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700"
               />
             </div>
           </div>
@@ -521,9 +543,9 @@ export default function RPM220CPage() {
       </div>
 
       <div className="flex-1 min-h-0 overflow-hidden p-3 flex flex-col">
-        <div className="flex-1 min-h-0 bg-white rounded-lg border border-slate-200 shadow-sm overflow-auto">
+        <div className="flex-1 min-h-0 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm overflow-auto">
           <Table>
-            <TableHeader className="sticky top-0 bg-slate-100 z-10">
+            <TableHeader className="sticky top-0 bg-slate-100 dark:bg-slate-800 z-10">
               <TableRow className="h-8 border-b border-slate-200">
                 <TableHead className="w-12 text-center text-xs font-semibold text-slate-700">#</TableHead>
                 <TableHead className="w-24 text-center text-xs font-semibold text-slate-700">สถานะ</TableHead>
@@ -561,9 +583,9 @@ export default function RPM220CPage() {
                       onClick={() => setSelectedRow(row)}
                       onDoubleClick={() => loadDetailAndOpen(row, "view")}
                       className={cn(
-                        "cursor-pointer text-xs border-b border-slate-100 transition-colors",
-                        isSel ? "bg-rose-50/90 font-semibold" : "hover:bg-slate-50",
-                        isCancelled && "bg-rose-50/40 text-slate-500"
+                        "cursor-pointer text-xs border-b border-slate-100 dark:border-slate-800 transition-colors",
+                        isSel ? "bg-rose-50/90 dark:bg-rose-950/40 font-semibold" : "hover:bg-slate-50 dark:hover:bg-slate-800/60",
+                        isCancelled && "bg-rose-50/40 dark:bg-rose-950/20 text-slate-500 dark:text-slate-400"
                       )}
                     >
                       <TableCell className="text-center font-mono text-slate-500">
@@ -582,18 +604,18 @@ export default function RPM220CPage() {
                           {isCancelled ? "ยกเลิก" : "ปกติ"}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-center font-mono font-bold text-slate-900">
+                      <TableCell className="text-center font-mono font-bold text-slate-900 dark:text-slate-100">
                         {row.doc_no_fmt}
                       </TableCell>
-                      <TableCell className="text-center font-mono text-slate-700">{row.doc_date}</TableCell>
-                      <TableCell className="text-center font-mono text-slate-700">{row.department || "-"}</TableCell>
-                      <TableCell className="text-center font-mono font-semibold text-slate-800">
+                      <TableCell className="text-center font-mono text-slate-700 dark:text-slate-300">{row.doc_date}</TableCell>
+                      <TableCell className="text-center font-mono text-slate-700 dark:text-slate-300">{row.department || "-"}</TableCell>
+                      <TableCell className="text-center font-mono font-semibold text-slate-800 dark:text-slate-200">
                         {fmtThaiInt(row.item_count)}
                       </TableCell>
-                      <TableCell className="text-left font-mono font-bold text-rose-700">
+                      <TableCell className="text-left font-mono font-bold text-rose-700 dark:text-rose-400">
                         {row.plate_summary || "-"}
                       </TableCell>
-                      <TableCell className="text-right font-mono font-bold text-slate-900">
+                      <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100">
                         {fmtThaiMoney(row.total_amount)}
                       </TableCell>
                       <TableCell className="text-center">
@@ -673,24 +695,24 @@ export default function RPM220CPage() {
         </div>
       </div>
 
-      <div className="shrink-0 bg-white border-t border-slate-200 px-4 py-2 space-y-1.5 text-xs select-none">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-slate-600">
+      <div className="shrink-0 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 py-2 space-y-1.5 text-xs select-none">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-slate-600 dark:text-slate-400">
           <div className="flex flex-wrap items-center gap-3">
             <span>
-              ทั้งหมด <strong className="text-slate-900 font-mono">{fmtThaiInt(items.length)}</strong> รายการ
+              ทั้งหมด <strong className="text-slate-900 dark:text-slate-100 font-mono">{fmtThaiInt(displayItems.length)}</strong> รายการ
             </span>
             <span>
-              รอเคลียร์ <strong className="text-emerald-700 font-mono">{fmtThaiInt(summary.editable_count)}</strong>
+              รอเคลียร์ <strong className="text-emerald-700 dark:text-emerald-400 font-mono">{fmtThaiInt(summary.editable_count)}</strong>
             </span>
             <span>
-              เคลียร์แล้ว <strong className="text-amber-700 font-mono">{fmtThaiInt(summary.cleared_count)}</strong>
+              เคลียร์แล้ว <strong className="text-amber-700 dark:text-amber-400 font-mono">{fmtThaiInt(summary.cleared_count)}</strong>
             </span>
             <span>
-              ออกเช็คแล้ว <strong className="text-sky-700 font-mono">{fmtThaiInt(summary.cheque_issued_count)}</strong>
+              ออกเช็คแล้ว <strong className="text-sky-700 dark:text-sky-400 font-mono">{fmtThaiInt(summary.cheque_issued_count)}</strong>
             </span>
             <span>
               ยอดเบิกทดรองรวม{" "}
-              <strong className="text-rose-700 font-mono">฿{fmtThaiMoney(summary.total_amount)}</strong>
+              <strong className="text-rose-700 dark:text-rose-400 font-mono">{fmtThaiMoney(summary.total_amount)} บาท</strong>
             </span>
           </div>
           <div className="flex items-center gap-1.5">
@@ -720,8 +742,8 @@ export default function RPM220CPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
-          <div className="text-[11px] text-slate-500">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+          <div className="text-[11px] text-slate-500 dark:text-slate-400">
             คลิกเลือกแถวแล้วกด F5 เพื่อแก้ไข · กด F8 เพื่อพิมพ์ใบขออนุมัติและเช็ค · ดับเบิลคลิกที่แถวเพื่อดูรายละเอียด
           </div>
           <div className="flex items-center gap-2">
@@ -731,7 +753,7 @@ export default function RPM220CPage() {
               variant="outline"
               className="h-7 text-xs gap-1.5 border-emerald-300 text-emerald-700 hover:bg-emerald-50"
               onClick={handleExportExcel}
-              disabled={items.length === 0}
+              disabled={displayItems.length === 0}
             >
               <FileSpreadsheet className="w-3.5 h-3.5" />
               ส่งออกตาราง

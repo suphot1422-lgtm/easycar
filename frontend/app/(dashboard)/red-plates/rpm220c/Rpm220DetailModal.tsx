@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useEffect, useState } from "react"
-import { AlertCircle, Ban, CreditCard, Edit2, Printer, X } from "lucide-react"
+import { AlertCircle, Ban, CreditCard, Edit2, Printer } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
@@ -89,8 +89,8 @@ export function Rpm220DetailModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-      <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-900 text-white">
+      <div className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden">
+        <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100">
           <div>
             <h3 className="text-sm font-bold flex items-center gap-2">
               <span>รายละเอียดใบเบิกเงินทดรองจ่าย เลขที่ {detail.doc_no_fmt}</span>
@@ -99,27 +99,20 @@ export function Rpm220DetailModal({
                 className={cn(
                   "text-[11px]",
                   isCancelled
-                    ? "bg-rose-950/60 text-rose-200 border-rose-500"
-                    : "bg-emerald-950/60 text-emerald-200 border-emerald-500"
+                    ? "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-200 border-rose-300 dark:border-rose-700"
+                    : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-200 border-emerald-300 dark:border-emerald-700"
                 )}
               >
                 {isCancelled ? "ยกเลิก" : "ปกติ"}
               </Badge>
             </h3>
-            <p className="text-xs text-slate-300 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               บริษัท {detail.company_code} ({detail.company_name}) · สาขา {detail.branch_code} ({detail.branch_name}) · วันที่เบิก {detail.doc_date}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
 
-        <div className="p-5 overflow-y-auto space-y-4 text-xs text-slate-800">
+        <div className="p-5 overflow-y-auto space-y-4 text-xs text-slate-800 dark:text-slate-200">
           {confirmCancel && detail.is_cancellable && !isCancelled && (
             <div className="rounded-lg border border-rose-300 bg-rose-50 p-4 space-y-3">
               <div className="flex items-start gap-2 text-rose-800 font-semibold">
@@ -175,7 +168,7 @@ export function Rpm220DetailModal({
             </div>
           )}
 
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-3 bg-slate-50 border border-slate-200 rounded-lg p-3.5">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-3 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg p-3.5">
             <div>
               <span className="text-[11px] text-slate-500 block">เลขที่ใบเบิกทดรอง</span>
               <span className="font-mono font-bold text-slate-900">{detail.doc_no_fmt}</span>
@@ -334,7 +327,7 @@ export function Rpm220DetailModal({
           </div>
         </div>
 
-        <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+        <div className="px-5 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             {detail.is_editable && !isCancelled && (
               <Button
@@ -342,7 +335,7 @@ export function Rpm220DetailModal({
                 size="sm"
                 variant="outline"
                 onClick={() => onEdit(detail)}
-                className="h-8 text-xs border-slate-300"
+                className="h-7 text-xs border-slate-300 dark:border-slate-700"
               >
                 <Edit2 className="w-3.5 h-3.5 mr-1.5" />
                 แก้ไขใบเบิก (F5)
@@ -354,7 +347,7 @@ export function Rpm220DetailModal({
                 size="sm"
                 variant="outline"
                 onClick={() => setConfirmCancel(true)}
-                className="h-8 text-xs border-rose-300 text-rose-700 hover:bg-rose-50"
+                className="h-7 text-xs border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40"
               >
                 <Ban className="w-3.5 h-3.5 mr-1.5" />
                 ยกเลิกใบเบิก
@@ -366,14 +359,14 @@ export function Rpm220DetailModal({
               <Button
                 type="button"
                 size="sm"
-                className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
                 onClick={() => onPrint(detail)}
               >
                 <Printer className="w-3.5 h-3.5 mr-1.5" />
                 พิมพ์ใบขออนุมัติ / เช็ค (F8)
               </Button>
             )}
-            <Button type="button" size="sm" variant="outline" onClick={onClose} className="h-8 text-xs">
+            <Button type="button" size="sm" variant="outline" onClick={onClose} className="h-7 text-xs">
               ปิดหน้าต่าง (F12)
             </Button>
           </div>

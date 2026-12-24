@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useEffect, useState } from "react"
-import { FileCheck2, FileText, Printer, X } from "lucide-react"
+import { FileCheck2, FileText, Printer } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { fmtThaiInt, fmtThaiMoney } from "../_shared/redUtils"
@@ -294,6 +294,9 @@ function CreditNoteBody({ cn }: { cn: Rpm231pData }) {
               <td className="border border-slate-400 px-2 py-1.5 font-mono text-[10.5px]">
                 <div>ตัวถัง: {it.chassis_no || it.frame_no || "-"}</div>
                 <div className="text-slate-600">เครื่อง: {it.engine_no || "-"}</div>
+                {it.serial_no && (
+                  <div className="text-slate-600">หมายเลขเครื่อง/รุ่น: {it.serial_no}</div>
+                )}
               </td>
               <td className="border border-slate-400 px-2 py-1.5 text-center font-mono">
                 {it.ref_invoice || "-"}
@@ -396,8 +399,8 @@ export function Rpm230PrintModal({ open, data, onClose }: Props) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-      <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-6xl max-h-[94vh] flex flex-col overflow-hidden">
-        <div className="px-5 py-3 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+      <div className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-6xl max-h-[94vh] flex flex-col overflow-hidden">
+        <div className="px-5 py-3 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 flex flex-wrap items-center justify-between gap-2">
           <div className="text-sm font-bold">
             พิมพ์เอกสารคืนเงินทดรองจ่าย — เลขที่ {rpr230p.doc_no_fmt}
           </div>
@@ -405,7 +408,7 @@ export function Rpm230PrintModal({ open, data, onClose }: Props) {
             <Button
               type="button"
               size="sm"
-              className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+              className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
               onClick={() =>
                 printHtmlElement(
                   elementId,
@@ -419,17 +422,10 @@ export function Rpm230PrintModal({ open, data, onClose }: Props) {
                 ? "สั่งพิมพ์ใบเคลียร์เงินทดรอง (แนวนอน A4)"
                 : "สั่งพิมพ์ใบลดหนี้ (แนวตั้ง A4)"}
             </Button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800"
-            >
-              <X className="w-4 h-4" />
-            </button>
           </div>
         </div>
 
-        <div className="px-5 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="px-5 py-2 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -466,7 +462,7 @@ export function Rpm230PrintModal({ open, data, onClose }: Props) {
           </div>
         </div>
 
-        <div className="p-5 overflow-y-auto bg-slate-100 flex-1">
+        <div className="p-5 overflow-y-auto bg-slate-100 dark:bg-slate-950 flex-1">
           <div
             id={elementId}
             className={effectiveTab === "clearing" ? "max-w-[1060px] mx-auto" : "max-w-[760px] mx-auto"}
@@ -479,8 +475,8 @@ export function Rpm230PrintModal({ open, data, onClose }: Props) {
           </div>
         </div>
 
-        <div className="px-5 py-2.5 bg-slate-50 border-t border-slate-200 flex justify-end">
-          <Button type="button" size="sm" variant="outline" onClick={onClose} className="h-8 text-xs">
+        <div className="px-5 py-2.5 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700 flex justify-end">
+          <Button type="button" size="sm" variant="outline" onClick={onClose} className="h-7 text-xs">
             ปิดหน้าต่าง (F12)
           </Button>
         </div>

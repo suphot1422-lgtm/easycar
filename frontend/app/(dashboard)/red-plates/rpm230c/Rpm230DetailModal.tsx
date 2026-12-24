@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useEffect, useState } from "react"
-import { AlertCircle, Ban, Edit2, Printer, X } from "lucide-react"
+import { AlertCircle, Ban, Edit2, Printer } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
@@ -90,8 +90,8 @@ export function Rpm230DetailModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-      <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-900 text-white">
+      <div className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden">
+        <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100">
           <div>
             <h3 className="text-sm font-bold flex flex-wrap items-center gap-2">
               <span>รายละเอียดใบคืนเงินทดรองจ่าย เลขที่ {detail.doc_no_fmt}</span>
@@ -100,8 +100,8 @@ export function Rpm230DetailModal({
                 className={cn(
                   "text-[11px]",
                   isCancelled
-                    ? "bg-rose-950/60 text-rose-200 border-rose-500"
-                    : "bg-emerald-950/60 text-emerald-200 border-emerald-500"
+                    ? "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-200 border-rose-300 dark:border-rose-700"
+                    : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-200 border-emerald-300 dark:border-emerald-700"
                 )}
               >
                 {isCancelled ? "ยกเลิก" : "ปกติ"}
@@ -111,27 +111,20 @@ export function Rpm230DetailModal({
                 className={cn(
                   "text-[11px]",
                   isGe19
-                    ? "bg-sky-950/60 text-sky-200 border-sky-400"
-                    : "bg-slate-800 text-slate-200 border-slate-500"
+                    ? "bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-200 border-sky-300 dark:border-sky-600"
+                    : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600"
                 )}
               >
                 {isGe19 ? "ปี พ.ศ. 2562 เป็นต้นไป (มีใบลดหนี้)" : "ปี พ.ศ. 2561 ลงไป"}
               </Badge>
             </h3>
-            <p className="text-xs text-slate-300 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               บริษัท {detail.company_code} ({detail.company_name}) · สาขา {detail.branch_code} ({detail.branch_name}) · วันที่คืน {detail.doc_date}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
 
-        <div className="p-5 overflow-y-auto space-y-4 text-xs text-slate-800">
+        <div className="p-5 overflow-y-auto space-y-4 text-xs text-slate-800 dark:text-slate-200">
           {confirmCancel && detail.is_cancellable && !isCancelled && (
             <div className="rounded-lg border border-rose-300 bg-rose-50 p-4 space-y-3">
               <div className="flex items-start gap-2 text-rose-800 font-semibold">
@@ -186,7 +179,7 @@ export function Rpm230DetailModal({
               <span>{detail.lock_reason}</span>
             </div>
           )}
-          <div className="grid grid-cols-2 md:grid-cols-6 gap-3 bg-slate-50 border border-slate-200 rounded-lg p-3.5">
+          <div className="grid grid-cols-2 md:grid-cols-6 gap-3 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg p-3.5">
             <div>
               <span className="text-[11px] text-slate-500 block">เลขที่ใบคืนทดรอง</span>
               <span className="font-mono font-bold text-slate-900">{detail.doc_no_fmt}</span>
@@ -283,8 +276,72 @@ export function Rpm230DetailModal({
             </div>
           </div>
 
-          <div className="border border-slate-200 rounded-lg overflow-hidden">
-            <div className="px-3.5 py-2 bg-slate-100 border-b border-slate-200 font-bold text-slate-800">
+          {detail.vat_lines && detail.vat_lines.length > 0 && (
+            <div className="border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden">
+              <div className="px-3.5 py-2 bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 font-bold text-slate-800 dark:text-slate-100 flex items-center justify-between gap-2">
+                <span>รายการภาษีขาย / ใบลดหนี้ ({detail.vat_lines.length} รายการ)</span>
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    "text-[11px]",
+                    detail.vat_posted
+                      ? "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border-amber-300 dark:border-amber-700"
+                      : "bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-200 border-sky-300 dark:border-sky-700"
+                  )}
+                >
+                  {detail.vat_posted ? "โอนยื่นภาษีขายแล้ว" : "รอโอนยื่นภาษีขาย"}
+                </Badge>
+              </div>
+              <table className="w-full text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
+                  <tr>
+                    <th className="px-2.5 py-2 text-center w-12">ลำดับ</th>
+                    <th className="px-2.5 py-2 text-left">รายการ</th>
+                    <th className="px-2.5 py-2 text-center">เลขตัวถัง</th>
+                    <th className="px-2.5 py-2 text-center">อ้างอิงรับมัดจำ</th>
+                    <th className="px-2.5 py-2 text-right">ฐานภาษี</th>
+                    <th className="px-2.5 py-2 text-right">ภาษีมูลค่าเพิ่ม</th>
+                    <th className="px-2.5 py-2 text-center">สถานะภาษี</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {detail.vat_lines.map((sv, idx) => (
+                    <tr key={idx}>
+                      <td className="px-2.5 py-1.5 text-center font-mono">{sv.seq || idx + 1}</td>
+                      <td className="px-2.5 py-1.5">{sv.description || "-"}</td>
+                      <td className="px-2.5 py-1.5 text-center font-mono">{sv.chassis_no || "-"}</td>
+                      <td className="px-2.5 py-1.5 text-center font-mono">
+                        {sv.adv_rec_no || "-"}
+                        {sv.adv_rec_date ? ` (${sv.adv_rec_date})` : ""}
+                      </td>
+                      <td className="px-2.5 py-1.5 text-right font-mono">
+                        {fmtThaiMoney(Number(sv.base_amount || 0))}
+                      </td>
+                      <td className="px-2.5 py-1.5 text-right font-mono">
+                        {fmtThaiMoney(Number(sv.vat_amount || 0))}
+                      </td>
+                      <td className="px-2.5 py-1.5 text-center">
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "text-[10.5px]",
+                            sv.vat_posted
+                              ? "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border-amber-300 dark:border-amber-700"
+                              : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-200 border-emerald-300 dark:border-emerald-700"
+                          )}
+                        >
+                          {sv.vat_status_label || (sv.vat_posted ? "โอนยื่นภาษีขายแล้ว" : "รอโอนยื่นภาษีขาย")}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <div className="border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden">
+            <div className="px-3.5 py-2 bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 font-bold text-slate-800 dark:text-slate-100">
               รายการลงบัญชีแยกประเภท ({detail.gl_lines.length} บรรทัด)
             </div>
             <table className="w-full text-xs">
@@ -328,7 +385,7 @@ export function Rpm230DetailModal({
           </div>
         </div>
 
-        <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+        <div className="px-5 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             {detail.is_editable && !isCancelled && (
               <Button
@@ -336,7 +393,7 @@ export function Rpm230DetailModal({
                 size="sm"
                 variant="outline"
                 onClick={() => onEdit(detail)}
-                className="h-8 text-xs border-slate-300"
+                className="h-7 text-xs border-slate-300 dark:border-slate-700"
               >
                 <Edit2 className="w-3.5 h-3.5 mr-1.5" />
                 แก้ไขใบคืนทดรอง (F5)
@@ -348,7 +405,7 @@ export function Rpm230DetailModal({
                 size="sm"
                 variant="outline"
                 onClick={() => setConfirmCancel(true)}
-                className="h-8 text-xs border-rose-300 text-rose-700 hover:bg-rose-50"
+                className="h-7 text-xs border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40"
               >
                 <Ban className="w-3.5 h-3.5 mr-1.5" />
                 ยกเลิกใบคืนทดรอง
@@ -360,14 +417,14 @@ export function Rpm230DetailModal({
               <Button
                 type="button"
                 size="sm"
-                className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
                 onClick={() => onPrint(detail)}
               >
                 <Printer className="w-3.5 h-3.5 mr-1.5" />
                 {isGe19 ? "พิมพ์ใบเคลียร์ / ใบลดหนี้ (F8)" : "พิมพ์ใบเคลียร์เงินทดรอง (F8)"}
               </Button>
             )}
-            <Button type="button" size="sm" variant="outline" onClick={onClose} className="h-8 text-xs">
+            <Button type="button" size="sm" variant="outline" onClick={onClose} className="h-7 text-xs">
               ปิดหน้าต่าง (F12)
             </Button>
           </div>

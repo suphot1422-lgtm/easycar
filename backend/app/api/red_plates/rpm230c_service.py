@@ -139,10 +139,24 @@ def _fmt_plate(reg: str, rno_raw: Any) -> str:
     if not rg and not rn:
         return ""
     if rn.isdigit():
-        rn_disp = str(int(rn))
+        rn_val = int(rn)
+        rn_disp = f"{rn_val:04d}" if rn_val > 0 else ""
     else:
         rn_disp = rn
     return f"{rg}-{rn_disp}" if rg and rn_disp else (rg or rn_disp)
+
+
+def _load_vat_posted_set(db: Session) -> set:
+    """Load (yar, cmp, brn, rno) keys from BIKSV1 where VUPSV1='Y' (VAT posted)."""
+    rows = db.execute(text("""
+        SELECT "YARSV1", TRIM(COALESCE("CMPSV1", '')), TRIM(COALESCE("BRNSV1", '')),
+               TRIM(COALESCE("RNOSV1", ''))
+        FROM iszdta."BIKSV1"
+        WHERE TRIM(COALESCE("RCDSV1", '')) = '115'
+          AND TRIM(COALESCE("VUPSV1", '')) = 'Y'
+          AND COALESCE(TRIM("STSSV1"), '') != 'I'
+    """)).fetchall()
+    return {(i(r[0]), s(r[1]), s(r[2]), s(r[3])) for r in rows}
 
 
 def list_returns(
@@ -213,6 +227,7 @@ def list_returns(
     cm_map = load_bikcde_map(db, "CM")
     bn_map = load_bikcde_map(db, "BN")
     am6_map = _load_am6_map(db)
+    vat_posted_set = _load_vat_posted_set(db)
     resolve_cust = load_customer_cache(db)
     ym_filter = _normalize_year_mode(year_mode, default="ALL")
     q = s(search).lower()
@@ -252,9 +267,17 @@ def list_returns(
             continue
 
         is_active = raw_sts == "A"
-        if act_f == "EDITABLE" and not is_active:
+        vat_posted = (yar, cmp_c, brn_c, f"424/{fmt_doc(dno)}") in vat_posted_set
+        is_editable = is_active and not vat_posted
+        is_cancellable = is_editable
+        lock_reason = (
+            "เอกสารนี้ถูกยกเลิกแล้ว ไม่สามารถแก้ไขได้"
+            if not is_active
+            else ("ใบลดหนี้ถูกโอนยื่นภาษีขายแล้ว ไม่สามารถแก้ไขหรือยกเลิกได้" if vat_posted else "")
+        )
+        if act_f == "EDITABLE" and not is_editable:
             continue
-        if act_f == "VIEW_ONLY" and is_active:
+        if act_f == "VIEW_ONLY" and is_editable:
             continue
         if v_ym == "ge19":
             ge19_cnt += 1
@@ -292,8 +315,10 @@ def list_returns(
             "status_flag": raw_sts,
             "status_text": "ปกติ" if is_active else "ยกเลิก",
             "status_label": "ปกติ" if is_active else "ยกเลิก",
-            "is_editable": is_active,
-            "is_cancellable": is_active,
+            "vat_posted": vat_posted,
+            "lock_reason": lock_reason,
+            "is_editable": is_editable,
+            "is_cancellable": is_cancellable,
             "can_reprint": is_active,
         })
 
@@ -695,7 +720,8 @@ def get_return_detail(
         SELECT "RSQSV1" AS seq, TRIM(COALESCE("CNOSV1", '')) AS cno,
                TRIM(COALESCE("SERSV1", '')) AS ser, "RDNSV1" AS rdn, "RDTSV1" AS rdt,
                COALESCE("AC1SV1", 0) AS base_amt, COALESCE("VAMSV1", 0) AS vat_amt,
-               COALESCE("VPCSV1", 7) AS vpc, TRIM(COALESCE("TNMSV1", '')) AS tnm
+               COALESCE("VPCSV1", 7) AS vpc, TRIM(COALESCE("TNMSV1", '')) AS tnm,
+               TRIM(COALESCE("VUPSV1", '')) AS vup
         FROM iszdta."BIKSV1"
         WHERE "YARSV1" = :yar AND TRIM("CMPSV1") = :cmp AND TRIM("BRNSV1") = :brn
           AND TRIM(COALESCE("RCDSV1", '')) = '115'
@@ -703,6 +729,14 @@ def get_return_detail(
           AND COALESCE(TRIM("STSSV1"), '') != 'I'
         ORDER BY "RSQSV1" ASC
     """), {"yar": yar, "cmp": cmp_c, "brn": brn_c, "rno": f"424/{fmt_doc(dno)}"}).mappings().fetchall()
+    vat_posted = any(s(sv["vup"]) == "Y" for sv in sv1_rows)
+    is_editable = is_active and not vat_posted
+    is_cancellable = is_editable
+    lock_reason = (
+        "เอกสารนี้ถูกยกเลิกแล้ว ไม่สามารถแก้ไขได้"
+        if not is_active
+        else ("ใบลดหนี้ถูกโอนยื่นภาษีขายแล้ว ไม่สามารถแก้ไขหรือยกเลิกได้" if vat_posted else "")
+    )
 
     cm_map = load_bikcde_map(db, "CM")
     bn_map = load_bikcde_map(db, "BN")
@@ -737,9 +771,10 @@ def get_return_detail(
         "status_flag": "A" if is_active else "I",
         "status_text": "ปกติ" if is_active else "ยกเลิก",
         "status_label": "ปกติ" if is_active else "ยกเลิก",
-        "is_editable": is_active,
-        "is_cancellable": is_active,
-        "lock_reason": "" if is_active else "เอกสารนี้ถูกยกเลิกแล้ว ไม่สามารถแก้ไขได้",
+        "vat_posted": vat_posted,
+        "is_editable": is_editable,
+        "is_cancellable": is_cancellable,
+        "lock_reason": lock_reason,
         "items": items,
         "gl_lines": gl_lines,
         "vat_lines": [
@@ -753,6 +788,8 @@ def get_return_detail(
                 "vat_amount": round(f(sv["vat_amt"]), 2),
                 "vat_rate": f(sv["vpc"]),
                 "description": s(sv["tnm"]),
+                "vat_posted": s(sv["vup"]) == "Y",
+                "vat_status_label": "โอนยื่นภาษีขายแล้ว" if s(sv["vup"]) == "Y" else "รอโอนยื่นภาษีขาย",
             }
             for sv in sv1_rows
         ],
@@ -1197,6 +1234,16 @@ def update_return(
     """), {"yar": yar, "cmp": cmp_c, "brn": brn_c, "dno": dno}).fetchall()
     if not existing:
         raise HTTPException(status_code=404, detail="ไม่พบใบคืนเงินทดรองจ่ายที่ต้องการแก้ไข")
+    sv1_posted = db.execute(text("""
+        SELECT COUNT(*) FROM iszdta."BIKSV1"
+        WHERE "YARSV1" = :yar AND TRIM("CMPSV1") = :cmp AND TRIM("BRNSV1") = :brn
+          AND TRIM(COALESCE("RCDSV1", '')) = '115'
+          AND TRIM(COALESCE("RNOSV1", '')) = :rno
+          AND TRIM(COALESCE("VUPSV1", '')) = 'Y'
+          AND COALESCE(TRIM("STSSV1"), '') != 'I'
+    """), {"yar": yar, "cmp": cmp_c, "brn": brn_c, "rno": f"424/{fmt_doc(dno)}"}).scalar() or 0
+    if sv1_posted > 0:
+        raise HTTPException(status_code=400, detail="ใบลดหนี้ถูกโอนยื่นภาษีขายแล้ว ไม่สามารถแก้ไขหรือยกเลิกได้")
 
     orig_ymd = i(existing[0][0])
     use_date = yymmdd_to_ddmmyy(orig_ymd) if orig_ymd > 0 else doc_date
@@ -1270,7 +1317,7 @@ def cancel_return(
           AND COALESCE(TRIM("STSSV1"), '') != 'I'
     """), {"yar": yar, "cmp": cmp_c, "brn": brn_c, "rno": f"424/{fmt_doc(dno)}"}).scalar() or 0
     if sv1_posted > 0:
-        raise HTTPException(status_code=400, detail="ใบลดหนี้ของเอกสารนี้ถูกประมวลผลภาษีขายแล้ว ไม่สามารถยกเลิกได้")
+        raise HTTPException(status_code=400, detail="ใบลดหนี้ถูกโอนยื่นภาษีขายแล้ว ไม่สามารถแก้ไขหรือยกเลิกได้")
 
     _reverse_return_voucher(db, yar, cmp_c, brn_c, dno)
     db.commit()
@@ -1315,6 +1362,7 @@ def _build_rpr230p_balance_items(
         FROM iszdta."BIKAM7"
         WHERE TRIM("CMPAM7") = :cmp AND TRIM("BRNAM7") = :brn
           AND TRIM(COALESCE("RCDAM7", '')) = '423' AND "RDNAM7" = :rdn
+          AND TRIM(COALESCE("TYPAM7", '')) = '3'
           AND COALESCE(TRIM("STSAM7"), '') != 'I'
     """), {"cmp": cmp_c, "brn": brn_c, "rdn": adv_no}).fetchall():
         if as_of_ymd <= 0 or i(r7[3]) <= as_of_ymd:
@@ -1373,15 +1421,15 @@ def _build_rpm231p_payload(
     if brn_c == "01":
         prefix, branch_label = "PD-", "สาขา 00001"
         comp_nm = "บริษัท ระยองอีซูซุเซลส์ จำกัด สาขา 00001"
-        comp_addr = "988 ม.6 ต.มาบยางพร อ.ปลวกแดง จ.ระยอง 21140"
+        comp_addr = "เลขที่ 988 ม.6 ต.มาบยางพร อ.ปลวกแดง จ.ระยอง 21140"
     elif brn_c == "02":
         prefix, branch_label = "RY-", "สำนักงานใหญ่"
-        comp_nm = "บริษัท ระยองอีซูซุเซลส์ จำกัด"
-        comp_addr = "54/7 ม.3 ต.ทับมา อ.เมือง จ.ระยอง 21000"
+        comp_nm = "บริษัท ระยองอีซูซุเซลส์ จำกัด สำนักงานใหญ่"
+        comp_addr = "เลขที่ 54/7 ม.3 ต.ทับมา อ.เมือง จ.ระยอง 21000"
     else:
         prefix, branch_label = "RY-", "สำนักงานใหญ่"
-        comp_nm = "บริษัท ระยองอีซูซุเซลส์ จำกัด"
-        comp_addr = "54/3 ม.3 ต.ทับมา อ.เมือง จ.ระยอง 21000"
+        comp_nm = "บริษัท ระยองอีซูซุเซลส์ จำกัด สำนักงานใหญ่"
+        comp_addr = "เลขที่ 54/3 ม.3 ต.ทับมา อ.เมือง จ.ระยอง 21000"
 
     first_it = items[0]
     cno = s(first_it.get("customer_code"))
@@ -1396,7 +1444,7 @@ def _build_rpm231p_payload(
         """), {"cno": cno}).fetchone()
         if am3:
             if i(am3[0]) > 0:
-                cust_name = f"{cust_name} สาขา {i(am3[0]):05d}".strip()
+                cust_name = f"{cust_name} สาขาที่ {i(am3[0]):05d}".strip()
             elif s(am3[1]):
                 cq = db.execute(text("""
                     SELECT TRIM(COALESCE("TNMCDE", '')) FROM iszdta."BIKCDE"
@@ -1444,7 +1492,7 @@ def _build_rpm231p_payload(
         "title_th": "ใบลดหนี้คืนเงินมัดจำป้ายแดง",
         "doc_no": dno,
         "doc_no_fmt": fmt_doc(dno),
-        "doc_no_display": f"424-C-{fmt_doc(dno)}",
+        "doc_no_display": f"{prefix}424-C-{fmt_doc(dno)}",
         "doc_date": yymmdd_to_ddmmyy(idt_ymd),
         "warehouse": f"W{brn_c}",
         "company_name_th": comp_nm,

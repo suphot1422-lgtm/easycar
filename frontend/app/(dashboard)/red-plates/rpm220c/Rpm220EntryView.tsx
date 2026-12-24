@@ -137,12 +137,16 @@ export function Rpm220EntryView({
           setInvalidField("doc_date")
           setFormError(info.error_message || "วันที่เบิกไม่อยู่ในช่วงที่อนุญาตให้บันทึก")
         } else {
-          setFormError((prev) => (invalidField === "doc_date" ? null : prev))
+          setFormError((prev) =>
+            prev && (prev.includes("วันที่") || prev.includes("งวด") || prev.includes("เลขที่เอกสาร"))
+              ? null
+              : prev
+          )
           setInvalidField((prev) => (prev === "doc_date" ? null : prev))
         }
       })
       .catch(() => {})
-  }, [isEdit, draft.company_code, draft.branch_code, draft.doc_date, onChangeDraft, invalidField])
+  }, [isEdit, draft.company_code, draft.branch_code, draft.doc_date, onChangeDraft])
 
   const loadPendingDeposits = useCallback(async () => {
     if (!draft.company_code || !draft.branch_code) return
@@ -368,29 +372,29 @@ export function Rpm220EntryView({
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
       {/* Clean White Header + Inline Horizontal Form (h-7) */}
-      <div className="shrink-0 bg-white border-b border-slate-200 px-4 py-2.5 space-y-2 text-xs">
+      <div className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 space-y-2 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="p-1.5 rounded-lg bg-rose-50 text-rose-700">
+            <div className="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400">
               <Wallet className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-slate-900 leading-tight">
+              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-tight">
                 {isEdit
                   ? `แก้ไขใบเบิกเงินทดรองจ่าย เลขที่ ${draft.doc_no_fmt}`
                   : "บันทึกใบเบิกเงินทดรองจ่าย เงินมัดจำป้ายแดง"}
               </h2>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 ระบุหัวเอกสารและติ๊กเลือกรายการรับเงินมัดจำป้ายแดงที่ต้องการเบิกทดรอง (แก้ไขยอดเบิกบางส่วนได้ตามยอดคงเหลือ)
               </p>
             </div>
           </div>
-          <Badge variant="outline" className="font-mono text-xs font-bold bg-rose-50 text-rose-700 border-rose-200">
+          <Badge variant="outline" className="font-mono text-xs font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800">
             เลขที่ใบเบิกทดรอง: {draft.doc_no_fmt || "รอกำหนดเลขที่"}
           </Badge>
         </div>
 
-        <div className="pt-2 border-t border-slate-100 grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
           <div className="md:col-span-3 flex items-center gap-2 min-w-0">
             <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">บริษัท *:</label>
             <select
@@ -521,13 +525,13 @@ export function Rpm220EntryView({
       <div className="flex-1 min-h-0 overflow-hidden p-3 flex flex-col">
         <div
           className={cn(
-            "flex-1 min-h-0 bg-white rounded-lg border shadow-sm overflow-auto",
-            invalidField === "items" ? "border-rose-400 ring-1 ring-rose-300" : "border-slate-200"
+            "flex-1 min-h-0 bg-white dark:bg-slate-900 rounded-lg border shadow-sm overflow-auto",
+            invalidField === "items" ? "border-rose-400 ring-1 ring-rose-300" : "border-slate-200 dark:border-slate-800"
           )}
         >
-          <Table>
-            <TableHeader className="sticky top-0 bg-slate-100 z-10">
-              <TableRow className="h-8 border-b border-slate-200">
+          <Table className="border-collapse">
+            <TableHeader className="sticky top-0 bg-slate-100 dark:bg-slate-800 z-10">
+              <TableRow className="h-8 border-b border-slate-200 dark:border-slate-700 divide-x divide-slate-200 dark:divide-slate-700">
                 <TableHead className="w-10 text-center">
                   <input
                     type="checkbox"
@@ -576,8 +580,8 @@ export function Rpm220EntryView({
                       key={key}
                       onClick={() => toggleRow(row)}
                       className={cn(
-                        "cursor-pointer text-xs border-b border-slate-100 transition-colors",
-                        checked ? "bg-emerald-50/70 font-medium" : "hover:bg-slate-50"
+                        "cursor-pointer text-xs border-b border-slate-200 dark:border-slate-800 divide-x divide-slate-200 dark:divide-slate-800 transition-colors",
+                        checked ? "bg-emerald-50/70 dark:bg-emerald-950/30 font-medium" : "hover:bg-slate-50 dark:hover:bg-slate-800/60"
                       )}
                     >
                       <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
@@ -615,18 +619,18 @@ export function Rpm220EntryView({
                       <TableCell className="text-right font-mono font-semibold text-slate-900">
                         {fmtThaiMoney(row.balance_amount)}
                       </TableCell>
-                      <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                      <TableCell className="p-0.5 text-right" onClick={(e) => e.stopPropagation()}>
                         <AS400AmountInput
                           value={payAmt}
                           disabled={!checked}
                           onChange={(val) => handlePayAmountChange(row, val)}
                           className={cn(
-                            "h-7 w-28 text-xs font-mono font-bold text-right ml-auto",
+                            "h-7 w-full text-xs font-mono font-bold text-right",
                             amtOver
                               ? ERR_INPUT_CLS
                               : checked
-                              ? "bg-white border-emerald-400 text-emerald-800"
-                              : "bg-slate-50 border-slate-200 text-slate-400"
+                              ? "bg-white dark:bg-slate-800 border-emerald-400 text-emerald-800 dark:text-emerald-300"
+                              : "bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-400"
                           )}
                         />
                       </TableCell>
@@ -643,7 +647,7 @@ export function Rpm220EntryView({
       </div>
 
       {/* Pinned Sticky Footer */}
-      <div className="shrink-0 bg-white border-t border-slate-200 px-4 py-2 space-y-2 text-xs select-none">
+      <div className="shrink-0 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 py-2 space-y-2 text-xs select-none">
         {confirmReady && (
           <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-start gap-2 text-emerald-900 font-semibold">

@@ -7,7 +7,6 @@ import {
   CreditCard,
   FileText,
   Printer,
-  X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -212,7 +211,7 @@ function ChequePrintBody({ data }: { data: PrintAdvanceData }) {
 
   const payeeDisplay =
     chq.payee_name || (chq.raw_payee_name ? `${chq.raw_payee_name}////` : "////")
-  const amtMasked = chq.amount_masked || `***${fmtThaiMoney(chq.amount)}`
+  const amtMasked = chq.amount_masked || `${fmtThaiMoney(chq.amount)}**`
 
   return (
     <div className="space-y-4">
@@ -381,8 +380,8 @@ export function Rpm220PrintModal({ open, yar, data, onClose, onUpdated }: Props)
   return (
     <>
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-        <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-6xl max-h-[94vh] flex flex-col overflow-hidden">
-          <div className="px-5 py-3 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+        <div className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-6xl max-h-[94vh] flex flex-col overflow-hidden">
+          <div className="px-5 py-3 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-3">
               <div className="text-sm font-bold">
                 พิมพ์เอกสารและออกเช็ค — ใบเบิกเลขที่ {data.doc_no_fmt}
@@ -393,7 +392,7 @@ export function Rpm220PrintModal({ open, yar, data, onClose, onUpdated }: Props)
                 type="button"
                 size="sm"
                 variant="outline"
-                className="h-8 text-xs bg-slate-800 text-white border-slate-600 hover:bg-slate-700"
+                className="h-7 text-xs bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700"
                 onClick={() => setShowChequeForm((v) => !v)}
               >
                 <CreditCard className="w-3.5 h-3.5 mr-1.5" />
@@ -402,7 +401,7 @@ export function Rpm220PrintModal({ open, yar, data, onClose, onUpdated }: Props)
               <Button
                 type="button"
                 size="sm"
-                className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
                 disabled={activeTab === "cheque" && !data.cheque?.has_cheque}
                 onClick={() =>
                   printHtmlElement(
@@ -415,17 +414,10 @@ export function Rpm220PrintModal({ open, yar, data, onClose, onUpdated }: Props)
                 <Printer className="w-3.5 h-3.5 mr-1.5" />
                 {activeTab === "listing" ? "สั่งพิมพ์ใบขออนุมัติ (แนวนอน A4)" : "สั่งพิมพ์เช็คสั่งจ่าย"}
               </Button>
-              <button
-                type="button"
-                onClick={onClose}
-                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800"
-              >
-                <X className="w-4 h-4" />
-              </button>
             </div>
           </div>
 
-          <div className="px-5 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="px-5 py-2 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -621,7 +613,7 @@ export function Rpm220PrintModal({ open, yar, data, onClose, onUpdated }: Props)
             </div>
           )}
 
-          <div className="p-5 overflow-y-auto bg-slate-100 flex-1">
+          <div className="p-5 overflow-y-auto bg-slate-100 dark:bg-slate-950 flex-1">
             <div id={elementId} className={activeTab === "listing" ? "max-w-[1060px] mx-auto" : "max-w-[760px] mx-auto"}>
               {activeTab === "listing" ? (
                 <ApprovalListingBody data={data} />
@@ -631,8 +623,8 @@ export function Rpm220PrintModal({ open, yar, data, onClose, onUpdated }: Props)
             </div>
           </div>
 
-          <div className="px-5 py-2.5 bg-slate-50 border-t border-slate-200 flex justify-end">
-            <Button type="button" size="sm" variant="outline" onClick={onClose} className="h-8 text-xs">
+          <div className="px-5 py-2.5 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700 flex justify-end">
+            <Button type="button" size="sm" variant="outline" onClick={onClose} className="h-7 text-xs">
               ปิดหน้าต่าง (F12)
             </Button>
           </div>
