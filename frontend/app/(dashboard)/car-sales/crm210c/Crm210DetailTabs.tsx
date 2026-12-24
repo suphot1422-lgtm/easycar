@@ -139,14 +139,14 @@ export function Crm210DetailTabs({
         })}
       </div>
 
-      {/* Scrollable Tab Body */}
-      <div className="flex-1 min-h-0 overflow-auto p-3.5 text-xs">
+      {/* Tab Body (กระชับจบในหน้าเดียว ไม่ต้องเลื่อน scrollbar) */}
+      <div className="flex-1 min-h-0 overflow-auto p-2.5 text-xs">
         {activeTab === "vehicle" && (
-          <div className="space-y-3">
-            {/* Vehicle Section — ตรงตามลำดับ AS/400 CRM210 */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 border border-slate-200 dark:border-slate-800 rounded-md p-3">
-              <div className="md:col-span-6 flex items-center gap-2">
-                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
+          <div className="space-y-2">
+            {/* Vehicle Section — 2 แถวกระชับ ครบทุกฟิลด์ตาม AS/400 CRM210 */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-1.5 border border-slate-200 dark:border-slate-800 rounded-md p-2.5 items-center">
+              <div className="md:col-span-4 flex items-center gap-1.5 min-w-0">
+                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-16 shrink-0">
                   รุ่นรถยนต์ *
                 </label>
                 <Input
@@ -157,7 +157,7 @@ export function Crm210DetailTabs({
                       : ""
                   }
                   placeholder="กดค้นหาแบบรุ่น..."
-                  className={`h-7 flex-1 text-xs bg-slate-50 dark:bg-slate-950 ${
+                  className={`h-7 flex-1 min-w-0 text-xs bg-slate-50 dark:bg-slate-950 ${
                     invalidField === "model_code" ? ERR_CLS : ""
                   }`}
                 />
@@ -166,7 +166,7 @@ export function Crm210DetailTabs({
                     type="button"
                     size="sm"
                     onClick={onOpenModelModal}
-                    className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
+                    className="h-7 px-2 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
                   >
                     <Search className="w-3.5 h-3.5 mr-1" />
                     ค้นหา
@@ -174,8 +174,8 @@ export function Crm210DetailTabs({
                 )}
               </div>
 
-              <div className="md:col-span-6 flex items-center gap-2">
-                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
+              <div className="md:col-span-4 flex items-center gap-1.5 min-w-0">
+                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-10 shrink-0">
                   สีรถ
                 </label>
                 <Input
@@ -186,14 +186,14 @@ export function Crm210DetailTabs({
                       : ""
                   }
                   placeholder="กดค้นหาสี..."
-                  className="h-7 flex-1 text-xs bg-slate-50 dark:bg-slate-950"
+                  className="h-7 flex-1 min-w-0 text-xs bg-slate-50 dark:bg-slate-950"
                 />
                 {!isReadOnly && (
                   <Button
                     type="button"
                     size="sm"
                     onClick={onOpenColorModal}
-                    className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
+                    className="h-7 px-2 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
                   >
                     <Search className="w-3.5 h-3.5 mr-1" />
                     ค้นหา
@@ -201,52 +201,15 @@ export function Crm210DetailTabs({
                 )}
               </div>
 
-              <div className="md:col-span-6 flex items-center gap-2">
-                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
-                  เลขตัวถัง
-                </label>
-                <Input
-                  disabled={isReadOnly}
-                  value={form.chassis_no}
-                  onChange={(e) => onChange({ chassis_no: e.target.value })}
-                  placeholder="กรอกหรือกดค้นหาเลขตัวถัง..."
-                  className="h-7 flex-1 text-xs font-mono"
-                />
-                {!isReadOnly && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={onOpenChassisModal}
-                    className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
-                  >
-                    <Search className="w-3.5 h-3.5 mr-1" />
-                    ค้นหา
-                  </Button>
-                )}
-              </div>
-
-              <div className="md:col-span-6 flex items-center gap-2">
-                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
-                  เลขเครื่อง
-                </label>
-                <Input
-                  disabled={isReadOnly}
-                  value={form.engine_no}
-                  onChange={(e) => onChange({ engine_no: e.target.value })}
-                  placeholder="เลขเครื่องยนต์"
-                  className="h-7 flex-1 text-xs font-mono"
-                />
-              </div>
-
-              <div className="md:col-span-4 flex items-center gap-2">
-                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
+              <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
                   ชนิดรถ
                 </label>
                 <select
                   disabled={isReadOnly}
                   value={form.product_type}
                   onChange={(e) => onChange({ product_type: e.target.value })}
-                  className="h-7 flex-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs"
+                  className="h-7 flex-1 min-w-0 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 text-xs"
                 >
                   <option value="N">N — รถใหม่</option>
                   <option value="O">O — รถเก่า</option>
@@ -254,8 +217,8 @@ export function Crm210DetailTabs({
                 </select>
               </div>
 
-              <div className="md:col-span-4 flex items-center gap-2">
-                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-20">
+              <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
                   โกดัง
                 </label>
                 <Input
@@ -263,15 +226,52 @@ export function Crm210DetailTabs({
                   value={form.warehouse}
                   onChange={(e) => onChange({ warehouse: e.target.value.toUpperCase() })}
                   maxLength={3}
-                  className="h-7 flex-1 text-xs font-mono"
+                  className="h-7 flex-1 min-w-0 text-xs font-mono"
                 />
               </div>
 
-              <div className="md:col-span-4 flex items-center gap-2">
-                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
+              <div className="md:col-span-5 flex items-center gap-1.5 min-w-0">
+                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-16 shrink-0">
+                  เลขตัวถัง
+                </label>
+                <Input
+                  disabled={isReadOnly}
+                  value={form.chassis_no}
+                  onChange={(e) => onChange({ chassis_no: e.target.value })}
+                  placeholder="กรอกหรือกดค้นหาเลขตัวถัง..."
+                  className="h-7 flex-1 min-w-0 text-xs font-mono"
+                />
+                {!isReadOnly && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={onOpenChassisModal}
+                    className="h-7 px-2 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
+                  >
+                    <Search className="w-3.5 h-3.5 mr-1" />
+                    ค้นหา
+                  </Button>
+                )}
+              </div>
+
+              <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
+                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
+                  เลขเครื่อง
+                </label>
+                <Input
+                  disabled={isReadOnly}
+                  value={form.engine_no}
+                  onChange={(e) => onChange({ engine_no: e.target.value })}
+                  placeholder="เลขเครื่องยนต์"
+                  className="h-7 flex-1 min-w-0 text-xs font-mono"
+                />
+              </div>
+
+              <div className="md:col-span-4 flex items-center gap-1.5 min-w-0">
+                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
                   วันออกรถ
                 </label>
-                <div className="flex-1">
+                <div className="flex-1 min-w-0">
                   <AS400DatePicker
                     value={form.delivery_date}
                     onChange={(v) => onChange({ delivery_date: v })}
@@ -281,90 +281,99 @@ export function Crm210DetailTabs({
               </div>
             </div>
 
-            {/* Pricing, Finance & Extra Items Section — แบ่งซ้าย/ขวาตรงตามหน้าจอ AS/400 CRM210 */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 border border-slate-200 dark:border-slate-800 rounded-md p-3">
-              {/* ฝั่งซ้าย: ราคาขาย ส่วนลด ราคาสุทธิ ภาษี ขายแบบ ไฟแนนซ์ เงินดาวน์ เงินต้น งวด ดอกเบี้ย */}
-              <div className="md:col-span-7 space-y-2">
-                <div className="flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
+            {/* Pricing, Finance & Extra Items Section — แบ่ง 3 คอลัมน์ (ราคา/ภาษี | ไฟแนนซ์ | รายการเพิ่ม) */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 border border-slate-200 dark:border-slate-800 rounded-md p-2.5">
+              {/* คอลัมน์ซ้าย: ราคาและภาษี (4 แถว) */}
+              <div className="md:col-span-4 space-y-1.5">
+                <div className="font-semibold text-[11px] text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800 pb-0.5">
+                  ราคาและภาษี
+                </div>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-16 shrink-0">
                     ราคาขาย
                   </label>
                   <AS400AmountInput
                     disabled={isReadOnly}
                     value={form.car_price || 0}
                     onChange={(v) => recalcFinancials({ car_price: v })}
-                    className="h-7 flex-1 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
+                    className="h-7 flex-1 min-w-0 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
                   />
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-16 shrink-0">
                     ส่วนลด
                   </label>
                   <AS400AmountInput
                     disabled={isReadOnly}
                     value={form.discount_pct || 0}
                     onChange={(v) => recalcFinancials({ discount_pct: v })}
-                    className="h-7 w-20 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
+                    className="h-7 w-16 shrink-0 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
                   />
-                  <span className="text-slate-500 font-semibold">%</span>
+                  <span className="text-slate-500 font-semibold shrink-0">%</span>
                   <AS400AmountInput
                     disabled={isReadOnly}
                     value={form.discount_amount || 0}
                     onChange={(v) => recalcFinancials({ discount_amount: v })}
-                    className="h-7 flex-1 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
+                    className="h-7 flex-1 min-w-0 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
                   />
-                  <span className="text-slate-500 whitespace-nowrap">บาท</span>
+                  <span className="text-slate-500 whitespace-nowrap shrink-0">บาท</span>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <label className="font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap w-24">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <label className="font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap w-16 shrink-0">
                     ราคาสุทธิ
                   </label>
                   <Input
                     readOnly
                     value={formatCurrency(form.net_price)}
-                    className="h-7 flex-1 text-xs text-right font-mono font-bold bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300"
+                    className="h-7 flex-1 min-w-0 text-xs text-right font-mono font-bold bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300"
                   />
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-16 shrink-0">
                     ภาษี
                   </label>
                   <select
                     disabled={isReadOnly}
                     value={form.vat_included}
                     onChange={(e) => recalcFinancials({ vat_included: e.target.value as "Y" | "N" })}
-                    className="h-7 w-28 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs"
+                    className="h-7 w-24 shrink-0 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 text-xs"
                   >
-                    <option value="Y">Y — คิด VAT 7%</option>
-                    <option value="N">N — ไม่คิด VAT</option>
+                    <option value="Y">คิด VAT 7%</option>
+                    <option value="N">ไม่คิด VAT</option>
                   </select>
                   <Input
                     readOnly
                     value={formatCurrency(form.tax_amount)}
-                    className="h-7 flex-1 text-xs text-right font-mono bg-slate-50 dark:bg-slate-950"
+                    className="h-7 flex-1 min-w-0 text-xs text-right font-mono bg-slate-50 dark:bg-slate-950"
                   />
                 </div>
+              </div>
 
-                <div className="flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
+              {/* คอลัมน์กลาง: เงื่อนไขไฟแนนซ์ (5 แถว) */}
+              <div className="md:col-span-4 md:border-l md:border-slate-200 dark:md:border-slate-800 md:pl-3 space-y-1.5">
+                <div className="font-semibold text-[11px] text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800 pb-0.5">
+                  เงื่อนไขการชำระ / ไฟแนนซ์
+                </div>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-20 shrink-0">
                     ขายแบบ
                   </label>
                   <select
                     disabled={isReadOnly}
                     value={form.sale_type}
                     onChange={(e) => recalcFinancials({ sale_type: e.target.value as "S" | "F" })}
-                    className="h-7 flex-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs"
+                    className="h-7 flex-1 min-w-0 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs"
                   >
                     <option value="S">S — เงินสด</option>
                     <option value="F">F — ไฟแนนซ์</option>
                   </select>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-20 shrink-0">
                     บริษัทไฟแนนซ์
                   </label>
                   <Input
@@ -374,15 +383,15 @@ export function Crm210DetailTabs({
                         ? `${form.finance_code}${form.finance_name ? ` - ${form.finance_name}` : ""}`
                         : ""
                     }
-                    placeholder={form.sale_type === "F" ? "กดค้นหาบริษัทไฟแนนซ์..." : "ขายเงินสด"}
-                    className="h-7 flex-1 text-xs bg-slate-50 dark:bg-slate-950"
+                    placeholder={form.sale_type === "F" ? "กดค้นหาไฟแนนซ์..." : "ขายเงินสด"}
+                    className="h-7 flex-1 min-w-0 text-xs bg-slate-50 dark:bg-slate-950"
                   />
                   {!isReadOnly && form.sale_type === "F" && (
                     <Button
                       type="button"
                       size="sm"
                       onClick={onOpenFinanceModal}
-                      className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
+                      className="h-7 px-2 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
                     >
                       <Search className="w-3.5 h-3.5 mr-1" />
                       ค้นหา
@@ -390,33 +399,33 @@ export function Crm210DetailTabs({
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <div className="flex items-center gap-2">
-                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
+                <div className="grid grid-cols-2 gap-1.5">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-14 shrink-0">
                       เงินดาวน์
                     </label>
                     <AS400AmountInput
                       disabled={isReadOnly || form.sale_type !== "F"}
                       value={form.down_payment || 0}
                       onChange={(v) => recalcFinancials({ down_payment: v })}
-                      className="h-7 flex-1 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-950"
+                      className="h-7 flex-1 min-w-0 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-950"
                     />
                   </div>
-                  <div className="flex items-center gap-2">
-                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-20">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
                       เงินต้น
                     </label>
                     <Input
                       readOnly
                       value={formatCurrency(form.finance_amount)}
-                      className="h-7 flex-1 text-xs text-right font-mono bg-slate-50 dark:bg-slate-950 font-semibold"
+                      className="h-7 flex-1 min-w-0 text-xs text-right font-mono bg-slate-50 dark:bg-slate-950 font-semibold"
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <div className="flex items-center gap-2">
-                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24 sm:w-auto">
+                <div className="grid grid-cols-2 gap-1.5">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-14 shrink-0">
                       จำนวนงวด
                     </label>
                     <Input
@@ -424,93 +433,97 @@ export function Crm210DetailTabs({
                       disabled={isReadOnly || form.sale_type !== "F"}
                       value={form.terms_months || ""}
                       onChange={(e) => recalcFinancials({ terms_months: Number(e.target.value) || 0 })}
-                      className="h-7 flex-1 text-xs text-right font-mono disabled:bg-slate-50 dark:disabled:bg-slate-950"
+                      className="h-7 flex-1 min-w-0 text-xs text-right font-mono disabled:bg-slate-50 dark:disabled:bg-slate-950"
                     />
                   </div>
-                  <div className="flex items-center gap-2">
-                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                      อัตราดอกเบี้ย
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
+                      ดอกเบี้ย
                     </label>
                     <AS400AmountInput
                       disabled={isReadOnly || form.sale_type !== "F"}
                       value={form.interest_rate || 0}
                       onChange={(v) => recalcFinancials({ interest_rate: v })}
-                      className="h-7 flex-1 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-950"
+                      className="h-7 flex-1 min-w-0 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-950"
                     />
-                    <span className="text-slate-500 font-semibold">%</span>
+                    <span className="text-slate-500 font-semibold shrink-0">%</span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                      ค่างวด/ด.
-                    </label>
-                    <Input
-                      readOnly
-                      value={formatCurrency(form.monthly_payment)}
-                      className="h-7 flex-1 text-xs text-right font-mono bg-emerald-50 dark:bg-emerald-950/30 font-bold text-emerald-700 dark:text-emerald-300"
-                    />
-                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-20 shrink-0">
+                    ค่างวด/ด.
+                  </label>
+                  <Input
+                    readOnly
+                    value={formatCurrency(form.monthly_payment)}
+                    className="h-7 flex-1 min-w-0 text-xs text-right font-mono bg-emerald-50 dark:bg-emerald-950/30 font-bold text-emerald-700 dark:text-emerald-300"
+                  />
                 </div>
               </div>
 
-              {/* ฝั่งขวา: รายการเพิ่มเติม 5 รายการ (CM2..CM5, CM1) + รวมเพิ่ม */}
-              <div className="md:col-span-5 md:border-l md:border-slate-200 dark:md:border-slate-800 md:pl-4 space-y-2">
-                <div className="flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
+              {/* คอลัมน์ขวา: รายการเพิ่มเติม 5 รายการ (CM2..CM5, CM1) + รวมเพิ่ม */}
+              <div className="md:col-span-4 md:border-l md:border-slate-200 dark:md:border-slate-800 md:pl-3 space-y-1.5">
+                <div className="font-semibold text-[11px] text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800 pb-0.5">
+                  รายการเพิ่มเติม
+                </div>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-20 shrink-0">
                     เพิ่ม-ประกัน
                   </label>
                   <AS400AmountInput
                     disabled={isReadOnly}
                     value={form.red_plate_deposit || 0}
                     onChange={(v) => recalcFinancials({ red_plate_deposit: v })}
-                    className="h-7 flex-1 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
+                    className="h-7 flex-1 min-w-0 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
                   />
                 </div>
-                <div className="flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-20 shrink-0">
                     แม็คยาง
                   </label>
                   <AS400AmountInput
                     disabled={isReadOnly}
                     value={form.reg_fee || 0}
                     onChange={(v) => recalcFinancials({ reg_fee: v })}
-                    className="h-7 flex-1 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
+                    className="h-7 flex-1 min-w-0 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
                   />
                 </div>
-                <div className="flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-20 shrink-0">
                     ซัพดาวน์
                   </label>
                   <AS400AmountInput
                     disabled={isReadOnly}
                     value={form.booking_deposit || 0}
                     onChange={(v) => recalcFinancials({ booking_deposit: v })}
-                    className="h-7 flex-1 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
+                    className="h-7 flex-1 min-w-0 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
                   />
                 </div>
-                <div className="flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-20 shrink-0">
                     ไลเนอร์
                   </label>
                   <AS400AmountInput
                     disabled={isReadOnly}
                     value={form.insurance_fee || 0}
                     onChange={(v) => recalcFinancials({ insurance_fee: v })}
-                    className="h-7 flex-1 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
+                    className="h-7 flex-1 min-w-0 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
                   />
                 </div>
-                <div className="flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-20 shrink-0">
                     อื่นๆ
                   </label>
                   <AS400AmountInput
                     disabled={isReadOnly}
                     value={form.other_expenses || 0}
                     onChange={(v) => recalcFinancials({ other_expenses: v })}
-                    className="h-7 flex-1 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
+                    className="h-7 flex-1 min-w-0 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
                   />
                 </div>
-                <div className="flex items-center gap-2 pt-1.5 border-t border-slate-200 dark:border-slate-700">
-                  <label className="font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap w-24">
+                <div className="flex items-center gap-1.5 pt-1 border-t border-slate-200 dark:border-slate-700 min-w-0">
+                  <label className="font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap w-20 shrink-0">
                     รวมเพิ่ม
                   </label>
                   <Input
@@ -522,7 +535,7 @@ export function Crm210DetailTabs({
                         (Number(form.insurance_fee) || 0) +
                         (Number(form.other_expenses) || 0)
                     )}
-                    className="h-7 flex-1 text-xs text-right font-mono font-bold bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300"
+                    className="h-7 flex-1 min-w-0 text-xs text-right font-mono font-bold bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300"
                   />
                 </div>
               </div>
@@ -549,15 +562,16 @@ export function Crm210DetailTabs({
         )}
 
         {activeTab === "insurance" && (
-          <div className="space-y-3">
-            {/* พ.ร.บ. */}
-            <div className="border border-slate-200 dark:border-slate-800 rounded-md p-3 space-y-2">
-              <div className="font-bold text-slate-700 dark:text-slate-200">
-                ข้อมูล พ.ร.บ. (ประกันภัยภาคบังคับ)
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2">
-                <div className="md:col-span-6 flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-28">
+          <div className="space-y-2">
+            {/* แถวบน: ซ้าย พ.ร.บ. | ขวา ประกันภัยภาคสมัครใจ (เปรียบเทียบคู่กัน ไม่ต้องเลื่อน scrollbar) */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+              {/* พ.ร.บ. */}
+              <div className="md:col-span-6 border border-slate-200 dark:border-slate-800 rounded-md p-2.5 space-y-1.5">
+                <div className="font-bold text-slate-700 dark:text-slate-200">
+                  ข้อมูล พ.ร.บ. (ประกันภัยภาคบังคับ)
+                </div>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24 shrink-0">
                     บริษัท พ.ร.บ.
                   </label>
                   <Input
@@ -568,77 +582,79 @@ export function Crm210DetailTabs({
                         : ""
                     }
                     placeholder="กดค้นหาบริษัทประกัน..."
-                    className="h-7 flex-1 text-xs bg-slate-50 dark:bg-slate-950"
+                    className="h-7 flex-1 min-w-0 text-xs bg-slate-50 dark:bg-slate-950"
                   />
                   {!isReadOnly && (
                     <Button
                       type="button"
                       size="sm"
                       onClick={onOpenCompulsoryInsModal}
-                      className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
+                      className="h-7 px-2 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
                     >
                       <Search className="w-3.5 h-3.5 mr-1" />
                       ค้นหา
                     </Button>
                   )}
                 </div>
-                <div className="md:col-span-3 flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                    เลขที่กรมธรรม์
-                  </label>
-                  <Input
-                    disabled={isReadOnly}
-                    value={form.compulsory_contract_no}
-                    onChange={(e) => onChange({ compulsory_contract_no: e.target.value })}
-                    className="h-7 flex-1 text-xs"
-                  />
-                </div>
-                <div className="md:col-span-3 flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                    เบี้ย พ.ร.บ.
-                  </label>
-                  <AS400AmountInput
-                    disabled={isReadOnly}
-                    value={form.compulsory_premium || 0}
-                    onChange={(v) => onChange({ compulsory_premium: v })}
-                    className="h-7 flex-1 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
-                  />
-                </div>
-                <div className="md:col-span-4 flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-28">
-                    วันเริ่มต้นคุ้มครอง
-                  </label>
-                  <div className="flex-1">
-                    <AS400DatePicker
-                      value={form.compulsory_start_date}
-                      onChange={(v) => onChange({ compulsory_start_date: v })}
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24 shrink-0">
+                      เลขที่กรมธรรม์
+                    </label>
+                    <Input
                       disabled={isReadOnly}
+                      value={form.compulsory_contract_no}
+                      onChange={(e) => onChange({ compulsory_contract_no: e.target.value })}
+                      className="h-7 flex-1 min-w-0 text-xs"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
+                      เบี้ย พ.ร.บ.
+                    </label>
+                    <AS400AmountInput
+                      disabled={isReadOnly}
+                      value={form.compulsory_premium || 0}
+                      onChange={(v) => onChange({ compulsory_premium: v })}
+                      className="h-7 flex-1 min-w-0 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
                     />
                   </div>
                 </div>
-                <div className="md:col-span-4 flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                    วันสิ้นสุดคุ้มครอง
-                  </label>
-                  <div className="flex-1">
-                    <AS400DatePicker
-                      value={form.compulsory_end_date}
-                      onChange={(v) => onChange({ compulsory_end_date: v })}
-                      disabled={isReadOnly}
-                    />
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24 shrink-0">
+                      วันเริ่มคุ้มครอง
+                    </label>
+                    <div className="flex-1 min-w-0">
+                      <AS400DatePicker
+                        value={form.compulsory_start_date}
+                        onChange={(v) => onChange({ compulsory_start_date: v })}
+                        disabled={isReadOnly}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
+                      วันสิ้นสุดคุ้มครอง
+                    </label>
+                    <div className="flex-1 min-w-0">
+                      <AS400DatePicker
+                        value={form.compulsory_end_date}
+                        onChange={(v) => onChange({ compulsory_end_date: v })}
+                        disabled={isReadOnly}
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
 
-            {/* ประกันภัยภาคสมัครใจ */}
-            <div className="border border-slate-200 dark:border-slate-800 rounded-md p-3 space-y-2">
-              <div className="font-bold text-slate-700 dark:text-slate-200">
-                ข้อมูลประกันภัยรถยนต์ (ภาคสมัครใจ)
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2">
-                <div className="md:col-span-6 flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-28">
+              {/* ประกันภัยภาคสมัครใจ */}
+              <div className="md:col-span-6 border border-slate-200 dark:border-slate-800 rounded-md p-2.5 space-y-1.5">
+                <div className="font-bold text-slate-700 dark:text-slate-200">
+                  ข้อมูลประกันภัยรถยนต์ (ภาคสมัครใจ)
+                </div>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24 shrink-0">
                     บริษัทประกันภัย
                   </label>
                   <Input
@@ -649,80 +665,84 @@ export function Crm210DetailTabs({
                         : ""
                     }
                     placeholder="กดค้นหาบริษัทประกัน..."
-                    className="h-7 flex-1 text-xs bg-slate-50 dark:bg-slate-950"
+                    className="h-7 flex-1 min-w-0 text-xs bg-slate-50 dark:bg-slate-950"
                   />
                   {!isReadOnly && (
                     <Button
                       type="button"
                       size="sm"
                       onClick={onOpenVoluntaryInsModal}
-                      className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
+                      className="h-7 px-2 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
                     >
                       <Search className="w-3.5 h-3.5 mr-1" />
                       ค้นหา
                     </Button>
                   )}
                 </div>
-                <div className="md:col-span-3 flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                    ทุนประกัน
-                  </label>
-                  <AS400AmountInput
-                    disabled={isReadOnly}
-                    value={form.voluntary_sum_insured || 0}
-                    onChange={(v) => onChange({ voluntary_sum_insured: v })}
-                    className="h-7 flex-1 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
-                  />
-                </div>
-                <div className="md:col-span-3 flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                    เบี้ยประกันภัย
-                  </label>
-                  <AS400AmountInput
-                    disabled={isReadOnly}
-                    value={form.voluntary_premium || 0}
-                    onChange={(v) => onChange({ voluntary_premium: v })}
-                    className="h-7 flex-1 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
-                  />
-                </div>
-                <div className="md:col-span-4 flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-28">
-                    วันเริ่มต้นประกัน
-                  </label>
-                  <div className="flex-1">
-                    <AS400DatePicker
-                      value={form.voluntary_start_date}
-                      onChange={(v) => onChange({ voluntary_start_date: v })}
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24 shrink-0">
+                      ทุนประกัน
+                    </label>
+                    <AS400AmountInput
                       disabled={isReadOnly}
+                      value={form.voluntary_sum_insured || 0}
+                      onChange={(v) => onChange({ voluntary_sum_insured: v })}
+                      className="h-7 flex-1 min-w-0 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
+                      เบี้ยประกันภัย
+                    </label>
+                    <AS400AmountInput
+                      disabled={isReadOnly}
+                      value={form.voluntary_premium || 0}
+                      onChange={(v) => onChange({ voluntary_premium: v })}
+                      className="h-7 flex-1 min-w-0 text-xs text-right font-mono dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
                     />
                   </div>
                 </div>
-                <div className="md:col-span-4 flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                    วันสิ้นสุดประกัน
-                  </label>
-                  <div className="flex-1">
-                    <AS400DatePicker
-                      value={form.voluntary_end_date}
-                      onChange={(v) => onChange({ voluntary_end_date: v })}
-                      disabled={isReadOnly}
-                    />
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24 shrink-0">
+                      วันเริ่มต้นประกัน
+                    </label>
+                    <div className="flex-1 min-w-0">
+                      <AS400DatePicker
+                        value={form.voluntary_start_date}
+                        onChange={(v) => onChange({ voluntary_start_date: v })}
+                        disabled={isReadOnly}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
+                      วันสิ้นสุดประกัน
+                    </label>
+                    <div className="flex-1 min-w-0">
+                      <AS400DatePicker
+                        value={form.voluntary_end_date}
+                        onChange={(v) => onChange({ voluntary_end_date: v })}
+                        disabled={isReadOnly}
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
 
             {/* การรับเอกสารและชำระเงิน */}
-            <div className="border border-slate-200 dark:border-slate-800 rounded-md p-3 space-y-2">
+            <div className="border border-slate-200 dark:border-slate-800 rounded-md p-2.5 space-y-1.5">
               <div className="font-bold text-slate-700 dark:text-slate-200">
                 รายละเอียดการรับเอกสารและชำระเงิน
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2">
-                <div className="md:col-span-3 flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-1.5">
+                <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
                     วันที่รับรถ/เอกสาร
                   </label>
-                  <div className="flex-1">
+                  <div className="flex-1 min-w-0">
                     <AS400DatePicker
                       value={form.receive_doc_date}
                       onChange={(v) => onChange({ receive_doc_date: v })}
@@ -730,37 +750,37 @@ export function Crm210DetailTabs({
                     />
                   </div>
                 </div>
-                <div className="md:col-span-3 flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
                     เลขที่รับแจ้ง
                   </label>
                   <Input
                     disabled={isReadOnly}
                     value={form.receive_doc_no}
                     onChange={(e) => onChange({ receive_doc_no: e.target.value })}
-                    className="h-7 flex-1 text-xs"
+                    className="h-7 flex-1 min-w-0 text-xs"
                   />
                 </div>
-                <div className="md:col-span-3 flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
                     ผู้รับแจ้ง
                   </label>
                   <Input
                     disabled={isReadOnly}
                     value={form.receive_person}
                     onChange={(e) => onChange({ receive_person: e.target.value })}
-                    className="h-7 flex-1 text-xs"
+                    className="h-7 flex-1 min-w-0 text-xs"
                   />
                 </div>
-                <div className="md:col-span-3 flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
                     วิธีชำระค่างวด
                   </label>
                   <Input
                     disabled={isReadOnly}
                     value={form.payment_method}
                     onChange={(e) => onChange({ payment_method: e.target.value })}
-                    className="h-7 flex-1 text-xs"
+                    className="h-7 flex-1 min-w-0 text-xs"
                   />
                 </div>
               </div>
