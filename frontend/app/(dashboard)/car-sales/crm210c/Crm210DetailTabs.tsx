@@ -143,140 +143,148 @@ export function Crm210DetailTabs({
       <div className="flex-1 min-h-0 overflow-auto p-3.5 text-xs">
         {activeTab === "vehicle" && (
           <div className="space-y-3">
-            {/* Vehicle Section — ตรงตามลำดับ AS/400 CRM210 */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 border border-slate-200 dark:border-slate-800 rounded-md p-3">
-              <div className="md:col-span-6 flex items-center gap-2">
-                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
-                  รุ่นรถยนต์ *
-                </label>
-                <Input
-                  readOnly
-                  value={
-                    form.model_code
-                      ? `${form.model_code}${form.model_name ? ` - ${form.model_name}` : ""}`
-                      : ""
-                  }
-                  placeholder="กดค้นหาแบบรุ่น..."
-                  className={`h-7 flex-1 text-xs bg-slate-50 dark:bg-slate-950 ${
-                    invalidField === "model_code" ? ERR_CLS : ""
-                  }`}
-                />
-                {!isReadOnly && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={onOpenModelModal}
-                    className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
-                  >
-                    <Search className="w-3.5 h-3.5 mr-1" />
-                    ค้นหา
-                  </Button>
-                )}
-              </div>
-
-              <div className="md:col-span-6 flex items-center gap-2">
-                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
-                  สีรถ
-                </label>
-                <Input
-                  readOnly
-                  value={
-                    form.color_code
-                      ? `${form.color_code}${form.color_name ? ` - ${form.color_name}` : ""}`
-                      : ""
-                  }
-                  placeholder="กดค้นหาสี..."
-                  className="h-7 flex-1 text-xs bg-slate-50 dark:bg-slate-950"
-                />
-                {!isReadOnly && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={onOpenColorModal}
-                    className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
-                  >
-                    <Search className="w-3.5 h-3.5 mr-1" />
-                    ค้นหา
-                  </Button>
-                )}
-              </div>
-
-              <div className="md:col-span-6 flex items-center gap-2">
-                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
-                  เลขตัวถัง
-                </label>
-                <Input
-                  disabled={isReadOnly}
-                  value={form.chassis_no}
-                  onChange={(e) => onChange({ chassis_no: e.target.value })}
-                  placeholder="กรอกหรือกดค้นหาเลขตัวถัง..."
-                  className="h-7 flex-1 text-xs font-mono"
-                />
-                {!isReadOnly && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={onOpenChassisModal}
-                    className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
-                  >
-                    <Search className="w-3.5 h-3.5 mr-1" />
-                    ค้นหา
-                  </Button>
-                )}
-              </div>
-
-              <div className="md:col-span-6 flex items-center gap-2">
-                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
-                  เลขเครื่อง
-                </label>
-                <Input
-                  disabled={isReadOnly}
-                  value={form.engine_no}
-                  onChange={(e) => onChange({ engine_no: e.target.value })}
-                  placeholder="เลขเครื่องยนต์"
-                  className="h-7 flex-1 text-xs font-mono"
-                />
-              </div>
-
-              <div className="md:col-span-4 flex items-center gap-2">
-                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
-                  ชนิดรถ
-                </label>
-                <select
-                  disabled={isReadOnly}
-                  value={form.product_type}
-                  onChange={(e) => onChange({ product_type: e.target.value })}
-                  className="h-7 flex-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs"
-                >
-                  <option value="N">N — รถใหม่</option>
-                  <option value="O">O — รถเก่า</option>
-                  <option value="U">U — รถใช้แล้ว</option>
-                </select>
-              </div>
-
-              <div className="md:col-span-4 flex items-center gap-2">
-                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-20">
-                  โกดัง
-                </label>
-                <Input
-                  disabled={isReadOnly}
-                  value={form.warehouse}
-                  onChange={(e) => onChange({ warehouse: e.target.value.toUpperCase() })}
-                  maxLength={3}
-                  className="h-7 flex-1 text-xs font-mono"
-                />
-              </div>
-
-              <div className="md:col-span-4 flex items-center gap-2">
-                <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
-                  วันออกรถ
-                </label>
-                <div className="flex-1">
-                  <AS400DatePicker
-                    value={form.delivery_date}
-                    onChange={(v) => onChange({ delivery_date: v })}
-                    disabled={isReadOnly}
+            {/* Vehicle Section — แยก 2 กล่องคู่ซ้าย-ขวา (กล่องละ 2 แถว) */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+              {/* กล่องซ้าย: รุ่นรถยนต์ / สีรถ / เลขตัวถัง / เลขเครื่อง */}
+              <div className="md:col-span-8 border border-slate-200 dark:border-slate-800 rounded-md p-2.5 grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2 items-center">
+                <div className="flex items-center gap-2 min-w-0">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-16 shrink-0">
+                    รุ่นรถยนต์ *
+                  </label>
+                  <Input
+                    readOnly
+                    value={
+                      form.model_code
+                        ? `${form.model_code}${form.model_name ? ` - ${form.model_name}` : ""}`
+                        : ""
+                    }
+                    placeholder="กดค้นหาแบบรุ่น..."
+                    className={`h-7 flex-1 min-w-0 text-xs bg-slate-50 dark:bg-slate-950 ${
+                      invalidField === "model_code" ? ERR_CLS : ""
+                    }`}
                   />
+                  {!isReadOnly && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={onOpenModelModal}
+                      className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
+                    >
+                      <Search className="w-3.5 h-3.5 mr-1" />
+                      ค้นหา
+                    </Button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2 min-w-0">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-16 shrink-0">
+                    สีรถ
+                  </label>
+                  <Input
+                    readOnly
+                    value={
+                      form.color_code
+                        ? `${form.color_code}${form.color_name ? ` - ${form.color_name}` : ""}`
+                        : ""
+                    }
+                    placeholder="กดค้นหาสี..."
+                    className="h-7 flex-1 min-w-0 text-xs bg-slate-50 dark:bg-slate-950"
+                  />
+                  {!isReadOnly && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={onOpenColorModal}
+                      className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
+                    >
+                      <Search className="w-3.5 h-3.5 mr-1" />
+                      ค้นหา
+                    </Button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2 min-w-0">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-16 shrink-0">
+                    เลขตัวถัง
+                  </label>
+                  <Input
+                    disabled={isReadOnly}
+                    value={form.chassis_no}
+                    onChange={(e) => onChange({ chassis_no: e.target.value })}
+                    placeholder="กรอกหรือกดค้นหาเลขตัวถัง..."
+                    className="h-7 flex-1 min-w-0 text-xs font-mono"
+                  />
+                  {!isReadOnly && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={onOpenChassisModal}
+                      className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
+                    >
+                      <Search className="w-3.5 h-3.5 mr-1" />
+                      ค้นหา
+                    </Button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2 min-w-0">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-16 shrink-0">
+                    เลขเครื่อง
+                  </label>
+                  <Input
+                    disabled={isReadOnly}
+                    value={form.engine_no}
+                    onChange={(e) => onChange({ engine_no: e.target.value })}
+                    placeholder="เลขเครื่องยนต์"
+                    className="h-7 flex-1 min-w-0 text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              {/* กล่องขวา: ชนิดรถ + โกดัง / วันออกรถ */}
+              <div className="md:col-span-4 border border-slate-200 dark:border-slate-800 rounded-md p-2.5 space-y-2">
+                <div className="grid grid-cols-12 gap-2 items-center">
+                  <div className="col-span-7 flex items-center gap-1.5 min-w-0">
+                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-14 shrink-0">
+                      ชนิดรถ
+                    </label>
+                    <select
+                      disabled={isReadOnly}
+                      value={form.product_type}
+                      onChange={(e) => onChange({ product_type: e.target.value })}
+                      className="h-7 flex-1 min-w-0 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 text-xs"
+                    >
+                      <option value="N">N — รถใหม่</option>
+                      <option value="O">O — รถเก่า</option>
+                      <option value="U">U — รถใช้แล้ว</option>
+                    </select>
+                  </div>
+
+                  <div className="col-span-5 flex items-center gap-1.5 min-w-0">
+                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
+                      โกดัง
+                    </label>
+                    <Input
+                      disabled={isReadOnly}
+                      value={form.warehouse}
+                      onChange={(e) => onChange({ warehouse: e.target.value.toUpperCase() })}
+                      maxLength={3}
+                      className="h-7 flex-1 min-w-0 text-xs font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-14 shrink-0">
+                    วันออกรถ
+                  </label>
+                  <div className="flex-1 min-w-0">
+                    <AS400DatePicker
+                      value={form.delivery_date}
+                      onChange={(v) => onChange({ delivery_date: v })}
+                      disabled={isReadOnly}
+                    />
+                  </div>
                 </div>
               </div>
             </div>
