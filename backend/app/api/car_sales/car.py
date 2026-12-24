@@ -1602,13 +1602,14 @@ def get_salesmen_lookups(
 @router.get("/lookups/models")
 def get_models_lookups(
     search: Optional[str] = Query(None),
+    company: Optional[str] = Query(None),
     db: Session = Depends(get_db),
 ):
     """
     List Vehicle Models from BIKPM1 (CRM210S SFLPRD)
     """
     conditions = ['p."ITNPM1" IS NOT NULL']
-    params: Dict[str, Any] = {}
+    params: Dict[str, Any] = {"cmp": (company or "99").strip()}
 
     if search:
         s = f"%{search.strip()}%"
@@ -1621,14 +1622,31 @@ def get_models_lookups(
         SELECT 
             TRIM(p."ITNPM1") AS code,
             TRIM(p."TN1PM1") AS name,
-            TRIM(COALESCE(CAST(p."CVTPM1" AS TEXT), '')) AS category
+            TRIM(COALESCE(CAST(p."CVTPM1" AS TEXT), '')) AS category,
+            COALESCE((
+                SELECT TRIM(sp.image_url)
+                FROM iszdta.setup_products sp
+                WHERE UPPER(TRIM(sp.item_no)) = UPPER(TRIM(p."ITNPM1"))
+                  AND sp.image_url IS NOT NULL
+                  AND TRIM(sp.image_url) != ''
+                ORDER BY CASE WHEN TRIM(sp.company) = :cmp THEN 0 ELSE 1 END
+                LIMIT 1
+            ), '') AS image_url
         FROM iszdta."BIKPM1" p
         WHERE {where_cond}
         ORDER BY p."ITNPM1" ASC
         LIMIT 150
     """)
     rows = db.execute(sql, params).mappings().fetchall()
-    return [{"code": r["code"], "name": r["name"], "category": r["category"]} for r in rows]
+    return [
+        {
+            "code": r["code"],
+            "name": r["name"],
+            "category": r["category"],
+            "image_url": r["image_url"] or "",
+        }
+        for r in rows
+    ]
 
 
 @router.get("/lookups/accessories-items")
@@ -1772,7 +1790,17 @@ def get_car_chassis_lookups(
     where_cond = " AND ".join(conditions)
 
     sql = text(f"""
-        SELECT * FROM (
+        SELECT
+            sub.*,
+            COALESCE((
+                SELECT TRIM(sp.image_url)
+                FROM iszdta.setup_products sp
+                WHERE UPPER(TRIM(sp.item_no)) = UPPER(TRIM(sub.item_code))
+                  AND sp.image_url IS NOT NULL
+                  AND TRIM(sp.image_url) != ''
+                LIMIT 1
+            ), '') AS image_url
+        FROM (
             SELECT DISTINCT
                 TRIM(COALESCE(s."SERSTY", t."SERIT2")) AS frame_no,
                 COALESCE(TRIM(s."SNOSTY"), '') AS engine_no,
@@ -1803,6 +1831,7 @@ def get_car_chassis_lookups(
             "color_name": r["color_name"],
             "current_whs": r["current_whs"],
             "unit_cost": float(r["unit_cost"] or 0),
+            "image_url": r["image_url"] or "",
         }
         for r in rows
     ]

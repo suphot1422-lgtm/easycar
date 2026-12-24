@@ -810,6 +810,7 @@ export default function Crm210cPage() {
             engine_no: ch.engine_no || prev.engine_no,
             model_code: ch.item_code || prev.model_code,
             model_name: ch.item_name || prev.model_name,
+            model_image_url: ch.item_code ? (ch.image_url || "") : prev.model_image_url,
             color_code: ch.color_code || prev.color_code,
             color_name: ch.color_name || prev.color_name,
             warehouse: ch.current_whs || prev.warehouse,
@@ -820,7 +821,12 @@ export default function Crm210cPage() {
           }
         }}
         onSelectModel={(m) => {
-          setForm((prev) => ({ ...prev, model_code: m.code, model_name: m.name }))
+          setForm((prev) => ({
+            ...prev,
+            model_code: m.code,
+            model_name: m.name,
+            model_image_url: m.image_url || "",
+          }))
           if (invalidField === "model_code") {
             setInvalidField("")
             setFormError("")

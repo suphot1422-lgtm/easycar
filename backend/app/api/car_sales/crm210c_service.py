@@ -642,6 +642,15 @@ def get_crm210_order_detail(
             COALESCE(TRIM(brk."TNMCM1"), '') AS broker_name,
             TRIM(o."PRDOT5") AS model_code,
             COALESCE(TRIM(p."TN1PM1"), TRIM(o."PRDOT5")) AS model_name,
+            COALESCE((
+                SELECT TRIM(sp.image_url)
+                FROM iszdta.setup_products sp
+                WHERE UPPER(TRIM(sp.item_no)) = UPPER(TRIM(o."PRDOT5"))
+                  AND sp.image_url IS NOT NULL
+                  AND TRIM(sp.image_url) != ''
+                ORDER BY CASE WHEN TRIM(sp.company) = TRIM(o."CMPOT5") THEN 0 ELSE 1 END
+                LIMIT 1
+            ), '') AS model_image_url,
             TRIM(o."COLOT5") AS color_code,
             COALESCE(TRIM(col."TNMCDE"), '') AS color_name,
             TRIM(o."SEROT5") AS chassis_no,
@@ -889,6 +898,7 @@ def get_crm210_order_detail(
         "broker_name": d["broker_name"] or "",
         "model_code": d["model_code"] or "",
         "model_name": d["model_name"] or "",
+        "model_image_url": d["model_image_url"] or "",
         "color_code": d["color_code"] or "",
         "color_name": d["color_name"] or "",
         "chassis_no": d["chassis_no"] or "",

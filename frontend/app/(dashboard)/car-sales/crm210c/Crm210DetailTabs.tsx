@@ -1,8 +1,13 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import { Input } from "@/components/ui/input"
-import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { Car, Gift, ShieldCheck, FileText, Search, Receipt } from "lucide-react"
@@ -50,6 +55,12 @@ export function Crm210DetailTabs({
   const [activeTab, setActiveTab] = useState<
     "vehicle" | "insurance" | "accessories" | "expenses" | "summary"
   >("vehicle")
+  const [imgError, setImgError] = useState(false)
+  const [zoomModelImage, setZoomModelImage] = useState(false)
+
+  useEffect(() => {
+    setImgError(false)
+  }, [form.model_image_url])
 
   const recalcFinancials = (next: Partial<Crm210FormState>) => {
     const merged = { ...form, ...next }
@@ -151,80 +162,102 @@ export function Crm210DetailTabs({
                   <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-16 shrink-0">
                     รุ่นรถยนต์ *
                   </label>
-                  <Input
-                    readOnly
-                    value={
-                      form.model_code
-                        ? `${form.model_code}${form.model_name ? ` - ${form.model_name}` : ""}`
-                        : ""
-                    }
-                    placeholder="กดค้นหาแบบรุ่น..."
-                    className={`h-7 flex-1 min-w-0 text-xs bg-slate-50 dark:bg-slate-950 ${
-                      invalidField === "model_code" ? ERR_CLS : ""
-                    }`}
-                  />
-                  {!isReadOnly && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={onOpenModelModal}
-                      className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
-                    >
-                      <Search className="w-3.5 h-3.5 mr-1" />
-                      ค้นหา
-                    </Button>
-                  )}
+                  <div className="relative flex-1 min-w-0">
+                    <Input
+                      readOnly
+                      value={
+                        form.model_code
+                          ? `${form.model_code}${form.model_name ? ` - ${form.model_name}` : ""}`
+                          : ""
+                      }
+                      placeholder="กดค้นหาแบบรุ่น..."
+                      className={`h-7 w-full text-xs bg-slate-50 dark:bg-slate-950 ${
+                        form.model_image_url && !imgError
+                          ? !isReadOnly ? "pr-[72px]" : "pr-12"
+                          : !isReadOnly ? "pr-7" : ""
+                      } ${invalidField === "model_code" ? ERR_CLS : ""}`}
+                    />
+                    <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                      {form.model_image_url && !imgError && (
+                        <button
+                          type="button"
+                          onClick={() => setZoomModelImage(true)}
+                          title="คลิกเพื่อดูรูปรถขนาดใหญ่"
+                          className="relative group h-5 w-9 shrink-0 rounded-xs border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-hidden hover:ring-1 hover:ring-emerald-500 transition-all cursor-zoom-in"
+                        >
+                          <img
+                            src={form.model_image_url}
+                            alt={form.model_code || "รุ่นรถยนต์"}
+                            onError={() => setImgError(true)}
+                            className="w-full h-full object-cover group-hover:scale-110 transition-transform"
+                          />
+                        </button>
+                      )}
+                      {!isReadOnly && (
+                        <button
+                          type="button"
+                          onClick={onOpenModelModal}
+                          title="ค้นหารุ่นรถยนต์"
+                          className="p-1 rounded text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
+                        >
+                          <Search className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-2 min-w-0">
                   <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-16 shrink-0">
                     สีรถ
                   </label>
-                  <Input
-                    readOnly
-                    value={
-                      form.color_code
-                        ? `${form.color_code}${form.color_name ? ` - ${form.color_name}` : ""}`
-                        : ""
-                    }
-                    placeholder="กดค้นหาสี..."
-                    className="h-7 flex-1 min-w-0 text-xs bg-slate-50 dark:bg-slate-950"
-                  />
-                  {!isReadOnly && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={onOpenColorModal}
-                      className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
-                    >
-                      <Search className="w-3.5 h-3.5 mr-1" />
-                      ค้นหา
-                    </Button>
-                  )}
+                  <div className="relative flex-1 min-w-0">
+                    <Input
+                      readOnly
+                      value={
+                        form.color_code
+                          ? `${form.color_code}${form.color_name ? ` - ${form.color_name}` : ""}`
+                          : ""
+                      }
+                      placeholder="กดค้นหาสี..."
+                      className={`h-7 w-full text-xs bg-slate-50 dark:bg-slate-950 ${!isReadOnly ? "pr-7" : ""}`}
+                    />
+                    {!isReadOnly && (
+                      <button
+                        type="button"
+                        onClick={onOpenColorModal}
+                        title="ค้นหาสีรถยนต์"
+                        className="absolute right-1 top-1/2 -translate-y-1/2 p-1 rounded text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
+                      >
+                        <Search className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-2 min-w-0">
                   <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-16 shrink-0">
                     เลขตัวถัง
                   </label>
-                  <Input
-                    disabled={isReadOnly}
-                    value={form.chassis_no}
-                    onChange={(e) => onChange({ chassis_no: e.target.value })}
-                    placeholder="กรอกหรือกดค้นหาเลขตัวถัง..."
-                    className="h-7 flex-1 min-w-0 text-xs font-mono"
-                  />
-                  {!isReadOnly && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={onOpenChassisModal}
-                      className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
-                    >
-                      <Search className="w-3.5 h-3.5 mr-1" />
-                      ค้นหา
-                    </Button>
-                  )}
+                  <div className="relative flex-1 min-w-0">
+                    <Input
+                      disabled={isReadOnly}
+                      value={form.chassis_no}
+                      onChange={(e) => onChange({ chassis_no: e.target.value })}
+                      placeholder="กรอกหรือกดค้นหาเลขตัวถัง..."
+                      className={`h-7 w-full text-xs font-mono ${!isReadOnly ? "pr-7" : ""}`}
+                    />
+                    {!isReadOnly && (
+                      <button
+                        type="button"
+                        onClick={onOpenChassisModal}
+                        title="ค้นหาเลขตัวถัง"
+                        className="absolute right-1 top-1/2 -translate-y-1/2 p-1 rounded text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
+                      >
+                        <Search className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-2 min-w-0">
@@ -375,27 +408,30 @@ export function Crm210DetailTabs({
                   <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
                     บริษัทไฟแนนซ์
                   </label>
-                  <Input
-                    readOnly
-                    value={
-                      form.finance_code
-                        ? `${form.finance_code}${form.finance_name ? ` - ${form.finance_name}` : ""}`
-                        : ""
-                    }
-                    placeholder={form.sale_type === "F" ? "กดค้นหาบริษัทไฟแนนซ์..." : "ขายเงินสด"}
-                    className="h-7 flex-1 text-xs bg-slate-50 dark:bg-slate-950"
-                  />
-                  {!isReadOnly && form.sale_type === "F" && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={onOpenFinanceModal}
-                      className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
-                    >
-                      <Search className="w-3.5 h-3.5 mr-1" />
-                      ค้นหา
-                    </Button>
-                  )}
+                  <div className="relative flex-1 min-w-0">
+                    <Input
+                      readOnly
+                      value={
+                        form.finance_code
+                          ? `${form.finance_code}${form.finance_name ? ` - ${form.finance_name}` : ""}`
+                          : ""
+                      }
+                      placeholder={form.sale_type === "F" ? "กดค้นหาบริษัทไฟแนนซ์..." : "ขายเงินสด"}
+                      className={`h-7 w-full text-xs bg-slate-50 dark:bg-slate-950 ${
+                        !isReadOnly && form.sale_type === "F" ? "pr-7" : ""
+                      }`}
+                    />
+                    {!isReadOnly && form.sale_type === "F" && (
+                      <button
+                        type="button"
+                        onClick={onOpenFinanceModal}
+                        title="ค้นหาบริษัทไฟแนนซ์"
+                        className="absolute right-1 top-1/2 -translate-y-1/2 p-1 rounded text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
+                      >
+                        <Search className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -568,27 +604,28 @@ export function Crm210DetailTabs({
                   <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-28">
                     บริษัท พ.ร.บ.
                   </label>
-                  <Input
-                    readOnly
-                    value={
-                      form.compulsory_ins_code
-                        ? `${form.compulsory_ins_code}${form.compulsory_ins_name ? ` - ${form.compulsory_ins_name}` : ""}`
-                        : ""
-                    }
-                    placeholder="กดค้นหาบริษัทประกัน..."
-                    className="h-7 flex-1 text-xs bg-slate-50 dark:bg-slate-950"
-                  />
-                  {!isReadOnly && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={onOpenCompulsoryInsModal}
-                      className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
-                    >
-                      <Search className="w-3.5 h-3.5 mr-1" />
-                      ค้นหา
-                    </Button>
-                  )}
+                  <div className="relative flex-1 min-w-0">
+                    <Input
+                      readOnly
+                      value={
+                        form.compulsory_ins_code
+                          ? `${form.compulsory_ins_code}${form.compulsory_ins_name ? ` - ${form.compulsory_ins_name}` : ""}`
+                          : ""
+                      }
+                      placeholder="กดค้นหาบริษัทประกัน..."
+                      className={`h-7 w-full text-xs bg-slate-50 dark:bg-slate-950 ${!isReadOnly ? "pr-7" : ""}`}
+                    />
+                    {!isReadOnly && (
+                      <button
+                        type="button"
+                        onClick={onOpenCompulsoryInsModal}
+                        title="ค้นหาบริษัท พ.ร.บ."
+                        className="absolute right-1 top-1/2 -translate-y-1/2 p-1 rounded text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
+                      >
+                        <Search className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div className="md:col-span-3 flex items-center gap-2">
                   <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
@@ -649,27 +686,28 @@ export function Crm210DetailTabs({
                   <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-28">
                     บริษัทประกันภัย
                   </label>
-                  <Input
-                    readOnly
-                    value={
-                      form.voluntary_ins_code
-                        ? `${form.voluntary_ins_code}${form.voluntary_ins_name ? ` - ${form.voluntary_ins_name}` : ""}`
-                        : ""
-                    }
-                    placeholder="กดค้นหาบริษัทประกัน..."
-                    className="h-7 flex-1 text-xs bg-slate-50 dark:bg-slate-950"
-                  />
-                  {!isReadOnly && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={onOpenVoluntaryInsModal}
-                      className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
-                    >
-                      <Search className="w-3.5 h-3.5 mr-1" />
-                      ค้นหา
-                    </Button>
-                  )}
+                  <div className="relative flex-1 min-w-0">
+                    <Input
+                      readOnly
+                      value={
+                        form.voluntary_ins_code
+                          ? `${form.voluntary_ins_code}${form.voluntary_ins_name ? ` - ${form.voluntary_ins_name}` : ""}`
+                          : ""
+                      }
+                      placeholder="กดค้นหาบริษัทประกัน..."
+                      className={`h-7 w-full text-xs bg-slate-50 dark:bg-slate-950 ${!isReadOnly ? "pr-7" : ""}`}
+                    />
+                    {!isReadOnly && (
+                      <button
+                        type="button"
+                        onClick={onOpenVoluntaryInsModal}
+                        title="ค้นหาบริษัทประกันภัย"
+                        className="absolute right-1 top-1/2 -translate-y-1/2 p-1 rounded text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
+                      >
+                        <Search className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div className="md:col-span-3 flex items-center gap-2">
                   <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
@@ -865,6 +903,32 @@ export function Crm210DetailTabs({
           </div>
         )}
       </div>
+
+      {/* Modal ดูรูปรถขนาดใหญ่ */}
+      <Dialog
+        open={zoomModelImage && !!form.model_image_url}
+        onOpenChange={setZoomModelImage}
+      >
+        <DialogContent className="max-w-2xl p-0 overflow-hidden gap-0">
+          <DialogHeader className="bg-slate-900 text-white px-4 py-2.5">
+            <DialogTitle className="text-sm font-bold">
+              {form.model_code}
+              {form.model_name && form.model_name !== form.model_code
+                ? ` — ${form.model_name}`
+                : ""}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="bg-slate-50 dark:bg-slate-950 p-4 flex items-center justify-center">
+            {form.model_image_url && (
+              <img
+                src={form.model_image_url}
+                alt={form.model_code || "รุ่นรถยนต์"}
+                className="max-h-[70vh] w-auto object-contain rounded border border-slate-200 dark:border-slate-800 bg-white"
+              />
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

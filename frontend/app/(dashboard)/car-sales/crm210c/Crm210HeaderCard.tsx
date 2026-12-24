@@ -2,9 +2,8 @@
 
 import React from "react"
 import { Input } from "@/components/ui/input"
-import { Button } from "@/components/ui/button"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
-import { AlertCircle, Search } from "lucide-react"
+import { AlertCircle, Search, X } from "lucide-react"
 import { Crm210FormState, LookupOption } from "./types"
 
 interface Crm210HeaderCardProps {
@@ -167,94 +166,100 @@ export function Crm210HeaderCard({
           </select>
         </div>
 
-        <div className="md:col-span-5 flex items-center gap-2">
-          <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+        <div className="md:col-span-5 flex items-center gap-2 min-w-0">
+          <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
             ลูกค้า *
           </label>
-          <Input
-            readOnly
-            value={
-              form.customer_code
-                ? `${form.customer_code}${form.customer_name ? ` - ${form.customer_name}` : ""}`
-                : ""
-            }
-            placeholder="กดค้นหาลูกค้า..."
-            className={`h-7 flex-1 text-xs bg-slate-50 dark:bg-slate-950 ${
-              invalidField === "customer_code" ? ERR_CLS : ""
-            }`}
-          />
-          {!isReadOnly && (
-            <>
-              <Button
-                type="button"
-                size="sm"
-                onClick={onOpenCustomerModal}
-                className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
-              >
-                <Search className="w-3.5 h-3.5 mr-1" />
-                ค้นหา
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  onChange(
-                    {
-                      customer_code: "",
-                      customer_name: "",
-                      customer_address1: "",
-                      customer_address2: "",
-                      customer_phone: "",
-                      customer_tax_id: "",
-                    },
-                    "customer_code"
-                  )
-                }
-                className="h-7 px-2 text-xs shrink-0"
-              >
-                ล้าง
-              </Button>
-            </>
-          )}
+          <div className="relative flex-1 min-w-0">
+            <Input
+              readOnly
+              value={
+                form.customer_code
+                  ? `${form.customer_code}${form.customer_name ? ` - ${form.customer_name}` : ""}`
+                  : ""
+              }
+              placeholder="กดค้นหาลูกค้า..."
+              className={`h-7 w-full text-xs bg-slate-50 dark:bg-slate-950 ${
+                !isReadOnly ? (form.customer_code ? "pr-12" : "pr-7") : ""
+              } ${invalidField === "customer_code" ? ERR_CLS : ""}`}
+            />
+            {!isReadOnly && (
+              <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
+                {form.customer_code && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onChange(
+                        {
+                          customer_code: "",
+                          customer_name: "",
+                          customer_address1: "",
+                          customer_address2: "",
+                          customer_phone: "",
+                          customer_tax_id: "",
+                        },
+                        "customer_code"
+                      )
+                    }
+                    title="ล้างค่า"
+                    className="p-0.5 rounded text-slate-400 hover:text-rose-600 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onOpenCustomerModal}
+                  title="ค้นหาลูกค้า"
+                  className="p-1 rounded text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
+                >
+                  <Search className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
-        <div className="md:col-span-4 flex items-center gap-2">
-          <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+        <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+          <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
             พนักงานขาย
           </label>
-          <Input
-            readOnly
-            value={
-              form.salesman_code
-                ? `${form.salesman_code}${form.salesman_name ? ` - ${form.salesman_name}` : ""}`
-                : ""
-            }
-            placeholder="กดค้นหาพนักงานขาย..."
-            className="h-7 flex-1 text-xs bg-slate-50 dark:bg-slate-950"
-          />
-          {!isReadOnly && (
-            <>
-              <Button
-                type="button"
-                size="sm"
-                onClick={onOpenSalesmanModal}
-                className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
-              >
-                <Search className="w-3.5 h-3.5 mr-1" />
-                ค้นหา
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => onChange({ salesman_code: 0, salesman_name: "" })}
-                className="h-7 px-2 text-xs shrink-0"
-              >
-                ล้าง
-              </Button>
-            </>
-          )}
+          <div className="relative flex-1 min-w-0">
+            <Input
+              readOnly
+              value={
+                form.salesman_code
+                  ? `${form.salesman_code}${form.salesman_name ? ` - ${form.salesman_name}` : ""}`
+                  : ""
+              }
+              placeholder="กดค้นหาพนักงานขาย..."
+              className={`h-7 w-full text-xs bg-slate-50 dark:bg-slate-950 ${
+                !isReadOnly ? (form.salesman_code ? "pr-12" : "pr-7") : ""
+              }`}
+            />
+            {!isReadOnly && (
+              <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
+                {!!form.salesman_code && (
+                  <button
+                    type="button"
+                    onClick={() => onChange({ salesman_code: 0, salesman_name: "" })}
+                    title="ล้างค่า"
+                    className="p-0.5 rounded text-slate-400 hover:text-rose-600 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onOpenSalesmanModal}
+                  title="ค้นหาพนักงานขาย"
+                  className="p-1 rounded text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
+                >
+                  <Search className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -264,106 +269,118 @@ export function Crm210HeaderCard({
           <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
             ผู้แนะนำ
           </label>
-          <Input
-            readOnly
-            value={
-              form.broker_code
-                ? `${form.broker_code}${form.broker_name ? ` - ${form.broker_name}` : ""}`
-                : ""
-            }
-            placeholder="เลือกผู้แนะนำ / นายหน้า (ถ้ามี)"
-            className="h-7 flex-1 min-w-0 text-xs bg-slate-50 dark:bg-slate-950"
-          />
-          {!isReadOnly && (
-            <>
-              <Button
-                type="button"
-                size="sm"
-                onClick={onOpenBrokerModal}
-                className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
-              >
-                <Search className="w-3.5 h-3.5 mr-1" />
-                ค้นหา
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => onChange({ broker_code: "", broker_name: "" })}
-                className="h-7 px-2 text-xs shrink-0"
-              >
-                ล้าง
-              </Button>
-            </>
-          )}
+          <div className="relative flex-1 min-w-0">
+            <Input
+              readOnly
+              value={
+                form.broker_code
+                  ? `${form.broker_code}${form.broker_name ? ` - ${form.broker_name}` : ""}`
+                  : ""
+              }
+              placeholder="เลือกผู้แนะนำ / นายหน้า (ถ้ามี)"
+              className={`h-7 w-full text-xs bg-slate-50 dark:bg-slate-950 ${
+                !isReadOnly ? (form.broker_code ? "pr-12" : "pr-7") : ""
+              }`}
+            />
+            {!isReadOnly && (
+              <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
+                {form.broker_code && (
+                  <button
+                    type="button"
+                    onClick={() => onChange({ broker_code: "", broker_name: "" })}
+                    title="ล้างค่า"
+                    className="p-0.5 rounded text-slate-400 hover:text-rose-600 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onOpenBrokerModal}
+                  title="ค้นหาผู้แนะนำ / นายหน้า"
+                  className="p-1 rounded text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
+                >
+                  <Search className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="md:col-span-4 flex items-center gap-2 min-w-0">
           <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
             ผู้กู้ร่วม 1
           </label>
-          <Input
-            readOnly
-            value={form.co_buyer_1}
-            placeholder="เลือกผู้กู้ร่วม 1 (ถ้ามี)"
-            className="h-7 flex-1 min-w-0 text-xs bg-slate-50 dark:bg-slate-950"
-          />
-          {!isReadOnly && (
-            <>
-              <Button
-                type="button"
-                size="sm"
-                onClick={onOpenCoBuyer1Modal}
-                className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
-              >
-                <Search className="w-3.5 h-3.5 mr-1" />
-                ค้นหา
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => onChange({ co_buyer_1: "" })}
-                className="h-7 px-2 text-xs shrink-0"
-              >
-                ล้าง
-              </Button>
-            </>
-          )}
+          <div className="relative flex-1 min-w-0">
+            <Input
+              readOnly
+              value={form.co_buyer_1}
+              placeholder="เลือกผู้กู้ร่วม 1 (ถ้ามี)"
+              className={`h-7 w-full text-xs bg-slate-50 dark:bg-slate-950 ${
+                !isReadOnly ? (form.co_buyer_1 ? "pr-12" : "pr-7") : ""
+              }`}
+            />
+            {!isReadOnly && (
+              <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
+                {form.co_buyer_1 && (
+                  <button
+                    type="button"
+                    onClick={() => onChange({ co_buyer_1: "" })}
+                    title="ล้างค่า"
+                    className="p-0.5 rounded text-slate-400 hover:text-rose-600 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onOpenCoBuyer1Modal}
+                  title="ค้นหาผู้กู้ร่วม 1"
+                  className="p-1 rounded text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
+                >
+                  <Search className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="md:col-span-4 flex items-center gap-2 min-w-0">
           <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
             ผู้กู้ร่วม 2
           </label>
-          <Input
-            readOnly
-            value={form.co_buyer_2}
-            placeholder="เลือกผู้กู้ร่วม 2 (ถ้ามี)"
-            className="h-7 flex-1 min-w-0 text-xs bg-slate-50 dark:bg-slate-950"
-          />
-          {!isReadOnly && (
-            <>
-              <Button
-                type="button"
-                size="sm"
-                onClick={onOpenCoBuyer2Modal}
-                className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
-              >
-                <Search className="w-3.5 h-3.5 mr-1" />
-                ค้นหา
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => onChange({ co_buyer_2: "" })}
-                className="h-7 px-2 text-xs shrink-0"
-              >
-                ล้าง
-              </Button>
-            </>
-          )}
+          <div className="relative flex-1 min-w-0">
+            <Input
+              readOnly
+              value={form.co_buyer_2}
+              placeholder="เลือกผู้กู้ร่วม 2 (ถ้ามี)"
+              className={`h-7 w-full text-xs bg-slate-50 dark:bg-slate-950 ${
+                !isReadOnly ? (form.co_buyer_2 ? "pr-12" : "pr-7") : ""
+              }`}
+            />
+            {!isReadOnly && (
+              <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
+                {form.co_buyer_2 && (
+                  <button
+                    type="button"
+                    onClick={() => onChange({ co_buyer_2: "" })}
+                    title="ล้างค่า"
+                    className="p-0.5 rounded text-slate-400 hover:text-rose-600 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onOpenCoBuyer2Modal}
+                  title="ค้นหาผู้กู้ร่วม 2"
+                  className="p-1 rounded text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
+                >
+                  <Search className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

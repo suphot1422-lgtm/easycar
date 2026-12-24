@@ -12,6 +12,7 @@ export interface CarOrderListItem {
   customer_name: string;
   model_code: string;
   model_name: string;
+  model_image_url?: string;
   color_code: string;
   color_name: string;
   chassis_no: string;
@@ -90,6 +91,7 @@ export interface Crm210FormState {
   // Vehicle (SCRN04)
   model_code: string;
   model_name: string;
+  model_image_url?: string;
   color_code: string;
   color_name: string;
   chassis_no: string;
@@ -179,12 +181,14 @@ export interface ChassisOption {
   color_name: string;
   current_whs: string;
   unit_cost: number;
+  image_url?: string;
 }
 
 export interface ModelOption {
   code: string;
   name: string;
   category: string;
+  image_url?: string;
 }
 
 export interface ColorOption {
@@ -277,6 +281,7 @@ export function createInitialFormState(
     co_buyer_2: "",
     model_code: "",
     model_name: "",
+    model_image_url: "",
     color_code: "",
     color_name: "",
     chassis_no: "",

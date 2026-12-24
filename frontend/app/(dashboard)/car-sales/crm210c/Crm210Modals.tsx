@@ -135,7 +135,7 @@ export function Crm210LookupModal({
         } else if (kind === "chassis") {
           url = `/api/car/lookups/chassis?search=${q}&limit=80`
         } else if (kind === "model") {
-          url = `/api/car/lookups/models?search=${q}`
+          url = `/api/car/lookups/models?search=${q}&company=${encodeURIComponent(companyCode)}`
         } else if (kind === "color") {
           url = `/api/car/lookups/colors?search=${q}`
         } else if (
@@ -275,7 +275,21 @@ export function Crm210LookupModal({
                         <TableCell className="py-1.5 px-2 font-mono font-semibold text-blue-700 dark:text-blue-300">
                           {code}
                         </TableCell>
-                        <TableCell className="py-1.5 px-2">{name}</TableCell>
+                        <TableCell className="py-1.5 px-2">
+                          <div className="flex items-center gap-2">
+                            {kind === "model" && r.image_url && (
+                              <img
+                                src={r.image_url}
+                                alt={code}
+                                onError={(e) => {
+                                  e.currentTarget.style.display = "none"
+                                }}
+                                className="w-9 h-6 rounded border border-slate-200 dark:border-slate-700 object-cover shrink-0 bg-white"
+                              />
+                            )}
+                            <span>{name}</span>
+                          </div>
+                        </TableCell>
                         {kind === "chassis" && (
                           <>
                             <TableCell className="py-1.5 px-2 font-mono">{r.engine_no || "-"}</TableCell>
