@@ -514,7 +514,7 @@ def validate_chk04(
             checks["price_ok"] = False
             errors.append(f"ราคาขาย ({ord_up1:,.2f}) ต่ำกว่าราคามาตรฐาน ({std_up1:,.2f})")
 
-        # Check advance receipts (BIKAM5) & down payment / AR balance (BIKAM4)
+        # Check advance receipts (BIKAM5) & down payment completeness (AS/400 CRM230 ADVSFL / CHK04)
         am5 = db.execute(text(f"""
             SELECT
                 COALESCE(SUM(CASE WHEN TRIM("TYPAM5") IN ('01', '02') THEN "AMTAM5" ELSE 0 END), 0) AS dwn_paid,
@@ -524,7 +524,7 @@ def validate_chk04(
             WHERE TRIM("CMPAM5") = :cmp AND TRIM("BRNAM5") = :brn
               AND TRIM("CNOAM5") = :cno
               AND TRIM("RDCAM5") = :dcd
-              AND TRIM("RDNAM5") = :ord_str
+              AND TRIM("RDNAM5") IN (:ord_str, :ord_pad)
               AND "RDTAM5" = :odt
               AND TRIM("DCDAM5") IN ('171', '172')
               AND {active_sql('"STSAM5"')}
@@ -534,6 +534,7 @@ def validate_chk04(
             "cno": (ord_row["cno"] or "").strip(),
             "dcd": (ord_row["dcd"] or "102").strip(),
             "ord_str": str(order_no),
+            "ord_pad": str(order_no).zfill(6),
             "odt": int(ord_row["odt"] or 0),
         }).mappings().fetchone()
 
@@ -541,23 +542,22 @@ def validate_chk04(
             checks["date_ok"] = False
             errors.append("วันที่รับเงินมัดจำล่าสุดมากกว่าวันที่อนุมัติ")
 
-        am4_rows = db.execute(text("""
-            SELECT "SEQAM4" AS seq, COALESCE("AMTAM4", 0) AS amt, COALESCE("BALAM4", 0) AS bal
-            FROM iszdta."BIKAM4"
-            WHERE "YARAM4" = :yar AND TRIM("CMPAM4") = :cmp AND TRIM("BRNAM4") = :brn
-              AND TRIM("DCDAM4") = :dcd AND "DNOAM4" = :ord
-        """), {
-            "yar": int(ord_row["yar"] or 0),
-            "cmp": (ord_row["cmp"] or "").strip(),
-            "brn": (ord_row["brn"] or "").strip(),
-            "dcd": (ord_row["dcd"] or "102").strip(),
-            "ord": order_no,
-        }).mappings().fetchall()
-        total_bal = sum(float(r["bal"] or 0) for r in am4_rows)
-        checks["ar_balance"] = total_bal
-        if total_bal > 0:
+        stp = (ord_row["stp"] or "").strip().upper()
+        dwt = float(ord_row["dwt"] or 0)
+        dwn_paid = float(am5["dwn_paid"] or 0) if am5 else 0.0
+        a5_amt = float(am5["a5_amt"] or 0) if am5 else 0.0
+        checks["down_payment"] = dwt
+        checks["down_paid"] = dwn_paid
+        if stp == "F" and dwt > 0 and dwn_paid < dwt and not (a5_amt > dwt):
+            shortfall = round(dwt - dwn_paid, 2)
             checks["ar_balance_ok"] = False
-            errors.append(f"มียอดค้างชำระในใบสั่งจองคงเหลือ {total_bal:,.2f} บาท")
+            checks["ar_balance"] = shortfall
+            errors.append(
+                f"รับเงินดาวน์ไม่ครบตามเงื่อนไข (รับแล้ว {dwn_paid:,.2f} / เงินดาวน์ {dwt:,.2f} บาท ขาดอีก {shortfall:,.2f} บาท)"
+            )
+        else:
+            checks["ar_balance_ok"] = True
+            checks["ar_balance"] = 0.0
 
     # Check lock date (BIKCDE DA/102)
     lock_dt = get_lock_date_yymmdd(db)
