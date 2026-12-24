@@ -389,48 +389,50 @@ export function Crm210DetailTabs({
                   />
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
-                    ขายแบบ
-                  </label>
-                  <select
-                    disabled={isReadOnly}
-                    value={form.sale_type}
-                    onChange={(e) => recalcFinancials({ sale_type: e.target.value as "S" | "F" })}
-                    className="h-7 flex-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs"
-                  >
-                    <option value="S">S — เงินสด</option>
-                    <option value="F">F — ไฟแนนซ์</option>
-                  </select>
-                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                  <div className="sm:col-span-5 flex items-center gap-2 min-w-0">
+                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24 shrink-0">
+                      ขายแบบ
+                    </label>
+                    <select
+                      disabled={isReadOnly}
+                      value={form.sale_type}
+                      onChange={(e) => recalcFinancials({ sale_type: e.target.value as "S" | "F" })}
+                      className="h-7 flex-1 min-w-0 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs"
+                    >
+                      <option value="S">S — เงินสด</option>
+                      <option value="F">F — ไฟแนนซ์</option>
+                    </select>
+                  </div>
 
-                <div className="flex items-center gap-2">
-                  <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap w-24">
-                    บริษัทไฟแนนซ์
-                  </label>
-                  <div className="relative flex-1 min-w-0">
-                    <Input
-                      readOnly
-                      value={
-                        form.finance_code
-                          ? `${form.finance_code}${form.finance_name ? ` - ${form.finance_name}` : ""}`
-                          : ""
-                      }
-                      placeholder={form.sale_type === "F" ? "กดค้นหาบริษัทไฟแนนซ์..." : "ขายเงินสด"}
-                      className={`h-7 w-full text-xs bg-slate-50 dark:bg-slate-950 ${
-                        !isReadOnly && form.sale_type === "F" ? "pr-7" : ""
-                      }`}
-                    />
-                    {!isReadOnly && form.sale_type === "F" && (
-                      <button
-                        type="button"
-                        onClick={onOpenFinanceModal}
-                        title="ค้นหาบริษัทไฟแนนซ์"
-                        className="absolute right-1 top-1/2 -translate-y-1/2 p-1 rounded text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
-                      >
-                        <Search className="w-3.5 h-3.5" />
-                      </button>
-                    )}
+                  <div className="sm:col-span-7 flex items-center gap-2 min-w-0">
+                    <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
+                      บริษัทไฟแนนซ์
+                    </label>
+                    <div className="relative flex-1 min-w-0">
+                      <Input
+                        readOnly
+                        value={
+                          form.finance_code
+                            ? `${form.finance_code}${form.finance_name ? ` - ${form.finance_name}` : ""}`
+                            : ""
+                        }
+                        placeholder={form.sale_type === "F" ? "กดค้นหาบริษัทไฟแนนซ์..." : "ขายเงินสด"}
+                        className={`h-7 w-full text-xs bg-slate-50 dark:bg-slate-950 ${
+                          !isReadOnly && form.sale_type === "F" ? "pr-7" : ""
+                        }`}
+                      />
+                      {!isReadOnly && form.sale_type === "F" && (
+                        <button
+                          type="button"
+                          onClick={onOpenFinanceModal}
+                          title="ค้นหาบริษัทไฟแนนซ์"
+                          className="absolute right-1 top-1/2 -translate-y-1/2 p-1 rounded text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
+                        >
+                          <Search className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
 
