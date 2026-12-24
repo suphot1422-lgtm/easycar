@@ -22,7 +22,7 @@ interface Crm210HeaderCardProps {
   onOpenSalesmanModal: () => void
   onOpenBrokerModal: () => void
   onOpenCoBuyer1Modal: () => void
-  onOpenCoBuyer2Modal?: () => void
+  onOpenCoBuyer2Modal: () => void
 }
 
 const ERR_CLS =
@@ -43,20 +43,13 @@ export function Crm210HeaderCard({
   onOpenSalesmanModal,
   onOpenBrokerModal,
   onOpenCoBuyer1Modal,
+  onOpenCoBuyer2Modal,
 }: Crm210HeaderCardProps) {
   const displayOrderNo = isEdit
     ? String(form.order_no).padStart(6, "0")
     : nextOrderNo > 0
       ? String(nextOrderNo).padStart(6, "0")
       : "รันอัตโนมัติ"
-
-  const customerAddressText = [
-    form.customer_address1,
-    form.customer_address2,
-    form.customer_phone ? `โทร. ${form.customer_phone}` : "",
-  ]
-    .filter(Boolean)
-    .join(" ")
 
   return (
     <div className="shrink-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3.5 py-2.5 space-y-2 shadow-xs">
@@ -265,20 +258,8 @@ export function Crm210HeaderCard({
         </div>
       </div>
 
-      {/* Row 3: ที่อยู่ลูกค้า · ผู้แนะนำ · ผู้กู้ร่วม 1 */}
+      {/* Row 3: ผู้แนะนำ · ผู้กู้ร่วม 1 · ผู้กู้ร่วม 2 */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 text-xs items-center">
-        <div className="md:col-span-4 flex items-center gap-2 min-w-0">
-          <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
-            ที่อยู่ลูกค้า
-          </label>
-          <div
-            title={customerAddressText || "-"}
-            className="h-7 flex-1 min-w-0 rounded border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 px-2 flex items-center text-[11px] text-slate-600 dark:text-slate-400 truncate"
-          >
-            <span className="truncate">{customerAddressText || "-"}</span>
-          </div>
-        </div>
-
         <div className="md:col-span-4 flex items-center gap-2 min-w-0">
           <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
             ผู้แนะนำ
@@ -343,6 +324,40 @@ export function Crm210HeaderCard({
                 size="sm"
                 variant="outline"
                 onClick={() => onChange({ co_buyer_1: "" })}
+                className="h-7 px-2 text-xs shrink-0"
+              >
+                ล้าง
+              </Button>
+            </>
+          )}
+        </div>
+
+        <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+          <label className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
+            ผู้กู้ร่วม 2
+          </label>
+          <Input
+            readOnly
+            value={form.co_buyer_2}
+            placeholder="เลือกผู้กู้ร่วม 2 (ถ้ามี)"
+            className="h-7 flex-1 min-w-0 text-xs bg-slate-50 dark:bg-slate-950"
+          />
+          {!isReadOnly && (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                onClick={onOpenCoBuyer2Modal}
+                className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
+              >
+                <Search className="w-3.5 h-3.5 mr-1" />
+                ค้นหา
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => onChange({ co_buyer_2: "" })}
                 className="h-7 px-2 text-xs shrink-0"
               >
                 ล้าง
