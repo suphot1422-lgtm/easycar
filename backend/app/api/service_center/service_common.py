@@ -127,6 +127,48 @@ def today_ymd6() -> int:
     return (now.year % 100) * 10000 + now.month * 100 + now.day
 
 
+def today_dmy6() -> int:
+    """Current date in DDMMYY integer format (e.g. 170426 for 2026-04-17)."""
+    now = datetime.now()
+    return now.day * 10000 + now.month * 100 + (now.year % 100)
+
+
+def dmy6_to_ymd6(val: Any) -> int:
+    """Convert DDMMYY int/Decimal/str (incl. 5-digit like 10626 -> 010626) to YYMMDD int (260601)."""
+    if val is None:
+        return 0
+    if isinstance(val, (int, float)) or hasattr(val, "to_integral_value"):
+        n = int(val)
+    else:
+        txt = str(val).strip()
+        if not txt:
+            return 0
+        try:
+            n = int(float(txt)) if "." in txt else int("".join(ch for ch in txt if ch.isdigit()) or "0")
+        except ValueError:
+            return 0
+    if n <= 0:
+        return 0
+    dmy = f"{n:06d}"
+    if len(dmy) != 6:
+        return 0
+    dd, mm, yy = int(dmy[0:2]), int(dmy[2:4]), int(dmy[4:6])
+    if not (1 <= mm <= 12 and 1 <= dd <= 31):
+        return 0
+    return yy * 10000 + mm * 100 + dd
+
+
+def ebcdic_order_sql(expr: str) -> str:
+    """SQL ORDER BY fragment for EBCDIC natural collation (blank first, A-Z before 0-9, natural numbers)."""
+    trimmed = f"TRIM(COALESCE({expr}, ''))"
+    return (
+        f"(CASE WHEN {trimmed} = '' THEN 0 "
+        f"WHEN {trimmed} ~ '^[0-9]' THEN 2 ELSE 1 END) ASC, "
+        f"(CASE WHEN {trimmed} ~ '^[0-9]+$' THEN LPAD({trimmed}, 10, '0') "
+        f"ELSE {trimmed} END) ASC"
+    )
+
+
 def now_hhmmss() -> int:
     now = datetime.now()
     return int(now.strftime("%H%M%S"))
@@ -137,22 +179,23 @@ def month_end_day(ce_year4: int, month: int) -> int:
 
 
 def get_service_options(db: Session) -> Dict[str, Any]:
-    """Load BIKCDE lookups (CM, BN, BK, DP) for Service Center UI."""
+    """Load BIKCDE lookups (CM, BN, BK, DP) for Service Center UI with EBCDIC sorting."""
+    order_cno = ebcdic_order_sql('"CNOCDE"')
     cm_rows = db.execute(
-        text("""
+        text(f"""
             SELECT TRIM("CNOCDE"), TRIM(COALESCE("TNMCDE",''))
             FROM iszdta."BIKCDE"
             WHERE TRIM("FMTCDE")='1' AND TRIM("CIDCDE")='CM'
-            ORDER BY TRIM("CNOCDE")
+            ORDER BY {order_cno}
         """)
     ).fetchall()
 
     bn_rows = db.execute(
-        text("""
+        text(f"""
             SELECT TRIM("CNOCDE"), TRIM(COALESCE("TNMCDE",'')), TRIM(COALESCE("ENMCDE",''))
             FROM iszdta."BIKCDE"
             WHERE TRIM("FMTCDE")='1' AND TRIM("CIDCDE")='BN'
-            ORDER BY TRIM("CNOCDE")
+            ORDER BY {order_cno}
         """)
     ).fetchall()
     branches = []
@@ -164,20 +207,20 @@ def get_service_options(db: Session) -> Dict[str, Any]:
             branches.append({"company_code": "", "code": fc_s, "name": s(tnm), "abbr": s(enm)})
 
     bk_rows = db.execute(
-        text("""
+        text(f"""
             SELECT TRIM("CNOCDE"), TRIM(COALESCE("TNMCDE",'')), COALESCE("VA1CDE", 0)
             FROM iszdta."BIKCDE"
             WHERE TRIM("FMTCDE")='1' AND TRIM("CIDCDE")='BK'
-            ORDER BY TRIM("CNOCDE")
+            ORDER BY {order_cno}
         """)
     ).fetchall()
 
     dp_rows = db.execute(
-        text("""
+        text(f"""
             SELECT TRIM("CNOCDE"), TRIM(COALESCE("TNMCDE",''))
             FROM iszdta."BIKCDE"
             WHERE TRIM("FMTCDE")='1' AND TRIM("CIDCDE")='DP'
-            ORDER BY TRIM("CNOCDE")
+            ORDER BY {order_cno}
         """)
     ).fetchall()
 
@@ -264,24 +307,70 @@ def allocate_biknb1(db: Session, yar2: int, cmp_code: str, brn_code: str, dcd: s
     return nxt
 
 
+def allocate_gl_doc_no(db: Session, yar2: int, cmp_code: str, brn_code: str, period_mm: int, dcd: str) -> int:
+    """Allocate next GL voucher number via BIKNB1, kept >= MAX(GSKGT1.DNOGT1)+1 and synced back."""
+    cmp_c, brn_c, dcd_c = cmp_code.strip(), brn_code.strip(), dcd.strip()
+    prd = max(1, min(12, i(period_mm)))
+    col = _month_col(prd)
+    existing_max = i(db.execute(
+        text("""
+            SELECT COALESCE(MAX("DNOGT1"), 0)
+            FROM iszdta."GSKGT1"
+            WHERE COALESCE("YARGT1", 0) = :yar
+              AND TRIM(COALESCE("CMPGT1", '')) = :cmp
+              AND TRIM(COALESCE("BRNGT1", '')) = :brn
+              AND COALESCE("PRDGT1", 0) = :prd
+              AND TRIM(COALESCE("DCDGT1", '')) = :dcd
+        """),
+        {"yar": yar2, "cmp": cmp_c, "brn": brn_c, "prd": prd, "dcd": dcd_c},
+    ).scalar())
+    biknb1_no = allocate_biknb1(db, yar2, cmp_c, brn_c, dcd_c, prd)
+    next_no = max(biknb1_no, existing_max + 1)
+    if next_no > biknb1_no:
+        db.execute(
+            text(f"""
+                UPDATE iszdta."BIKNB1"
+                SET "{col}" = :nxt
+                WHERE COALESCE("YARNB1", 0) = :yar
+                  AND TRIM(COALESCE("CMPNB1", '')) = :cmp
+                  AND TRIM(COALESCE("BRNNB1", '')) = :brn
+                  AND TRIM(COALESCE("DCDNB1", '')) = :dcd
+            """),
+            {"nxt": next_no, "yar": yar2, "cmp": cmp_c, "brn": brn_c, "dcd": dcd_c},
+        )
+    return next_no
+
+
 def check_gl_411_lock(db: Session, cmp_code: str, brn_code: str, ce_year4: int, month: int, vat_flag: str) -> bool:
     """AS/400 MRM210/MRM220 GL posting lock check against GSKGT1 (DCD='411') + BIKCDE ('XX','411')."""
     yar2 = ce_year4 % 100
-    eom = month_end_day(ce_year4, month)
-    ddt = yar2 * 10000 + month * 100 + eom
+    params: Dict[str, Any] = {
+        "yar": yar2,
+        "cmp": cmp_code.strip(),
+        "brn": brn_code.strip(),
+        "prd": month,
+        "vat": vat_flag.strip(),
+    }
+    if month == 2:
+        params["ddt28"] = yar2 * 10000 + 228
+        params["ddt29"] = yar2 * 10000 + 229
+        ddt_clause = 'COALESCE("DDTGT1",0) IN (:ddt28, :ddt29)'
+    else:
+        params["ddt"] = yar2 * 10000 + month * 100 + month_end_day(ce_year4, month)
+        ddt_clause = 'COALESCE("DDTGT1",0) = :ddt'
     posted = db.execute(
-        text("""
+        text(f"""
             SELECT 1 FROM iszdta."GSKGT1"
             WHERE COALESCE("YARGT1",0) = :yar
               AND TRIM(COALESCE("CMPGT1",'')) = :cmp
               AND TRIM(COALESCE("BRNGT1",'')) = :brn
               AND COALESCE("PRDGT1",0) = :prd
               AND TRIM(COALESCE("DCDGT1",'')) = '411'
-              AND COALESCE("DDTGT1",0) = :ddt
+              AND {ddt_clause}
               AND TRIM(COALESCE("VATGT1",'')) = :vat
             LIMIT 1
         """),
-        {"yar": yar2, "cmp": cmp_code.strip(), "brn": brn_code.strip(), "prd": month, "ddt": ddt, "vat": vat_flag},
+        params,
     ).fetchone()
     if not posted:
         return False
@@ -295,20 +384,91 @@ def check_gl_411_lock(db: Session, cmp_code: str, brn_code: str, ce_year4: int, 
         """)
     ).fetchone()
     if not cfg or i(cfg[0]) <= 0:
-        return True
-    va1 = f"{i(cfg[0]):06d}"
-    d0, m0, y0 = int(va1[0:2]), int(va1[2:4]), 2000 + int(va1[4:6])
+        return False
+    ymd6 = dmy6_to_ymd6(cfg[0])
+    if ymd6 <= 0:
+        return False
+    ys = f"{ymd6:06d}"
+    y0, m0, d0 = 2000 + int(ys[0:2]), int(ys[2:4]), int(ys[4:6])
     grace = round(f(cfg[1]) * 10000) % 100
     try:
         cur = date(y0, m0, d0)
     except ValueError:
-        return True
+        return False
     added = 0
     while added < grace:
         cur = date.fromordinal(cur.toordinal() + 1)
         if cur.weekday() != 6:  # skip Sunday
             added += 1
     return date.today() > cur
+
+
+def get_company_report_header(db: Session, cmp_code: str, brn_code: str = "") -> Dict[str, str]:
+    """Read company/branch report header from BIKCM3 (STSCM3 is NULL in live DB) with BIKCDE CM/BN fallback."""
+    cmp_c = cmp_code.strip()
+    brn_c = brn_code.strip()
+    cm3 = None
+    if cmp_c:
+        try_brn = brn_c if brn_c else "00"
+        cm3 = db.execute(
+            text("""
+                SELECT TRIM(COALESCE("TNMCM3",'')), TRIM(COALESCE("ENMCM3",'')),
+                       TRIM(COALESCE("TA1CM3",'')), TRIM(COALESCE("TA2CM3",'')),
+                       TRIM(COALESCE("TIDCM3",''))
+                FROM iszdta."BIKCM3"
+                WHERE TRIM(COALESCE("CMPCM3",'')) = :cmp
+                  AND TRIM(COALESCE("BRNCM3",'')) = :brn
+                LIMIT 1
+            """),
+            {"cmp": cmp_c, "brn": try_brn},
+        ).fetchone()
+        if not cm3 and try_brn != "00":
+            cm3 = db.execute(
+                text("""
+                    SELECT TRIM(COALESCE("TNMCM3",'')), TRIM(COALESCE("ENMCM3",'')),
+                           TRIM(COALESCE("TA1CM3",'')), TRIM(COALESCE("TA2CM3",'')),
+                           TRIM(COALESCE("TIDCM3",''))
+                    FROM iszdta."BIKCM3"
+                    WHERE TRIM(COALESCE("CMPCM3",'')) = :cmp
+                      AND TRIM(COALESCE("BRNCM3",'')) = '00'
+                    LIMIT 1
+                """),
+                {"cmp": cmp_c},
+            ).fetchone()
+    cmp_th, cmp_en = (s(cm3[0]), s(cm3[1])) if cm3 else ("", "")
+    addr, tax_id, tid10 = (s(cm3[2]), s(cm3[3]), s(cm3[4])) if cm3 else ("", "", "")
+    if cmp_c and (not cmp_th or not cmp_en):
+        cm_row = db.execute(
+            text("""
+                SELECT TRIM(COALESCE("TNMCDE",'')), TRIM(COALESCE("ENMCDE",''))
+                FROM iszdta."BIKCDE"
+                WHERE TRIM("FMTCDE")='1' AND TRIM("CIDCDE")='CM' AND TRIM("CNOCDE")=:c
+                LIMIT 1
+            """),
+            {"c": cmp_c},
+        ).fetchone()
+        if cm_row:
+            cmp_th = cmp_th or s(cm_row[0])
+            cmp_en = cmp_en or s(cm_row[1])
+    brn_th, brn_en = "", ""
+    if cmp_c and brn_c:
+        bn_row = db.execute(
+            text("""
+                SELECT TRIM(COALESCE("TNMCDE",'')), TRIM(COALESCE("ENMCDE",''))
+                FROM iszdta."BIKCDE"
+                WHERE TRIM("FMTCDE")='1' AND TRIM("CIDCDE")='BN' AND TRIM("CNOCDE")=:bc
+                LIMIT 1
+            """),
+            {"bc": f"{cmp_c}{brn_c}"},
+        ).fetchone()
+        if bn_row:
+            brn_th, brn_en = s(bn_row[0]), s(bn_row[1])
+    return {
+        "company_code": cmp_c, "branch_code": brn_c,
+        "company_name_th": cmp_th, "company_name_en": cmp_en,
+        "branch_name_th": brn_th, "branch_name_en": brn_en,
+        "address": addr, "tax_id": tax_id, "tax_id_10": tid10,
+    }
 
 
 def thai_baht_text(amount: float) -> str:
