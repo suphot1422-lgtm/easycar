@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import {
   Dialog,
   DialogContent,
@@ -11,6 +11,10 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { AS400AmountInput } from "@/components/ui/as400-amount-input"
+import {
+  AS400LiveSearchInput,
+  AS400LiveSearchOption,
+} from "@/components/ui/as400-live-search-input"
 import { Label } from "@/components/ui/label"
 import {
   Table,
@@ -24,6 +28,7 @@ import { AlertCircle, Check, Search, Trash2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import {
   AvailableBranchOption,
+  BranchHeaderItem,
   ProductLookupItem,
   RegRateDetailItem,
 } from "./types"
@@ -35,7 +40,8 @@ interface AddBranchModalProps {
   onOpenChange: (open: boolean) => void
   availableBranches: AvailableBranchOption[]
   existingCodes: string[]
-  onSuccess: () => void
+  editBranch?: BranchHeaderItem | null
+  onSuccess: (savedBranchCode?: string) => void
 }
 
 export function AddBranchModal({
@@ -43,6 +49,7 @@ export function AddBranchModal({
   onOpenChange,
   availableBranches,
   existingCodes,
+  editBranch = null,
   onSuccess,
 }: AddBranchModalProps) {
   const [branchCode, setBranchCode] = useState("")
@@ -51,11 +58,27 @@ export function AddBranchModal({
 
   useEffect(() => {
     if (open) {
-      const firstAvail = availableBranches.find((b) => !existingCodes.includes(b.branch_code))
-      setBranchCode(firstAvail?.branch_code || availableBranches[0]?.branch_code || "")
+      if (editBranch) {
+        setBranchCode(editBranch.branch_code)
+      } else {
+        const firstAvail = availableBranches.find((b) => !existingCodes.includes(b.branch_code))
+        setBranchCode(firstAvail?.branch_code || availableBranches[0]?.branch_code || "")
+      }
       setErrorMsg(null)
     }
-  }, [open, availableBranches, existingCodes])
+  }, [open, availableBranches, existingCodes, editBranch])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "F12" || e.key === "Escape") {
+        e.preventDefault()
+        onOpenChange(false)
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [open, onOpenChange])
 
   const selectedInfo = availableBranches.find((b) => b.branch_code === branchCode)
 
@@ -78,7 +101,7 @@ export function AddBranchModal({
         return
       }
       onOpenChange(false)
-      onSuccess()
+      onSuccess(branchCode.trim())
     } catch {
       setErrorMsg("เกิดข้อผิดพลาดในการเชื่อมต่อระบบ")
     } finally {
@@ -88,32 +111,40 @@ export function AddBranchModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showClose={false} className="max-w-md p-0 overflow-hidden rounded-xl bg-white border border-slate-200 shadow-2xl">
-        <DialogHeader className="px-5 py-3 bg-slate-50 border-b border-slate-200">
+      <DialogContent showClose={false} className="max-w-md max-h-[90vh] flex flex-col p-0 overflow-hidden rounded-xl bg-white border border-slate-200 shadow-2xl">
+        <DialogHeader className="shrink-0 px-5 py-3 bg-slate-50 border-b border-slate-200">
           <DialogTitle className="text-sm font-bold text-slate-900">
-            เพิ่มรหัสสาขาเข้าระบบทะเบียน
+            {editBranch ? `ปรับปรุงข้อมูลรหัสสาขา (${editBranch.branch_code})` : "เพิ่มรหัสสาขาเข้าระบบทะเบียน"}
           </DialogTitle>
         </DialogHeader>
-        <div className="p-5 space-y-3 text-xs">
+        <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-3 text-xs">
           <div className="flex items-center gap-2 min-w-0">
-            <Label className="text-[11px] font-semibold text-slate-700 shrink-0 whitespace-nowrap">เลือกสาขา *</Label>
-            <select
-              value={branchCode}
-              onChange={(e) => {
-                setBranchCode(e.target.value)
-                setErrorMsg(null)
-              }}
-              className={cn(
-                "h-7 flex-1 min-w-0 px-2 text-xs rounded border bg-white text-slate-900",
-                errorMsg ? "!bg-rose-50 !border-rose-400 ring-1 ring-rose-300" : "border-slate-300"
-              )}
-            >
-              {availableBranches.map((b) => (
-                <option key={b.branch_code} value={b.branch_code}>
-                  {b.branch_code} — {b.thai_name}
-                </option>
-              ))}
-            </select>
+            <Label className="text-[11px] font-semibold text-slate-700 shrink-0 whitespace-nowrap w-24">รหัสสาขา *</Label>
+            {editBranch ? (
+              <Input
+                value={selectedInfo ? `${selectedInfo.branch_code} — ${selectedInfo.thai_name}` : editBranch.branch_code}
+                disabled
+                className="h-7 flex-1 min-w-0 text-xs font-mono text-red-700 font-bold bg-slate-100 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+              />
+            ) : (
+              <select
+                value={branchCode}
+                onChange={(e) => {
+                  setBranchCode(e.target.value)
+                  setErrorMsg(null)
+                }}
+                className={cn(
+                  "h-7 flex-1 min-w-0 px-2 text-xs rounded border bg-white text-slate-900",
+                  errorMsg ? "!bg-rose-50 !border-rose-400 ring-1 ring-rose-300" : "border-slate-300"
+                )}
+              >
+                {availableBranches.map((b) => (
+                  <option key={b.branch_code} value={b.branch_code}>
+                    {b.branch_code} — {b.thai_name}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
           {selectedInfo && (
             <div className="p-2.5 rounded bg-slate-50 border border-slate-200 space-y-1">
@@ -134,9 +165,9 @@ export function AddBranchModal({
             </div>
           )}
         </div>
-        <DialogFooter className="px-5 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+        <DialogFooter className="shrink-0 px-5 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
           <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => onOpenChange(false)}>
-            ยกเลิก
+            ยกเลิก (F12)
           </Button>
           <Button type="button" size="sm" disabled={submitting} className="h-7 text-xs bg-emerald-700 hover:bg-emerald-800 text-white" onClick={handleSave}>
             {submitting ? "กำลังบันทึก..." : "บันทึกข้อมูล"}
@@ -161,6 +192,14 @@ export function ProductLookupModal({
   const [query, setQuery] = useState("")
   const [items, setItems] = useState<ProductLookupItem[]>([])
   const [loading, setLoading] = useState(false)
+  const [selectedIdx, setSelectedIdx] = useState(0)
+
+  useEffect(() => {
+    if (open) {
+      setQuery("")
+      setSelectedIdx(0)
+    }
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -172,6 +211,7 @@ export function ProductLookupModal({
         const res = await fetch(`${API_BASE}/products?${qs.toString()}`)
         const data = res.ok ? await res.json() : { items: [] }
         setItems(data.items || [])
+        setSelectedIdx(0)
       } catch {
         setItems([])
       } finally {
@@ -181,15 +221,37 @@ export function ProductLookupModal({
     return () => clearTimeout(timer)
   }, [open, query])
 
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "F12" || e.key === "Escape") {
+        e.preventDefault()
+        onOpenChange(false)
+      } else if (e.key === "ArrowDown" && items.length > 0) {
+        e.preventDefault()
+        setSelectedIdx((i) => Math.min(items.length - 1, i + 1))
+      } else if (e.key === "ArrowUp" && items.length > 0) {
+        e.preventDefault()
+        setSelectedIdx((i) => Math.max(0, i - 1))
+      } else if (e.key === "Enter" && items[selectedIdx]) {
+        e.preventDefault()
+        onSelect(items[selectedIdx])
+        onOpenChange(false)
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [open, items, selectedIdx, onSelect, onOpenChange])
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showClose={false} className="max-w-2xl p-0 overflow-hidden rounded-xl bg-white border border-slate-300 shadow-2xl">
-        <DialogHeader className="px-5 py-3 bg-blue-900 text-white">
+      <DialogContent showClose={false} className="max-w-2xl max-h-[90vh] flex flex-col p-0 overflow-hidden rounded-xl bg-white border border-slate-300 shadow-2xl">
+        <DialogHeader className="shrink-0 px-5 py-3 bg-blue-900 text-white">
           <DialogTitle className="text-sm font-bold text-white">
             ค้นหารหัสสินค้า / รุ่นรถ
           </DialogTitle>
         </DialogHeader>
-        <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200">
+        <div className="shrink-0 px-4 py-2.5 bg-slate-50 border-b border-slate-200">
           <div className="relative">
             <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <Input
@@ -201,7 +263,7 @@ export function ProductLookupModal({
             />
           </div>
         </div>
-        <div className="max-h-[340px] overflow-y-auto">
+        <div className="flex-1 min-h-0 max-h-[340px] overflow-y-auto">
           <Table>
             <TableHeader className="bg-slate-100 sticky top-0 z-10">
               <TableRow className="h-8">
@@ -224,14 +286,18 @@ export function ProductLookupModal({
                   </TableCell>
                 </TableRow>
               ) : (
-                items.map((it) => (
+                items.map((it, idx) => (
                   <TableRow
                     key={it.product_code}
+                    onClick={() => setSelectedIdx(idx)}
                     onDoubleClick={() => {
                       onSelect(it)
                       onOpenChange(false)
                     }}
-                    className="cursor-pointer hover:bg-blue-50 text-xs"
+                    className={cn(
+                      "cursor-pointer hover:bg-blue-50 text-xs",
+                      idx === selectedIdx && "bg-blue-50/80 shadow-[inset_3px_0_0_0_#2563eb]"
+                    )}
                   >
                     <TableCell className="font-mono font-bold text-slate-900 py-1.5">{it.product_code}</TableCell>
                     <TableCell className="text-slate-700 py-1.5">{it.thai_name || it.eng_name || "-"}</TableCell>
@@ -255,9 +321,9 @@ export function ProductLookupModal({
             </TableBody>
           </Table>
         </div>
-        <DialogFooter className="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex justify-end">
+        <DialogFooter className="shrink-0 px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex justify-end">
           <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => onOpenChange(false)}>
-            ปิด
+            ปิด (F12)
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -271,7 +337,7 @@ interface RateFormModalProps {
   branchCode: string
   branchName: string
   editItem: RegRateDetailItem | null
-  onSuccess: () => void
+  onSuccess: (savedCodeNo?: string) => void
 }
 
 export function RateFormModal({
@@ -303,6 +369,33 @@ export function RateFormModal({
       setInvalidField(null)
     }
   }, [open, editItem])
+
+  useEffect(() => {
+    if (!open || openLookup) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "F12" || e.key === "Escape") {
+        e.preventDefault()
+        onOpenChange(false)
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [open, openLookup, onOpenChange])
+
+  const fetchProductOptions = useCallback(async (q: string): Promise<AS400LiveSearchOption<ProductLookupItem>[]> => {
+    const qs = new URLSearchParams({ limit: "25" })
+    if (q.trim()) qs.set("q", q.trim())
+    const res = await fetch(`${API_BASE}/products?${qs.toString()}`)
+    if (!res.ok) return []
+    const data = await res.json()
+    return (data.items || []).map((it: ProductLookupItem) => ({
+      key: it.product_code,
+      code: it.product_code,
+      label: it.thai_name || it.eng_name || it.product_code,
+      sublabel: it.eng_name && it.thai_name ? it.eng_name : undefined,
+      raw: it,
+    }))
+  }, [])
 
   const handleProductBlur = async () => {
     const code = productCode.trim()
@@ -341,6 +434,11 @@ export function RateFormModal({
       setErrorMsg("จำนวนเงินต้องไม่ติดลบ")
       return
     }
+    if (expenseReg > 999999999.99 || incomeReg > 999999999.99) {
+      setInvalidField("amount")
+      setErrorMsg("จำนวนเงินต้องไม่เกิน 999,999,999.99 บาท")
+      return
+    }
     setSubmitting(true)
     setErrorMsg(null)
     setInvalidField(null)
@@ -363,7 +461,7 @@ export function RateFormModal({
         return
       }
       onOpenChange(false)
-      onSuccess()
+      onSuccess(data.code_no || editItem?.code_no)
     } catch {
       setErrorMsg("เกิดข้อผิดพลาดในการเชื่อมต่อระบบ")
     } finally {
@@ -374,41 +472,58 @@ export function RateFormModal({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent showClose={false} className="max-w-lg p-0 overflow-hidden rounded-xl bg-white border border-slate-200 shadow-2xl">
-          <DialogHeader className="px-5 py-3 bg-slate-50 border-b border-slate-200 flex flex-row items-center justify-between">
+        <DialogContent showClose={false} className="max-w-lg max-h-[90vh] flex flex-col p-0 overflow-hidden rounded-xl bg-white border border-slate-200 shadow-2xl">
+          <DialogHeader className="shrink-0 px-5 py-3 bg-slate-50 border-b border-slate-200 flex flex-row items-center justify-between">
             <DialogTitle className="text-sm font-bold text-slate-900">
               {editItem ? `แก้ไขรายการอัตราค่าทะเบียน (รหัส ${editItem.code_no})` : "เพิ่มรายการอัตราค่าทะเบียนใหม่"}
             </DialogTitle>
             <span className="text-xs font-semibold text-slate-600">{branchCode} — {branchName}</span>
           </DialogHeader>
 
-          <div className="p-5 space-y-2.5 text-xs">
+          <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-2.5 text-xs">
+            {editItem && (
+              <div className="flex items-center gap-2 min-w-0">
+                <Label className="text-[11px] font-semibold text-slate-700 shrink-0 whitespace-nowrap w-28">รหัสลำดับ</Label>
+                <Input
+                  value={editItem.code_no}
+                  disabled
+                  className="h-7 w-28 text-xs font-mono text-red-700 font-bold bg-slate-100 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                />
+              </div>
+            )}
+
             <div className="flex items-center gap-2 min-w-0">
               <Label className="text-[11px] font-semibold text-slate-700 shrink-0 whitespace-nowrap w-28">รหัสสินค้า / รุ่น *</Label>
-              <Input
+              <AS400LiveSearchInput<ProductLookupItem>
                 value={productCode}
-                onChange={(e) => {
-                  setProductCode(e.target.value.toUpperCase())
+                onChange={(val) => {
+                  setProductCode(val.toUpperCase())
                   setErrorMsg(null)
                   setInvalidField(null)
                 }}
-                onBlur={handleProductBlur}
+                onSelect={(opt) => {
+                  setProductCode(opt.raw.product_code)
+                  setThaiName(opt.raw.thai_name || opt.raw.eng_name || "")
+                  setErrorMsg(null)
+                  setInvalidField(null)
+                }}
+                fetchOptions={fetchProductOptions}
+                onOpenLookup={() => setOpenLookup(true)}
+                onBlurCustom={handleProductBlur}
+                uppercase
                 maxLength={20}
-                className={cn(
-                  "h-7 text-xs font-mono flex-1 min-w-0",
+                minChars={1}
+                debounceMs={150}
+                buttonStyle="button"
+                buttonLabel="ค้นหา"
+                buttonClassName="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
+                wrapperClassName="flex-1 min-w-0"
+                inputClassName={cn(
+                  "h-7 text-xs font-mono",
                   invalidField === "product" ? "!bg-rose-50 !border-rose-400 ring-1 ring-rose-300 text-rose-700" : "bg-white border-slate-300"
                 )}
                 autoFocus
               />
-              <Button
-                type="button"
-                size="sm"
-                className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1 shrink-0"
-                onClick={() => setOpenLookup(true)}
-              >
-                <Search className="w-3.5 h-3.5" />
-                ค้นหา
-              </Button>
             </div>
 
             <div className="flex items-center gap-2 min-w-0">
@@ -425,8 +540,15 @@ export function RateFormModal({
                 <Label className="text-[11px] text-slate-700 font-medium shrink-0 whitespace-nowrap w-40">ค่าจดทะเบียน (จ่าย)</Label>
                 <AS400AmountInput
                   value={expenseReg}
-                  onChange={(val) => setExpenseReg(val)}
-                  className="h-7 flex-1 min-w-0 text-xs font-mono text-right bg-white border-slate-300"
+                  onChange={(val) => {
+                    setExpenseReg(val)
+                    setErrorMsg(null)
+                    setInvalidField(null)
+                  }}
+                  className={cn(
+                    "h-7 flex-1 min-w-0 text-xs font-mono text-right",
+                    invalidField === "amount" ? "!bg-rose-50 !border-rose-400 ring-1 ring-rose-300 text-rose-700" : "bg-white border-slate-300"
+                  )}
                 />
               </div>
               <div className="flex items-center gap-2 min-w-0">
@@ -448,8 +570,15 @@ export function RateFormModal({
                 <Label className="text-[11px] text-slate-700 font-medium shrink-0 whitespace-nowrap w-40">ค่ารับ / รายได้</Label>
                 <AS400AmountInput
                   value={incomeReg}
-                  onChange={(val) => setIncomeReg(val)}
-                  className="h-7 flex-1 min-w-0 text-xs font-mono text-right font-bold text-emerald-700 bg-white border-slate-300"
+                  onChange={(val) => {
+                    setIncomeReg(val)
+                    setErrorMsg(null)
+                    setInvalidField(null)
+                  }}
+                  className={cn(
+                    "h-7 flex-1 min-w-0 text-xs font-mono text-right font-bold text-emerald-700",
+                    invalidField === "amount" ? "!bg-rose-50 !border-rose-400 ring-1 ring-rose-300 text-rose-700" : "bg-white border-slate-300"
+                  )}
                 />
               </div>
             </div>
@@ -462,7 +591,7 @@ export function RateFormModal({
             )}
           </div>
 
-          <DialogFooter className="px-5 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+          <DialogFooter className="shrink-0 px-5 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
             <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => onOpenChange(false)}>
               ยกเลิก (F12)
             </Button>
@@ -509,7 +638,7 @@ export function ConfirmDeleteModal({
     if (open) setErrorMsg(null)
   }, [open])
 
-  const handleConfirm = async () => {
+  const handleConfirm = useCallback(async () => {
     setSubmitting(true)
     setErrorMsg(null)
     try {
@@ -520,18 +649,33 @@ export function ConfirmDeleteModal({
     } finally {
       setSubmitting(false)
     }
-  }
+  }, [onConfirm, onOpenChange])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "F12" || e.key === "Escape") {
+        e.preventDefault()
+        onOpenChange(false)
+      } else if (e.key === "F8" && !submitting) {
+        e.preventDefault()
+        handleConfirm()
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [open, submitting, onOpenChange, handleConfirm])
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showClose={false} className="max-w-md p-0 overflow-hidden rounded-xl bg-white border border-slate-200 shadow-2xl">
-        <DialogHeader className="px-5 py-3 bg-rose-50 border-b border-rose-200">
+      <DialogContent showClose={false} className="max-w-md max-h-[90vh] flex flex-col p-0 overflow-hidden rounded-xl bg-white border border-slate-200 shadow-2xl">
+        <DialogHeader className="shrink-0 px-5 py-3 bg-rose-50 border-b border-rose-200">
           <DialogTitle className="text-sm font-bold text-rose-900 flex items-center gap-2">
             <Trash2 className="w-4 h-4 text-rose-600" />
             {title}
           </DialogTitle>
         </DialogHeader>
-        <div className="p-5 space-y-3 text-xs text-slate-700">
+        <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-3 text-xs text-slate-700">
           <p>{description}</p>
           {errorMsg && (
             <div className="rounded border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs text-rose-700 font-semibold flex items-center gap-2">
@@ -540,12 +684,12 @@ export function ConfirmDeleteModal({
             </div>
           )}
         </div>
-        <DialogFooter className="px-5 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+        <DialogFooter className="shrink-0 px-5 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
           <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => onOpenChange(false)}>
-            ยกเลิก
+            ยกเลิก (F12)
           </Button>
           <Button type="button" size="sm" disabled={submitting} className="h-7 text-xs bg-rose-600 hover:bg-rose-700 text-white" onClick={handleConfirm}>
-            {submitting ? "กำลังลบ..." : "ยืนยันการลบ"}
+            {submitting ? "กำลังลบ..." : "ยืนยันการลบ (F8)"}
           </Button>
         </DialogFooter>
       </DialogContent>

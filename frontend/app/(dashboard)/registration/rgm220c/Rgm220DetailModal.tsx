@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -33,6 +33,33 @@ export function Rgm220DetailModal({
   const [cancelError, setCancelError] = useState<string | null>(null)
 
   const h = detail?.header
+
+  useEffect(() => {
+    if (!open || !detail || !h) return
+    const onKey = (e: KeyboardEvent) => {
+      if (confirmCancel) {
+        if (e.key === "Escape") { e.preventDefault(); setConfirmCancel(false) }
+        return
+      }
+      if (e.key === "F3") {
+        e.preventDefault()
+        onOpenChange(false)
+      } else if (e.key === "F8") {
+        e.preventDefault()
+        onPrint()
+      } else if (e.key === "F5" && h.is_editable) {
+        e.preventDefault()
+        onOpenChange(false)
+        onEdit(detail)
+      } else if (e.key === "F21" && h.is_editable) {
+        e.preventDefault()
+        setCancelError(null)
+        setConfirmCancel(true)
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [open, detail, h, confirmCancel, onOpenChange, onPrint, onEdit])
 
   const handleCancelVoucher = async () => {
     if (!h) return
@@ -218,7 +245,7 @@ export function Rgm220DetailModal({
                 {tab === "cheque" && detail.cheque && (
                   <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 grid grid-cols-2 md:grid-cols-4 gap-3">
                     <div><span className="text-slate-500">วันที่เช็ค:</span> <div className="font-mono font-semibold">{detail.cheque.cheque_date}</div></div>
-                    <div><span className="text-slate-500">ธนาคาร:</span> <div className="font-semibold">{detail.cheque.bank_code || "-"}</div></div>
+                    <div><span className="text-slate-500">ธนาคาร:</span> <div className="font-semibold">{detail.cheque.bank_code ? `${detail.cheque.bank_code} — ${detail.cheque.bank_name || ""}` : "-"}</div></div>
                     <div><span className="text-slate-500">เลขที่เช็ค:</span> <div className="font-mono font-semibold">{detail.cheque.cheque_no || "-"}</div></div>
                     <div><span className="text-slate-500">จำนวนเงิน:</span> <div className="font-mono font-bold text-emerald-700">{fmtMoney(detail.cheque.amount)} บาท</div></div>
                   </div>
@@ -238,18 +265,15 @@ export function Rgm220DetailModal({
                   onClick={() => { setCancelError(null); setConfirmCancel(true) }}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  ยกเลิกเอกสาร
+                  ยกเลิกเอกสาร (F21)
                 </Button>
               )}
             </div>
             <div className="flex items-center gap-2">
-              <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => onOpenChange(false)}>
-                ปิด
-              </Button>
               {detail && (
                 <Button type="button" variant="outline" size="sm" className="h-7 text-xs gap-1" onClick={onPrint}>
                   <Printer className="w-3.5 h-3.5" />
-                  พิมพ์ใบเคลียร์เงิน
+                  พิมพ์ใบเคลียร์เงิน (F8)
                 </Button>
               )}
               {detail && h?.is_editable && (
@@ -260,9 +284,12 @@ export function Rgm220DetailModal({
                   onClick={() => { onOpenChange(false); onEdit(detail) }}
                 >
                   <Edit2 className="w-3.5 h-3.5" />
-                  แก้ไขเอกสาร
+                  แก้ไขเอกสาร (F5)
                 </Button>
               )}
+              <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => onOpenChange(false)}>
+                ปิด (F3)
+              </Button>
             </div>
           </DialogFooter>
         </DialogContent>

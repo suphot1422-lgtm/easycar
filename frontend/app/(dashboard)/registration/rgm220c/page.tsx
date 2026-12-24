@@ -28,6 +28,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { useNavigationGuard } from "@/lib/navigation-guard"
+import { cn } from "@/lib/utils"
 import { Rgm220DetailModal } from "./Rgm220DetailModal"
 import { Rgm220EntryView } from "./Rgm220EntryView"
 import { Rgm220PrintModal } from "./Rgm220PrintModal"
@@ -44,8 +46,10 @@ const PAGE_SIZE = 10
 
 export default function RGM220CPage() {
   const router = useRouter()
+  const { clearGuard } = useNavigationGuard()
   const [screen, setScreen] = useState<"list" | "entry">("list")
   const [editDetail, setEditDetail] = useState<ClearanceVoucherDetail | null>(null)
+  const [selectedIdx, setSelectedIdx] = useState(0)
 
   const [options, setOptions] = useState<Rgm220Options>({
     companies: [
@@ -88,7 +92,7 @@ export default function RGM220CPage() {
         setOptions({
           companies: d.companies?.length ? d.companies : options.companies,
           branches: d.branches || [],
-          provinces: d.provinces || [],
+          provinces: (d.provinces || []).filter((p: { code: string; name: string }) => p.name && p.name.trim() !== ""),
           departments: d.departments || [],
           banks: d.banks || [],
         })
@@ -172,9 +176,24 @@ export default function RGM220CPage() {
       : options.branches.filter((b) => !b.company_code || b.company_code === companyCode)
 
   useEffect(() => {
+    if (page > totalPages) setPage(totalPages)
+  }, [page, totalPages])
+
+  useEffect(() => {
+    setSelectedIdx(0)
+  }, [page, items])
+
+  const handleExit = useCallback(() => {
+    clearGuard()
+    router.push("/registration")
+  }, [clearGuard, router])
+
+  useEffect(() => {
     if (screen !== "list") return
     const onKey = (e: KeyboardEvent) => {
       if (detailOpen || printOpen) return
+      const tag = (e.target as HTMLElement)?.tagName
+      const isInput = tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA"
       if (e.key === "F1") {
         e.preventDefault()
         setSuccessMsg(null)
@@ -182,15 +201,30 @@ export default function RGM220CPage() {
         setScreen("entry")
       } else if (e.key === "F3") {
         e.preventDefault()
-        router.push("/registration")
+        handleExit()
       } else if (e.key === "F5") {
         e.preventDefault()
-        fetchVouchers()
+        const cur = pagedItems[selectedIdx]
+        if (cur && cur.is_editable) handleOpenEditRow(cur)
+        else fetchVouchers()
+      } else if (e.key === "F8") {
+        e.preventDefault()
+        const cur = pagedItems[selectedIdx]
+        if (cur) handleOpenDetail(cur, true)
+      } else if (!isInput && e.key === "ArrowDown" && pagedItems.length > 0) {
+        e.preventDefault()
+        setSelectedIdx((i) => Math.min(pagedItems.length - 1, i + 1))
+      } else if (!isInput && e.key === "ArrowUp" && pagedItems.length > 0) {
+        e.preventDefault()
+        setSelectedIdx((i) => Math.max(0, i - 1))
+      } else if (!isInput && e.key === "Enter" && pagedItems[selectedIdx]) {
+        e.preventDefault()
+        handleOpenDetail(pagedItems[selectedIdx], false)
       }
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [screen, detailOpen, printOpen, router, fetchVouchers])
+  }, [screen, detailOpen, printOpen, pagedItems, selectedIdx, handleExit, fetchVouchers])
 
   if (screen === "entry") {
     return (
@@ -386,8 +420,12 @@ export default function RGM220CPage() {
                 pagedItems.map((it, idx) => (
                   <TableRow
                     key={`${it.yar}-${it.company_code}-${it.branch_code}-${it.doc_no}`}
+                    onClick={() => setSelectedIdx(idx)}
                     onDoubleClick={() => handleOpenDetail(it, false)}
-                    className="cursor-pointer hover:bg-blue-50/70 border-b border-slate-100"
+                    className={cn(
+                      "cursor-pointer hover:bg-blue-50/70 border-b border-slate-100",
+                      selectedIdx === idx && "bg-blue-50/80 shadow-[inset_3px_0_0_0_#2563eb]"
+                    )}
                   >
                     <TableCell className="text-center font-mono text-slate-500">{(page - 1) * PAGE_SIZE + idx + 1}</TableCell>
                     <TableCell className="text-center">
@@ -472,7 +510,7 @@ export default function RGM220CPage() {
             <Plus className="w-3.5 h-3.5" />
             เพิ่มใบเคลียร์เงิน (F1)
           </Button>
-          <Button type="button" size="sm" variant="outline" className="h-7 text-xs px-3 gap-1 border-slate-300 text-slate-700" onClick={() => router.push("/registration")}>
+          <Button type="button" size="sm" variant="outline" className="h-7 text-xs px-3 gap-1 border-slate-300 text-slate-700" onClick={handleExit}>
             <LogOut className="w-3.5 h-3.5" />
             ออก (F3)
           </Button>
@@ -500,6 +538,15 @@ export default function RGM220CPage() {
         open={printOpen}
         onOpenChange={setPrintOpen}
         detail={detailData}
+        options={options}
+        onChequeSaved={async () => {
+          if (!detailData) return
+          const h = detailData.header
+          const res = await fetch(
+            `/api/v1/registration/rgm220c/vouchers/${h.yar}/${encodeURIComponent(h.company_code)}/${encodeURIComponent(h.branch_code)}/${h.doc_no_num}`
+          )
+          if (res.ok) setDetailData(await res.json())
+        }}
       />
     </div>
   )

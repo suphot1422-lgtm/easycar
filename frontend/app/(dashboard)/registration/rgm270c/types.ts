@@ -16,6 +16,7 @@ export interface RegOptions {
 export interface ClearedChequeItem {
   yar: number
   company_code: string
+  company_name?: string
   branch_code: string
   doc_code: string
   doc_no: string

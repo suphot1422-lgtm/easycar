@@ -30,10 +30,12 @@ def rgm260c_options(db: Session = Depends(get_db)):
 def rgm260c_list_receipts(
     company_code: str = Query("88"),
     branch_code: str = Query("ALL"),
+    department: str = Query("ALL"),
     from_date: Optional[str] = Query(None),
     to_date: Optional[str] = Query(None),
     payment_method: str = Query("ALL"),
     status: str = Query("ALL"),
+    action_filter: str = Query("ALL"),
     search: Optional[str] = Query(None),
     limit: int = Query(250, ge=1, le=1000),
     offset: int = Query(0, ge=0),
@@ -43,10 +45,12 @@ def rgm260c_list_receipts(
         db,
         company_code=company_code,
         branch_code=branch_code,
+        department=department,
         from_date=from_date,
         to_date=to_date,
         payment_method=payment_method,
         status=status,
+        action_filter=action_filter,
         search=search,
         limit=limit,
         offset=offset,
@@ -58,10 +62,15 @@ def rgm260c_open_receivables(
     company_code: str = Query("88"),
     branch_code: str = Query("00"),
     customer_code: str = Query(""),
+    seq: str = Query("ALL"),
     db: Session = Depends(get_db),
 ):
     return get_open_receivables(
-        db, company_code=company_code, branch_code=branch_code, customer_code=customer_code
+        db,
+        company_code=company_code,
+        branch_code=branch_code,
+        customer_code=customer_code,
+        seq=seq,
     )
 
 

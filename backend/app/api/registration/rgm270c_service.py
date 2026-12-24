@@ -13,6 +13,7 @@ from app.api.registration.reg_common import (
     insert_gl_line,
     load_bikcde_map,
     load_customer_cache,
+    load_gl_account_names,
     next_biknb1_doc_no,
     parse_dmy_to_ymd_greg,
     s,
@@ -33,6 +34,7 @@ def list_cleared_cheques(
     t_ymd = parse_dmy_to_ymd_greg(date_to)
 
     bk_map = load_bikcde_map(db, "BK")
+    cm_map = load_bikcde_map(db, "CM")
     resolve_cust = load_customer_cache(db)
 
     rt7_map: Dict[Tuple[int, str, str, str, int], Dict[str, Any]] = {}
@@ -46,15 +48,17 @@ def list_cleared_cheques(
             "idt": i(r[5]), "not": s(r[6]), "tgl": s(r[7]),
         }
 
-    gl_map: Dict[Tuple[str, str, str, str], int] = {}
+    gl_map: Dict[Tuple[str, str, str, str, int], int] = {}
+    gl_map_fallback: Dict[Tuple[str, str, str, str], int] = {}
     for r in db.execute(text("""
         SELECT TRIM(COALESCE("CMPGT1", '')), TRIM(COALESCE("BRNGT1", '')),
-               TRIM(COALESCE("RCDGT1", '')), TRIM(COALESCE("RNOGT1", '')), "DNOGT1"
+               TRIM(COALESCE("RCDGT1", '')), TRIM(COALESCE("RNOGT1", '')), "RDTGT1", "DNOGT1"
         FROM iszdta."GSKGT1"
         WHERE TRIM(COALESCE("DCDGT1", '')) = '991'
           AND TRIM(COALESCE("STSGT1", 'A')) != 'I'
     """)).fetchall():
-        gl_map[(s(r[0]), s(r[1]), s(r[2]), s(r[3]))] = i(r[4])
+        gl_map[(s(r[0]), s(r[1]), s(r[2]), s(r[3]), i(r[4]))] = i(r[5])
+        gl_map_fallback[(s(r[0]), s(r[1]), s(r[2]), s(r[3]))] = i(r[5])
 
     conds = [
         'TRIM(COALESCE("PRTYM5", \'\')) != \'Y\'',
@@ -100,16 +104,20 @@ def list_cleared_cheques(
         bnk, nte, cno, ser, amt = s(r[9]), s(r[10]), s(r[11]), s(r[12]), f(r[13])
         rt7 = rt7_map.get((yar, cmpc, brnc, dcd, dno))
         cheque_no = nte or (rt7["not"] if rt7 else "") or fmt_doc(dno)
-        cust = resolve_cust(cno, brnc)
+        cust = resolve_cust(cno, brnc, cmpc)
         bname = bk_map.get(bnk, {}).get("tnm") or bnk
+        cname = cm_map.get(cmpc, {}).get("tnm") or ("บัญชีผู้บริหาร" if cmpc == "88" else "บ.ระยองอีซูซุเซลส์ จก." if cmpc == "99" else cmpc)
         gl_no = (
-            gl_map.get((cmpc, brnc, dcd, fmt_doc(dno)))
-            or gl_map.get((cmpc, brnc, dcd, str(dno)))
+            gl_map.get((cmpc, brnc, dcd, fmt_doc(dno), idt))
+            or gl_map.get((cmpc, brnc, dcd, str(dno), idt))
+            or gl_map_fallback.get((cmpc, brnc, dcd, fmt_doc(dno)))
+            or gl_map_fallback.get((cmpc, brnc, dcd, str(dno)))
         )
 
         item = {
             "yar": yar,
             "company_code": cmpc,
+            "company_name": cname,
             "branch_code": brnc,
             "doc_code": dcd,
             "doc_no": fmt_doc(dno),
@@ -190,7 +198,7 @@ def list_pending_cheques(
         yar, cmpc, brnc, dcd, dno, seq = i(r[0]), s(r[1]), s(r[2]), s(r[3]), i(r[4]), i(r[5])
         idt, cdt, bnk, nte, nty = i(r[6]), i(r[7]), s(r[8]), s(r[9]), s(r[10])
         cno, ser, amt = s(r[11]), s(r[12]), f(r[13])
-        cust = resolve_cust(cno, brnc)
+        cust = resolve_cust(cno, brnc, cmpc)
         bname = bk_map.get(bnk, {}).get("tnm") or bnk
         item = {
             "yar": yar,
@@ -234,9 +242,11 @@ def get_cleared_cheque_detail(
     brn_code: str,
     dcd: str,
     dno: int,
+    seq_no: int = 1,
 ) -> Dict[str, Any]:
     """Fetch BIKYM5 + BIKRT7 + GSKGT1 ('991') lines for a cleared cheque."""
     bk_map = load_bikcde_map(db, "BK")
+    cm_map = load_bikcde_map(db, "CM")
     resolve_cust = load_customer_cache(db)
 
     ym5 = db.execute(
@@ -249,18 +259,21 @@ def get_cleared_cheque_detail(
                    COALESCE("AMTYM5", 0), TRIM(COALESCE("PRTYM5", ''))
             FROM iszdta."BIKYM5"
             WHERE "YARYM5" = :yar AND TRIM("CMPYM5") = :cmp AND TRIM("BRNYM5") = :brn
-              AND TRIM("DCDYM5") = :dcd AND "DNOYM5" = :dno
+              AND TRIM("DCDYM5") = :dcd AND "DNOYM5" = :dno AND "SEQYM5" = :seq
             LIMIT 1
         """),
-        {"yar": yar, "cmp": cmp_code.strip(), "brn": brn_code.strip(), "dcd": dcd.strip(), "dno": dno},
+        {"yar": yar, "cmp": cmp_code.strip(), "brn": brn_code.strip(), "dcd": dcd.strip(), "dno": dno, "seq": seq_no},
     ).fetchone()
     if not ym5:
         raise HTTPException(status_code=404, detail="ไม่พบข้อมูลเช็คในระบบ")
 
     cno = s(ym5[11])
+    cmpc = s(ym5[1])
     brnc = s(ym5[2])
     bnk = s(ym5[9])
-    cust = resolve_cust(cno, brnc)
+    idt = i(ym5[6])
+    cust = resolve_cust(cno, brnc, cmpc)
+    cname = cm_map.get(cmpc, {}).get("tnm") or ("บัญชีผู้บริหาร" if cmpc == "88" else "บ.ระยองอีซูซุเซลส์ จก." if cmpc == "99" else cmpc)
 
     gl_rows = db.execute(
         text("""
@@ -275,12 +288,15 @@ def get_cleared_cheque_detail(
               AND TRIM(COALESCE("DCDGT1", '')) = '991'
               AND TRIM(COALESCE("RCDGT1", '')) = :dcd
               AND TRIM(COALESCE("RNOGT1", '')) IN (:rno_pad, :rno_raw)
+              AND ("RDTGT1" = :idt OR COALESCE("RDTGT1", 0) = 0)
               AND TRIM(COALESCE("STSGT1", 'A')) != 'I'
             ORDER BY "DNOGT1" ASC, "SEQGT1" ASC
         """),
-        {"cmp": cmp_code.strip(), "brn": brnc, "dcd": dcd.strip(), "rno_pad": fmt_doc(dno), "rno_raw": str(dno)},
+        {"cmp": cmpc, "brn": brnc, "dcd": dcd.strip(), "rno_pad": fmt_doc(dno), "rno_raw": str(dno), "idt": idt},
     ).fetchall()
 
+    acct_names = load_gl_account_names(db, cmpc, [s(g[4]) for g in gl_rows])
+    gl_fallback = {"028999": "เช็คจ่ายรอตัดบัญชี", "020210": "เงินฝากธนาคาร"}
     gl_lines = [
         {
             "gl_doc_no": fmt_doc(g[0]),
@@ -288,7 +304,7 @@ def get_cleared_cheque_detail(
             "doc_date": fmt_ymd(g[2]),
             "prefix": s(g[3]),
             "account_code": s(g[4]),
-            "account_name": "เช็คจ่ายรอตัดบัญชี" if s(g[4]) == "028999" else "เงินฝากธนาคาร" if s(g[4]) == "020210" else s(g[4]),
+            "account_name": acct_names.get(s(g[4])) or gl_fallback.get(s(g[4]), s(g[4])),
             "dcr": s(g[5]),
             "debit": f(g[6]) if s(g[5]) == "D" else 0.0,
             "credit": f(g[6]) if s(g[5]) == "C" else 0.0,
@@ -300,7 +316,8 @@ def get_cleared_cheque_detail(
     return {
         "cheque": {
             "yar": i(ym5[0]),
-            "company_code": s(ym5[1]),
+            "company_code": cmpc,
+            "company_name": cname,
             "branch_code": brnc,
             "doc_code": s(ym5[3]),
             "doc_no": fmt_doc(ym5[4]),
@@ -438,7 +455,7 @@ def clear_cheques_batch(
         # 3) BIKNB1 ('991') + GL lines (Dr 028999 / Cr 020210)
         if amt != 0:
             gl_dno = next_biknb1_doc_no(db, su_yy, cmp_c, brn_c, "991", su_mm, commit_increment=True)
-            cust_name = resolve_cust(cno, brn_c)["name"] or cno
+            cust_name = resolve_cust(cno, brn_c, cmp_c)["name"] or cno
             nar = f"จ่ายชำระหนี้ {cust_name}"
             pfx = f"{brn_c}00"
             for seq_gl, acct, dcr in ((1, "028999", "D"), (2, "020210", "C")):

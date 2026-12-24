@@ -14,7 +14,7 @@ from .reg_common import (
     f, fmt_doc, fmt_ymd, format_gl_acct_6, get_lock_date_ymd,
     gregorian_ymd_today, i, insert_gl_line, load_bikcde_full_map,
     load_bikcde_map, load_customer_cache, load_product_map,
-    next_biknb1_doc_no, number_to_thai_baht, parse_dmy_to_ymd_greg, s,
+    next_biknb1_doc_no, number_to_thai_baht, parse_dmy_to_ymd_greg, s, split_gl_account,
 )
 
 CASH_BANK_BY_BRANCH = {
@@ -52,6 +52,8 @@ class Rgm260GlLineItem(BaseModel):
     amount: float
     narration: str = ""
     cheque_no: str = ""
+    sts: str = "A"  # 'A' or 'I' (SCRN05.STS#)
+    link: str = "N"  # 'N', '1', '2' (SCRN05.LINK#)
 
 
 class Rgm260SaveRequest(BaseModel):
@@ -118,7 +120,7 @@ def get_rgm260_options(db: Session) -> Dict[str, Any]:
             "gl_acct": format_gl_acct_6(v["va1"]),
         }
         for k, v in sorted(tr_map.items())
-        if v["sts"] != "I"
+        if v["sts"] != "I" and k not in ("90", "91", "97", "98", "99")
     ]
     return {
         "companies": companies,
@@ -139,10 +141,12 @@ def list_rgm260_receipts(
     *,
     company_code: str = "88",
     branch_code: str = "ALL",
+    department: str = "ALL",
     from_date: Optional[str] = None,
     to_date: Optional[str] = None,
     payment_method: str = "ALL",
     status: str = "ALL",
+    action_filter: str = "ALL",
     search: Optional[str] = None,
     limit: int = 250,
     offset: int = 0,
@@ -155,6 +159,9 @@ def list_rgm260_receipts(
     if branch_code and branch_code.upper() != "ALL":
         conds.append('TRIM(COALESCE(r."BRNRT4", \'\')) = :brn')
         params["brn"] = branch_code.strip()
+    if department and department.upper() != "ALL":
+        conds.append('TRIM(COALESCE(r."DEPRT4", \'\')) = :dep')
+        params["dep"] = department.strip()
     if payment_method and payment_method.upper() != "ALL":
         conds.append('TRIM(COALESCE(r."NTYRT4", \'\')) = :pm')
         params["pm"] = payment_method.strip()
@@ -178,7 +185,7 @@ def list_rgm260_receipts(
                TRIM(COALESCE(r."NTYRT4", '')), TRIM(COALESCE(r."PINRT4", '')),
                TRIM(COALESCE(r."BAKRT4", '')), TRIM(COALESCE(r."NOTRT4", '')),
                r."DDTRT4", TRIM(COALESCE(r."NARRT4", '')), TRIM(COALESCE(r."STSRT4", '')),
-               TRIM(COALESCE(r."RADRT4", '')), r."RDNRT4", TRIM(COALESCE(r."DEPRT4", ''))
+               TRIM(COALESCE(r."RDCRT4", '')), r."RDNRT4", TRIM(COALESCE(r."DEPRT4", ''))
         FROM iszdta."BIKRT4" r
         WHERE {where_sql}
         ORDER BY r."IDTRT4" DESC, r."DNORT4" DESC,
@@ -187,6 +194,8 @@ def list_rgm260_receipts(
 
     resolve_cust = load_customer_cache(db)
     bk_map = load_bikcde_map(db, "BK")
+    lock_ymd, _ = get_lock_date_ymd(db, "421")
+    act_flt = (action_filter or "ALL").strip().upper()
     q = (search or "").strip().lower()
     seen_docs = set()
     items = []
@@ -210,7 +219,15 @@ def list_rgm260_receipts(
             if q not in hay:
                 continue
         sts = s(r[13])
+        rdc_v = s(r[14])
+        idt_v = i(r[4])
         is_cancelled = sts == "I"
+        can_edit = (not is_cancelled) and (rdc_v != "999") and (not lock_ymd or idt_v >= lock_ymd)
+        can_cancel = can_edit and (cmp_c == "88")
+        if act_flt == "EDITABLE" and not can_edit:
+            continue
+        if act_flt == "VIEW_ONLY" and can_edit:
+            continue
         amt = f(r[6])
         if is_cancelled:
             cancelled_count += 1
@@ -223,9 +240,10 @@ def list_rgm260_receipts(
             "yar": i(r[0]),
             "company_code": cmp_c,
             "branch_code": brn_c,
+            "department": s(r[16]),
             "doc_no": dno,
             "doc_no_fmt": fmt_doc(dno),
-            "receipt_date": fmt_ymd(r[4]),
+            "receipt_date": fmt_ymd(idt_v),
             "customer_code": cno,
             "customer_name": cname,
             "amount": amt,
@@ -239,7 +257,10 @@ def list_rgm260_receipts(
             "notes": nar,
             "status_raw": sts or "A",
             "is_cancelled": is_cancelled,
-            "status_label": "ยกเลิกแล้ว" if is_cancelled else "บันทึกแล้ว",
+            "status_label": "ยกเลิก" if is_cancelled else "ปกติ",
+            "status_text": "ยกเลิก" if is_cancelled else "ปกติ",
+            "can_edit": can_edit,
+            "can_cancel": can_cancel,
         })
 
     total = len(items)
@@ -259,21 +280,27 @@ def get_open_receivables(
     company_code: str = "88",
     branch_code: str = "00",
     customer_code: str = "",
+    seq: str = "ALL",
 ) -> Dict[str, Any]:
-    """SCRDA01: BIKAM4 SEQAM4=2 PRCAM4<>'P' BALAM4>0 (RGM260 includes 99/88; RGM261 only 99)."""
+    """SCRDA01/SCRN03: BIKAM4 PRCAM4<>'P' BALAM4>0 (RGM260: CMP 88/99; RGM261: CMP 99; SEQ 0/1/2/3)."""
     cmp_cond = (
         'TRIM(COALESCE(a."CMPAM4", \'\')) IN (\'99\', \'88\')'
         if company_code.strip() == "88"
         else 'TRIM(COALESCE(a."CMPAM4", \'\')) = :cmp'
     )
+    seq_t = (seq or "ALL").strip().upper()
     conds = [
         cmp_cond,
-        'a."SEQAM4" = 2',
         'COALESCE(TRIM(a."PRCAM4"), \'\') != \'P\'',
         'COALESCE(a."BALAM4", 0) > 0',
         'COALESCE(TRIM(a."STSAM4"), \'\') != \'I\'',
     ]
     params: Dict[str, Any] = {"cmp": company_code.strip()}
+    if seq_t in ("0", "1", "2", "3"):
+        conds.append('a."SEQAM4" = :seq_num')
+        params["seq_num"] = int(seq_t)
+    else:
+        conds.append('a."SEQAM4" IN (0, 1, 2, 3)')
     if branch_code and branch_code.upper() != "ALL":
         conds.append('TRIM(COALESCE(a."BRNAM4", \'\')) = :brn')
         params["brn"] = branch_code.strip()
@@ -287,7 +314,8 @@ def get_open_receivables(
                TRIM(COALESCE(a."DEPAM4", '01')), COALESCE(a."AMTAM4", 0), COALESCE(a."BALAM4", 0),
                TRIM(COALESCE(a."SERAM4", '')), TRIM(COALESCE(o."PRDOM5", '')),
                TRIM(COALESCE(o."COLOM5", '')), TRIM(COALESCE(o."STYOM5", '')),
-               TRIM(COALESCE(o."SEROM5", ''))
+               TRIM(COALESCE(o."SEROM5", '')), TRIM(COALESCE(o."STPOM5", '')),
+               COALESCE(o."DWTOM5", 0)
         FROM iszdta."BIKAM4" a
         LEFT JOIN iszdta."BIKOM5" o
           ON o."YAROM5" = a."YARAM4" AND TRIM(o."CMPOM5") = '99'
@@ -324,36 +352,47 @@ def get_open_receivables(
             "color": s(r[14]),
             "engine_no": s(r[15]),
             "chassis_no": s(r[16]) or s(r[12]),
+            "sale_type": s(r[17]),
+            "down_payment_limit": f(r[18]),
         })
     return {"items": items, "total": len(items)}
 
 
 def search_gl_accounts(db: Session, company_code: str = "88", q: str = "", limit: int = 50) -> Dict[str, Any]:
-    conds = ['TRIM(COALESCE("STSAC1", \'\')) != \'I\'', 'TRIM("CMPAC1") = :cmp']
+    conds = [
+        'TRIM(COALESCE("STSAC1", \'\')) != \'I\'',
+        'TRIM("CMPAC1") = :cmp',
+        'TRIM(COALESCE("ATPAC1", \'\')) != \'\'',
+        'TRIM(COALESCE("ARNAC1", \'\')) != \'\'',
+    ]
     params: Dict[str, Any] = {"cmp": company_code.strip() or "88", "limit": limit}
     acc_cond = build_account_search_condition(q, params)
     if acc_cond:
         conds.append(acc_cond)
     rows = db.execute(text(f"""
         SELECT DISTINCT
-            TRIM("AGPAC1")||TRIM("ASGAC1")||TRIM("ATPAC1")||TRIM("ARNAC1") AS code,
+            TRIM(COALESCE("AGPAC1", ''))||TRIM(COALESCE("ASGAC1", ''))||TRIM(COALESCE("ATPAC1", ''))||TRIM(COALESCE("ARNAC1", '')) AS code,
             TRIM(COALESCE("TNMAC1", '')) AS name
         FROM iszdta."GSKAC1"
         WHERE {" AND ".join(conds)}
         ORDER BY code ASC
         LIMIT :limit
     """), params).fetchall()
-    return {"items": [{"acct_code": s(r[0]), "acct_name": s(r[1])} for r in rows], "total": len(rows)}
+    return {"items": [{"acct_code": s(r[0]), "acct_name": s(r[1])} for r in rows if s(r[0])], "total": len([r for r in rows if s(r[0])])}
 
 
-def _build_crm221_header_extras(db: Session, cmp_c: str, brn_c: str, cno: str, ref_rows: List[Any]) -> Dict[str, Any]:
+def _build_crm221_header_extras(
+    db: Session, cmp_c: str, brn_c: str, brn_name: str, cno: str, ref_rows: List[Any]
+) -> Dict[str, Any]:
     addr1, addr2, addr3, tax_id = "", "", "", ""
+    reg_addr1, reg_addr2, reg_addr3, cust_branch_label = "", "", "", ""
     if cno.startswith("1") and len(cno) > 1 and cno[1:].isdigit():
         epn = int(cno[1:])
         m = db.execute(text("""
             SELECT TRIM(COALESCE("DA1MAS", '')), TRIM(COALESCE("DA2MAS", '')), TRIM(COALESCE("DZPMAS", '')),
                    TRIM(COALESCE("DTLMAS", '')), TRIM(COALESCE("AD1MAS", '')), TRIM(COALESCE("AD2MAS", '')),
-                   TRIM(COALESCE("PHNMAS", ''))
+                   TRIM(COALESCE("PHNMAS", '')), TRIM(COALESCE("RA1MAS", '')), TRIM(COALESCE("RA2MAS", '')),
+                   TRIM(COALESCE("RZPMAS", '')), TRIM(COALESCE("RTLMAS", ''))
             FROM iszdta."BIKMAS"
             WHERE TRIM("DIVMAS") = :brn AND TRIM("ETYMAS") = '1' AND "EPNMAS" = :epn
             LIMIT 1
@@ -363,6 +402,9 @@ def _build_crm221_header_extras(db: Session, cmp_c: str, brn_c: str, cno: str, r
             addr2 = f"{s(m[1]) or s(m[5])} {s(m[2])}".strip()
             tel = s(m[3]) or s(m[6])
             addr3 = f"โทร. {tel}" if tel else ""
+            reg_addr1 = s(m[7])
+            reg_addr2 = f"{s(m[8])} {s(m[9])}".strip()
+            reg_addr3 = f"โทร. {s(m[10])}" if s(m[10]) else ""
         tax_id = s(db.execute(text("""
             SELECT TRIM(COALESCE("CDNECI", '')) FROM iszdta."BIKECI"
             WHERE TRIM("CMPECI") = :cmp AND TRIM("DIVECI") = :brn AND TRIM("ETYECI") = '1'
@@ -370,18 +412,37 @@ def _build_crm221_header_extras(db: Session, cmp_c: str, brn_c: str, cno: str, r
         """), {"cmp": cmp_c, "brn": brn_c, "epn": epn}).scalar())
     else:
         cmx = db.execute(text("""
-            SELECT TRIM(COALESCE("TA1CMX", '')), TRIM(COALESCE("TA2CMX", '')), TRIM(COALESCE("TELCMX", ''))
+            SELECT TRIM(COALESCE("TNMCMX", '')), TRIM(COALESCE("TA1CMX", '')),
+                   TRIM(COALESCE("TA2CMX", '')), TRIM(COALESCE("TELCMX", ''))
             FROM iszdta."BIKCMX" WHERE TRIM("CNOCMX") = :cno LIMIT 1
         """), {"cno": cno}).fetchone()
         if cmx:
-            addr1, addr2, addr3 = s(cmx[0]), s(cmx[1]), (f"โทร. {s(cmx[2])}" if s(cmx[2]) else "")
+            addr1, addr2 = s(cmx[0]) or s(cmx[1]), s(cmx[1]) if s(cmx[0]) else s(cmx[2])
+            addr3 = f"{s(cmx[2]) if s(cmx[0]) else ''} {f'โทร. {s(cmx[3])}' if s(cmx[3]) else ''}".strip()
         else:
             cm1 = db.execute(text('SELECT TRIM(COALESCE("TA1CM1",\'\')), TRIM(COALESCE("TA2CM1",\'\')) FROM iszdta."BIKCM1" WHERE TRIM("CNOCM1")=:cno LIMIT 1'), {"cno": cno}).fetchone()
             if cm1:
                 addr1, addr2 = s(cm1[0]), s(cm1[1])
-        am3 = db.execute(text('SELECT TRIM(COALESCE("DTLAM3",\'\')), "CRLAM3" FROM iszdta."BIKAM3" WHERE TRIM("CNOAM3")=:cno LIMIT 1'), {"cno": cno}).fetchone()
-        if am3 and (s(am3[0]) or i(am3[1]) > 0):
-            tax_id = f"{s(am3[0])}{i(am3[1]) if i(am3[1]) > 0 else ''}".strip()
+        reg_addr1, reg_addr2, reg_addr3 = addr1, addr2, addr3
+        am3 = db.execute(text("""
+            SELECT TRIM(COALESCE("DTLAM3",'')), "CRLAM3", TRIM(COALESCE("AMPAM3",'')), COALESCE("BFIAM3", 0)
+            FROM iszdta."BIKAM3" WHERE TRIM("CNOAM3")=:cno
+            ORDER BY CASE WHEN TRIM("ACCAM3")='0000' THEN 0 ELSE 1 END ASC LIMIT 1
+        """), {"cno": cno}).fetchone()
+        if am3:
+            if s(am3[0]) or i(am3[1]) > 0:
+                raw_tid = f"{s(am3[0])}{i(am3[1]) if i(am3[1]) > 0 else ''}".strip()
+                tax_id = "" if raw_tid == "00000000" else raw_tid
+            if s(am3[2]):
+                bfi = i(am3[3])
+                if bfi > 0:
+                    cust_branch_label = f"สาขาที่ {bfi:05d}"
+                else:
+                    cq_nm = s(db.execute(text("""
+                        SELECT TRIM(COALESCE("TNMCDE",'')) FROM iszdta."BIKCDE"
+                        WHERE TRIM("FMTCDE")='1' AND TRIM("CIDCDE")='CQ' AND TRIM("CNOCDE")=:amp LIMIT 1
+                    """), {"amp": s(am3[2])}).scalar())
+                    cust_branch_label = cq_nm
 
     model_name, chassis_no, engine_no, contract_no, reg_plate = "", "", "", "", ""
     for d in ref_rows:
@@ -417,8 +478,43 @@ def _build_crm221_header_extras(db: Session, cmp_c: str, brn_c: str, cno: str, r
                 chassis_no, engine_no, prd = s(ot[0]), s(ot[1]), s(ot[2])
                 model_name = s(db.execute(text('SELECT TRIM(COALESCE("TN1PM1",\'\')) FROM iszdta."BIKPM1" WHERE TRIM("ITNPM1")=:p LIMIT 1'), {"p": prd}).scalar()) or prd
                 break
+    first_typ = s(ref_rows[0][6]) if ref_rows else ""
+    ind24 = first_typ in ("01", "25", "26", "28", "29", "30", "32")
+    ind25 = (not ind24) and (first_typ == "31")
+    if ind25:
+        doc_title = "ใบเสร็จรับเงิน"
+    elif ind24:
+        doc_title = "ใบเสร็จรับเงิน / ใบกำกับภาษี"
+    elif brn_c == "01":
+        doc_title = "ใบรับเงินแทน ออกโดย สาขา 00001"
+    elif brn_c == "02":
+        doc_title = "ใบรับเงินแทน ออกโดย สาขา 00002"
+    else:
+        doc_title = "ใบรับเงินแทน"
+    tax_branch_note = ""
+    if ind24 or ind25:
+        sub_brn = "สาขา 00001" if brn_c == "01" else (brn_name or f"สาขา {brn_c}")
+        tax_branch_note = f"สาขาที่ออกใบกำกับภาษี คือ {sub_brn}"
+
+    crm222_bank_ref = ""
+    if ref_rows:
+        f_rdc, f_rdn, f_rdt = s(ref_rows[0][0]), i(ref_rows[0][1]), i(ref_rows[0][3])
+        am5_r = db.execute(text("""
+            SELECT TRIM(COALESCE("BNKAM5",'')), TRIM(COALESCE("NTEAM5",'')), TRIM(COALESCE("SERAM5",''))
+            FROM iszdta."BIKAM5"
+            WHERE TRIM("CMPAM5")=:cmp AND TRIM("BRNAM5")=:brn AND TRIM("CNOAM5")=:cno
+              AND TRIM("RDCAM5")=:rdc AND TRIM("RDNAM5")=:rdn AND "RDTAM5"=:rdt
+            ORDER BY "SEQAM5" ASC LIMIT 1
+        """), {"cmp": cmp_c, "brn": brn_c, "cno": cno, "rdc": f_rdc, "rdn": str(f_rdn), "rdt": f_rdt}).fetchone()
+        if am5_r and (s(am5_r[0]) or s(am5_r[1])):
+            crm222_bank_ref = f"{s(am5_r[0])}/{s(am5_r[1])}{s(am5_r[2])}".strip("/")
+
     return {
         "addr1": addr1, "addr2": addr2, "addr3": addr3, "tax_id": tax_id,
+        "reg_addr1": reg_addr1, "reg_addr2": reg_addr2, "reg_addr3": reg_addr3,
+        "cust_branch_label": cust_branch_label,
+        "crm221_doc_title": doc_title, "crm221_tax_branch_note": tax_branch_note,
+        "hide_note": first_typ == "31", "crm222_bank_ref": crm222_bank_ref,
         "model_name": model_name, "chassis_no": chassis_no, "engine_no": engine_no,
         "contract_no": contract_no, "reg_plate": reg_plate,
     }
@@ -431,7 +527,7 @@ def get_rgm260_receipt_detail(db: Session, yar: int, cmp_c: str, brn_c: str, dno
                TRIM(COALESCE("NTYRT4", '')), TRIM(COALESCE("PINRT4", '')),
                TRIM(COALESCE("BAKRT4", '')), TRIM(COALESCE("NOTRT4", '')),
                "DDTRT4", TRIM(COALESCE("REFRT4", '')), TRIM(COALESCE("NARRT4", '')),
-               TRIM(COALESCE("STSRT4", '')), TRIM(COALESCE("RADRT4", ''))
+               TRIM(COALESCE("STSRT4", '')), TRIM(COALESCE("RDCRT4", ''))
         FROM iszdta."BIKRT4"
         WHERE "YARRT4" = :yar AND TRIM("CMPRT4") = :cmp AND TRIM("BRNRT4") = :brn
           AND TRIM("DCDRT4") = '176' AND "DNORT4" = :dno
@@ -457,7 +553,8 @@ def get_rgm260_receipt_detail(db: Session, yar: int, cmp_c: str, brn_c: str, dno
         SELECT "SEQGT1", TRIM(COALESCE("PFXGT1", '')),
                TRIM("AGPGT1")||TRIM("ASGGT1")||TRIM("ATPGT1")||TRIM("ARNGT1") AS acct,
                TRIM(COALESCE("DCRGT1", 'D')), COALESCE("AMTGT1", 0),
-               TRIM(COALESCE("NARGT1", '')), TRIM(COALESCE("CHQGT1", ''))
+               TRIM(COALESCE("NARGT1", '')), TRIM(COALESCE("CHQGT1", '')),
+               TRIM(COALESCE("STSGT1", 'A')), TRIM(COALESCE("LNKGT1", 'N'))
         FROM iszdta."GSKGT1"
         WHERE "YARGT1" = :yar AND TRIM("CMPGT1") = :cmp AND TRIM("BRNGT1") = :brn
           AND TRIM("DCDGT1") = '421' AND "DNOGT1" = :dno AND COALESCE(TRIM("STSGT1"), '') != 'I'
@@ -485,7 +582,8 @@ def get_rgm260_receipt_detail(db: Session, yar: int, cmp_c: str, brn_c: str, dno
 
     cno = s(hdr[5])
     cust_info = resolve_cust(cno, brn_c)
-    extras = _build_crm221_header_extras(db, cmp_c, brn_c, cno, det_rows)
+    brn_nm = bn_map.get(f"{cmp_c}{brn_c}", {}).get("tnm", brn_c)
+    extras = _build_crm221_header_extras(db, cmp_c, brn_c, brn_nm, cno, det_rows)
     allocations = []
     crm221_total = 0.0
     for r in det_rows:
@@ -500,6 +598,7 @@ def get_rgm260_receipt_detail(db: Session, yar: int, cmp_c: str, brn_c: str, dno
         vat_split = (typ in VAT_SPLIT_TYPES) or (yar >= 23 and typ == "01")
         net_amt = round(amt / 1.07, 2) if vat_split else amt
         vat_amt = round(amt - net_amt, 2) if vat_split else 0.0
+        show_paren = is_cpn and (not vat_split) and (typ != "31")
         allocations.append({
             "seq": i(r[10]),
             "department": s(r[4]),
@@ -512,6 +611,7 @@ def get_rgm260_receipt_detail(db: Session, yar: int, cmp_c: str, brn_c: str, dno
             "receipt_type": typ,
             "receipt_type_name": tr_map.get(typ, {}).get("tnm", typ),
             "is_cpn": is_cpn,
+            "show_paren": show_paren,
             "amount": amt,
             "net_amount": net_amt,
             "vat_amount": vat_amt,
@@ -525,11 +625,22 @@ def get_rgm260_receipt_detail(db: Session, yar: int, cmp_c: str, brn_c: str, dno
             {"cmp": cmp_c},
         ).fetchall()
     }
+    pt_map = load_bikcde_map(db, "PT")
+    cm3 = db.execute(text("""
+        SELECT TRIM(COALESCE("TNMCM3",'')), TRIM(COALESCE("TA1CM3",'')),
+               TRIM(COALESCE("TA2CM3",'')), TRIM(COALESCE("TIDCM3",''))
+        FROM iszdta."BIKCM3"
+        WHERE TRIM("CMPCM3")=:cmp AND TRIM("BRNCM3")=:brn LIMIT 1
+    """), {"cmp": cmp_c, "brn": brn_c}).fetchone()
+    cmp_tax_id = s(cm3[3]) if cm3 else ""
+    cmp_addr = f"{s(cm3[1])} {s(cm3[2])}".strip() if cm3 else ""
+
     gl_lines = [
         {
             "seq": i(r[0]), "prefix": s(r[1]), "acct_code": s(r[2]),
             "acct_name": accts.get(s(r[2]), ""), "dcr": s(r[3]),
             "amount": f(r[4]), "narration": s(r[5]), "cheque_no": s(r[6]),
+            "sts": s(r[7]) or "A", "link": s(r[8]) or "N",
         }
         for r in gl_rows
     ]
@@ -538,9 +649,16 @@ def get_rgm260_receipt_detail(db: Session, yar: int, cmp_c: str, brn_c: str, dno
             "form_type": "ภ.ง.ด.3" if s(r[0]) == "A" else ("ภ.ง.ด.53" if s(r[0]) == "B" else "ภ.ง.ด.1"),
             "payee_name": s(r[1]), "tax_id": s(r[2]), "base_amount": f(r[3]),
             "wht_amount": f(r[4]), "cert_dcd": s(r[5]), "cert_no": fmt_doc(r[6]),
+            "cert_no_full": f"{yar:02d}-{i(r[6]):06d}" if i(r[6]) > 0 else "",
             "payee_addr1": s(r[7]), "payee_addr2": s(r[8]),
-            "income_type": s(r[9]) or "15", "doc_date": fmt_ymd(r[10]),
-            "thai_baht": number_to_thai_baht(f(r[3])),
+            "income_type": s(r[9]) or "15",
+            "income_type_name": pt_map.get(s(r[9]) or "15", {}).get("tnm", "ค่าส่งเสริมการขาย / ค่าบริการ"),
+            "doc_date": fmt_ymd(r[10]),
+            "thai_baht": number_to_thai_baht(f(r[4])),
+            "base_thai_baht": number_to_thai_baht(f(r[3])),
+            "company_tax_id": cmp_tax_id,
+            "company_addr": cmp_addr,
+            "customer_name": cust_info.get("name", cno),
         }
         for r in pv2_rows
     ]
@@ -551,12 +669,15 @@ def get_rgm260_receipt_detail(db: Session, yar: int, cmp_c: str, brn_c: str, dno
     pm = s(hdr[7])
     bk = s(hdr[9])
     is_cancelled = s(hdr[14]) == "I"
+    lock_ymd, _ = get_lock_date_ymd(db, "421")
+    can_edit = (not is_cancelled) and (s(hdr[15]) != "999") and (not lock_ymd or idt_num >= lock_ymd)
+    can_cancel = can_edit and (cmp_c == "88")
     return {
         "yar": yar,
         "company_code": cmp_c,
         "company_name": cm_map.get(cmp_c, {}).get("tnm", cmp_c),
         "branch_code": brn_c,
-        "branch_name": bn_map.get(f"{cmp_c}{brn_c}", {}).get("tnm", brn_c),
+        "branch_name": brn_nm,
         "doc_no": dno,
         "doc_no_fmt": fmt_doc(dno),
         "doc_prefix": BRANCH_PREFIX.get(brn_c, f"{brn_c}-"),
@@ -576,7 +697,10 @@ def get_rgm260_receipt_detail(db: Session, yar: int, cmp_c: str, brn_c: str, dno
         "ref_transfer_no": s(hdr[12]),
         "notes": s(hdr[13]),
         "is_cancelled": is_cancelled,
-        "status_label": "ยกเลิกแล้ว" if is_cancelled else "บันทึกแล้ว",
+        "status_label": "ยกเลิก" if is_cancelled else "ปกติ",
+        "status_text": "ยกเลิก" if is_cancelled else "ปกติ",
+        "can_edit": can_edit,
+        "can_cancel": can_cancel,
         "thai_baht": number_to_thai_baht(crm221_total),
         "crm221_total": round(crm221_total, 2),
         "print_extras": extras,
@@ -623,8 +747,12 @@ def _build_default_gl_lines(
         )
     ]
     net_alloc = 0.0
+    last_dep = "01"
     for a in allocations:
-        tr = tr_map.get(a.receipt_type.strip(), {})
+        typ_c = a.receipt_type.strip()
+        if typ_c == "97":
+            continue
+        tr = tr_map.get(typ_c, {})
         acct = format_gl_acct_6(tr.get("va1")) or "582000"
         is_cpn = tr.get("abb") == "CPN"
         dep = (a.department or "01").strip()[:2].zfill(2)
@@ -632,16 +760,17 @@ def _build_default_gl_lines(
             rdt_n = parse_dmy_to_ymd_greg(a.ref_date) or 0
             if _get_order_tn1_prefix(db, brn_c, a.ref_doc_no, rdt_n) in ("G", "F", "N"):
                 dep = "04"
+        last_dep = dep
         lines.append(Rgm260GlLineItem(
             prefix=f"{brn_c}{dep}", acct_code=acct,
             dcr="D" if is_cpn else "C", amount=round(a.amount, 2),
             narration=narration[:60], cheque_no=cheque_no[:12],
         ))
         net_alloc += (-a.amount if is_cpn else a.amount)
-        if a.receipt_type.strip() in WHT_TYPES:
+        if typ_c in WHT_TYPES:
             wht = round(a.amount * 0.03, 2)
             if wht > 0:
-                dr_acct = bank_acct if a.receipt_type.strip() in WHT_BANK_TYPES else "931450"
+                dr_acct = bank_acct if typ_c in WHT_BANK_TYPES else "931450"
                 cr_acct = "580200" if cno.startswith("1") else "580300"
                 lines.append(Rgm260GlLineItem(prefix=f"{brn_c}{dep}", acct_code=dr_acct, dcr="D", amount=wht, narration=narration[:60]))
                 lines.append(Rgm260GlLineItem(prefix=f"{brn_c}{dep}", acct_code=cr_acct, dcr="C", amount=wht, narration=narration[:60]))
@@ -650,10 +779,10 @@ def _build_default_gl_lines(
     if abs(diff) >= 0.01:
         if diff > 0:
             over_acct = format_gl_acct_6(tr_map.get("90", {}).get("va1")) or "860800"
-            lines.append(Rgm260GlLineItem(prefix=f"{brn_c}01", acct_code=over_acct, dcr="C", amount=diff, narration="เงินรับเกิน"))
+            lines.append(Rgm260GlLineItem(prefix=f"{brn_c}{last_dep}", acct_code=over_acct, dcr="C", amount=diff, narration="เงินรับเกิน"))
         else:
             under_acct = format_gl_acct_6(tr_map.get("91", {}).get("va1")) or "960800"
-            lines.append(Rgm260GlLineItem(prefix=f"{brn_c}01", acct_code=under_acct, dcr="D", amount=abs(diff), narration="เงินรับขาด"))
+            lines.append(Rgm260GlLineItem(prefix=f"{brn_c}{last_dep}", acct_code=under_acct, dcr="D", amount=abs(diff), narration="เงินรับขาด"))
     return lines
 
 
@@ -684,9 +813,9 @@ def preview_rgm260_gl(db: Session, req: Rgm260SaveRequest) -> Dict[str, Any]:
 
 def _reverse_old_receipt(
     db: Session, yar: int, cmp_c: str, brn_c: str, dno: int
-) -> Tuple[Dict[int, Tuple[str, int]], Dict[Tuple[int, str, int, int], float]]:
+) -> Tuple[List[Tuple[str, int]], Dict[Tuple[int, str, int, int], float]]:
     """RTNOLD: reverse BIKAM5 (171/175), BIKAM4, BIKAM1 (175), BIKPV2, GSKGT1, GSKGMM, BIKRT4.
-    Returns (old_pv2_nos by SEQPV2, reversed_am4_map by (ref_yar, rdc, rdn, rsq)).
+    Returns (ordered old_pv2_certs list, reversed_am4_map).
     """
     old_lines = db.execute(text("""
         SELECT TRIM(COALESCE("DCDRT4", '')), TRIM(COALESCE("RDCRT4", '')), "RDNRT4", "RSQRT4",
@@ -697,28 +826,32 @@ def _reverse_old_receipt(
     """), {"yar": yar, "cmp": cmp_c, "brn": brn_c, "dno": dno}).fetchall()
     if not old_lines:
         raise HTTPException(status_code=404, detail="ไม่พบเอกสารเดิมที่ต้องการแก้ไข")
+    if any(s(row[1]) == "999" for row in old_lines):
+        raise HTTPException(status_code=400, detail="เอกสารนี้อ้างอิงรายการพิเศษ (999) ไม่สามารถแก้ไขได้")
 
     old_pv2_rows = db.execute(text("""
         SELECT "SEQPV2", TRIM(COALESCE("RDCPV2", '')), "RDNPV2"
         FROM iszdta."BIKPV2"
         WHERE "YARPV2" = :yar AND TRIM("CMPPV2") = :cmp AND TRIM("BRNPV2") = :brn
           AND TRIM("DCDPV2") = '421' AND "DNOPV2" = :dno AND COALESCE(TRIM("STSPV2"), '') != 'I'
+        ORDER BY "SEQPV2" ASC
     """), {"yar": yar, "cmp": cmp_c, "brn": brn_c, "dno": dno}).fetchall()
-    old_pv2_nos = {i(r[0]): (s(r[1]), i(r[2])) for r in old_pv2_rows if i(r[2]) > 0}
+    old_pv2_certs = [(s(r[1]), i(r[2])) for r in old_pv2_rows if i(r[2]) > 0]
     reversed_am4: Dict[Tuple[int, str, int, int], float] = {}
+    am4_cmp_sql = 'TRIM("CMPAM4") = \'99\'' if cmp_c == "99" else 'TRIM("CMPAM4") IN (\'99\', :cmp)'
 
     for row in old_lines:
         dcd, rdc, rdn, rsq, rdt, amt, cps, ptp = s(row[0]), s(row[1]), i(row[2]), i(row[3]), i(row[4]), f(row[5]), s(row[6]), s(row[7])
         if dcd == "171" and rdn > 0 and ptp != "A" and cps != "CPN":
             ref_yar = rdt // 10000 if rdt > 0 else yar
-            db.execute(text("""
+            db.execute(text(f"""
                 UPDATE iszdta."BIKAM4"
                 SET "BALAM4" = COALESCE("BALAM4", 0) + :amt,
                     "BCYAM4" = COALESCE("BALAM4", 0) + :amt,
                     "PRCAM4" = 'U'
                 WHERE "YARAM4" = :ref_yar
-                  AND TRIM("CMPAM4") IN ('99', :cmp) AND TRIM("BRNAM4") = :brn
-                  AND TRIM("DCDAM4") = :rdc AND "DNOAM4" = :rdn AND "SEQAM4" = :rsq
+                  AND {am4_cmp_sql} AND TRIM("BRNAM4") = :brn
+                  AND TRIM("DCDAM4") = :rdc AND ("DNOAM4" = :rdn OR "ORDAM4" = :rdn) AND "SEQAM4" = :rsq
             """), {"amt": amt, "ref_yar": ref_yar, "cmp": cmp_c, "brn": brn_c, "rdc": rdc, "rdn": rdn, "rsq": rsq})
             key = (ref_yar, rdc, rdn, rsq)
             reversed_am4[key] = reversed_am4.get(key, 0.0) + amt
@@ -743,7 +876,7 @@ def _reverse_old_receipt(
         WHERE "YARPV2" = :yar AND TRIM("CMPPV2") = :cmp AND TRIM("BRNPV2") = :brn
           AND TRIM("DCDPV2") = '421' AND "DNOPV2" = :dno
     """), {"yar": yar, "cmp": cmp_c, "brn": brn_c, "dno": dno})
-    return old_pv2_nos, reversed_am4
+    return old_pv2_certs, reversed_am4
 
 
 def save_rgm260_receipt(db: Session, req: Rgm260SaveRequest) -> Dict[str, Any]:
@@ -813,12 +946,27 @@ def save_rgm260_receipt(db: Session, req: Rgm260SaveRequest) -> Dict[str, Any]:
         if a.amount <= 0:
             raise HTTPException(status_code=400, detail="ยอดเงินแต่ละรายการต้องมากกว่า 0")
         typ_c = a.receipt_type.strip()
-        if typ_c == "98":
-            raise HTTPException(status_code=400, detail="ไม่อนุญาตให้บันทึกรหัสประเภทเงินรับแทน 98")
+        if typ_c in ("90", "91", "97", "98", "99"):
+            raise HTTPException(status_code=400, detail=f"ไม่อนุญาตให้บันทึกรหัสประเภทเงินรับแทน {typ_c}")
         if typ_c not in tr_map:
             raise HTTPException(status_code=400, detail=f"ไม่พบประเภทเงินรับแทน {a.receipt_type}")
         if a.department.strip().zfill(2) not in dp_map:
             raise HTTPException(status_code=400, detail=f"ไม่พบรหัสแผนก {a.department}")
+        is_cpn = tr_map[typ_c]["abb"] == "CPN"
+        if not a.is_advance and a.ref_doc_no > 0:
+            if a.ref_seq == 0 and typ_c not in ("01", "02") and not is_cpn:
+                raise HTTPException(status_code=400, detail="ลำดับใบคำขอ 0 ต้องระบุประเภทเงินรับแทน 01, 02 หรือคูปองส่วนลดเท่านั้น")
+            if a.ref_seq == 1 and typ_c != "03" and not is_cpn:
+                raise HTTPException(status_code=400, detail="ลำดับใบคำขอ 1 ต้องระบุประเภทเงินรับแทน 03 หรือคูปองส่วนลดเท่านั้น")
+            if a.ref_seq == 2 and typ_c != "04":
+                raise HTTPException(status_code=400, detail="ลำดับใบคำขอ 2 (ค่าทะเบียน) ต้องระบุประเภทเงินรับแทน 04 เท่านั้น")
+            if a.ref_seq == 3 and typ_c != "05":
+                raise HTTPException(status_code=400, detail="ลำดับใบคำขอ 3 ต้องระบุประเภทเงินรับแทน 05 เท่านั้น")
+        if cmp_c == "88" and abs(a.amount - req.amount) >= 0.01:
+            raise HTTPException(
+                status_code=400,
+                detail=f"ระบบบริษัท 88 กำหนดให้จำนวนเงินตัดยอด ({a.amount:,.2f}) ต้องเท่ากับจำนวนเงินรับ ({req.amount:,.2f})",
+            )
 
     notes = (req.notes or "").strip()
     if cmp_c == "88" and not notes:
@@ -849,73 +997,124 @@ def save_rgm260_receipt(db: Session, req: Rgm260SaveRequest) -> Dict[str, Any]:
             if px and valid_orgs and px not in valid_orgs and px[:4] not in {o[:4] for o in valid_orgs}:
                 raise HTTPException(status_code=400, detail=f"ไม่พบรหัสหน่วยงาน/แผนก {px} ในระบบ")
 
-    sum_dr = round(sum(ln.amount for ln in gl_lines if ln.dcr.upper() == "D"), 2)
-    sum_cr = round(sum(ln.amount for ln in gl_lines if ln.dcr.upper() == "C"), 2)
+    active_gl = [ln for ln in gl_lines if (ln.sts or "A").strip().upper() != "I"]
+    sum_dr = round(sum(ln.amount for ln in active_gl if ln.dcr.upper() == "D"), 2)
+    sum_cr = round(sum(ln.amount for ln in active_gl if ln.dcr.upper() == "C"), 2)
     if abs(sum_dr - sum_cr) >= 0.01:
         raise HTTPException(status_code=400, detail=f"ยอดเดบิต ({sum_dr:,.2f}) ไม่เท่ากับเครดิต ({sum_cr:,.2f}) ไม่สามารถบันทึกได้")
 
-    old_pv2_nos: Dict[int, Tuple[str, int]] = {}
+    old_pv2_certs: List[Tuple[str, int]] = []
     reversed_am4: Dict[Tuple[int, str, int, int], float] = {}
     if req.is_edit:
         if not req.doc_no:
             raise HTTPException(status_code=400, detail="ไม่พบเลขที่เอกสารที่ต้องการแก้ไข")
-        old_pv2_nos, reversed_am4 = _reverse_old_receipt(db, rcpt_yy, cmp_c, brn_c, req.doc_no)
+        old_pv2_certs, reversed_am4 = _reverse_old_receipt(db, rcpt_yy, cmp_c, brn_c, req.doc_no)
         dno = int(req.doc_no)
     else:
         dno = next_biknb1_doc_no(db, rcpt_yy, cmp_c, brn_c, "421", rcpt_mm, commit_increment=True)
 
+    am4_cmp_sql = 'TRIM("CMPAM4") = \'99\'' if cmp_c == "99" else 'TRIM("CMPAM4") IN (\'99\', :cmp)'
     for a in req.allocations:
         if not a.is_advance and a.ref_doc_no > 0 and tr_map[a.receipt_type.strip()]["abb"] != "CPN":
             rdt_n = parse_dmy_to_ymd_greg(a.ref_date) or 0
             ref_yar = a.ref_year if a.ref_year > 0 else (rdt_n // 10000 if rdt_n > 0 else rcpt_yy)
             rdc_c = (a.ref_dcd or "102").strip()
-            bal_row = db.execute(text("""
-                SELECT COALESCE("BALAM4", 0) FROM iszdta."BIKAM4"
-                WHERE "YARAM4" = :ref_yar AND TRIM("CMPAM4") IN ('99', :cmp)
+            am4_row = db.execute(text(f"""
+                SELECT COALESCE("AMTAM4", 0), COALESCE("BALAM4", 0), TRIM(COALESCE("CMPAM4", '99'))
+                FROM iszdta."BIKAM4"
+                WHERE "YARAM4" = :ref_yar AND {am4_cmp_sql}
                   AND TRIM("BRNAM4") = :brn AND TRIM("DCDAM4") = :rdc
-                  AND "DNOAM4" = :rdn AND "SEQAM4" = :rsq LIMIT 1
-            """), {"ref_yar": ref_yar, "cmp": cmp_c, "brn": brn_c, "rdc": rdc_c, "rdn": a.ref_doc_no, "rsq": a.ref_seq}).scalar()
-            if bal_row is not None and a.amount > float(bal_row) + 0.01:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"ยอดตัดชำระ ({a.amount:,.2f}) เกินยอดคงเหลือ ({float(bal_row):,.2f}) ของเอกสาร {a.ref_doc_no:06d}",
-                )
+                  AND ("DNOAM4" = :rdn OR "ORDAM4" = :rdn) AND "SEQAM4" = :rsq LIMIT 1
+            """), {"ref_yar": ref_yar, "cmp": cmp_c, "brn": brn_c, "rdc": rdc_c, "rdn": a.ref_doc_no, "rsq": a.ref_seq}).fetchone()
+            if am4_row is not None:
+                am4_amt, am4_bal, am4_cmp = f(am4_row[0]), f(am4_row[1]), s(am4_row[2])
+                if a.amount > am4_bal + 0.01:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"ยอดตัดชำระ ({a.amount:,.2f}) เกินยอดคงเหลือ ({am4_bal:,.2f}) ของเอกสาร {a.ref_doc_no:06d}",
+                    )
+                if a.ref_seq == 0:
+                    om5_r = db.execute(text("""
+                        SELECT TRIM(COALESCE("STPOM5",'')), COALESCE("DWTOM5", 0)
+                        FROM iszdta."BIKOM5"
+                        WHERE "YAROM5"=:ref_yar AND TRIM("CMPOM5")=:acmp AND TRIM("BRNOM5")=:brn
+                          AND TRIM("DCDOM5")='102' AND "ORDOM5"=:rdn AND COALESCE("SEQOM5", 0)=0 LIMIT 1
+                    """), {"ref_yar": ref_yar, "acmp": am4_cmp, "brn": brn_c, "rdn": a.ref_doc_no}).fetchone()
+                    if om5_r and s(om5_r[0]) == "F" and f(om5_r[1]) > 0:
+                        pay_tot = (am4_amt - am4_bal) + a.amount
+                        if pay_tot > f(om5_r[1]) + 0.01:
+                            raise HTTPException(
+                                status_code=400,
+                                detail=f"ยอดรับเงินดาวน์สะสม ({pay_tot:,.2f}) เกินยอดเงินดาวน์ตามสัญญาไฟแนนซ์ ({f(om5_r[1]):,.2f})",
+                            )
+
+    last_a = req.allocations[-1]
+    last_is_adv = last_a.is_advance or last_a.ref_doc_no <= 0
+    last_dep = (last_a.department or "01").strip().zfill(2)
+    last_typ = last_a.receipt_type.strip()
+    last_abb = tr_map[last_typ]["abb"]
+    last_rdc = "" if last_is_adv else (last_a.ref_dcd or "102").strip()
+    last_rdn = 0 if last_is_adv else last_a.ref_doc_no
+    last_rsq = 0 if last_is_adv else last_a.ref_seq
+    last_rdt = 0 if last_is_adv else (parse_dmy_to_ymd_greg(last_a.ref_date) or 0)
+    ddt_val = chq_due if pm in ("2", "3") else 0
 
     db.execute(text("""
         INSERT INTO iszdta."BIKRT4" (
-            "STSRT4","YARRT4","CMPRT4","BRNRT4","CNORT4","DEPRT4","PTPRT4",
-            "IDTRT4","DCDRT4","DNORT4","SEQRT4","CYTRT4","CYRRT4","ATPRT4","AMTRT4","CATRT4",
-            "DDTRT4","PINRT4","BAKRT4","NOTRT4","NTYRT4","TGLRT4","TCFRT4","RGCRT4","RGDRT4","REFRT4","NARRT4"
+            "STSRT4","YARRT4","CMPRT4","BRNRT4","CNORT4","RDCRT4","RDNRT4","RSQRT4","RDTRT4",
+            "DEPRT4","PTPRT4","IDTRT4","DCDRT4","DNORT4","SEQRT4","CYTRT4","CYRRT4","ATPRT4",
+            "TYPRT4","CPSRT4","AMTRT4","CATRT4","DDTRT4","PINRT4","BAKRT4","NOTRT4","NTYRT4",
+            "TGLRT4","TCFRT4","RGCRT4","RGDRT4","RGSRT4","REFRT4","NARRT4"
         ) VALUES (
-            'A', :yar, :cmp, :brn, :cno, '01', 'P',
-            :idt, '176', :dno, 1, 'BHT', 1, 'C', :amt, :amt,
-            :ddt, :pin, :bak, :chq, :pm, 'N', 'N', '421', :dno, :ref, :nar
+            'A', :yar, :cmp, :brn, :cno, :rdc, :rdn, :rsq, :rdt,
+            :dep, 'P', :idt, '176', :dno, 1, 'BHT', 1, 'C',
+            :typ, :cps, :amt, :amt, :ddt, :pin, :bak, :chq, :pm,
+            'N', 'N', '421', :dno, 1, :ref, :nar
         )
     """), {
-        "yar": rcpt_yy, "cmp": cmp_c, "brn": brn_c, "cno": cno[:7], "idt": rcpt_ymd,
-        "dno": dno, "amt": req.amount, "ddt": chq_due or rcpt_ymd, "pin": pay_in[:1],
-        "bak": bank[:3], "chq": chq_no[:8], "pm": pm[:1],
-        "ref": (req.ref_transfer_no or "")[:20], "nar": notes[:60],
+        "yar": rcpt_yy, "cmp": cmp_c, "brn": brn_c, "cno": cno[:7],
+        "rdc": last_rdc[:3], "rdn": last_rdn, "rsq": last_rsq, "rdt": last_rdt,
+        "dep": last_dep[:2], "idt": rcpt_ymd, "dno": dno,
+        "typ": last_typ[:2], "cps": last_abb[:3], "amt": req.amount,
+        "ddt": ddt_val, "pin": pay_in[:1], "bak": bank[:3], "chq": chq_no[:8],
+        "pm": pm[:1], "ref": (req.ref_transfer_no or "")[:20], "nar": notes[:60],
     })
+
+    cm1_geo = db.execute(text("""
+        SELECT TRIM(COALESCE("REGCM1",'')), TRIM(COALESCE("ARECM1",'')), TRIM(COALESCE("SUBCM1",'')),
+               TRIM(COALESCE("AMPCM1",'')), TRIM(COALESCE("CTPCM1",''))
+        FROM iszdta."BIKCM1" WHERE TRIM("CNOCM1")=:cno LIMIT 1
+    """), {"cno": cno}).fetchone()
+    reg_v, are_v, sub_v, amp_v, ctp_v = (s(cm1_geo[0]), s(cm1_geo[1]), s(cm1_geo[2]), s(cm1_geo[3]), s(cm1_geo[4])) if cm1_geo else ("", "", "", "", "")
 
     db.execute(text("""
         INSERT INTO iszdta."BIKAM1" (
             "STSAM1","YARAM1","CNOAM1","CMPAM1","IDTAM1","DCDAM1","DNOAM1","SEQAM1",
-            "BRNAM1","DEPAM1","CQPAM1","CQSAM1","ATPAM1","CYTAM1","CYRAM1",
-            "ACYAM1","BCYAM1","AMTAM1","BALAM1","BNKAM1","NTEAM1","PAYAM1","NTYAM1",
-            "CDTAM1","SDTAM1","DDTAM1","ABBAM1","PRCAM1"
+            "BRNAM1","DEPAM1","PRTAM1","PRCAM1","CQPAM1","CQSAM1","ATPAM1","CYTAM1","CYRAM1",
+            "ACYAM1","BCYAM1","AMTAM1","BALAM1","REGAM1","AREAM1","SUBAM1","AMPAM1","CTPAM1",
+            "BNKAM1","NTEAM1","PAYAM1","NTYAM1","CPDAM1","FLGAM1","ITPAM1",
+            "CDTAM1","SDTAM1","DDTAM1","ABBAM1"
         ) VALUES (
             'A', :yar, :cno, :cmp, :idt, '175', :dno_s, 2,
-            :brn, '01', 'P', 'E', 'D', 'BHT', 1,
-            :amt, :amt, :amt, :amt, :bak, :chq, :pin, :pm,
-            :ddt, :ddt, :ddt, 'CHQ', 'U'
+            :brn, :dep, 'Y', 'U', 'P', 'E', 'D', 'BHT', 1,
+            :amt, :amt, :amt, :amt, :reg, :are, :sub, :amp, :ctp,
+            :bak, :chq, :pin, :pm, :idt, 'Y', '1',
+            :ddt, :ddt, :ddt, 'CHQ'
         )
     """), {
         "yar": rcpt_yy, "cno": cno[:7], "cmp": cmp_c, "idt": rcpt_ymd,
-        "dno_s": str(dno), "brn": brn_c, "amt": req.amount, "bak": bank[:3],
-        "chq": chq_no[:8], "pin": pay_in[:1], "pm": pm[:1], "ddt": chq_due or rcpt_ymd,
+        "dno_s": str(dno), "brn": brn_c, "dep": last_dep[:2], "amt": req.amount,
+        "reg": reg_v, "are": are_v, "sub": sub_v, "amp": amp_v, "ctp": ctp_v,
+        "bak": bank[:3], "chq": chq_no[:8], "pin": pay_in[:1], "pm": pm[:1], "ddt": ddt_val,
     })
 
+    wht_gl_seqs = [
+        g_idx for g_idx, gl in enumerate(gl_lines, 1)
+        if (gl.sts or "A").strip().upper() != "I"
+        and gl.dcr.upper() == "C"
+        and (gl.acct_code or "").strip()[:6] in ("580200", "580300")
+    ]
+    wht_emit_idx = 0
     rt4_seq = 0
     for idx, a in enumerate(req.allocations, 1):
         rt4_seq += 1
@@ -923,7 +1122,7 @@ def save_rgm260_receipt(db: Session, req: Rgm260SaveRequest) -> Dict[str, Any]:
         abb = tr_map[typ]["abb"]
         dep = a.department.strip().zfill(2)
         rdt_num = parse_dmy_to_ymd_greg(a.ref_date) or 0
-        ref_yar = a.ref_year if a.ref_year > 0 else (rdt_n_val := (rdt_num // 10000 if rdt_num > 0 else rcpt_yy))
+        ref_yar = a.ref_year if a.ref_year > 0 else (rdt_num // 10000 if rdt_num > 0 else rcpt_yy)
         is_adv = a.is_advance or a.ref_doc_no <= 0
         rdc = "" if is_adv else (a.ref_dcd or "102").strip()
         rdn = 0 if is_adv else a.ref_doc_no
@@ -938,46 +1137,45 @@ def save_rgm260_receipt(db: Session, req: Rgm260SaveRequest) -> Dict[str, Any]:
                 'A', :yar, :cmp, :brn, :cno, :rdc, :rdn, :rsq, :rdt,
                 :dep, :ptp, :idt, '171', :dno, :seq, 'BHT', 1, 'C',
                 :typ, :cps, :amt, :amt, :ddt, :pin, :bak, :chq, :pm,
-                'N', 'N', '421', :dno, :seq, :nar
+                'N', 'N', '421', :dno, 1, :nar
             )
         """), {
             "yar": rcpt_yy, "cmp": cmp_c, "brn": brn_c, "cno": cno[:7],
             "rdc": rdc[:3], "rdn": rdn, "rsq": rsq, "rdt": rdt_num,
             "dep": dep[:2], "ptp": "A" if is_adv else "C", "idt": rcpt_ymd,
             "dno": dno, "seq": rt4_seq, "typ": typ[:2], "cps": abb[:3], "amt": a.amount,
-            "ddt": chq_due or rcpt_ymd, "pin": pay_in[:1], "bak": bank[:3],
+            "ddt": ddt_val, "pin": pay_in[:1], "bak": bank[:3],
             "chq": chq_no[:8], "pm": pm[:1], "nar": notes[:60],
         })
-        if not is_adv and rdn > 0:
-            am5_dcds = ("171", "175") if pm in ("2", "3") else ("171",)
-            for am5_dcd in am5_dcds:
-                db.execute(text("""
-                    INSERT INTO iszdta."BIKAM5" (
-                        "STSAM5","YARAM5","CNOAM5","CMPAM5","RDTAM5","RDCAM5","RDNAM5","RSQAM5",
-                        "BRNAM5","DEPAM5","IDTAM5","DCDAM5","DNOAM5","SEQAM5","ACYAM5","AMTAM5",
-                        "TYPAM5","CDTAM5","PAYAM5","BNKAM5","NTEAM5","NTPAM5","DDTAM5"
-                    ) VALUES (
-                        'A', :yar, :cno, :cmp, :rdt, :rdc, :rdn_s, :rsq,
-                        :brn, :dep, :idt, :am5_dcd, :dno, :seq, :amt, :amt,
-                        :typ, :ddt, :pin, :bak, :chq, :pm, :ddt
-                    )
-                """), {
-                    "yar": rcpt_yy, "cno": cno[:7], "cmp": cmp_c, "rdt": rdt_num,
-                    "rdc": rdc[:3], "rdn_s": str(rdn), "rsq": rsq, "brn": brn_c,
-                    "dep": dep[:2], "idt": rcpt_ymd, "am5_dcd": am5_dcd, "dno": dno,
-                    "seq": idx, "amt": a.amount, "typ": typ[:2], "ddt": chq_due or rcpt_ymd,
-                    "pin": pay_in[:1], "bak": bank[:3], "chq": chq_no[:8], "pm": pm[:1],
-                })
-            if abb != "CPN":
-                db.execute(text("""
-                    UPDATE iszdta."BIKAM4"
-                    SET "BALAM4" = GREATEST(0, COALESCE("BALAM4", 0) - :amt),
-                        "BCYAM4" = GREATEST(0, COALESCE("BALAM4", 0) - :amt),
-                        "PRCAM4" = CASE WHEN COALESCE("BALAM4", 0) - :amt <= 0.005 THEN 'P' ELSE 'U' END
-                    WHERE "YARAM4" = :ref_yar
-                      AND TRIM("CMPAM4") IN ('99', :cmp) AND TRIM("BRNAM4") = :brn
-                      AND TRIM("DCDAM4") = :rdc AND "DNOAM4" = :rdn AND "SEQAM4" = :rsq
-                """), {"amt": a.amount, "ref_yar": ref_yar, "cmp": cmp_c, "brn": brn_c, "rdc": rdc, "rdn": rdn, "rsq": rsq})
+        am5_dcds = (("171", "175") if pm in ("2", "3") else ("171",)) if (not is_adv and rdn > 0) else (("175",) if pm in ("2", "3") else ())
+        for am5_dcd in am5_dcds:
+            db.execute(text("""
+                INSERT INTO iszdta."BIKAM5" (
+                    "STSAM5","YARAM5","CNOAM5","CMPAM5","RDTAM5","RDCAM5","RDNAM5","RSQAM5",
+                    "BRNAM5","DEPAM5","PRTAM5","IDTAM5","DCDAM5","DNOAM5","SEQAM5","ATPAM5",
+                    "ACYAM5","AMTAM5","TYPAM5","CDTAM5","PAYAM5","BNKAM5","NTEAM5","NTPAM5","DDTAM5"
+                ) VALUES (
+                    'A', :yar, :cno, :cmp, :rdt, :rdc, :rdn_s, :rsq,
+                    :brn, :dep, 'Y', :idt, :am5_dcd, :dno, :seq, 'C',
+                    :amt, :amt, :typ, :cdt, :pin, :bak, :chq, :pm, 0
+                )
+            """), {
+                "yar": rcpt_yy, "cno": cno[:7], "cmp": cmp_c, "rdt": rdt_num,
+                "rdc": rdc[:3], "rdn_s": str(rdn) if rdn else "", "rsq": rsq, "brn": brn_c,
+                "dep": dep[:2], "idt": rcpt_ymd, "am5_dcd": am5_dcd, "dno": dno,
+                "seq": idx, "amt": a.amount, "typ": typ[:2], "cdt": ddt_val,
+                "pin": pay_in[:1], "bak": bank[:3], "chq": chq_no[:8], "pm": pm[:1],
+            })
+        if not is_adv and rdn > 0 and abb != "CPN":
+            db.execute(text(f"""
+                UPDATE iszdta."BIKAM4"
+                SET "BALAM4" = GREATEST(0, COALESCE("BALAM4", 0) - :amt),
+                    "BCYAM4" = GREATEST(0, COALESCE("BALAM4", 0) - :amt),
+                    "PRCAM4" = CASE WHEN COALESCE("BALAM4", 0) - :amt <= 0.005 THEN 'P' ELSE 'U' END
+                WHERE "YARAM4" = :ref_yar
+                  AND {am4_cmp_sql} AND TRIM("BRNAM4") = :brn
+                  AND TRIM("DCDAM4") = :rdc AND ("DNOAM4" = :rdn OR "ORDAM4" = :rdn) AND "SEQAM4" = :rsq
+            """), {"amt": a.amount, "ref_yar": ref_yar, "cmp": cmp_c, "brn": brn_c, "rdc": rdc, "rdn": rdn, "rsq": rsq})
 
         if typ in WHT_TYPES:
             wht = round(a.amount * 0.03, 2)
@@ -1004,23 +1202,34 @@ def save_rgm260_receipt(db: Session, req: Rgm260SaveRequest) -> Dict[str, Any]:
                         "ddt": chq_due or rcpt_ymd, "pin": pay_in[:1], "bak": bank[:3],
                         "chq": chq_no[:8], "pm": pm[:1], "nar": notes[:60],
                     })
-                reuse_pv2 = old_pv2_nos.get(idx)
+                reuse_pv2 = old_pv2_certs[wht_emit_idx] if wht_emit_idx < len(old_pv2_certs) else None
+                pv2_seq = wht_gl_seqs[wht_emit_idx] if wht_emit_idx < len(wht_gl_seqs) else (idx + 3)
+                wht_emit_idx += 1
                 _insert_wht_pv2(
                     db, yar=rcpt_yy, cmp_c=cmp_c, brn_c=brn_c, idt=rcpt_ymd,
-                    dno=dno, seq=idx, dep=dep, cno=cno,
+                    dno=dno, seq=pv2_seq, dep=dep, cno=cno,
                     payee_name=cust_info["name"], base_amt=a.amount, wht_amt=wht,
                     reuse_cert=reuse_pv2,
                 )
 
     for g_idx, gl in enumerate(gl_lines, 1):
+        gl_sts = (gl.sts or "A").strip().upper()
+        gl_lnk = (gl.link or "N").strip().upper()[:1] or "N"
         insert_gl_line(
             db, yar=rcpt_yy, cmp_code=cmp_c, brn_code=brn_c, prd=prd_mm,
             dcd="421", dno=dno, seq=g_idx, ddt=rcpt_ymd, pfx=gl.prefix,
             acct_code=gl.acct_code, dcr=gl.dcr.upper(), amt=gl.amount,
             nar=gl.narration or notes,
             rvc=cno, rcd="171", rno=fmt_doc(dno), rsq=1, rdt=rcpt_ymd,
-            chq=gl.cheque_no or chq_no,
+            chq=gl.cheque_no or chq_no, lnk=gl_lnk,
         )
+        if gl_sts == "I":
+            for gl_tbl, sfx in (("GSKGT1", "GT1"), ("GSKGMM", "GMM")):
+                db.execute(text(f"""
+                    UPDATE iszdta."{gl_tbl}" SET "STS{sfx}" = 'I'
+                    WHERE "YAR{sfx}"=:yar AND TRIM("CMP{sfx}")=:cmp AND TRIM("BRN{sfx}")=:brn
+                      AND "PRD{sfx}"=:prd AND TRIM("DCD{sfx}")='421' AND "DNO{sfx}"=:dno AND "SEQ{sfx}"=:seq
+                """), {"yar": rcpt_yy, "cmp": cmp_c, "brn": brn_c, "prd": prd_mm, "dno": dno, "seq": g_idx})
 
     db.commit()
     return {
@@ -1044,19 +1253,20 @@ def _resolve_payee_tax_and_addr(db: Session, cmp_c: str, brn_c: str, cno: str) -
               AND "EPNECI" = :epn AND TRIM("CDCECI") = '001' LIMIT 1
         """), {"cmp": cmp_c, "brn": brn_c, "epn": epn}).scalar())
         m = db.execute(text("""
-            SELECT TRIM(COALESCE("DA1MAS", '')), TRIM(COALESCE("DA2MAS", '')), TRIM(COALESCE("DZPMAS", '')),
-                   TRIM(COALESCE("AD1MAS", '')), TRIM(COALESCE("AD2MAS", ''))
+            SELECT TRIM(COALESCE("AD1MAS", '')), TRIM(COALESCE("AD2MAS", '')),
+                   TRIM(COALESCE("DA1MAS", '')), TRIM(COALESCE("DA2MAS", '')), TRIM(COALESCE("DZPMAS", ''))
             FROM iszdta."BIKMAS"
             WHERE TRIM("DIVMAS") = :brn AND TRIM("ETYMAS") = '1' AND "EPNMAS" = :epn LIMIT 1
         """), {"brn": brn_c, "epn": epn}).fetchone()
         if m:
-            ta1 = s(m[0]) or s(m[3])
-            ta2 = f"{s(m[1]) or s(m[4])} {s(m[2])}".strip()
+            ta1 = s(m[0]) or s(m[2])
+            ta2 = s(m[1]) or f"{s(m[3])} {s(m[4])}".strip()
     else:
+        pvno2 = cno[1:6] if len(cno) >= 6 else cno[:5]
         tax_id = s(db.execute(text("""
             SELECT TRIM(COALESCE("TAXVM3", '')) FROM iszdta."BIKVM3"
             WHERE TRIM("VNOVM3") = :vno LIMIT 1
-        """), {"vno": cno[:5]}).scalar())
+        """), {"vno": pvno2}).scalar())
         cm1 = db.execute(text("""
             SELECT TRIM(COALESCE("TA1CM1", '')), TRIM(COALESCE("TA2CM1", ''))
             FROM iszdta."BIKCM1" WHERE TRIM("CNOCM1") = :cno LIMIT 1
@@ -1089,19 +1299,30 @@ def _insert_wht_pv2(
         month = (idt // 100) % 100
         cert_no = next_biknb1_doc_no(db, yar, cmp_c, brn_c, cert_dcd, month, commit_increment=True)
     tax_id, ta1, ta2 = _resolve_payee_tax_and_addr(db, cmp_c, brn_c, cno)
+    pvno2 = cno[1:6] if len(cno) >= 6 else cno[:5]
+    wht_acct = "580200" if cno.startswith("1") else "580300"
+    agp, asg, atp, arn = split_gl_account(wht_acct)
+    anm = s(db.execute(text("""
+        SELECT TRIM(COALESCE("TNMAC1", '')) FROM iszdta."GSKAC1"
+        WHERE TRIM("CMPAC1")=:cmp AND TRIM("AGPAC1")=:agp AND TRIM("ASGAC1")=:asg
+          AND TRIM("ATPAC1")=:atp AND TRIM("ARNAC1")=:arn LIMIT 1
+    """), {"cmp": cmp_c, "agp": agp, "asg": asg, "atp": atp, "arn": arn.strip()}).scalar())
     db.execute(text("""
         INSERT INTO iszdta."BIKPV2" (
             "STSPV2","YARPV2","CMPPV2","BRNPV2","IDTPV2","DCDPV2","DNOPV2","SEQPV2",
-            "DEPPV2","VNOPV2","ANMPV2","TNMPV2","TA1PV2","TA2PV2","TAXPV2","TDTPV2",
+            "DEPPV2","VNOPV2","AGPPV2","ASGPV2","ATPPV2","ARNPV2","ANMPV2",
+            "TNMPV2","TA1PV2","TA2PV2","TAXPV2","TDTPV2",
             "WTHPV2","TPIPV2","VPCPV2","VAMPV2","AMTPV2","RDCPV2","RDNPV2","RSEPV2","RDTPV2"
         ) VALUES (
             'A', :yar, :cmp, :brn, :idt, '421', :dno, :seq,
-            :dep, :cno, :nam, :nam, :ta1, :ta2, :tax, :idt,
+            :dep, :vno, :agp, :asg, :atp, :arn, :anm,
+            :nam, :ta1, :ta2, :tax, :idt,
             :wht_f, '15', 3.0, :wam, :amt, :cdcd, :cno_doc, 0, :idt
         )
     """), {
         "yar": yar, "cmp": cmp_c, "brn": brn_c, "idt": idt, "dno": dno, "seq": seq,
-        "dep": dep[:2], "cno": cno[:5], "nam": payee_name[:40],
+        "dep": dep[:2], "vno": pvno2[:5], "agp": agp, "asg": asg, "atp": atp, "arn": arn,
+        "anm": anm[:40], "nam": payee_name[:40],
         "ta1": ta1[:40], "ta2": ta2[:40], "tax": tax_id[:20],
         "wht_f": "A" if cert_dcd == "W03" else "B",
         "wam": wht_amt, "amt": base_amt, "cdcd": cert_dcd, "cno_doc": cert_no,
@@ -1109,14 +1330,18 @@ def _insert_wht_pv2(
 
 
 def cancel_rgm260_receipt(db: Session, yar: int, cmp_c: str, brn_c: str, dno: int) -> Dict[str, Any]:
-    """RTNCAN: Cancel receipt (CMP 88 & 99 per RGM260/RGM261), restore BIKAM4, write BIKAM5 '172', write BIKYM1 '602'."""
+    """RTNCAN: Cancel receipt STRICTLY Company 88 ONLY (per RGM260S/RGM261S), restore BIKAM4, write BIKAM5 '172', upsert BIKYM1 '602'."""
     cmp_c, brn_c = cmp_c.strip(), brn_c.strip()
-    if cmp_c not in ("88", "99"):
-        raise HTTPException(status_code=400, detail="รหัสบริษัทไม่ถูกต้อง")
+    if cmp_c != "88":
+        raise HTTPException(
+            status_code=400,
+            detail="ไม่อนุญาตให้ยกเลิกใบรับเงินแทนของบริษัท 99 (ยกเลิกคืนเงินได้เฉพาะบริษัท 88 เท่านั้น)",
+        )
     hdr = db.execute(text("""
         SELECT "IDTRT4", TRIM(COALESCE("CNORT4", '')), TRIM(COALESCE("STSRT4", '')),
                COALESCE("AMTRT4", 0), TRIM(COALESCE("DEPRT4", '01')), TRIM(COALESCE("BAKRT4", '')),
-               "DDTRT4", TRIM(COALESCE("PINRT4", '')), TRIM(COALESCE("NOTRT4", '')), TRIM(COALESCE("NTYRT4", ''))
+               "DDTRT4", TRIM(COALESCE("PINRT4", '')), TRIM(COALESCE("NOTRT4", '')), TRIM(COALESCE("NTYRT4", '')),
+               TRIM(COALESCE("RDCRT4", ''))
         FROM iszdta."BIKRT4"
         WHERE "YARRT4" = :yar AND TRIM("CMPRT4") = :cmp AND TRIM("BRNRT4") = :brn
           AND TRIM("DCDRT4") = '176' AND "DNORT4" = :dno
@@ -1127,6 +1352,8 @@ def cancel_rgm260_receipt(db: Session, yar: int, cmp_c: str, brn_c: str, dno: in
         raise HTTPException(status_code=404, detail="ไม่พบใบรับเงินแทนทะเบียนที่ต้องการยกเลิก")
     if s(hdr[2]) == "I":
         raise HTTPException(status_code=400, detail="ใบรับเงินแทนฉบับนี้ถูกยกเลิกไปแล้ว")
+    if s(hdr[10]) == "999":
+        raise HTTPException(status_code=400, detail="เอกสารนี้อ้างอิงรายการพิเศษ (999) ไม่สามารถยกเลิกได้")
 
     lock_ymd, lock_disp = get_lock_date_ymd(db, "421")
     if lock_ymd and i(hdr[0]) < lock_ymd:
@@ -1166,32 +1393,33 @@ def cancel_rgm260_receipt(db: Session, yar: int, cmp_c: str, brn_c: str, dno: in
                     "PRCAM4" = 'U'
                 WHERE "YARAM4" = :ref_yar
                   AND TRIM("CMPAM4") IN ('99', :cmp) AND TRIM("BRNAM4") = :brn
-                  AND TRIM("DCDAM4") = :rdc AND "DNOAM4" = :rdn AND "SEQAM4" = :rsq
+                  AND TRIM("DCDAM4") = :rdc AND ("DNOAM4" = :rdn OR "ORDAM4" = :rdn) AND "SEQAM4" = :rsq
             """), {"amt": amt, "ref_yar": ref_yar, "cmp": cmp_c, "brn": brn_c, "rdc": rdc, "rdn": rdn, "rsq": rsq})
         tot_refund += (-amt if cps == "CPN" else amt)
         wco = next_biknb1_doc_no(db, yar, cmp_c, brn_c, "901", rcpt_mm, commit_increment=True)
         db.execute(text("""
             INSERT INTO iszdta."BIKAM5" (
                 "STSAM5","YARAM5","CNOAM5","CMPAM5","RDTAM5","RDCAM5","RDNAM5","RSQAM5",
-                "BRNAM5","DEPAM5","IDTAM5","DCDAM5","DNOAM5","SEQAM5","ACYAM5","AMTAM5","TYPAM5",
-                "CDTAM5","PAYAM5","BNKAM5","NTEAM5","NTPAM5","DDTAM5"
+                "BRNAM5","DEPAM5","PRTAM5","IDTAM5","DCDAM5","DNOAM5","SEQAM5","ATPAM5",
+                "ACYAM5","AMTAM5","TYPAM5","CDTAM5","PAYAM5","BNKAM5","NTEAM5","NTPAM5","DDTAM5"
             ) VALUES (
                 'A', :yar, :cno, :cmp, :rdt, :rdc, :rdn_s, :rsq,
-                :brn, :dep, :idt, '172', :wco, :seq, :neg_amt, :neg_amt, :typ,
-                :ddt, :pin, :bak, :chq, :nty, :ddt
+                :brn, :dep, 'Y', :idt, '172', :wco, 1, 'C',
+                :neg_amt, :neg_amt, :typ, :ddt, :pin, :bak, :chq, :nty, :ddt
             )
         """), {
             "yar": yar, "cno": cno[:7], "cmp": cmp_c, "rdt": rdt,
             "rdc": rdc[:3], "rdn_s": str(rdn) if rdn else "", "rsq": rsq,
             "brn": brn_c, "dep": dep[:2], "idt": today_ymd, "wco": wco,
-            "seq": idx, "neg_amt": -amt, "typ": typ[:2],
+            "neg_amt": -amt, "typ": typ[:2],
             "ddt": rcpt_ddt, "pin": rcpt_pin[:1], "bak": rcpt_bak[:3], "chq": rcpt_not[:8], "nty": rcpt_nty[:1],
         })
 
+    # RTNAM4 L1910-1949: only inactivate BIKAM5 '175' (keep '171' active to be offset by negative '172')
     db.execute(text("""
         UPDATE iszdta."BIKAM5" SET "STSAM5" = 'I'
         WHERE "YARAM5" = :yar AND TRIM("CMPAM5") = :cmp AND TRIM("BRNAM5") = :brn
-          AND TRIM("DCDAM5") IN ('171', '175') AND "DNOAM5" = :dno
+          AND TRIM("DCDAM5") = '175' AND "DNOAM5" = :dno
     """), {"yar": yar, "cmp": cmp_c, "brn": brn_c, "dno": dno})
     db.execute(text("""
         UPDATE iszdta."BIKAM1" SET "STSAM1" = 'I'
@@ -1204,28 +1432,47 @@ def cancel_rgm260_receipt(db: Session, yar: int, cmp_c: str, brn_c: str, dno: in
           AND TRIM("DCDRT4") IN ('171', '176') AND "DNORT4" = :dno
     """), {"tdt": today_ymd, "yar": yar, "cmp": cmp_c, "brn": brn_c, "dno": dno})
 
-    abb_602 = s(db.execute(text("""
+    # UPDYM1 L1723-1792: ABBCDE from DC/901 + upsert BIKYM1 '602'
+    abb_901 = s(db.execute(text("""
         SELECT TRIM(COALESCE("ABBCDE", '')) FROM iszdta."BIKCDE"
         WHERE TRIM(COALESCE("FMTCDE", '')) = '1'
           AND TRIM(COALESCE("CIDCDE", '')) = 'DC'
-          AND TRIM("CNOCDE") = '602' LIMIT 1
+          AND TRIM("CNOCDE") = '901' LIMIT 1
     """)).scalar()) or "RV"
+    ym1_yar = today_ymd // 10000
     ym1_dno = f"{brn_c}/421-{dno:06d}"
-    db.execute(text("""
-        INSERT INTO iszdta."BIKYM1" (
-            "STSYM1","YARYM1","VNOYM1","CMPYM1","BRNYM1","IDTYM1","DCDYM1","DNOYM1","SEQYM1",
-            "DEPYM1","PRTYM1","PRCYM1","ATPYM1","CYTYM1","CYRYM1","ACYYM1","BALYM1","BCYYM1",
-            "AMTYM1","AVCYM1","AVBYM1","DDTYM1","FLGYM1","ABBYM1"
-        ) VALUES (
-            'A', :yar, '49994', :cmp, :brn, :idt, '602', :ydno, 0,
-            :dep, 'Y', 'U', 'D', 'BHT', 1, :amt, :amt, :amt,
-            :amt, :amt, :amt, :ddt, 'N', :abb
-        )
-    """), {
-        "yar": today_ymd // 10000, "cmp": cmp_c, "brn": brn_c, "idt": today_ymd,
+    ym1_params = {
+        "yar": ym1_yar, "cmp": cmp_c, "brn": brn_c, "idt": today_ymd,
         "ydno": ym1_dno, "dep": s(hdr[4]) or "01", "amt": tot_refund,
-        "ddt": rcpt_ddt, "abb": abb_602[:3],
-    })
+        "ddt": rcpt_ddt, "abb": abb_901[:3],
+    }
+    exists_ym1 = db.execute(text("""
+        SELECT 1 FROM iszdta."BIKYM1"
+        WHERE "YARYM1"=:yar AND TRIM("CMPYM1")=:cmp AND TRIM("BRNYM1")=:brn
+          AND TRIM("VNOYM1")='49994' AND TRIM("DCDYM1")='602'
+          AND TRIM("DNOYM1")=:ydno AND "SEQYM1"=0 LIMIT 1
+    """), ym1_params).scalar()
+    if exists_ym1:
+        db.execute(text("""
+            UPDATE iszdta."BIKYM1"
+            SET "STSYM1"='A', "DEPYM1"=:dep, "IDTYM1"=:idt, "DDTYM1"=:ddt, "ABBYM1"=:abb,
+                "ACYYM1"=:amt, "BALYM1"=:amt, "BCYYM1"=:amt, "AMTYM1"=:amt, "AVCYM1"=:amt, "AVBYM1"=:amt
+            WHERE "YARYM1"=:yar AND TRIM("CMPYM1")=:cmp AND TRIM("BRNYM1")=:brn
+              AND TRIM("VNOYM1")='49994' AND TRIM("DCDYM1")='602'
+              AND TRIM("DNOYM1")=:ydno AND "SEQYM1"=0
+        """), ym1_params)
+    else:
+        db.execute(text("""
+            INSERT INTO iszdta."BIKYM1" (
+                "STSYM1","YARYM1","VNOYM1","CMPYM1","BRNYM1","IDTYM1","DCDYM1","DNOYM1","SEQYM1",
+                "DEPYM1","PRTYM1","PRCYM1","ATPYM1","CYTYM1","CYRYM1","ACYYM1","BALYM1","BCYYM1",
+                "AMTYM1","AVCYM1","AVBYM1","DDTYM1","FLGYM1","ABBYM1"
+            ) VALUES (
+                'A', :yar, '49994', :cmp, :brn, :idt, '602', :ydno, 0,
+                :dep, 'Y', 'U', 'D', 'BHT', 1, :amt, :amt, :amt,
+                :amt, :amt, :amt, :ddt, 'N', :abb
+            )
+        """), ym1_params)
 
     db.commit()
     return {

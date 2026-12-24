@@ -1,4 +1,4 @@
-import { RegReportColumn, RegReportConfig } from "./types"
+import { RegReportColumn, RegReportConfig, RegSummaryDef } from "./types"
 
 const RGR110_COLS: RegReportColumn[] = [
   { key: "branch_code", header: "สาขา", align: "center", width: "70px", hideOnRepeat: true },
@@ -28,7 +28,7 @@ const RGR310_COLS: RegReportColumn[] = [
 ]
 
 const RGR311_COLS: RegReportColumn[] = [
-  { key: "branch_code", header: "สาขา", align: "center", width: "70px", hideOnRepeat: true },
+  { key: "branch_code", header: "สาขา", align: "center", width: "70px", hideOnRepeat: true, repeatScope: "branch" },
   { key: "doc_code", header: "ประเภทรายการ", align: "center", width: "100px", format: "badge" },
   { key: "doc_no", header: "เลขที่เอกสาร", align: "center", width: "120px", format: "mono" },
   { key: "doc_date", header: "วันที่เอกสาร", align: "center", width: "95px", format: "mono" },
@@ -36,15 +36,15 @@ const RGR311_COLS: RegReportColumn[] = [
   { key: "debit_amt", header: "ยอดเบิก (เดบิต)", align: "right", width: "125px", format: "money" },
   { key: "credit_amt", header: "ยอดเคลียร์ (เครดิต)", align: "right", width: "125px", format: "money" },
   { key: "bal_units", header: "คงเหลือ (คัน)", align: "right", width: "95px", format: "number" },
-  { key: "bal_amt", header: "คงเหลือ (บาท)", align: "right", width: "125px", format: "blank_zero_money" },
+  { key: "bal_amt", header: "คงเหลือ (บาท)", align: "right", width: "125px", format: "group_end_money" },
   { key: "reg_type_label", header: "ประเภทค่าทะเบียน", align: "center", width: "115px", format: "badge" },
 ]
 
 const RGR320_COLS: RegReportColumn[] = [
-  { key: "status_label", header: "สถานะ", align: "center", width: "125px", format: "badge" },
-  { key: "branch_code", header: "สาขา", align: "center", width: "60px" },
+  { key: "status_label", header: "สถานะ", align: "center", width: "125px", format: "badge", hideOnRepeat: true },
+  { key: "branch_code", header: "สาขา", align: "center", width: "60px", hideOnRepeat: true },
   { key: "co_no", header: "เลขที่ใบสั่งขาย", align: "center", width: "90px", format: "mono" },
-  { key: "co_date", header: "วันที่ใบสั่งขาย", align: "center", width: "85px", format: "mono" },
+  { key: "co_date", header: "วันที่เอกสาร", align: "center", width: "85px", format: "mono" },
   { key: "seq_no", header: "ลำดับ", align: "center", width: "55px", format: "number" },
   { key: "tax_inv_no", header: "ใบกำกับภาษี", align: "center", width: "85px", format: "mono" },
   { key: "tax_inv_date", header: "วันที่ใบกำกับ", align: "center", width: "85px", format: "mono" },
@@ -75,7 +75,7 @@ const RGR330_COLS: RegReportColumn[] = [
   { key: "move_date", header: "วันที่เอกสาร", align: "center", width: "85px", format: "mono" },
   { key: "dr_amt", header: "เดบิต", align: "right", width: "100px", format: "money" },
   { key: "cr_amt", header: "เครดิต", align: "right", width: "100px", format: "money" },
-  { key: "balance_amt", header: "คงเหลือ", align: "right", width: "105px", format: "blank_zero_money" },
+  { key: "balance_amt", header: "คงเหลือ", align: "right", width: "105px", format: "group_end_money" },
 ]
 
 const RGR340_COLS: RegReportColumn[] = [
@@ -101,9 +101,9 @@ const RGR342_COLS: RegReportColumn[] = [
   ...RGR340_COLS.slice(0, 3),
   { key: "reg_date_actual", header: "วันที่ใบเสร็จ", align: "center", width: "85px", format: "mono" },
   ...RGR340_COLS.slice(3, 13),
-  { key: "salesman_code", header: "รหัสพนักงานขาย", align: "center", width: "95px", format: "mono" },
-  { key: "salesman_name", header: "พนักงานขาย", width: "135px" },
-  { key: "address", header: "ที่อยู่ลูกค้า", width: "200px" },
+  { key: "salesman_code", header: "รหัสพนักงานขาย", align: "center", width: "95px", format: "mono", printSecondLine: true },
+  { key: "salesman_name", header: "พนักงานขาย", width: "135px", printSecondLine: true },
+  { key: "address", header: "ที่อยู่ลูกค้า", width: "200px", printSecondLine: true },
   ...RGR340_COLS.slice(13),
 ]
 
@@ -125,15 +125,33 @@ const RGR341_COLS: RegReportColumn[] = [
   { key: "total_amt", header: "รวมเงิน", align: "right", width: "105px", format: "money" },
 ]
 
+const RGR310_SUMMARY_M1: RegSummaryDef[] = [
+  { key: "total_records", label: "จำนวนรายการ", format: "count", unit: "คัน" },
+  { key: "total_reg_amt", label: "ค่าจดทะเบียนรวม", format: "money" },
+  { key: "total_other_amt", label: "ค่าใช้จ่ายอื่นรวม", format: "money" },
+  { key: "total_advance_amt", label: "ยอดเบิกทดรองรวม", format: "money" },
+  { key: "total_co_amt", label: "ยอดใบสั่งขายรวม", format: "money" },
+]
+
+const RGR310_SUMMARY_M2: RegSummaryDef[] = [
+  { key: "total_records", label: "จำนวนรายการ", format: "count", unit: "รายการ" },
+  { key: "total_debit", label: "ยอดเบิกสะสม", format: "money" },
+  { key: "total_credit", label: "ยอดเคลียร์สะสม", format: "money" },
+  { key: "total_units_balance", label: "จำนวนคันคงเหลือ", format: "number", unit: "คัน" },
+  { key: "total_balance", label: "คงเหลือค้างคืน", format: "money" },
+]
+
 export const RGR110_CONFIG: RegReportConfig = {
   id: "rgr110",
   title: "รายงาน รหัสเริ่มต้นของระบบทะเบียน",
   endpoint: "/api/v1/registration/reports/rgr110",
   excelPrefix: "รายงานรหัสเริ่มต้นทะเบียน",
+  orientation: "portrait",
   useCompany: false,
   useBranch: true,
   useGroupShading: true,
   getColumns: () => RGR110_COLS,
+  getGroupSubtotalCols: () => ["reg_amt", "other_amt"],
   summaryDefs: [
     { key: "total_records", label: "จำนวนรายการ", format: "count", unit: "รายการ" },
     { key: "total_reg_amt", label: "ค่าจดทะเบียนรวม", format: "money" },
@@ -146,29 +164,30 @@ export const RGR310_CONFIG: RegReportConfig = {
   title: "รายงาน ค่าทะเบียนที่ยังไม่คืนเงินทดรองจ่าย",
   endpoint: "/api/v1/registration/reports/rgr310",
   excelPrefix: "ค่าทะเบียนยังไม่คืนเงินทดรอง",
+  orientation: "landscape",
+  getOrientation: (mode) => (mode === "2" ? "portrait" : "landscape"),
   defaultCompanyCode: "ALL",
   useCompany: true,
   useBranch: true,
   useDateRange: true,
+  requiredDateRange: true,
   dateRangeLabel: "ช่วงวันที่เอกสาร",
   useAsOfDate: true,
   asOfDateLabel: "ณ วันที่ตัดยอด",
+  defaultAsOfToday: true,
   useRegType: true,
   modeLabel: "รูปแบบรายงาน",
   modes: [
     { value: "1", label: "ยอดค้างคืนเงินทดรอง" },
     { value: "2", label: "ความเคลื่อนไหวเบิก-เคลียร์" },
+    { value: "ALL", label: "ทั้งหมด (ยอดค้างคืน + ความเคลื่อนไหว)" },
   ],
   useGroupShading: true,
   getColumns: (mode) => (mode === "2" ? RGR311_COLS : RGR310_COLS),
-  summaryDefs: [
-    { key: "total_records", label: "จำนวนรายการ", format: "count", unit: "รายการ" },
-    { key: "total_advance_amt", label: "ยอดเบิกทดรองรวม", format: "money" },
-    { key: "total_debit", label: "ยอดเบิกสะสม", format: "money" },
-    { key: "total_credit", label: "ยอดเคลียร์สะสม", format: "money" },
-    { key: "total_units_balance", label: "จำนวนคันคงเหลือ", format: "number", unit: "คัน" },
-    { key: "total_balance", label: "คงเหลือค้างคืน", format: "money" },
-  ],
+  getModeColumns: (mode) => (mode === "2" ? RGR311_COLS : RGR310_COLS),
+  getGroupSubtotalCols: (mode) => (mode === "2" ? [] : ["reg_amt", "other_amt", "advance_amt", "co_amt"]),
+  summaryDefs: RGR310_SUMMARY_M1,
+  getSummaryDefs: (mode) => (mode === "2" ? RGR310_SUMMARY_M2 : RGR310_SUMMARY_M1),
 }
 
 export const RGR320_CONFIG: RegReportConfig = {
@@ -176,19 +195,25 @@ export const RGR320_CONFIG: RegReportConfig = {
   title: "รายงาน สถานะค่าจดทะเบียน",
   endpoint: "/api/v1/registration/reports/rgr320",
   excelPrefix: "สถานะค่าจดทะเบียน",
+  orientation: "landscape",
   defaultCompanyCode: "ALL",
-  useCompany: true,
+  useCompany: false,
+  companyLockedNote: "ทุกบริษัท (88 + 99)",
   useBranch: true,
   useAsOfDate: true,
+  requiredAsOfDate: true,
   asOfDateLabel: "ณ วันที่",
   defaultAsOfToday: true,
   useRegType: true,
   useGroupShading: true,
   getColumns: () => RGR320_COLS,
+  getGroupSubtotalCols: () => ["reg_amt", "other_amt", "total_amt", "co_amt"],
   summaryDefs: [
     { key: "total_records", label: "ทั้งหมด", format: "count", unit: "รายการ" },
     { key: "waiting_advance_count", label: "รอเบิกเงินทดรอง", format: "count", unit: "รายการ" },
     { key: "waiting_clear_count", label: "รอเคลียร์เงินทดรอง", format: "count", unit: "รายการ" },
+    { key: "total_reg_amt", label: "ค่าจดทะเบียนรวม", format: "money" },
+    { key: "total_other_amt", label: "ค่าใช้จ่ายอื่นรวม", format: "money" },
     { key: "total_amt", label: "ยอดรวมเบิก", format: "money" },
     { key: "total_co_amt", label: "ยอดรวมใบสั่งขาย", format: "money" },
   ],
@@ -199,16 +224,21 @@ export const RGR330_CONFIG: RegReportConfig = {
   title: "รายงาน เคลื่อนไหวจดทะเบียน",
   endpoint: "/api/v1/registration/reports/rgr330",
   excelPrefix: "เคลื่อนไหวจดทะเบียน",
+  orientation: "landscape",
   defaultCompanyCode: "ALL",
-  useCompany: true,
+  useCompany: false,
+  companyLockedNote: "ทุกบริษัท (88 + 99)",
   useBranch: true,
   useDateRange: true,
+  requiredDateRange: true,
   dateRangeLabel: "ช่วงวันที่ใบสั่งขาย",
   useAsOfDate: true,
   asOfDateLabel: "ณ วันที่เคลื่อนไหว",
+  defaultAsOfToday: true,
   useRegType: true,
   useGroupShading: true,
   getColumns: () => RGR330_COLS,
+  getGroupSubtotalCols: () => ["dr_amt", "cr_amt", "balance_amt"],
   summaryDefs: [
     { key: "total_orders", label: "จำนวนใบสั่งขาย", format: "count", unit: "ใบ" },
     { key: "total_dr", label: "ยอดเดบิตรวม", format: "money" },
@@ -222,19 +252,24 @@ export const RGR340_CONFIG: RegReportConfig = {
   title: "รายงาน การจดทะเบียน ประจำเดือน",
   endpoint: "/api/v1/registration/reports/rgr340",
   excelPrefix: "รายงานการจดทะเบียน",
+  orientation: "landscape",
   defaultCompanyCode: "ALL",
   useCompany: true,
   useBranch: true,
   useDateRange: true,
+  requiredDateRange: true,
   dateRangeLabel: "ช่วงวันที่",
   modeLabel: "รูปแบบการจัดเรียง",
   modes: [
     { value: "1", label: "แยกตามจังหวัด" },
     { value: "2", label: "แยกตามจังหวัด พร้อมที่อยู่และพนักงานขาย" },
     { value: "3", label: "เรียงตามเลขตัวถัง" },
+    { value: "ALL", label: "ทั้งหมด (ทั้ง 3 รูปแบบ)" },
   ],
   useGroupShading: true,
   getColumns: (mode) => (mode === "2" ? RGR342_COLS : mode === "3" ? RGR341_COLS : RGR340_COLS),
+  getModeColumns: (mode) => (mode === "2" ? RGR342_COLS : mode === "3" ? RGR341_COLS : RGR340_COLS),
+  getGroupSubtotalCols: () => ["receipt_amt", "other_amt", "total_amt"],
   summaryDefs: [
     { key: "total_records", label: "จำนวนคัน", format: "count", unit: "คัน" },
     { key: "total_receipt_amt", label: "ค่าจดทะเบียนรวม", format: "money" },

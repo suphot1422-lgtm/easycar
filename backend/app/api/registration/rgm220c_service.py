@@ -17,8 +17,10 @@ from app.api.registration.reg_common import (
     insert_gl_line,
     load_bikcde_map,
     load_customer_cache,
+    load_gl_account_names,
     load_product_map,
     next_biknb1_doc_no,
+    number_to_thai_baht,
     parse_dmy_to_dmy6_int,
     parse_dmy_to_ymd_greg,
     s,
@@ -26,7 +28,50 @@ from app.api.registration.reg_common import (
 from app.api.registration.rgr_reports_service import _find_om5, _load_bikom5_cache
 
 PLACE_LABELS = {"1": "ระยอง", "2": "ชลบุรี", "3": "กรุงเทพ"}
+PLACE_PAYEE_VNO = {"1": "84328", "2": "30005", "3": "84134"}
 TYPE_LABELS = {"1": "บริษัทจ่าย", "2": "ลูกค้าจ่าย", "3": "อื่นๆ"}
+
+
+def _build_rgm220_cheque_print(
+    db: Session,
+    *,
+    place_code: str,
+    chq_ymd: int,
+    amount: float,
+    bank_code: str,
+    cheque_no: str,
+    bk_map: Optional[Dict[str, Dict[str, str]]] = None,
+) -> Dict[str, Any]:
+    """APR271PT cheque print payload for RGM220C (payee 84328/30005/84134, PAYTAB 'MTH', AM0N1)."""
+    if bk_map is None:
+        bk_map = load_bikcde_map(db, "BK")
+    vno = PLACE_PAYEE_VNO.get(place_code.strip(), "84328")
+    payee = s(
+        db.execute(
+            text('SELECT TRIM(COALESCE("TNMVM1", \'\')) FROM iszdta."BIKVM1" WHERE TRIM("VNOVM1") = :v LIMIT 1'),
+            {"v": vno},
+        ).scalar()
+    ) or f"สำนักงานขนส่งจังหวัด{PLACE_LABELS.get(place_code.strip(), '')}".strip()
+    chq_yy, chq_mm, chq_dd = chq_ymd // 10000, (chq_ymd // 100) % 100, chq_ymd % 100
+    mth_name = s(
+        db.execute(
+            text("""
+                SELECT TRIM(COALESCE("TABTNM", '')) FROM iszdta."PAYTAB"
+                WHERE TRIM("TABFMT") = '1' AND TRIM("TABCID") = 'MTH' AND TRIM("TABCNO") = :m LIMIT 1
+            """),
+            {"m": f"{chq_mm:02d}"},
+        ).scalar()
+    ) or f"{chq_mm:02d}"
+    return {
+        "payee_name": payee,
+        "cheque_day": f"{chq_dd:02d}",
+        "cheque_month_year_be": f"{mth_name} {2543 + chq_yy}",
+        "amount": round(amount, 2),
+        "thai_baht": number_to_thai_baht(amount),
+        "bank_code": bank_code.strip(),
+        "bank_name": bk_map.get(bank_code.strip(), {}).get("tnm", bank_code.strip()),
+        "cheque_no": cheque_no.strip(),
+    }
 
 
 def list_clearance_vouchers(
@@ -108,7 +153,7 @@ def list_clearance_vouchers(
         cust_name = resolve_cust(cno, brnc)["name"] or cno
         plate_first = "-".join(p for p in (s(first[11]), s(first[12])) if p)
         bname = bn_map.get(f"{cmpc}{brnc}", {}).get("tnm") or bn_map.get(f"99{brnc}", {}).get("tnm") or brnc
-        is_editable = raw_sts == "A"
+        is_editable = (raw_sts == "A") and (rtyp != "3")
 
         if status == "A" and raw_sts != "A":
             continue
@@ -171,16 +216,6 @@ def get_clearance_voucher_detail(
 ) -> Dict[str, Any]:
     """Fetch full clearance voucher detail (header, BIKAM7 lines, GL 424 lines, optional BIKYM5 174 cheque)."""
     bn_map = load_bikcde_map(db, "BN")
-    cm_map = load_bikcde_map(db, "CM")
-    bn_map = load_bikcde_map(db, "BN")
-    dp_map = load_bikcde_map(db, "DP")
-    if cmp_c not in cm_map and cmp_c not in ("88", "99"):
-        raise HTTPException(status_code=400, detail="รหัสบริษัทไม่ถูกต้อง")
-    if f"{cmp_c}{brn_c}" not in bn_map and brn_c not in ("00", "01", "02"):
-        raise HTTPException(status_code=400, detail="รหัสสาขาไม่ถูกต้อง")
-    if dep_c not in dp_map:
-        raise HTTPException(status_code=400, detail="รหัสแผนกไม่ถูกต้อง")
-
     ac_map = load_bikcde_map(db, "AC")
     prd_map = load_product_map(db)
     by_ord, by_ser = _load_bikom5_cache(db)
@@ -212,7 +247,7 @@ def get_clearance_voucher_detail(
     rt7_red: Dict[Tuple[str, int], str] = {}
     for rr in db.execute(
         text("""
-            SELECT TRIM(COALESCE("CNORT7", '')), "DNORT7",
+            SELECT TRIM(COALESCE("CNORT7", '')), "RORRT7",
                    TRIM(COALESCE("REGRT7", '')), "RGNRT7"
             FROM iszdta."BIKRT7"
             WHERE TRIM("CMPRT7") = '99' AND TRIM("BRNRT7") = :brn
@@ -220,7 +255,7 @@ def get_clearance_voucher_detail(
         {"brn": brn_code.strip()},
     ).fetchall():
         rp = f"{s(rr[2])}-{i(rr[3])}" if s(rr[2]) or i(rr[3]) > 0 else ""
-        if rp:
+        if rp and i(rr[1]) > 0:
             rt7_red[(s(rr[0]), i(rr[1]))] = rp
 
     active_rows = [r for r in rows if s(r[25]) != "I"]
@@ -290,13 +325,16 @@ def get_clearance_voucher_detail(
         {"yar": yar, "cmp": cmpc, "brn": brnc, "dno": dno},
     ).fetchall()
 
+    gl_codes = list({s(g[3]) for g in gl_rows if s(g[3])})
+    gl_name_map = load_gl_account_names(db, cmpc, gl_codes) if gl_codes else {}
+    gl_fallback = {"582000": "เงินฝาก-ค่าจดทะเบียน", "028999": "เช็คระหว่างทาง"}
     gl_lines = [
         {
             "seq": i(g[0]),
             "doc_date": fmt_ymd(g[1]),
             "prefix": s(g[2]),
             "account_code": s(g[3]),
-            "account_name": "ค่าจดทะเบียนรอตัดบัญชี" if s(g[3]) == "582000" else "เช็คจ่ายรอตัดบัญชี" if s(g[3]) == "028999" else s(g[3]),
+            "account_name": gl_name_map.get(s(g[3])) or gl_fallback.get(s(g[3]), s(g[3])),
             "debit": f(g[5]) if s(g[4]) == "D" else 0.0,
             "credit": f(g[5]) if s(g[4]) == "C" else 0.0,
             "narrative": s(g[6]),
@@ -307,7 +345,8 @@ def get_clearance_voucher_detail(
     chq_row = db.execute(
         text("""
             SELECT "CDTYM5", TRIM(COALESCE("BNKYM5", '')), TRIM(COALESCE("NTEYM5", '')),
-                   TRIM(COALESCE("PAYYM5", '')), COALESCE("AMTYM5", 0)
+                   TRIM(COALESCE("PAYYM5", '')), COALESCE("AMTYM5", 0),
+                   TRIM(COALESCE("PRCYM5", 'U'))
             FROM iszdta."BIKYM5"
             WHERE "YARYM5" = :yar AND TRIM("CMPYM5") = :cmp AND TRIM("BRNYM5") = :brn
               AND TRIM(COALESCE("DCDYM5", '')) = '174' AND "DNOYM5" = :dno
@@ -320,6 +359,16 @@ def get_clearance_voucher_detail(
     rtyp = s(first[3])
     plc = s(first[4])
     bname = bn_map.get(f"{cmpc}{brnc}", {}).get("tnm") or bn_map.get(f"99{brnc}", {}).get("tnm") or brnc
+    tot_amount = sum(ln["total_amt"] for ln in lines)
+    bk_map = load_bikcde_map(db, "BK") if chq_row else {}
+    chq_print = (
+        _build_rgm220_cheque_print(
+            db, place_code=plc or "1", chq_ymd=i(chq_row[0]),
+            amount=f(chq_row[4]) or tot_amount, bank_code=s(chq_row[1]),
+            cheque_no=s(chq_row[2]), bk_map=bk_map,
+        )
+        if chq_row and i(chq_row[0]) > 0 else None
+    )
     return {
         "header": {
             "yar": yar,
@@ -336,22 +385,26 @@ def get_clearance_voucher_detail(
             "place_label": PLACE_LABELS.get(plc, plc),
             "raw_status": raw_sts,
             "status_label": "ปกติ" if raw_sts == "A" else "ยกเลิก",
-            "is_editable": raw_sts == "A",
+            "is_editable": (raw_sts == "A") and (rtyp != "3"),
             "total_reg_amt": sum(ln["reg_amt"] for ln in lines),
             "total_other_amt": sum(ln["other_amt"] for ln in lines),
-            "total_amount": sum(ln["total_amt"] for ln in lines),
+            "total_amount": tot_amount,
             "total_co_amt": sum(ln["co_amt"] for ln in lines),
             "total_margin": sum(ln["margin_amt"] for ln in lines),
+            "thai_baht": number_to_thai_baht(tot_amount),
         },
         "lines": lines,
         "gl_lines": gl_lines,
         "cheque": {
             "cheque_date": fmt_ymd(chq_row[0]),
             "bank_code": s(chq_row[1]),
+            "bank_name": bk_map.get(s(chq_row[1]), {}).get("tnm", s(chq_row[1])),
             "cheque_no": s(chq_row[2]),
             "pay_in_type": s(chq_row[3]),
             "amount": f(chq_row[4]),
+            "is_posted": s(chq_row[5]) != "U",
         } if chq_row else None,
+        "cheque_print": chq_print,
     }
 
 
@@ -439,7 +492,7 @@ def list_pending_vehicles(
                 SELECT "YARAM4", TRIM(COALESCE("CMPAM4", '')), TRIM(COALESCE("BRNAM4", '')),
                        TRIM(COALESCE("DCDAM4", '')), "DNOAM4", "SEQAM4", "IDTAM4",
                        TRIM(COALESCE("CNOAM4", '')), TRIM(COALESCE("SERAM4", '')),
-                       COALESCE("AMTAM4", 0)
+                       COALESCE("AMTAM4", 0), COALESCE("ORDAM4", "DNOAM4")
                 FROM iszdta."BIKAM4"
                 WHERE "YARAM4" >= 14 AND TRIM("CMPAM4") = '99' AND TRIM("BRNAM4") = :brn
                   AND "SEQAM4" = 2 AND TRIM(COALESCE("PRTAM4", '')) = 'Y'
@@ -450,19 +503,19 @@ def list_pending_vehicles(
             {"brn": brn},
         ).fetchall()
         for r in rows:
-            yar, cmpc, brnc, dcd, ordn, seqn, idt4 = i(r[0]), s(r[1]), s(r[2]), s(r[3]), i(r[4]), i(r[5]), i(r[6])
-            cno, ser4, amt = s(r[7]), s(r[8]), f(r[9])
-            om5 = _find_om5(by_ord, idt4, cmpc, brnc, dcd, ordn)
+            yar, cmpc, brnc, dcd, dno4, seqn, idt4 = i(r[0]), s(r[1]), s(r[2]), s(r[3]), i(r[4]), i(r[5]), i(r[6])
+            cno, ser4, amt, ordn = s(r[7]), s(r[8]), f(r[9]), i(r[10])
+            om5 = _find_om5(by_ord, idt4, cmpc, brnc, dcd, dno4)
             prd = om5["prd"] if om5 else ""
             ser = ser4 or (om5["ser"] if om5 else "")
             eng = om5["sty"] if om5 else ""
             std_reg, std_oth = pay_rates.get(prd, (0.0, 0.0))
-            rno5, rdt5 = am5_map.get((brnc, dcd, ordn, idt4), (0, 0))
+            rno5, rdt5 = am5_map.get((brnc, dcd, dno4, idt4), (0, 0))
             item = {
                 "source_yar": yar, "source_cmp": cmpc, "source_brn": brnc,
                 "source_dcd": dcd, "source_ord": ordn, "source_seq": seqn,
                 "source_date_num": idt4,
-                "order_display": f"{yar:02d}-{fmt_doc(ordn)}",
+                "order_display": f"{yar:02d}-{fmt_doc(dno4)}",
                 "customer_code": cno, "customer_name": resolve_cust(cno, brnc)["name"] or cno,
                 "product_code": prd, "product_name": prd_map.get(prd, prd),
                 "chassis_no": ser, "engine_no": eng, "co_amt": amt,
@@ -536,7 +589,7 @@ def _reverse_existing_voucher(
                     UPDATE iszdta."BIKAM4" SET "PRTAM4" = 'Y'
                     WHERE ("YARAM4" = :syar OR "YARAM4" = :yar)
                       AND TRIM("CMPAM4") = '99' AND TRIM("BRNAM4") = :brn
-                      AND TRIM("DCDAM4") = :rcd AND "DNOAM4" = :rdn
+                      AND TRIM("DCDAM4") = :rcd AND ("ORDAM4" = :rdn OR "DNOAM4" = :rdn)
                       AND "SEQAM4" = :rsq
                 """),
                 {"syar": src_yar, "yar": yar, "brn": brn_c, "rcd": rcd or "102", "rdn": rdn, "rsq": rsq or 2},
@@ -568,14 +621,27 @@ def _reverse_existing_voucher(
         {"yar": yar, "cmp": cmp_c, "brn": brn_c, "dno": dno},
     )
     if cancel_cheque:
-        db.execute(
+        ym5_rows = db.execute(
             text("""
-                UPDATE iszdta."BIKYM5" SET "STSYM5" = 'I'
+                SELECT TRIM(COALESCE("PRCYM5", 'U')) FROM iszdta."BIKYM5"
                 WHERE "YARYM5" = :yar AND TRIM("CMPYM5") = :cmp AND TRIM("BRNYM5") = :brn
                   AND TRIM(COALESCE("DCDYM5", '')) = '174' AND "DNOYM5" = :dno
+                  AND TRIM(COALESCE("STSYM5", 'A')) != 'I'
             """),
             {"yar": yar, "cmp": cmp_c, "brn": brn_c, "dno": dno},
-        )
+        ).fetchall()
+        if any(s(r[0]) != "U" for r in ym5_rows):
+            raise HTTPException(status_code=400, detail="ใบเคลียร์เงินนี้มีการผ่านรายการเช็คจ่ายแล้ว ไม่สามารถยกเลิกได้")
+        if ym5_rows:
+            db.execute(
+                text("""
+                    UPDATE iszdta."BIKYM5" SET "STSYM5" = 'I'
+                    WHERE "YARYM5" = :yar AND TRIM("CMPYM5") = :cmp AND TRIM("BRNYM5") = :brn
+                      AND TRIM(COALESCE("DCDYM5", '')) = '174' AND "DNOYM5" = :dno
+                      AND TRIM(COALESCE("PRCYM5", 'U')) = 'U'
+                """),
+                {"yar": yar, "cmp": cmp_c, "brn": brn_c, "dno": dno},
+            )
     return max_seq
 
 
@@ -612,13 +678,30 @@ def save_clearance_voucher(db: Session, payload: Dict[str, Any]) -> Dict[str, An
     if dep_c not in dp_map:
         raise HTTPException(status_code=400, detail="รหัสแผนกไม่ถูกต้อง")
 
-    ac_map = load_bikcde_map(db, "AC")
+    ac_map = {k: v for k, v in load_bikcde_map(db, "AC").items() if v.get("tnm")}
     for idx, ln in enumerate(items, 1):
         prv = s(ln.get("province_code"))
         if not prv or prv not in ac_map:
             raise HTTPException(status_code=400, detail=f"รหัสจังหวัดไม่ถูกต้องในรายการที่ {idx}")
+        rec_dt_raw = s(ln.get("receipt_date"))
+        if rec_dt_raw and not parse_dmy_to_ymd_greg(rec_dt_raw):
+            raise HTTPException(status_code=400, detail=f"วันที่ใบเสร็จไม่ถูกต้องในรายการที่ {idx}")
         if f(ln.get("reg_amt")) < 0 or f(ln.get("other_amt")) < 0:
             raise HTTPException(status_code=400, detail=f"จำนวนเงินต้องไม่ติดลบในรายการที่ {idx}")
+
+    chq = payload.get("cheque") or {}
+    chq_date_raw = s(chq.get("cheque_date"))
+    chq_ymd = parse_dmy_to_ymd_greg(chq_date_raw) if chq_date_raw else None
+    if place_code == "1" and chq_date_raw:
+        if not chq_ymd or chq_ymd <= 0:
+            raise HTTPException(status_code=400, detail="วันที่หน้าเช็คไม่ถูกต้อง")
+        if s(chq.get("pay_in_type") or "L") not in ("L", "U"):
+            raise HTTPException(status_code=400, detail="ประเภทเช็คต้องเป็นในเขต (L) หรือต่างจังหวัด (U)")
+        bk_map = load_bikcde_map(db, "BK")
+        if s(chq.get("bank_code")) not in bk_map:
+            raise HTTPException(status_code=400, detail="รหัสธนาคารของเช็คจ่ายไม่ถูกต้อง")
+        if not s(chq.get("cheque_no")):
+            raise HTTPException(status_code=400, detail="กรุณาระบุเลขที่เช็ค")
 
     doc_yy = doc_ymd // 10000
     doc_mm = (doc_ymd // 100) % 100
@@ -688,7 +771,7 @@ def save_clearance_voucher(db: Session, payload: Dict[str, Any]) -> Dict[str, An
             "yar": yar, "cno": cno, "cmp": cmp_c, "brn": brn_c, "idt": doc_ymd,
             "dno": doc_no, "seq": seq_no, "rcd": src_dcd, "rdn": src_ord, "rsq": src_seq,
             "rdt": src_dt, "dep": dep_c, "ars": std_r, "aos": std_o, "ara": reg_a,
-            "aoa": oth_a, "abl": co_a, "ord": src_ord, "abb": place_code, "ser": ser,
+            "aoa": oth_a, "abl": co_a, "ord": 0, "abb": place_code, "ser": ser,
             "sty": eng, "typ": reg_type, "prv": prv, "rcn": rcn, "rno": f"{rno_int:04d}" if rno_int > 0 else rno_str[:4],
             "rvy": rvy, "rvn": rvn, "rvd": rvd,
         })
@@ -709,7 +792,7 @@ def save_clearance_voucher(db: Session, payload: Dict[str, Any]) -> Dict[str, An
                         UPDATE iszdta."BIKAM4" SET "PRTAM4" = 'N'
                         WHERE ("YARAM4" = :syar OR "YARAM4" = :yar)
                           AND TRIM("CMPAM4") = '99' AND TRIM("BRNAM4") = :brn
-                          AND TRIM("DCDAM4") = :rcd AND "DNOAM4" = :rdn
+                          AND TRIM("DCDAM4") = :rcd AND ("ORDAM4" = :rdn OR "DNOAM4" = :rdn)
                           AND "SEQAM4" = :rsq
                     """),
                     {"syar": src_yar, "yar": yar, "brn": brn_c, "rcd": src_dcd, "rdn": src_ord, "rsq": src_seq or 2},
@@ -737,48 +820,13 @@ def save_clearance_voucher(db: Session, payload: Dict[str, Any]) -> Dict[str, An
             )
 
     # Optional Cheque BIKYM5 ('174') when place_code == '1' and cheque_date given
-    chq = payload.get("cheque") or {}
-    chq_ymd = parse_dmy_to_ymd_greg(chq.get("cheque_date"))
     if place_code == "1" and chq_ymd and chq_ymd > 0 and total_actual > 0:
-        ym5_exists = db.execute(
-            text("""
-                SELECT COUNT(*) FROM iszdta."BIKYM5"
-                WHERE "YARYM5" = :yar AND TRIM("CMPYM5") = :cmp AND TRIM("BRNYM5") = :brn
-                  AND TRIM(COALESCE("DCDYM5", '')) = '174' AND "DNOYM5" = :dno AND "SEQYM5" = 1
-            """),
-            {"yar": yar, "cmp": cmp_c, "brn": brn_c, "dno": doc_no},
-        ).scalar() or 0
-        ym5_p = {
-            "yar": yar, "cno": first_cno or "84328", "cmp": cmp_c, "idt": doc_ymd,
-            "dno": doc_no, "brn": brn_c, "dep": dep_c, "amt": total_actual,
-            "cdt": chq_ymd, "bnk": s(chq.get("bank_code"))[:3], "nte": s(chq.get("cheque_no"))[:8],
-            "pay": s(chq.get("pay_in_type") or "L")[:1], "ord": last_ord, "ser": first_ser,
-        }
-        if ym5_exists > 0:
-            db.execute(text("""
-                UPDATE iszdta."BIKYM5"
-                SET "STSYM5"='A',"CNOYM5"=:cno,"IDTYM5"=:idt,"BRNYM5"=:brn,"DEPYM5"=:dep,
-                    "PRTYM5"='Y',"PRCYM5"='U',"CQPYM5"='U',"CQSYM5"='O',
-                    "ACYYM5"=:amt,"BCYYM5"=:amt,"AMTYM5"=:amt,"BALYM5"=:amt,
-                    "CDTYM5"=:cdt,"BNKYM5"=:bnk,"NTEYM5"=:nte,"PAYYM5"=:pay,"NTYYM5"='3',
-                    "ORDYM5"=:ord,"ABBYM5"='CHQ',"SERYM5"=:ser
-                WHERE "YARYM5"=:yar AND TRIM("CMPYM5")=:cmp AND TRIM("BRNYM5")=:brn
-                  AND TRIM(COALESCE("DCDYM5", ''))='174' AND "DNOYM5"=:dno AND "SEQYM5"=1
-            """), ym5_p)
-        else:
-            db.execute(text("""
-                INSERT INTO iszdta."BIKYM5" (
-                    "STSYM5","YARYM5","CNOYM5","CMPYM5","IDTYM5","DCDYM5","DNOYM5","SEQYM5",
-                    "BRNYM5","DEPYM5","PRTYM5","PRCYM5","CQPYM5","CQSYM5","ATPYM5","CYTYM5",
-                    "CYRYM5","ACYYM5","BCYYM5","AMTYM5","BALYM5","CDTYM5","BNKYM5","NTEYM5",
-                    "PAYYM5","NTYYM5","FLGYM5","ORDYM5","ABBYM5","SERYM5"
-                ) VALUES (
-                    'A',:yar,:cno,:cmp,:idt,'174',:dno,1,
-                    :brn,:dep,'Y','U','U','O','C','BHT',
-                    1,:amt,:amt,:amt,:amt,:cdt,:bnk,:nte,
-                    :pay,'3','N',:ord,'CHQ',:ser
-                )
-            """), ym5_p)
+        _upsert_rgm220_bikym5(
+            db, yar=yar, cmp_c=cmp_c, brn_c=brn_c, dno=doc_no,
+            cno=first_cno or "84328", idt=doc_ymd, dep=dep_c, ser=first_ser[:20],
+            amt=total_actual, cdt=chq_ymd, bnk=s(chq.get("bank_code"))[:3],
+            nte=s(chq.get("cheque_no"))[:8], pay=s(chq.get("pay_in_type") or "L")[:1],
+        )
 
     db.commit()
     return {
@@ -809,3 +857,121 @@ def cancel_clearance_voucher(db: Session, yar: int, cmp_code: str, brn_code: str
     _reverse_existing_voucher(db, yar, cmp_c, brn_c, dno, cancel_cheque=True)
     db.commit()
     return {"success": True, "message": f"ยกเลิกใบเคลียร์เงินเลขที่ {fmt_doc(dno)} เรียบร้อยแล้ว"}
+
+
+def _upsert_rgm220_bikym5(
+    db: Session,
+    *,
+    yar: int,
+    cmp_c: str,
+    brn_c: str,
+    dno: int,
+    cno: str,
+    idt: int,
+    dep: str,
+    ser: str,
+    amt: float,
+    cdt: int,
+    bnk: str,
+    nte: str,
+    pay: str,
+) -> None:
+    """UPDYM5: Upsert BIKYM5 '174' with CPDYM5=CDTYM5, ORDYM5=0, SERYM5[:20], PRCYM5='U' guard."""
+    existing_prc = db.execute(
+        text("""
+            SELECT TRIM(COALESCE("PRCYM5", 'U')) FROM iszdta."BIKYM5"
+            WHERE "YARYM5" = :yar AND TRIM("CMPYM5") = :cmp AND TRIM("BRNYM5") = :brn
+              AND TRIM(COALESCE("DCDYM5", '')) = '174' AND "DNOYM5" = :dno AND "SEQYM5" = 1
+            LIMIT 1
+        """),
+        {"yar": yar, "cmp": cmp_c, "brn": brn_c, "dno": dno},
+    ).scalar()
+    ym5_p = {
+        "yar": yar, "cno": cno[:7], "cmp": cmp_c[:2], "idt": idt,
+        "dno": dno, "brn": brn_c[:2], "dep": dep[:2], "amt": amt,
+        "cdt": cdt, "bnk": bnk[:3], "nte": nte[:8], "pay": pay[:1],
+        "ser": ser[:20],
+    }
+    if existing_prc is None:
+        db.execute(text("""
+            INSERT INTO iszdta."BIKYM5" (
+                "STSYM5","YARYM5","CNOYM5","CMPYM5","IDTYM5","DCDYM5","DNOYM5","SEQYM5",
+                "BRNYM5","DEPYM5","PRTYM5","PRCYM5","CQPYM5","CQSYM5","ATPYM5","CYTYM5",
+                "CYRYM5","ACYYM5","BCYYM5","AMTYM5","BALYM5","CDTYM5","CPDYM5","BNKYM5",
+                "NTEYM5","PAYYM5","NTYYM5","FLGYM5","ORDYM5","ABBYM5","SERYM5"
+            ) VALUES (
+                'A',:yar,:cno,:cmp,:idt,'174',:dno,1,
+                :brn,:dep,'Y','U','U','O','C','BHT',
+                1,:amt,:amt,:amt,:amt,:cdt,:cdt,:bnk,
+                :nte,:pay,'3','N',0,'CHQ',:ser
+            )
+        """), ym5_p)
+    elif s(existing_prc) == "U":
+        db.execute(text("""
+            UPDATE iszdta."BIKYM5"
+            SET "STSYM5"='A',"CNOYM5"=:cno,"IDTYM5"=:idt,"DEPYM5"=:dep,
+                "ACYYM5"=:amt,"BCYYM5"=:amt,"AMTYM5"=:amt,"BALYM5"=:amt,
+                "CDTYM5"=:cdt,"CPDYM5"=:cdt,"BNKYM5"=:bnk,"NTEYM5"=:nte,"PAYYM5"=:pay,
+                "ORDYM5"=0,"ABBYM5"='CHQ',"SERYM5"=:ser
+            WHERE "YARYM5"=:yar AND TRIM("CMPYM5")=:cmp AND TRIM("BRNYM5")=:brn
+              AND TRIM(COALESCE("DCDYM5", ''))='174' AND "DNOYM5"=:dno AND "SEQYM5"=1
+        """), ym5_p)
+    else:
+        raise HTTPException(status_code=400, detail="เช็คจ่ายใบนี้ผ่านรายการแล้ว ไม่สามารถแก้ไขข้อมูลเช็คได้")
+
+
+def save_clearance_cheque(
+    db: Session,
+    yar: int,
+    cmp_code: str,
+    brn_code: str,
+    dno: int,
+    payload: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Standalone SCRN05 F8 / PCHQ + UPDYM5 (PLACE='1' only) for RGM220C."""
+    cmp_c, brn_c = cmp_code.strip(), brn_code.strip()
+    detail = get_clearance_voucher_detail(db, yar, cmp_c, brn_c, dno)
+    hdr = detail["header"]
+    if hdr["raw_status"] == "I":
+        raise HTTPException(status_code=400, detail="ใบเคลียร์เงินถูกยกเลิกแล้ว ไม่สามารถออกเช็คได้")
+    tot_amt = f(hdr["total_amount"])
+    if tot_amt <= 0:
+        raise HTTPException(status_code=400, detail="ยอดเคลียร์เงินต้องมากกว่า 0")
+
+    chq_ymd = parse_dmy_to_ymd_greg(payload.get("cheque_date"))
+    if not chq_ymd or chq_ymd <= 0:
+        raise HTTPException(status_code=400, detail="วันที่หน้าเช็คไม่ถูกต้อง")
+    pay_in = s(payload.get("pay_in_type") or "L")[:1]
+    if pay_in not in ("L", "U"):
+        raise HTTPException(status_code=400, detail="กรุณาระบุประเภทเช็คในเขต (L) หรือต่างจังหวัด (U)")
+    bk_map = load_bikcde_map(db, "BK")
+    bk_code = s(payload.get("bank_code"))[:3]
+    if bk_code not in bk_map:
+        raise HTTPException(status_code=400, detail="รหัสธนาคารไม่ถูกต้อง")
+    chq_no = s(payload.get("cheque_no"))[:8]
+    if not chq_no:
+        raise HTTPException(status_code=400, detail="กรุณาระบุเลขที่เช็ค")
+
+    place_c = s(payload.get("place_code") or hdr.get("place_code") or "1")[:1]
+    saved_ym5 = False
+    if place_c == "1":
+        first_ln = detail["lines"][0] if detail["lines"] else {}
+        idt_ymd = parse_dmy_to_ymd_greg(hdr["doc_date"]) or chq_ymd
+        _upsert_rgm220_bikym5(
+            db, yar=yar, cmp_c=cmp_c, brn_c=brn_c, dno=dno,
+            cno=s(first_ln.get("customer_code")) or "84328",
+            idt=idt_ymd, dep=s(hdr.get("department_code")) or "01",
+            ser=s(first_ln.get("chassis_no"))[:20],
+            amt=tot_amt, cdt=chq_ymd, bnk=bk_code, nte=chq_no, pay=pay_in,
+        )
+        db.commit()
+        saved_ym5 = True
+
+    return {
+        "success": True,
+        "saved_to_bikym5": saved_ym5,
+        "cheque_print": _build_rgm220_cheque_print(
+            db, place_code=place_c, chq_ymd=chq_ymd, amount=tot_amt,
+            bank_code=bk_code, cheque_no=chq_no, bk_map=bk_map,
+        ),
+    }

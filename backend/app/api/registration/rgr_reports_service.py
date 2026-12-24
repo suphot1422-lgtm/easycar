@@ -89,7 +89,10 @@ def get_rgr110_report(
 ) -> Dict[str, Any]:
     """RGR110C: รายงานรหัสเริ่มต้นของระบบทะเบียน (PAYCDE CDEFMT='1', grouped by CDECID)."""
     bn_map = load_bikcde_map(db, "BN")
-    conditions = ['TRIM(COALESCE("CDEFMT", \'\')) = \'1\'']
+    conditions = [
+        'TRIM(COALESCE("CDEFMT", \'\')) = \'1\'',
+        'TRIM(COALESCE("CDESTS", \'A\')) != \'I\'',
+    ]
     params: Dict[str, Any] = {}
     if branch_code and branch_code not in ("ALL", ""):
         conditions.append('TRIM("CDECID") = :brn')
@@ -133,6 +136,23 @@ def get_rgr110_report(
         if _match_search(item, q, ("branch_code", "branch_name", "code_no", "product_code", "thai_name")):
             items.append(item)
 
+    grp_totals: Dict[str, Dict[str, Any]] = {}
+    for it in items:
+        g = grp_totals.setdefault(
+            it["group_key"],
+            {
+                "label": f"รวมสาขา {it['branch_code']} — {it['branch_name']}",
+                "units": 0,
+                "reg_amt": 0.0,
+                "other_amt": 0.0,
+                "total_amt": 0.0,
+            },
+        )
+        g["units"] += 1
+        g["reg_amt"] += it["reg_amt"]
+        g["other_amt"] += it["other_amt"]
+        g["total_amt"] += it["reg_amt"] + it["other_amt"]
+
     grp_idx = -1
     prev_grp = None
     for idx, it in enumerate(items):
@@ -143,7 +163,15 @@ def get_rgr110_report(
         else:
             it["is_first_in_group"] = False
         it["group_index"] = grp_idx
-        it["is_last_in_group"] = idx == len(items) - 1 or items[idx + 1]["group_key"] != it["group_key"]
+        is_last = idx == len(items) - 1 or items[idx + 1]["group_key"] != it["group_key"]
+        it["is_last_in_group"] = is_last
+        if is_last:
+            g = grp_totals[it["group_key"]]
+            it["group_subtotals"] = g
+            it["group_net_total"] = g["total_amt"]
+        else:
+            it["group_subtotals"] = None
+            it["group_net_total"] = None
 
     return {
         "items": items,
@@ -174,7 +202,10 @@ def get_rgr310_report(
     """
     f_ymd = parse_dmy_to_ymd_greg(date_from)
     t_ymd = parse_dmy_to_ymd_greg(date_to)
-    as_ymd = parse_dmy_to_ymd_greg(as_of_date)
+    as_ymd = parse_dmy_to_ymd_greg(as_of_date) or gregorian_ymd_today()
+    mode_norm = (select_mode or "1").strip().upper()
+    if mode_norm not in ("1", "2", "ALL"):
+        mode_norm = "1"
 
     bn_map = load_bikcde_map(db, "BN")
     prd_map = load_product_map(db)
@@ -254,24 +285,32 @@ def get_rgr310_report(
         })
 
     q = (search or "").strip()
-    items: List[Dict[str, Any]] = []
 
-    if select_mode == "2":
-        # Variant 2: RGR311 Statement (ADV vs PAY)
+    def _build_rgr311() -> Dict[str, Any]:
+        # RGR311 (BIKAM652): ordered by YARAM6, CMPAM6, BRNAM6, DCDAM6, DNOAM6, SEQAM6
+        am6_sorted_311 = sorted(
+            am6_rows,
+            key=lambda x: (i(x[0]), s(x[1]), s(x[2]), s(x[3]), i(x[4]), i(x[5])),
+        )
         grouped: Dict[Tuple[int, str, str, str, int, int], List[Any]] = defaultdict(list)
-        for r in am6_rows:
+        for r in am6_sorted_311:
             grouped[(i(r[0]), s(r[1]), s(r[2]), s(r[3]), i(r[4]), i(r[6]))].append(r)
 
+        m2_items: List[Dict[str, Any]] = []
+        brn_subs: Dict[str, Dict[str, Any]] = {}
+        cmp_subs: Dict[str, Dict[str, Any]] = {}
         tot_adv_units = 0
         tot_pay_units = 0
         tot_dr = 0.0
         tot_cr = 0.0
-        for gidx, ((yar, cmpc, brnc, dcd6, dno6, idt6), grp) in enumerate(grouped.items()):
+        gidx = -1
+        for (yar, cmpc, brnc, dcd6, dno6, idt6), grp in grouped.items():
             adv_units = len(grp)
             adv_amt = sum(f(x[14]) + f(x[15]) for x in grp)
             rtyp = s(grp[0][13])
             bname = bn_map.get(f"{cmpc}{brnc}", {}).get("tnm") or bn_map.get(f"99{brnc}", {}).get("tnm") or brnc
             gkey = f"{yar}-{cmpc}-{brnc}-{dno6}"
+            bkey = f"{cmpc}-{brnc}"
 
             pays_raw = am7_by_doc.get((cmpc, brnc, dno6, idt6), [])
             pay_by_dno: Dict[int, Dict[str, Any]] = {}
@@ -284,10 +323,18 @@ def get_rgr310_report(
             pay_sum_c = sum(v["cr"] for v in pay_by_dno.values())
             bal_u = adv_units - pay_sum_u
             bal_c = adv_amt - pay_sum_c
+            sub_meta = {
+                "label": f"คงเหลือใบเบิก 423-{fmt_doc(dno6)}",
+                "debit_amt": adv_amt,
+                "credit_amt": pay_sum_c,
+                "bal_units": bal_u,
+                "bal_amt": bal_c,
+            }
 
             grp_rows: List[Dict[str, Any]] = [{
                 "group_key": gkey,
-                "group_index": gidx,
+                "branch_group_key": bkey,
+                "company_code": cmpc,
                 "branch_code": brnc,
                 "branch_name": bname,
                 "row_kind": "ADV",
@@ -303,13 +350,16 @@ def get_rgr310_report(
                 "reg_type_label": "บริษัทจ่าย" if rtyp == "1" else "ลูกค้าจ่าย" if rtyp == "2" else "-",
                 "is_first_in_group": True,
                 "is_last_in_group": len(pay_by_dno) == 0,
+                "group_subtotals": sub_meta if len(pay_by_dno) == 0 else None,
+                "group_net_total": bal_c if len(pay_by_dno) == 0 else None,
             }]
             sorted_pays = sorted(pay_by_dno.items(), key=lambda kv: (kv[1]["idt"], kv[0]))
             for pidx, (pdno, pinfo) in enumerate(sorted_pays):
                 is_last = pidx == len(sorted_pays) - 1
                 grp_rows.append({
                     "group_key": gkey,
-                    "group_index": gidx,
+                    "branch_group_key": bkey,
+                    "company_code": cmpc,
                     "branch_code": brnc,
                     "branch_name": bname,
                     "row_kind": "PAY",
@@ -325,19 +375,36 @@ def get_rgr310_report(
                     "reg_type_label": "บริษัทจ่าย" if rtyp == "1" else "ลูกค้าจ่าย" if rtyp == "2" else "-",
                     "is_first_in_group": False,
                     "is_last_in_group": is_last,
+                    "group_subtotals": sub_meta if is_last else None,
+                    "group_net_total": bal_c if is_last else None,
                 })
             if not q or any(_match_search(rw, q, ("doc_no", "branch_name", "reg_type_label")) for rw in grp_rows):
-                items.extend(grp_rows)
+                gidx += 1
+                for rw in grp_rows:
+                    rw["group_index"] = gidx
+                m2_items.extend(grp_rows)
                 tot_adv_units += adv_units
                 tot_pay_units += pay_sum_u
                 tot_dr += adv_amt
                 tot_cr += pay_sum_c
+                bs = brn_subs.setdefault(bkey, {"company_code": cmpc, "branch_code": brnc, "branch_name": bname, "bal_units": 0, "bal_amt": 0.0, "debit_amt": 0.0, "credit_amt": 0.0})
+                bs["bal_units"] += bal_u
+                bs["bal_amt"] += bal_c
+                bs["debit_amt"] += adv_amt
+                bs["credit_amt"] += pay_sum_c
+                cs = cmp_subs.setdefault(cmpc, {"company_code": cmpc, "bal_units": 0, "bal_amt": 0.0, "debit_amt": 0.0, "credit_amt": 0.0})
+                cs["bal_units"] += bal_u
+                cs["bal_amt"] += bal_c
+                cs["debit_amt"] += adv_amt
+                cs["credit_amt"] += pay_sum_c
 
         return {
-            "items": items,
-            "total": len(items),
+            "items": m2_items,
+            "total": len(m2_items),
+            "branch_subtotals": brn_subs,
+            "company_subtotals": cmp_subs,
             "summary": {
-                "total_records": len(items),
+                "total_records": len(m2_items),
                 "total_debit": tot_dr,
                 "total_credit": tot_cr,
                 "total_balance": tot_dr - tot_cr,
@@ -345,71 +412,112 @@ def get_rgr310_report(
             },
         }
 
-    # Variant 1: RGR310 Outstanding Advances
-    for r in am6_rows:
-        yar, cmpc, brnc, _, dno6, seq6, idt6 = i(r[0]), s(r[1]), s(r[2]), s(r[3]), i(r[4]), i(r[5]), i(r[6])
-        _, rdn6, rdt6, cno6, ser6, sty6, rtyp = s(r[7]), i(r[8]), i(r[9]), s(r[10]), s(r[11]), s(r[12]), s(r[13])
-        if (cmpc, brnc, dno6, idt6, ser6) in am7_by_ser:
-            continue
-        om5 = _find_om5(by_ord, rdt6, "99", brnc, "102", rdn6)
-        prd_code = om5["prd"] if om5 else ""
-        cust = resolve_cust(cno6, brnc)
-        reg_amt, oth_amt, co_amt = f(r[14]), f(r[15]), f(r[16])
-        bname = bn_map.get(f"{cmpc}{brnc}", {}).get("tnm") or bn_map.get(f"99{brnc}", {}).get("tnm") or brnc
-        row_obj = {
-            "group_key": f"{yar}-{cmpc}-{brnc}-{idt6}-{dno6}",
-            "company_code": cmpc,
-            "branch_code": brnc,
-            "branch_name": bname,
-            "doc_date": fmt_ymd(idt6),
-            "doc_no": fmt_doc(dno6),
-            "seq_no": seq6,
-            "co_no": fmt_doc(om5["ord"] if om5 else rdn6),
-            "tax_inv_no": fmt_doc(om5["apn"]) if om5 and om5["apn"] > 0 else "",
-            "tax_inv_date": fmt_ymd(om5["apd"]) if om5 else "",
-            "product_name": prd_map.get(prd_code, prd_code),
-            "engine_no": sty6,
-            "chassis_no": ser6,
-            "customer_code": cno6,
-            "customer_name": cust["name"] or cno6,
-            "reg_type": rtyp,
-            "reg_type_label": "บริษัทจ่าย" if rtyp == "1" else "ลูกค้าจ่าย" if rtyp == "2" else rtyp,
-            "reg_amt": reg_amt,
-            "other_amt": oth_amt,
-            "advance_amt": reg_amt + oth_amt,
-            "co_amt": co_amt,
+    def _build_rgr310() -> Dict[str, Any]:
+        m1_items: List[Dict[str, Any]] = []
+        for r in am6_rows:
+            yar, cmpc, brnc, _, dno6, seq6, idt6 = i(r[0]), s(r[1]), s(r[2]), s(r[3]), i(r[4]), i(r[5]), i(r[6])
+            _, rdn6, rdt6, cno6, ser6, sty6, rtyp = s(r[7]), i(r[8]), i(r[9]), s(r[10]), s(r[11]), s(r[12]), s(r[13])
+            if (cmpc, brnc, dno6, idt6, ser6) in am7_by_ser:
+                continue
+            om5 = _find_om5(by_ord, rdt6, "99", brnc, "102", rdn6)
+            prd_code = om5["prd"] if om5 else ""
+            cust = resolve_cust(cno6, brnc)
+            reg_amt, oth_amt, co_amt = f(r[14]), f(r[15]), f(r[16])
+            bname = bn_map.get(f"{cmpc}{brnc}", {}).get("tnm") or bn_map.get(f"99{brnc}", {}).get("tnm") or brnc
+            row_obj = {
+                "group_key": f"{yar}-{cmpc}-{brnc}-{idt6}-{dno6}",
+                "branch_group_key": f"{cmpc}-{brnc}",
+                "company_code": cmpc,
+                "branch_code": brnc,
+                "branch_name": bname,
+                "doc_date": fmt_ymd(idt6),
+                "doc_no": fmt_doc(dno6),
+                "seq_no": seq6,
+                "co_no": fmt_doc(om5["ord"] if om5 else rdn6),
+                "tax_inv_no": fmt_doc(om5["apn"]) if om5 and om5["apn"] > 0 else "",
+                "tax_inv_date": fmt_ymd(om5["apd"]) if om5 else "",
+                "product_name": prd_map.get(prd_code, prd_code),
+                "engine_no": sty6,
+                "chassis_no": ser6,
+                "customer_code": cno6,
+                "customer_name": cust["name"] or cno6,
+                "reg_type": rtyp,
+                "reg_type_label": "บริษัทจ่าย" if rtyp == "1" else "ลูกค้าจ่าย" if rtyp == "2" else rtyp,
+                "reg_amt": reg_amt,
+                "other_amt": oth_amt,
+                "advance_amt": reg_amt + oth_amt,
+                "co_amt": co_amt,
+            }
+            if _match_search(row_obj, q, ("doc_no", "co_no", "chassis_no", "engine_no", "customer_name", "customer_code", "product_name")):
+                m1_items.append(row_obj)
+
+        grp_subs: Dict[str, Dict[str, Any]] = {}
+        brn_subs: Dict[str, Dict[str, Any]] = {}
+        for it in m1_items:
+            g = grp_subs.setdefault(
+                it["group_key"],
+                {"label": f"รวมใบเบิกทดรอง ADV-{it['doc_no']}", "units": 0, "reg_amt": 0.0, "other_amt": 0.0, "advance_amt": 0.0, "co_amt": 0.0},
+            )
+            g["units"] += 1
+            g["reg_amt"] += it["reg_amt"]
+            g["other_amt"] += it["other_amt"]
+            g["advance_amt"] += it["advance_amt"]
+            g["co_amt"] += it["co_amt"]
+
+            b = brn_subs.setdefault(
+                it["branch_group_key"],
+                {"company_code": it["company_code"], "branch_code": it["branch_code"], "branch_name": it["branch_name"], "units": 0, "reg_amt": 0.0, "other_amt": 0.0, "advance_amt": 0.0, "co_amt": 0.0},
+            )
+            b["units"] += 1
+            b["reg_amt"] += it["reg_amt"]
+            b["other_amt"] += it["other_amt"]
+            b["advance_amt"] += it["advance_amt"]
+            b["co_amt"] += it["co_amt"]
+
+        grp_idx = -1
+        prev_grp = None
+        for idx, it in enumerate(m1_items):
+            if it["group_key"] != prev_grp:
+                grp_idx += 1
+                prev_grp = it["group_key"]
+                it["is_first_in_group"] = True
+            else:
+                it["is_first_in_group"] = False
+            it["group_index"] = grp_idx
+            is_last = idx == len(m1_items) - 1 or m1_items[idx + 1]["group_key"] != it["group_key"]
+            it["is_last_in_group"] = is_last
+            it["group_subtotals"] = grp_subs[it["group_key"]] if is_last else None
+            it["group_net_total"] = grp_subs[it["group_key"]]["advance_amt"] if is_last else None
+
+        return {
+            "items": m1_items,
+            "total": len(m1_items),
+            "branch_subtotals": brn_subs,
+            "summary": {
+                "total_records": len(m1_items),
+                "total_reg_amt": sum(it["reg_amt"] for it in m1_items),
+                "total_other_amt": sum(it["other_amt"] for it in m1_items),
+                "total_advance_amt": sum(it["advance_amt"] for it in m1_items),
+                "total_co_amt": sum(it["co_amt"] for it in m1_items),
+            },
         }
-        if _match_search(row_obj, q, ("doc_no", "co_no", "chassis_no", "engine_no", "customer_name", "customer_code", "product_name")):
-            items.append(row_obj)
 
-    grp_sums: Dict[str, float] = defaultdict(float)
-    for it in items:
-        grp_sums[it["group_key"]] += it["advance_amt"]
-    grp_idx = -1
-    prev_grp = None
-    for idx, it in enumerate(items):
-        if it["group_key"] != prev_grp:
-            grp_idx += 1
-            prev_grp = it["group_key"]
-            it["is_first_in_group"] = True
-        else:
-            it["is_first_in_group"] = False
-        it["group_index"] = grp_idx
-        is_last = idx == len(items) - 1 or items[idx + 1]["group_key"] != it["group_key"]
-        it["is_last_in_group"] = is_last
-        it["group_net_total"] = grp_sums[it["group_key"]] if is_last else None
-
-    return {
-        "items": items,
-        "total": len(items),
-        "summary": {
-            "total_records": len(items),
-            "total_reg_amt": sum(it["reg_amt"] for it in items),
-            "total_other_amt": sum(it["other_amt"] for it in items),
-            "total_advance_amt": sum(it["advance_amt"] for it in items),
-            "total_co_amt": sum(it["co_amt"] for it in items),
-        },
-    }
+    if mode_norm == "2":
+        return _build_rgr311()
+    if mode_norm == "ALL":
+        sec1 = _build_rgr310()
+        sec2 = _build_rgr311()
+        return {
+            "mode": "ALL",
+            "sections": [
+                {"mode": "1", "title": "ยอดค้างคืนเงินทดรอง", **sec1},
+                {"mode": "2", "title": "ความเคลื่อนไหวเบิก-เคลียร์", **sec2},
+            ],
+            "items": sec1["items"],
+            "total": sec1["total"],
+            "summary": sec1["summary"],
+        }
+    return _build_rgr310()
 
 
 def get_rgr320_report(
@@ -479,7 +587,7 @@ def get_rgr320_report(
     brn_filter = branch_code.strip() if branch_code and branch_code not in ("ALL", "") else None
 
     def _add_row(
-        sts_code: str, rtyp: str, cmpc: str, brnc: str, co_no: int, co_date: int,
+        sts_code: str, rtyp: str, yar_val: int, cmpc: str, brnc: str, co_no: int, co_date: int,
         seq_no: int, om5: Optional[Dict[str, Any]], cno: str, eng: str, ser: str,
         reg_amt: float, oth_amt: float, co_amt: float
     ) -> None:
@@ -488,6 +596,7 @@ def get_rgr320_report(
         cust = resolve_cust(cno, brnc)
         bname = bn_map.get(f"{cmpc}{brnc}", {}).get("tnm") or bn_map.get(f"99{brnc}", {}).get("tnm") or brnc
         raw_items.append({
+            "yar": yar_val,
             "status_code": sts_code,
             "status_label": "รอเบิกเงินทดรอง" if sts_code == "1" else "รอเคลียร์เงินทดรอง",
             "reg_type": rtyp,
@@ -495,6 +604,7 @@ def get_rgr320_report(
             "company_code": cmpc,
             "branch_code": brnc,
             "branch_name": bname,
+            "branch_group_key": f"{cmpc}-{brnc}",
             "co_no": fmt_doc(co_no),
             "co_date": fmt_ymd(co_date),
             "seq_no": seq_no,
@@ -534,7 +644,7 @@ def get_rgr320_report(
                 continue
             if ("88", brnc, "102", ordn, om5["odt"]) in am6_by_ref:
                 continue
-            _add_row("1", "1", cmpc, brnc, ordn, om5["odt"], seqn, om5, om5["cno"], om5["sty"], om5["ser"], 0.0, 0.0, amt)
+            _add_row("1", "1", yar, cmpc, brnc, ordn, om5["odt"], seqn, om5, om5["cno"], om5["sty"], om5["ser"], 0.0, 0.0, amt)
 
     # Section 2: Status '1' Waiting Advance, Type '2' Customer Expense (BIKAM4)
     if reg_type in ("ALL", "2", None, ""):
@@ -571,7 +681,8 @@ def get_rgr320_report(
                     continue
             if ("88", brnc, "102", ordn, idt4) in am6_by_ref or ("99", brnc, "102", ordn, idt4) in am6_by_ref:
                 continue
-            _add_row("1", "2", cmpc, brnc, ordn, om5["odt"], seqn, om5, cno4 or om5["cno"], om5["sty"], ser4 or om5["ser"], 0.0, 0.0, amt4)
+            # Per AS/400 RGR320.src L486-492 (RTNAM4): DOCDT@ uses IDTAM4
+            _add_row("1", "2", yar, cmpc, brnc, ordn, idt4, seqn, om5, cno4 or om5["cno"], om5["sty"], ser4 or om5["ser"], 0.0, 0.0, amt4)
 
     # Section 3: Status '2' Waiting Clear Advance (BIKAM6 minus BIKAM7)
     for r6 in am6_rows:
@@ -587,7 +698,7 @@ def get_rgr320_report(
             continue
         om5 = _find_om5(by_ord, rdt6, "99", brnc, "102", rdn6)
         _add_row(
-            "2", rtyp or "1", cmpc, brnc, om5["ord"] if om5 else rdn6,
+            "2", rtyp or "1", yar, cmpc, brnc, om5["ord"] if om5 else rdn6,
             om5["odt"] if om5 else rdt6, seq6, om5, cno6, sty6, ser6,
             f(r6[14]), f(r6[15]), f(r6[16]),
         )
@@ -597,7 +708,45 @@ def get_rgr320_report(
         it for it in raw_items
         if _match_search(it, q, ("co_no", "chassis_no", "engine_no", "customer_name", "customer_code", "product_name", "tax_inv_no"))
     ]
-    items.sort(key=lambda x: (x["status_code"], x["reg_type"], x["branch_code"], x["co_no"]))
+    items.sort(key=lambda x: (x["status_code"], x["reg_type"], x["branch_code"], x["yar"], x["co_no"]))
+
+    grp_totals: Dict[str, Dict[str, Any]] = {}
+    sts_totals: Dict[str, Dict[str, Any]] = {}
+    for it in items:
+        g = grp_totals.setdefault(
+            it["group_key"],
+            {
+                "label": f"รวมย่อย {it['status_label']} ({it['reg_type_label']}) สาขา {it['branch_code']}",
+                "units": 0,
+                "reg_amt": 0.0,
+                "other_amt": 0.0,
+                "total_amt": 0.0,
+                "co_amt": 0.0,
+            },
+        )
+        g["units"] += 1
+        g["reg_amt"] += it["reg_amt"]
+        g["other_amt"] += it["other_amt"]
+        g["total_amt"] += it["total_amt"]
+        g["co_amt"] += it["co_amt"]
+
+        st = sts_totals.setdefault(
+            it["status_code"],
+            {
+                "status_code": it["status_code"],
+                "label": f"รวมตามสถานะ — {it['status_label']}",
+                "units": 0,
+                "reg_amt": 0.0,
+                "other_amt": 0.0,
+                "total_amt": 0.0,
+                "co_amt": 0.0,
+            },
+        )
+        st["units"] += 1
+        st["reg_amt"] += it["reg_amt"]
+        st["other_amt"] += it["other_amt"]
+        st["total_amt"] += it["total_amt"]
+        st["co_amt"] += it["co_amt"]
 
     grp_idx = -1
     prev_grp = None
@@ -609,11 +758,20 @@ def get_rgr320_report(
         else:
             it["is_first_in_group"] = False
         it["group_index"] = grp_idx
-        it["is_last_in_group"] = idx == len(items) - 1 or items[idx + 1]["group_key"] != it["group_key"]
+        is_last = idx == len(items) - 1 or items[idx + 1]["group_key"] != it["group_key"]
+        it["is_last_in_group"] = is_last
+        if is_last:
+            g = grp_totals[it["group_key"]]
+            it["group_subtotals"] = g
+            it["group_net_total"] = g["co_amt"] if it["status_code"] == "1" else g["total_amt"]
+        else:
+            it["group_subtotals"] = None
+            it["group_net_total"] = None
 
     return {
         "items": items,
         "total": len(items),
+        "status_subtotals": sts_totals,
         "summary": {
             "total_records": len(items),
             "waiting_advance_count": sum(1 for it in items if it["status_code"] == "1"),

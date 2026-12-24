@@ -143,29 +143,38 @@ def load_product_map(db: Session) -> Dict[str, str]:
     return {s(r[0]): s(r[1]) for r in rows if s(r[0])}
 
 
-def load_customer_cache(db: Session) -> Callable[[str, str], Dict[str, str]]:
+def load_customer_cache(db: Session) -> Callable[..., Dict[str, str]]:
     """
     Build fast customer resolver checking BIKMAS (individual '1...'),
     BIKCM1 (corporate '2...' or fallback), and BIKSTY snapshot fallback.
+    Matches (CMPMAS, DIVMAS, ETYMAS, EPNMAS) -> (DIVMAS, ETYMAS, EPNMAS) -> (ETYMAS, EPNMAS),
+    and includes name_with_prefix using PREMAS + BIKCDE 'PE'.
     """
+    pe_map = load_bikcde_map(db, "PE")
+    mas_by_cmp: Dict[Tuple[str, str, str, int], Dict[str, str]] = {}
     mas_by_div: Dict[Tuple[str, str, int], Dict[str, str]] = {}
     mas_by_epn: Dict[Tuple[str, int], Dict[str, str]] = {}
     for r in db.execute(text("""
-        SELECT TRIM(COALESCE("DIVMAS", '')), TRIM(COALESCE("ETYMAS", '')), "EPNMAS",
-               TRIM(COALESCE("FNMMAS", '')), TRIM(COALESCE("LNMMAS", '')),
+        SELECT TRIM(COALESCE("CMPMAS", '')), TRIM(COALESCE("DIVMAS", '')),
+               TRIM(COALESCE("ETYMAS", '')), "EPNMAS",
+               TRIM(COALESCE("PREMAS", '')), TRIM(COALESCE("FNMMAS", '')), TRIM(COALESCE("LNMMAS", '')),
                TRIM(COALESCE("PHNMAS", '')), TRIM(COALESCE("AD1MAS", '')), TRIM(COALESCE("AD2MAS", ''))
         FROM iszdta."BIKMAS"
         WHERE "EPNMAS" IS NOT NULL
     """)).fetchall():
-        epn = i(r[2])
-        ety = s(r[1])
-        div = s(r[0])
+        cmp_m, div, ety, epn = s(r[0]), s(r[1]), s(r[2]), i(r[3])
+        pre_txt = pe_map.get(s(r[4]), {}).get("tnm", "")
+        base_name = f"{s(r[5])} {s(r[6])}".strip()
+        full_name = f"{pre_txt}{base_name}".strip() if pre_txt else base_name
         info = {
-            "name": f"{s(r[3])} {s(r[4])}".strip(),
-            "phone": s(r[5]),
-            "address": f"{s(r[6])} {s(r[7])}".strip(),
+            "name": base_name,
+            "name_with_prefix": full_name,
+            "phone": s(r[7]),
+            "address": f"{s(r[8])} {s(r[9])}".strip(),
         }
-        mas_by_div[(div, ety, epn)] = info
+        mas_by_cmp[(cmp_m, div, ety, epn)] = info
+        if (div, ety, epn) not in mas_by_div:
+            mas_by_div[(div, ety, epn)] = info
         if (ety, epn) not in mas_by_epn:
             mas_by_epn[(ety, epn)] = info
 
@@ -178,8 +187,10 @@ def load_customer_cache(db: Session) -> Callable[[str, str], Dict[str, str]]:
     """)).fetchall():
         cno = s(r[0])
         if cno:
+            nm = s(r[1])
             cm1_map[cno] = {
-                "name": s(r[1]),
+                "name": nm,
+                "name_with_prefix": nm,
                 "phone": "",
                 "address": f"{s(r[2])} {s(r[3])}".strip(),
             }
@@ -194,20 +205,24 @@ def load_customer_cache(db: Session) -> Callable[[str, str], Dict[str, str]]:
         if cno and s(r[1]) and cno not in sty_map:
             sty_map[cno] = s(r[1])
 
-    def resolve(cno: str, brn: str = "") -> Dict[str, str]:
+    def resolve(cno: str, brn: str = "", cmp: str = "") -> Dict[str, str]:
         code = s(cno)
         if not code:
-            return {"name": "", "phone": "", "address": ""}
+            return {"name": "", "name_with_prefix": "", "phone": "", "address": ""}
         if code[0] == "1" and len(code) > 1 and code[1:].isdigit():
             epn = int(code[1:])
-            hit = mas_by_div.get((s(brn), "1", epn)) or mas_by_epn.get(("1", epn))
+            hit = (
+                (mas_by_cmp.get((s(cmp), s(brn), "1", epn)) if s(cmp) else None)
+                or mas_by_div.get((s(brn), "1", epn))
+                or mas_by_epn.get(("1", epn))
+            )
             if hit and hit.get("name"):
                 return hit
         if code in cm1_map and cm1_map[code].get("name"):
             return cm1_map[code]
         if code in sty_map:
-            return {"name": sty_map[code], "phone": "", "address": ""}
-        return {"name": "", "phone": "", "address": ""}
+            return {"name": sty_map[code], "name_with_prefix": sty_map[code], "phone": "", "address": ""}
+        return {"name": "", "name_with_prefix": "", "phone": "", "address": ""}
 
     return resolve
 
@@ -247,9 +262,9 @@ def get_registration_options(db: Session) -> Dict[str, Any]:
             branches.append({"company_code": fc[:2], "code": fc[2:4], "name": v["tnm"]})
         else:
             branches.append({"company_code": "", "code": fc, "name": v["tnm"]})
-    provinces = [{"code": k, "name": v["tnm"]} for k, v in sorted(ac_map.items())]
-    departments = [{"code": k, "name": v["tnm"]} for k, v in sorted(dp_map.items())]
-    banks = [{"code": k, "name": v["tnm"]} for k, v in sorted(bk_map.items())]
+    provinces = [{"code": k, "name": v["tnm"]} for k, v in sorted(ac_map.items()) if v["tnm"]]
+    departments = [{"code": k, "name": v["tnm"]} for k, v in sorted(dp_map.items()) if v["tnm"]]
+    banks = [{"code": k, "name": v["tnm"]} for k, v in sorted(bk_map.items()) if v["tnm"]]
     return {
         "companies": companies,
         "branches": branches,
@@ -406,6 +421,39 @@ def insert_gl_line(
             :bno,:vat,:lnk,:usr,:udt,:tim
         )
     """), payload)
+
+
+def load_gl_account_names(db: Session, cmp_code: str, codes: List[str]) -> Dict[str, str]:
+    """Load Thai GL account names (TNMAC1, fallback ENMAC1) from iszdta.GSKAC1 for given codes."""
+    clean_codes = sorted({c.strip().replace("-", "") for c in (codes or []) if c and c.strip()})
+    if not clean_codes:
+        return {}
+    cmp_clean = s(cmp_code)
+    rows = db.execute(
+        text("""
+            SELECT TRIM(COALESCE("CMPAC1", '')) AS cmp,
+                   TRIM(COALESCE("AGPAC1", '')) || TRIM(COALESCE("ASGAC1", '')) ||
+                   TRIM(COALESCE("ATPAC1", '')) || TRIM(COALESCE("ARNAC1", '')) AS code,
+                   TRIM(COALESCE("TNMAC1", '')) AS tnm,
+                   TRIM(COALESCE("ENMAC1", '')) AS enm,
+                   TRIM(COALESCE("STSAC1", 'A')) AS sts
+            FROM iszdta."GSKAC1"
+            WHERE (TRIM(COALESCE("AGPAC1", '')) || TRIM(COALESCE("ASGAC1", '')) ||
+                   TRIM(COALESCE("ATPAC1", '')) || TRIM(COALESCE("ARNAC1", ''))) = ANY(:codes)
+            ORDER BY
+                CASE WHEN TRIM(COALESCE("CMPAC1", '')) = :cmp THEN 0 ELSE 1 END,
+                CASE WHEN TRIM(COALESCE("STSAC1", 'A')) != 'I' THEN 0 ELSE 1 END,
+                TRIM(COALESCE("CMPAC1", '')) ASC
+        """),
+        {"codes": clean_codes, "cmp": cmp_clean},
+    ).fetchall()
+    result: Dict[str, str] = {}
+    for r in rows:
+        code = s(r[1])
+        name = s(r[2]) or s(r[3])
+        if code and name and code not in result:
+            result[code] = name
+    return result
 
 
 def format_gl_acct_6(val: Any) -> str:

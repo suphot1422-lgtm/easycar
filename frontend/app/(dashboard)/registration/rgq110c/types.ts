@@ -9,6 +9,8 @@ export interface Rgq110Item {
   doc_date_num: number
   tax_inv_no: number
   tax_inv_date: string
+  ref_order_no?: string
+  ref_order_date?: string
   customer_code: string
   customer_name: string
   customer_phone: string

@@ -36,6 +36,7 @@ def list_branch_headers(db: Session) -> Dict[str, Any]:
             SELECT TRIM("CDECID"), COUNT(*)
             FROM iszdta."PAYCDE"
             WHERE TRIM(COALESCE("CDEFMT", '')) = '1'
+              AND COALESCE("CDESEQ", 0) = 0
             GROUP BY TRIM("CDECID")
         """)).fetchall()
     }
@@ -82,11 +83,12 @@ def list_branch_headers(db: Session) -> Dict[str, Any]:
     return {"items": headers, "available_branches": available, "total": len(headers)}
 
 
-def upsert_branch_header(db: Session, branch_code: str) -> Dict[str, Any]:
+def upsert_branch_header(db: Session, branch_code: str, username: str = "ADMIN") -> Dict[str, Any]:
     """Create or refresh a branch header row in PAYCDE."""
     info = _lookup_valid_branch(db, branch_code)
     brn = info["branch_code"]
     upd_ymd, upd_time = buddhist_ymd_now()
+    usr = (username or "ADMIN").strip()[:10] or "ADMIN"
 
     exists = db.execute(
         text("""
@@ -104,13 +106,13 @@ def upsert_branch_header(db: Session, branch_code: str) -> Dict[str, Any]:
             text("""
                 UPDATE iszdta."PAYCDE"
                 SET "CDESTS" = 'A', "CDETNM" = :tnm, "CDEENM" = :enm,
-                    "CDEUPD" = :upd, "CDEUPT" = :upt, "CDEUSR" = 'ADMIN'
+                    "CDEUPD" = :upd, "CDEUPT" = :upt, "CDEUSR" = :usr
                 WHERE TRIM(COALESCE("CDEFMT", '')) = ''
                   AND TRIM("CDECID") = :brn
                   AND TRIM(COALESCE("CDECNO", '')) = ''
                   AND COALESCE("CDESEQ", 0) = 0
             """),
-            {"tnm": info["thai_name"][:40], "enm": info["eng_name"][:35], "upd": upd_ymd, "upt": upd_time, "brn": brn},
+            {"tnm": info["thai_name"][:40], "enm": info["eng_name"][:35], "upd": upd_ymd, "upt": upd_time, "usr": usr, "brn": brn},
         )
     else:
         db.execute(
@@ -122,10 +124,10 @@ def upsert_branch_header(db: Session, branch_code: str) -> Dict[str, Any]:
                 ) VALUES (
                     'A', ' ', :brn, ' ', 0,
                     :enm, :tnm, 0, 0, 0,
-                    ' ', :upd, :upt, 'ADMIN'
+                    ' ', :upd, :upt, :usr
                 )
             """),
-            {"brn": brn[:3], "enm": info["eng_name"][:35], "tnm": info["thai_name"][:40], "upd": upd_ymd, "upt": upd_time},
+            {"brn": brn[:3], "enm": info["eng_name"][:35], "tnm": info["thai_name"][:40], "upd": upd_ymd, "upt": upd_time, "usr": usr},
         )
     db.commit()
     return {"success": True, "branch": info, "message": f"บันทึกข้อมูลสาขา {brn} เรียบร้อยแล้ว"}
@@ -188,9 +190,13 @@ def search_products(db: Session, q: Optional[str] = None, limit: int = 50) -> Di
 
 
 def list_branch_rates(db: Session, branch_code: str, search: Optional[str] = None) -> Dict[str, Any]:
-    """List detail rate items (CDEFMT='1') for a specific branch."""
+    """List detail rate items (CDEFMT='1', CDESEQ=0) for a specific branch."""
     brn = branch_code.strip()
-    conditions = ['TRIM(COALESCE("CDEFMT", \'\')) = \'1\'', 'TRIM("CDECID") = :brn']
+    conditions = [
+        'TRIM(COALESCE("CDEFMT", \'\')) = \'1\'',
+        'TRIM("CDECID") = :brn',
+        'COALESCE("CDESEQ", 0) = 0',
+    ]
     params: Dict[str, Any] = {"brn": brn}
     if search and search.strip():
         params["s"] = f"%{search.strip()}%"
@@ -241,10 +247,12 @@ def save_branch_rate(
     expense_reg: float,
     expense_other: float,
     income_reg: float,
+    username: str = "ADMIN",
 ) -> Dict[str, Any]:
     """Insert or update detail rate item for branch using composite key (CDEFMT='1', CDECID, CDECNO, CDESEQ=0)."""
     brn = branch_code.strip()
     _lookup_valid_branch(db, brn)
+    usr = (username or "ADMIN").strip()[:10] or "ADMIN"
 
     prod_code = (product_code or "").strip()
     if not prod_code:
@@ -259,6 +267,8 @@ def save_branch_rate(
 
     if expense_reg < 0 or income_reg < 0 or expense_other < 0:
         raise HTTPException(status_code=400, detail="จำนวนเงินต้องไม่ติดลบ")
+    if expense_reg > 999999999.99 or income_reg > 999999999.99:
+        raise HTTPException(status_code=400, detail="จำนวนเงินต้องไม่เกิน 999,999,999.99 บาท")
     if expense_other > 999.99:
         raise HTTPException(status_code=400, detail="ค่าใช้จ่ายอื่นๆ ต้องไม่เกิน 999.99 บาท")
 
@@ -310,7 +320,7 @@ def save_branch_rate(
                 UPDATE iszdta."PAYCDE"
                 SET "CDESTS" = 'A', "CDEENM" = :enm, "CDETNM" = :tnm,
                     "CDEVA1" = :va1, "CDEVA2" = :va2, "CDEPCT" = :pct,
-                    "CDEUPD" = :upd, "CDEUPT" = :upt, "CDEUSR" = 'ADMIN'
+                    "CDEUPD" = :upd, "CDEUPT" = :upt, "CDEUSR" = :usr
                 WHERE TRIM(COALESCE("CDEFMT", '')) = '1'
                   AND TRIM("CDECID") = :brn
                   AND TRIM("CDECNO") = :cno
@@ -319,7 +329,7 @@ def save_branch_rate(
             {
                 "enm": prod_code[:35], "tnm": thai_name[:40],
                 "va1": income_reg, "va2": expense_reg, "pct": expense_other,
-                "upd": upd_ymd, "upt": upd_time, "brn": brn, "cno": cno,
+                "upd": upd_ymd, "upt": upd_time, "usr": usr, "brn": brn, "cno": cno,
             },
         )
         msg = f"แก้ไขรายการรหัส {cno} สาขา {brn} เรียบร้อยแล้ว"
@@ -333,14 +343,14 @@ def save_branch_rate(
                 ) VALUES (
                     'A', '1', :brn, :cno, 0,
                     :enm, :tnm, :va1, :va2, :pct,
-                    ' ', :upd, :upt, 'ADMIN'
+                    ' ', :upd, :upt, :usr
                 )
             """),
             {
                 "brn": brn[:3], "cno": cno,
                 "enm": prod_code[:35], "tnm": thai_name[:40],
                 "va1": income_reg, "va2": expense_reg, "pct": expense_other,
-                "upd": upd_ymd, "upt": upd_time,
+                "upd": upd_ymd, "upt": upd_time, "usr": usr,
             },
         )
         msg = f"เพิ่มรายการรหัส {cno} สาขา {brn} เรียบร้อยแล้ว"

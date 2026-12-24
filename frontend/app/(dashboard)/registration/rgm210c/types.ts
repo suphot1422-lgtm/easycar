@@ -8,6 +8,17 @@ export interface Rgm210Options {
   lock_date: string
 }
 
+export interface ChequePrintData {
+  payee_name: string
+  cheque_day: string
+  cheque_month_year_be: string
+  amount: number
+  thai_baht: string
+  bank_code?: string
+  bank_name: string
+  cheque_no: string
+}
+
 export interface AdvanceVoucherRow {
   yar: number
   company_code: string
@@ -28,6 +39,7 @@ export interface AdvanceVoucherRow {
   can_edit_cancel: boolean
   is_cancelled: boolean
   is_cleared: boolean
+  status_text?: string
   status_label: string
   chassis_preview: string
   customer_preview: string
@@ -40,6 +52,7 @@ export interface AdvanceVehicleDetail {
   ref_ord: number
   ref_seq: number
   ref_date: string
+  ref_date_num?: number
   cust_order_no: number
   model_name: string
   tax_inv_no: number
@@ -64,6 +77,7 @@ export interface AdvanceVoucherDetail {
   company_name: string
   branch_code: string
   branch_name: string
+  department?: string
   doc_no: number
   doc_no_fmt: string
   doc_date: string
@@ -71,6 +85,7 @@ export interface AdvanceVoucherDetail {
   reg_type_label: string
   can_edit_cancel: boolean
   is_cancelled: boolean
+  status_text?: string
   status_label: string
   items: AdvanceVehicleDetail[]
   totals: {
@@ -88,9 +103,12 @@ export interface AdvanceVoucherDetail {
     cheque_date: string
     pay_in_type: string
     bank_code: string
+    bank_name?: string
     cheque_no: string
     amount: number
+    is_posted?: boolean
   } | null
+  cheque_print?: ChequePrintData | null
 }
 
 export interface EligibleVehicleRow {
@@ -101,6 +119,7 @@ export interface EligibleVehicleRow {
   ref_ord: number
   ref_seq: number
   ref_date: string
+  ref_date_num?: number
   order_ref: string
   engine_no: string
   chassis_no: string

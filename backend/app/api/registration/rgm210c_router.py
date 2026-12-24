@@ -36,6 +36,7 @@ def rgm210c_list_vouchers(
     from_date: Optional[str] = Query(None),
     to_date: Optional[str] = Query(None),
     status: str = Query("ALL"),
+    action_mode: str = Query("ALL"),
     cancellable_only: bool = Query(False),
     search: Optional[str] = Query(None),
     db: Session = Depends(get_db),
@@ -48,6 +49,7 @@ def rgm210c_list_vouchers(
         from_date=from_date,
         to_date=to_date,
         status=status,
+        action_mode=action_mode,
         cancellable_only=cancellable_only,
         search=search,
     )

@@ -74,9 +74,10 @@ def get_rgm270c_cleared_detail(
     brn_code: str,
     dcd: str,
     dno: int,
+    seq_no: int = Query(1, ge=1),
     db: Session = Depends(get_db),
 ):
-    return svc.get_cleared_cheque_detail(db, yar, cmp_code, brn_code, dcd, dno)
+    return svc.get_cleared_cheque_detail(db, yar, cmp_code, brn_code, dcd, dno, seq_no=seq_no)
 
 
 @router.post("/rgm270c/clear")

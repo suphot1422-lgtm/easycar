@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 import { AS400AmountInput } from "@/components/ui/as400-amount-input"
+import { AS400LiveSearchInput, AS400LiveSearchOption } from "@/components/ui/as400-live-search-input"
 import {
   Table,
   TableBody,
@@ -71,8 +72,36 @@ export function Rgm220EntryView({ options, editDetail, onBack, onSaved }: Props)
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [dateError, setDateError] = useState(false)
+  const [chequeErrorField, setChequeErrorField] = useState("")
+  const [invalidRowKeys, setInvalidRowKeys] = useState<Record<string, boolean>>({})
 
-  const defaultProv = options.provinces[0]?.code || "01"
+  const validProvinces = useMemo(
+    () => options.provinces.filter((p) => p.name && p.name.trim() !== ""),
+    [options.provinces]
+  )
+  const defaultProv = validProvinces[0]?.code || "01"
+
+  const fetchProvinceOptions = useCallback(
+    async (query: string): Promise<AS400LiveSearchOption<{ code: string; name: string }>[]> => {
+      const q = query.trim().toLowerCase()
+      return validProvinces
+        .filter((p) => !q || p.code.toLowerCase().includes(q) || p.name.toLowerCase().includes(q))
+        .slice(0, 20)
+        .map((p) => ({ key: p.code, code: p.code, label: p.name, raw: p }))
+    },
+    [validProvinces]
+  )
+
+  const fetchBankOptions = useCallback(
+    async (query: string): Promise<AS400LiveSearchOption<{ code: string; name: string }>[]> => {
+      const q = query.trim().toLowerCase()
+      return options.banks
+        .filter((b) => !q || b.code.toLowerCase().includes(q) || b.name.toLowerCase().includes(q))
+        .slice(0, 20)
+        .map((b) => ({ key: b.code, code: b.code, label: b.name, raw: b }))
+    },
+    [options.banks]
+  )
 
   const filteredBranches = useMemo(() => {
     const list = options.branches.filter((b) => !b.company_code || b.company_code === companyCode)
@@ -183,9 +212,11 @@ export function Rgm220EntryView({ options, editDetail, onBack, onSaved }: Props)
     setLines((prev) => prev.map((ln) => (ln.key === key ? { ...ln, ...patch } : ln)))
   }
 
-  const handleSave = async () => {
+  const handleSave = useCallback(async () => {
     setFormError(null)
     setDateError(false)
+    setChequeErrorField("")
+    setInvalidRowKeys({})
     if (!docDate.trim()) {
       setDateError(true)
       setFormError("กรุณาระบุวันที่เคลียร์เงิน")
@@ -194,6 +225,26 @@ export function Rgm220EntryView({ options, editDetail, onBack, onSaved }: Props)
     if (selectedLines.length === 0) {
       setFormError("กรุณาเลือกรถที่ต้องการเคลียร์อย่างน้อย 1 คัน")
       return
+    }
+    const validProvCodes = new Set(validProvinces.map((p) => p.code))
+    for (const ln of selectedLines) {
+      if (!ln.province_code || (validProvCodes.size > 0 && !validProvCodes.has(ln.province_code))) {
+        setInvalidRowKeys({ [ln.key]: true })
+        setFormError(`กรุณาระบุรหัสจังหวัดที่ถูกต้องสำหรับรถ ${ln.chassis_no || ln.order_display}`)
+        return
+      }
+    }
+    if (placeCode === "1" && chequeDate.trim()) {
+      if (!bankCode.trim()) {
+        setChequeErrorField("bankCode")
+        setFormError("กรุณาเลือกธนาคารของเช็คจ่าย")
+        return
+      }
+      if (!chequeNo.trim()) {
+        setChequeErrorField("chequeNo")
+        setFormError("กรุณาระบุเลขที่เช็คจ่าย")
+        return
+      }
     }
     setSubmitting(true)
     try {
@@ -251,18 +302,21 @@ export function Rgm220EntryView({ options, editDetail, onBack, onSaved }: Props)
     } finally {
       setSubmitting(false)
     }
-  }
+  }, [docDate, selectedLines, validProvinces, placeCode, chequeDate, bankCode, chequeNo, payInType, isEdit, eh, companyCode, branchCode, departmentCode, regType, onSaved])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "F12") {
         e.preventDefault()
         onBack()
+      } else if (e.key === "F10") {
+        e.preventDefault()
+        if (!submitting) handleSave()
       }
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [onBack])
+  }, [onBack, submitting, handleSave])
 
   return (
     <div className="h-[calc(100vh-3.5rem)] flex flex-col overflow-hidden bg-slate-50 text-slate-800">
@@ -278,79 +332,75 @@ export function Rgm220EntryView({ options, editDetail, onBack, onSaved }: Props)
       {/* Part 1: Compact Inline Document Header */}
       <div className="shrink-0 mx-3 mt-2.5 bg-white rounded-lg border border-slate-200 shadow-sm px-3.5 py-2.5 space-y-2 text-xs">
         <div className="font-bold text-slate-800">1. ข้อมูลหัวเอกสารเคลียร์เงินทะเบียน</div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <div className="flex items-center gap-2">
-            <label className="text-slate-600 font-medium whitespace-nowrap">บริษัท:</label>
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-2 items-center">
+          <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">บริษัท:</label>
             <select
               value={companyCode}
               disabled={isEdit}
               onChange={(e) => setCompanyCode(e.target.value)}
-              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs disabled:bg-slate-100"
+              className="h-7 flex-1 min-w-0 px-1.5 rounded border border-slate-300 bg-white text-xs disabled:bg-slate-100"
             >
               {options.companies.filter((c) => c.code === "88" || c.code === "99").map((c) => (
                 <option key={c.code} value={c.code}>{c.code} — {c.name}</option>
               ))}
             </select>
           </div>
-
-          <div className="flex items-center gap-2">
-            <label className="text-slate-600 font-medium whitespace-nowrap">สาขา:</label>
+          <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">สาขา:</label>
             <select
               value={branchCode}
               disabled={isEdit}
               onChange={(e) => setBranchCode(e.target.value)}
-              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs disabled:bg-slate-100"
+              className="h-7 flex-1 min-w-0 px-1.5 rounded border border-slate-300 bg-white text-xs disabled:bg-slate-100"
             >
               {filteredBranches.map((b) => (
                 <option key={`${b.company_code}-${b.code}`} value={b.code}>{b.code} — {b.name}</option>
               ))}
             </select>
           </div>
-
-          <div className="flex items-center gap-2">
-            <label className="text-slate-600 font-medium whitespace-nowrap">แผนก:</label>
+          <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">แผนก:</label>
             <select
               value={departmentCode}
               onChange={(e) => setDepartmentCode(e.target.value)}
-              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs"
+              className="h-7 flex-1 min-w-0 px-1.5 rounded border border-slate-300 bg-white text-xs"
             >
               {options.departments.map((d) => (
                 <option key={d.code} value={d.code}>{d.code} — {d.name}</option>
               ))}
             </select>
           </div>
-
-          <div className="flex items-center gap-2">
-            <label className="text-slate-600 font-medium whitespace-nowrap">ประเภท:</label>
+          <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ประเภท:</label>
             <select
               value={regType}
               disabled={isEdit}
               onChange={(e) => setRegType(e.target.value)}
-              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs disabled:bg-slate-100"
+              className="h-7 flex-1 min-w-0 px-1.5 rounded border border-slate-300 bg-white text-xs disabled:bg-slate-100"
             >
               <option value="2">2 — ลูกค้าจ่าย</option>
               <option value="1">1 — บริษัทจ่าย</option>
             </select>
           </div>
-
-          <div className="flex items-center gap-2">
-            <label className="text-slate-600 font-medium whitespace-nowrap">สถานที่จดทะเบียน:</label>
+          <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">สถานที่:</label>
             <select
               value={placeCode}
               onChange={(e) => setPlaceCode(e.target.value)}
-              className="h-7 px-2 rounded border border-slate-300 bg-white text-xs"
+              className="h-7 flex-1 min-w-0 px-1.5 rounded border border-slate-300 bg-white text-xs"
             >
               <option value="1">1 — ระยอง</option>
               <option value="2">2 — ชลบุรี</option>
               <option value="3">3 — กรุงเทพ</option>
             </select>
           </div>
-
-          <div className="flex items-center gap-2">
-            <label className="text-slate-700 font-semibold whitespace-nowrap">วันที่เคลียร์ *:</label>
-            <div className={cn("w-28 rounded", dateError && "ring-1 ring-rose-400 bg-rose-50")}>
+          <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+            <label className="text-[11px] font-semibold text-slate-700 shrink-0 whitespace-nowrap">วันที่เคลียร์ *:</label>
+            <div className={cn("flex-1 min-w-0 rounded", dateError && "ring-1 ring-rose-400 bg-rose-50")}>
               <AS400DatePicker
                 value={docDate}
+                disabled={isEdit}
                 onChange={(v) => { setDocDate(v); setDateError(false); setFormError(null) }}
                 placeholder="DD/MM/YY"
                 className="h-7 text-xs"
@@ -360,32 +410,42 @@ export function Rgm220EntryView({ options, editDetail, onBack, onSaved }: Props)
         </div>
 
         {placeCode === "1" && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1.5 border-t border-slate-100">
-            <span className="text-[11px] font-semibold text-slate-500">เช็คจ่าย (ถ้ามี):</span>
-            <div className="flex items-center gap-2">
-              <label className="text-slate-600 whitespace-nowrap">วันที่เช็ค:</label>
-              <div className="w-28">
-                <AS400DatePicker value={chequeDate} onChange={setChequeDate} placeholder="DD/MM/YY" className="h-7 text-xs" />
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-2 items-center pt-1.5 border-t border-slate-100">
+            <div className="md:col-span-2 text-[11px] font-semibold text-slate-500">เช็คจ่าย (ถ้ามี):</div>
+            <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">วันที่เช็ค:</label>
+              <div className="flex-1 min-w-0">
+                <AS400DatePicker value={chequeDate} onChange={(v) => { setChequeDate(v); setChequeErrorField(""); setFormError(null) }} placeholder="DD/MM/YY" className="h-7 text-xs" />
               </div>
             </div>
-            <div className="flex items-center gap-2">
-              <label className="text-slate-600 whitespace-nowrap">ธนาคาร:</label>
-              <select value={bankCode} onChange={(e) => setBankCode(e.target.value)} className="h-7 px-2 rounded border border-slate-300 bg-white text-xs">
-                <option value="">ไม่ระบุ</option>
-                {options.banks.map((b) => (
-                  <option key={b.code} value={b.code}>{b.code} — {b.name}</option>
-                ))}
-              </select>
+            <div className="md:col-span-4 flex items-center gap-1.5 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ธนาคาร:</label>
+              <div className="flex-1 min-w-0">
+                <AS400LiveSearchInput
+                  value={bankCode}
+                  displayValue={bankCode ? `${bankCode}${options.banks.find((b) => b.code === bankCode)?.name ? ` — ${options.banks.find((b) => b.code === bankCode)?.name}` : ""}` : ""}
+                  onChange={(v) => { setBankCode(v.toUpperCase()); setChequeErrorField(""); setFormError(null) }}
+                  onSelect={(opt) => { setBankCode(opt.code); setChequeErrorField(""); setFormError(null) }}
+                  fetchOptions={fetchBankOptions}
+                  placeholder="ค้นหารหัส/ชื่อธนาคาร"
+                  inputClassName={cn("h-7 text-xs", chequeErrorField === "bankCode" && "border-rose-400 bg-rose-50")}
+                />
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <label className="text-slate-600 whitespace-nowrap">เลขที่เช็ค:</label>
-              <Input value={chequeNo} onChange={(e) => setChequeNo(e.target.value)} maxLength={8} className="h-7 w-28 text-xs font-mono" />
+            <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">เลขที่เช็ค:</label>
+              <Input
+                value={chequeNo}
+                onChange={(e) => { setChequeNo(e.target.value); setChequeErrorField(""); setFormError(null) }}
+                maxLength={8}
+                className={cn("h-7 flex-1 min-w-0 text-xs font-mono", chequeErrorField === "chequeNo" && "border-rose-400 bg-rose-50")}
+              />
             </div>
-            <div className="flex items-center gap-2">
-              <label className="text-slate-600 whitespace-nowrap">ประเภทเช็ค:</label>
-              <select value={payInType} onChange={(e) => setPayInType(e.target.value)} className="h-7 px-2 rounded border border-slate-300 bg-white text-xs">
-                <option value="L">ในเขต</option>
-                <option value="U">ต่างจังหวัด</option>
+            <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+              <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">เขตเช็ค:</label>
+              <select value={payInType} onChange={(e) => setPayInType(e.target.value)} className="h-7 flex-1 min-w-0 px-1.5 rounded border border-slate-300 bg-white text-xs">
+                <option value="L">L — ในเขต</option>
+                <option value="U">U — ต่างจังหวัด</option>
               </select>
             </div>
           </div>
@@ -487,21 +547,33 @@ export function Rgm220EntryView({ options, editDetail, onBack, onSaved }: Props)
                         <TableCell className="p-1">
                           <div className="font-mono font-bold text-slate-900">{ln.order_display}</div>
                           <div className="text-[11px] text-slate-600 truncate max-w-[170px]">{ln.customer_code} {ln.customer_name}</div>
+                          {(ln.receipt_no_am5 || ln.receipt_date_am5) && (
+                            <div className="text-[10px] font-mono text-emerald-700 truncate max-w-[170px]">
+                              รับเงิน: {ln.receipt_no_am5 || "-"} {ln.receipt_date_am5 ? `(${ln.receipt_date_am5})` : ""}
+                            </div>
+                          )}
                         </TableCell>
                         <TableCell className="p-1">
                           <div className="font-mono text-slate-800">{ln.chassis_no}</div>
                           <div className="text-[11px] text-slate-500 truncate max-w-[150px]">{ln.product_name} (ยอดใบสั่งขาย {fmtMoney(ln.co_amt)})</div>
                         </TableCell>
                         <TableCell className="p-0.5">
-                          <select
+                          <AS400LiveSearchInput
                             value={ln.province_code}
-                            onChange={(e) => updateLine(ln.key, { province_code: e.target.value, selected: true })}
-                            className="h-7 w-full px-1 text-xs rounded border border-slate-300 bg-white"
-                          >
-                            {options.provinces.map((p) => (
-                              <option key={p.code} value={p.code}>{p.code} — {p.name}</option>
-                            ))}
-                          </select>
+                            displayValue={ln.province_code ? `${ln.province_code}${validProvinces.find((p) => p.code === ln.province_code)?.name ? ` — ${validProvinces.find((p) => p.code === ln.province_code)?.name}` : ""}` : ""}
+                            maxLength={2}
+                            onChange={(v) => {
+                              updateLine(ln.key, { province_code: v.toUpperCase(), selected: true })
+                              setInvalidRowKeys((prev) => ({ ...prev, [ln.key]: false }))
+                            }}
+                            onSelect={(opt) => {
+                              updateLine(ln.key, { province_code: opt.code, selected: true })
+                              setInvalidRowKeys((prev) => ({ ...prev, [ln.key]: false }))
+                            }}
+                            fetchOptions={fetchProvinceOptions}
+                            placeholder="จังหวัด"
+                            inputClassName={cn("h-7 text-xs px-1", invalidRowKeys[ln.key] && "border-rose-400 bg-rose-50")}
+                          />
                         </TableCell>
                         <TableCell className="p-0.5">
                           <Input
@@ -589,7 +661,7 @@ export function Rgm220EntryView({ options, editDetail, onBack, onSaved }: Props)
                     <tr>
                       <td className="border border-slate-300 px-2 py-1.5 text-center font-mono">1</td>
                       <td className="border border-slate-300 px-2 py-1.5 text-center font-mono font-bold">582000</td>
-                      <td className="border border-slate-300 px-2 py-1.5">ค่าจดทะเบียนรอตัดบัญชี</td>
+                      <td className="border border-slate-300 px-2 py-1.5">เงินฝาก-ค่าจดทะเบียน</td>
                       <td className="border border-slate-300 px-2 py-1.5">จ่ายค่าทะเบียนจำนวน {selectedLines.length} คัน</td>
                       <td className="border border-slate-300 px-2 py-1.5 text-right font-mono">{fmtMoney(totalActual)}</td>
                       <td className="border border-slate-300 px-2 py-1.5 text-right font-mono">-</td>
@@ -597,7 +669,7 @@ export function Rgm220EntryView({ options, editDetail, onBack, onSaved }: Props)
                     <tr>
                       <td className="border border-slate-300 px-2 py-1.5 text-center font-mono">2</td>
                       <td className="border border-slate-300 px-2 py-1.5 text-center font-mono font-bold">028999</td>
-                      <td className="border border-slate-300 px-2 py-1.5">เช็คจ่ายรอตัดบัญชี</td>
+                      <td className="border border-slate-300 px-2 py-1.5">เช็คระหว่างทาง</td>
                       <td className="border border-slate-300 px-2 py-1.5">จ่ายค่าทะเบียนจำนวน {selectedLines.length} คัน</td>
                       <td className="border border-slate-300 px-2 py-1.5 text-right font-mono">-</td>
                       <td className="border border-slate-300 px-2 py-1.5 text-right font-mono">{fmtMoney(totalActual)}</td>
@@ -629,7 +701,7 @@ export function Rgm220EntryView({ options, editDetail, onBack, onSaved }: Props)
             onClick={handleSave}
           >
             <Save className="w-3.5 h-3.5" />
-            {submitting ? "กำลังบันทึก..." : "บันทึกเคลียร์เงิน"}
+            {submitting ? "กำลังบันทึก..." : "บันทึกเคลียร์เงิน (F10)"}
           </Button>
           <Button type="button" size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={onBack}>
             <ArrowLeft className="w-3.5 h-3.5" />

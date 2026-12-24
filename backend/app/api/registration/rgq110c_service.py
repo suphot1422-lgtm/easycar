@@ -87,7 +87,8 @@ def _preload_rgq110_lookups(db: Session) -> Dict[str, Any]:
         FROM iszdta."BIKRT7"
         WHERE COALESCE(TRIM("STSRT7"), '') != 'I'
     """)).fetchall():
-        rp = f"{s(r[4])}-{i(r[5])}" if (s(r[4]) or i(r[5])) else ""
+        rgn = i(r[5])
+        rp = f"{s(r[4])}-{rgn:04d}" if (s(r[4]) and rgn > 0) else (f"{s(r[4])}-{rgn}" if (s(r[4]) or rgn) else "")
         if rp:
             rt7_by_key[(s(r[0]), s(r[1]), s(r[2]), i(r[3]))] = rp
             rt7_by_key[("*", s(r[1]), s(r[2]), i(r[3]))] = rp
@@ -99,7 +100,7 @@ def _preload_rgq110_lookups(db: Session) -> Dict[str, Any]:
         FROM iszdta."BIKPT1"
         WHERE LEFT(TRIM(COALESCE("PRDPT1", '')), 8) = 'CM-REGIS'
           AND COALESCE(TRIM("STSPT1"), '') != 'I'
-        ORDER BY "DODPT1" ASC, "DNOPT1" ASC
+        ORDER BY "DODPT1" ASC, "DNOPT1" ASC, "SEQPT1" ASC
     """)).fetchall():
         if s(r[0]):
             pt1_by_ser[s(r[0])] = {
@@ -158,8 +159,12 @@ def search_rgq110_status(
             if not chassis:
                 chassis = am7.get("ser", "")
             engine_no = lk["sty_eng_by_ser"].get(chassis, "") or om.get("sty", "")
-            cust = resolve_cust(cno, brn)
-            rp = lk["rt7_by_key"].get(("99", brn, cno, rdn)) or lk["rt7_by_key"].get(("*", brn, cno, rdn), "")
+            cust = resolve_cust(cno, brn, "99")
+            rp = ""
+            if am7:
+                am7_cno = am7.get("cno", "") or cno
+                am7_rdn = am7.get("rdn", 0) or rdn
+                rp = lk["rt7_by_key"].get(("99", brn, am7_cno, am7_rdn)) or lk["rt7_by_key"].get(("*", brn, am7_cno, am7_rdn), "")
             prv_code = am7.get("prv", "")
             results.append({
                 "branch_code": brn,
@@ -170,10 +175,12 @@ def search_rgq110_status(
                 "doc_no_fmt": fmt_doc(dno),
                 "doc_date": fmt_ymd(idt),
                 "doc_date_num": idt,
-                "tax_inv_no": om.get("apn", 0) or rdn,
-                "tax_inv_date": fmt_ymd(om.get("apd", 0) or i(r[8])),
+                "tax_inv_no": om.get("apn", 0),
+                "tax_inv_date": fmt_ymd(om.get("apd", 0)),
+                "ref_order_no": fmt_doc(rdn),
+                "ref_order_date": fmt_ymd(rdt),
                 "customer_code": cno,
-                "customer_name": cust.get("name", cno),
+                "customer_name": cust.get("name") or cno,
                 "customer_phone": cust.get("phone", ""),
                 "amount": amt,
                 "chassis_no": chassis,
@@ -206,7 +213,7 @@ def search_rgq110_status(
             chassis, sty3, amt = s(r[5]), s(r[6]), f(r[7])
             om = lk["om5_by_ser"].get((cmp_o, brn, chassis), {})
             cno = om.get("cno") or s(r[8])
-            cust = resolve_cust(cno, brn)
+            cust = resolve_cust(cno, brn, "99")
             engine_no = lk["sty_eng_by_ser"].get(chassis, "") or sty3 or om.get("sty", "")
             pt1 = lk["pt1_by_ser"].get(chassis, {})
             results.append({
@@ -220,8 +227,10 @@ def search_rgq110_status(
                 "doc_date_num": odt,
                 "tax_inv_no": om.get("apn", 0),
                 "tax_inv_date": fmt_ymd(om.get("apd", 0)),
+                "ref_order_no": "",
+                "ref_order_date": "",
                 "customer_code": cno,
-                "customer_name": cust.get("name", cno),
+                "customer_name": cust.get("name") or cno,
                 "customer_phone": cust.get("phone", ""),
                 "amount": amt,
                 "chassis_no": chassis,

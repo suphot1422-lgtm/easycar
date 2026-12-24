@@ -109,15 +109,28 @@ export interface ClearanceVoucherDetail {
     total_amount: number
     total_co_amt: number
     total_margin: number
+    thai_baht?: string
   }
   lines: ClearanceLineDetail[]
   gl_lines: ClearanceGlLine[]
   cheque: {
     cheque_date: string
     bank_code: string
+    bank_name?: string
     cheque_no: string
     pay_in_type: string
     amount: number
+    is_posted?: boolean
+  } | null
+  cheque_print?: {
+    payee_name: string
+    cheque_day: string
+    cheque_month_year_be: string
+    amount: number
+    thai_baht: string
+    bank_code?: string
+    bank_name: string
+    cheque_no: string
   } | null
 }
 

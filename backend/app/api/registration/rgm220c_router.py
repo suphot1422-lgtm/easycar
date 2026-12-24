@@ -34,6 +34,7 @@ class ClearanceLinePayload(BaseModel):
 
 
 class ChequeInfoPayload(BaseModel):
+    place_code: Optional[str] = "1"
     cheque_date: Optional[str] = None
     bank_code: Optional[str] = ""
     cheque_no: Optional[str] = ""
@@ -118,6 +119,18 @@ def post_rgm220c_voucher(
     db: Session = Depends(get_db),
 ):
     return svc.save_clearance_voucher(db, req.model_dump())
+
+
+@router.post("/rgm220c/vouchers/{yar}/{cmp_code}/{brn_code}/{dno}/cheque")
+def post_rgm220c_cheque(
+    yar: int,
+    cmp_code: str,
+    brn_code: str,
+    dno: int,
+    req: ChequeInfoPayload,
+    db: Session = Depends(get_db),
+):
+    return svc.save_clearance_cheque(db, yar, cmp_code, brn_code, dno, req.model_dump())
 
 
 @router.post("/rgm220c/vouchers/{yar}/{cmp_code}/{brn_code}/{dno}/cancel")

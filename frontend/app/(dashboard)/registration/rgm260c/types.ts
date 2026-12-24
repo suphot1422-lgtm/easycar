@@ -32,6 +32,7 @@ export interface Rgm260ReceiptRow {
   yar: number
   company_code: string
   branch_code: string
+  department?: string
   doc_no: number
   doc_no_fmt: string
   receipt_date: string
@@ -49,6 +50,9 @@ export interface Rgm260ReceiptRow {
   status_raw: string
   is_cancelled: boolean
   status_label: string
+  status_text?: string
+  can_edit?: boolean
+  can_cancel?: boolean
 }
 
 export interface Rgm260AllocationDetail {
@@ -63,6 +67,7 @@ export interface Rgm260AllocationDetail {
   receipt_type: string
   receipt_type_name: string
   is_cpn: boolean
+  show_paren?: boolean
   amount: number
   net_amount: number
   vat_amount: number
@@ -78,6 +83,29 @@ export interface Rgm260GlLine {
   amount: number
   narration: string
   cheque_no: string
+  sts?: "A" | "I" | string
+  link?: string
+}
+
+export interface Rgm260WhtCert {
+  form_type: string
+  payee_name: string
+  tax_id: string
+  base_amount: number
+  wht_amount: number
+  cert_dcd: string
+  cert_no: string
+  cert_no_full?: string
+  payee_addr1?: string
+  payee_addr2?: string
+  income_type?: string
+  income_type_name?: string
+  doc_date?: string
+  thai_baht: string
+  base_thai_baht?: string
+  company_tax_id?: string
+  company_addr?: string
+  customer_name?: string
 }
 
 export interface Rgm260ReceiptDetail extends Rgm260ReceiptRow {
@@ -93,6 +121,14 @@ export interface Rgm260ReceiptDetail extends Rgm260ReceiptRow {
     addr1: string
     addr2: string
     addr3: string
+    reg_addr1?: string
+    reg_addr2?: string
+    reg_addr3?: string
+    cust_branch_label?: string
+    crm221_doc_title?: string
+    crm221_tax_branch_note?: string
+    hide_note?: boolean
+    crm222_bank_ref?: string
     tax_id: string
     model_name: string
     chassis_no: string
@@ -102,20 +138,7 @@ export interface Rgm260ReceiptDetail extends Rgm260ReceiptRow {
   }
   allocations: Rgm260AllocationDetail[]
   gl_lines: Rgm260GlLine[]
-  wht_certs: {
-    form_type: string
-    payee_name: string
-    tax_id: string
-    base_amount: number
-    wht_amount: number
-    cert_dcd: string
-    cert_no: string
-    payee_addr1?: string
-    payee_addr2?: string
-    income_type?: string
-    doc_date?: string
-    thai_baht: string
-  }[]
+  wht_certs: Rgm260WhtCert[]
 }
 
 export interface OpenReceivableRow {
@@ -137,6 +160,22 @@ export interface OpenReceivableRow {
   color: string
   engine_no: string
   chassis_no: string
+  sale_type?: string
+  down_payment_limit?: number
+}
+
+export interface AllocDraft {
+  department: string
+  ref_year: number
+  ref_dcd: string
+  ref_doc_no: number
+  ref_seq: number
+  ref_date: string
+  receipt_type: string
+  amount: string
+  is_advance: boolean
+  label: string
+  balance_before?: number
 }
 
 export function fmtMoney(val: number | undefined | null): string {

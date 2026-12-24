@@ -18,9 +18,12 @@ export interface Rgm280VoucherRow {
   reg_total: number
   oth_total: number
   total_amount: number
+  actual_total?: number
+  variance_total?: number
   can_edit_cancel: boolean
   is_cancelled: boolean
   is_cleared: boolean
+  status_text?: string
   status_label: string
   chassis_preview: string
   customer_preview: string
@@ -39,6 +42,7 @@ export interface Rgm280VoucherDetail {
   reg_type_label: string
   can_edit_cancel: boolean
   is_cancelled: boolean
+  status_text?: string
   status_label: string
   items: {
     seq: number
@@ -51,12 +55,17 @@ export interface Rgm280VoucherDetail {
     reg_amt: number
     oth_amt: number
     total_amt: number
+    actual_amt?: number
+    variance_amt?: number
+    has_variance_flag?: boolean
   }[]
   totals: {
     vehicle_count: number
     reg_total: number
     oth_total: number
     grand_total: number
+    actual_total?: number
+    variance_total?: number
   }
 }
 

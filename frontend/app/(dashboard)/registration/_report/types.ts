@@ -17,9 +17,11 @@ export interface RegReportColumn {
   key: string
   header: string
   align?: "left" | "center" | "right"
-  format?: "text" | "mono" | "money" | "number" | "badge" | "blank_zero_money"
+  format?: "text" | "mono" | "money" | "number" | "badge" | "blank_zero_money" | "group_end_money"
   width?: string
   hideOnRepeat?: boolean
+  repeatScope?: "group" | "branch"
+  printSecondLine?: boolean
 }
 
 export interface RegSummaryDef {
@@ -27,6 +29,7 @@ export interface RegSummaryDef {
   label: string
   format: "count" | "money" | "number"
   unit?: string
+  hideZero?: boolean
 }
 
 export interface SelectOptionDef {
@@ -45,17 +48,31 @@ export interface RegFilterState {
   search: string
 }
 
+export interface RegReportSection {
+  mode: string
+  title: string
+  items: Record<string, unknown>[]
+  total: number
+  summary: Record<string, unknown>
+  branch_subtotals?: Record<string, Record<string, unknown>>
+  company_subtotals?: Record<string, Record<string, unknown>>
+}
+
 export interface RegReportConfig {
   id: string
   title: string
   endpoint: string
   excelPrefix: string
+  orientation?: "portrait" | "landscape"
   defaultCompanyCode?: string
   useCompany?: boolean
+  companyLockedNote?: string
   useBranch?: boolean
   useDateRange?: boolean
+  requiredDateRange?: boolean
   dateRangeLabel?: string
   useAsOfDate?: boolean
+  requiredAsOfDate?: boolean
   asOfDateLabel?: string
   defaultAsOfToday?: boolean
   useRegType?: boolean
@@ -63,7 +80,11 @@ export interface RegReportConfig {
   modes?: SelectOptionDef[]
   useGroupShading?: boolean
   getColumns: (mode: string) => RegReportColumn[]
+  getModeColumns?: (mode: string) => RegReportColumn[]
   summaryDefs: RegSummaryDef[]
+  getSummaryDefs?: (mode: string) => RegSummaryDef[]
+  getGroupSubtotalCols?: (mode: string) => string[]
+  getOrientation?: (mode: string) => "portrait" | "landscape"
 }
 
 export function fmtMoney(val: unknown): string {
