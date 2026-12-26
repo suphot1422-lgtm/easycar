@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useRouter } from "next/navigation"
+import { useNavigationGuard } from "@/lib/navigation-guard"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
@@ -57,6 +58,7 @@ export function InsuranceReportShell({
   rowClassName,
 }: InsuranceReportShellProps) {
   const router = useRouter()
+  const { clearGuard } = useNavigationGuard()
   const def = getMonthDates()
   const printRef = useRef<HTMLDivElement>(null)
 
@@ -119,7 +121,7 @@ export function InsuranceReportShell({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "F3") { e.preventDefault(); router.push("/insurance") }
+      if (e.key === "F3") { e.preventDefault(); clearGuard(); router.push("/insurance") }
       else if (e.key === "F5") { e.preventDefault(); fetchData() }
     }
     window.addEventListener("keydown", onKey)
@@ -251,7 +253,7 @@ export function InsuranceReportShell({
           <span className="text-[11px] text-slate-500">รวม {rows.length} รายการ</span>
           {summaryRender && summaryRender(rawJson)}
         </div>
-        <Button type="button" size="sm" variant="outline" onClick={() => router.push("/insurance")} className="h-7 px-3 text-xs font-semibold bg-rose-50 text-rose-700 border-rose-200">
+        <Button type="button" size="sm" variant="outline" onClick={() => { clearGuard(); router.push("/insurance") }} className="h-7 px-3 text-xs font-semibold bg-rose-50 text-rose-700 border-rose-200">
           <LogOut className="w-3.5 h-3.5 mr-1" /> ออก (F3)
         </Button>
       </div>

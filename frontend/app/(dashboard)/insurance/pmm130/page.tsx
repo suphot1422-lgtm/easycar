@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react"
 import { useRouter } from "next/navigation"
+import { useNavigationGuard } from "@/lib/navigation-guard"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -64,6 +65,7 @@ interface LookupOption {
 
 export default function PMM130Page() {
   const router = useRouter()
+  const { clearGuard } = useNavigationGuard()
   const [headers, setHeaders] = useState<BranchHeader[]>([])
   const [selectedBranch, setSelectedBranch] = useState<string>("")
   const [details, setDetails] = useState<DiscountDetail[]>([])
@@ -152,7 +154,7 @@ export default function PMM130Page() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (branchModalOpen || detailModalOpen || deleteTarget) return
-      if (e.key === "F3") { e.preventDefault(); router.push("/insurance") }
+      if (e.key === "F3") { e.preventDefault(); clearGuard(); router.push("/insurance") }
       else if (e.key === "F6") { e.preventDefault(); setBranchCodeInput(""); setBranchModalOpen(true) }
       else if (e.key === "F5") { e.preventDefault(); fetchHeaders(); fetchDetails() }
     }
@@ -383,7 +385,7 @@ export default function PMM130Page() {
         <Button type="button" size="sm" variant="outline" onClick={() => { fetchHeaders(); fetchDetails() }} className="h-7 px-2.5 text-xs">
           <RefreshCw className="w-3.5 h-3.5 mr-1" /> รีเฟรช (F5)
         </Button>
-        <Button type="button" size="sm" variant="outline" onClick={() => router.push("/insurance")} className="h-7 px-3 text-xs font-semibold bg-rose-50 text-rose-700 border-rose-200">
+        <Button type="button" size="sm" variant="outline" onClick={() => { clearGuard(); router.push("/insurance") }} className="h-7 px-3 text-xs font-semibold bg-rose-50 text-rose-700 border-rose-200">
           <LogOut className="w-3.5 h-3.5 mr-1" /> ออก (F3)
         </Button>
       </div>

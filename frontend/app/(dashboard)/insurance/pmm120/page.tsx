@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react"
 import { useRouter } from "next/navigation"
+import { useNavigationGuard } from "@/lib/navigation-guard"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -85,6 +86,7 @@ function getMonthDates() {
 
 export default function PMM120Page() {
   const router = useRouter()
+  const { clearGuard } = useNavigationGuard()
   const def = getMonthDates()
   const [screen, setScreen] = useState<1 | 2>(1)
 
@@ -286,7 +288,7 @@ export default function PMM120Page() {
     const onKey = (e: KeyboardEvent) => {
       if (cancelTarget) return
       if (e.key === "F1" && screen === 1) { e.preventDefault(); handleOpenNew() }
-      else if (e.key === "F3") { e.preventDefault(); router.push("/insurance") }
+      else if (e.key === "F3") { e.preventDefault(); clearGuard(); router.push("/insurance") }
       else if (e.key === "F10" && screen === 2) { e.preventDefault(); handleSave() }
       else if (e.key === "F12" && screen === 2) { e.preventDefault(); setScreen(1) }
     }
@@ -408,7 +410,7 @@ export default function PMM120Page() {
               <Button type="button" size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="h-7 w-7 p-0"><ChevronLeft className="w-3.5 h-3.5" /></Button>
               <span className="font-mono text-[11px]">หน้า {page} / {totalPages}</span>
               <Button type="button" size="sm" variant="outline" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} className="h-7 w-7 p-0"><ChevronRight className="w-3.5 h-3.5" /></Button>
-              <Button type="button" size="sm" variant="outline" onClick={() => router.push("/insurance")} className="h-7 px-3 text-xs font-semibold bg-rose-50 text-rose-700 border-rose-200">
+              <Button type="button" size="sm" variant="outline" onClick={() => { clearGuard(); router.push("/insurance") }} className="h-7 px-3 text-xs font-semibold bg-rose-50 text-rose-700 border-rose-200">
                 <LogOut className="w-3.5 h-3.5 mr-1" /> ออก (F3)
               </Button>
             </div>

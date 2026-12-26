@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react"
 import { useRouter } from "next/navigation"
+import { useNavigationGuard } from "@/lib/navigation-guard"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -27,6 +28,7 @@ import { Pmm110EditModal, RenewalItem } from "./Pmm110EditModal"
 
 export default function PMM110Page() {
   const router = useRouter()
+  const { clearGuard } = useNavigationGuard()
   const now = new Date()
   const curYY = now.getFullYear() % 100
 
@@ -106,7 +108,7 @@ export default function PMM110Page() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (editingItem) return
-      if (e.key === "F3") { e.preventDefault(); router.push("/insurance") }
+      if (e.key === "F3") { e.preventDefault(); clearGuard(); router.push("/insurance") }
       else if (e.key === "F5") { e.preventDefault(); fetchList(false) }
     }
     window.addEventListener("keydown", onKey)
@@ -246,7 +248,7 @@ export default function PMM110Page() {
           </Button>
           <span className="text-[11px] text-slate-500">รวม {items.length} รายการ</span>
         </div>
-        <Button type="button" size="sm" variant="outline" onClick={() => router.push("/insurance")} className="h-7 px-3 text-xs font-semibold bg-rose-50 text-rose-700 border-rose-200">
+        <Button type="button" size="sm" variant="outline" onClick={() => { clearGuard(); router.push("/insurance") }} className="h-7 px-3 text-xs font-semibold bg-rose-50 text-rose-700 border-rose-200">
           <LogOut className="w-3.5 h-3.5 mr-1" /> ออก (F3)
         </Button>
       </div>
