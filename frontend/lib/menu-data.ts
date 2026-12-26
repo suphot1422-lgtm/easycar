@@ -2665,6 +2665,98 @@ export const MENU_SYSTEMS: SystemSection[] = [
     ]
   },
   {
+    "number": 22,
+    "id": "insurance",
+    "name": "ระบบติดตามต่อประกัน",
+    "key": "insurance",
+    "iconName": "ShieldCheck",
+    "href": "/insurance",
+    "hidden": false,
+    "categories": [
+      {
+        "id": "insurance-cat-1",
+        "name": "บันทึก",
+        "items": [
+          {
+            "id": "insurance-cat-1-item-1",
+            "label": "กำหนดชื่อค่าบริการ",
+            "fullLabel": "กำหนดชื่อค่าบริการ (PMM130)",
+            "code": "PMM130",
+            "href": "/insurance/pmm130"
+          },
+          {
+            "id": "insurance-cat-1-item-2",
+            "label": "สถานะต่อประกัน",
+            "fullLabel": "สถานะต่อประกัน (PMM110)",
+            "code": "PMM110",
+            "href": "/insurance/pmm110"
+          },
+          {
+            "id": "insurance-cat-1-item-3",
+            "label": "รับเงินค่าต่อประกันปีถัดไป",
+            "fullLabel": "รับเงินค่าต่อประกันปีถัดไป (PMM120)",
+            "code": "PMM120",
+            "href": "/insurance/pmm120"
+          }
+        ]
+      },
+      {
+        "id": "insurance-cat-2",
+        "name": "รายงาน",
+        "items": [
+          {
+            "id": "insurance-cat-2-item-1",
+            "label": "ข้อมูลประกันภัย (รถใหม่)",
+            "fullLabel": "ข้อมูลประกันภัย (รถใหม่) (PMR110)",
+            "code": "PMR110",
+            "href": "/insurance/pmr110"
+          },
+          {
+            "id": "insurance-cat-2-item-2",
+            "label": "สถานะต่อประกัน",
+            "fullLabel": "รายงานสถานะต่อประกัน (PMR120)",
+            "code": "PMR120",
+            "href": "/insurance/pmr120"
+          },
+          {
+            "id": "insurance-cat-2-item-3",
+            "label": "รับเงินต่อประกัน",
+            "fullLabel": "รายงานรับเงินต่อประกัน (PMR130)",
+            "code": "PMR130",
+            "href": "/insurance/pmr130"
+          },
+          {
+            "id": "insurance-cat-2-item-4",
+            "label": "เคลื่อนไหวต่อประกัน",
+            "fullLabel": "รายงานเคลื่อนไหวต่อประกัน (PMR140)",
+            "code": "PMR140",
+            "href": "/insurance/pmr140"
+          },
+          {
+            "id": "insurance-cat-2-item-5",
+            "label": "ผลกำไรขาดทุนค่าบริการ",
+            "fullLabel": "รายงานผลกำไรขาดทุนค่าบริการ (PMR150)",
+            "code": "PMR150",
+            "href": "/insurance/pmr150"
+          }
+        ]
+      },
+      {
+        "id": "insurance-cat-3",
+        "name": "สอบถาม",
+        "items": [
+          {
+            "id": "insurance-cat-3-item-1",
+            "label": "สอบถาม",
+            "fullLabel": "สอบถามข้อมูลติดตามต่อประกัน (PMQ110)",
+            "code": "PMQ110",
+            "href": "/insurance/pmq110"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "number": 18,
     "id": "service_center",
     "name": "ระบบศูนย์บริการ",
