@@ -28,6 +28,13 @@ from .pmm120_service import (
     list_pmm120_receipts,
     save_pmm120_receipt,
 )
+from .pmr_reports_service import (
+    get_pmr110_report,
+    get_pmr120_report,
+    get_pmr130_report,
+    get_pmr140_report,
+    get_pmr150_report,
+)
 
 router = APIRouter()
 
@@ -155,3 +162,71 @@ def api_pmm120_cancel(
     db: Session = Depends(get_db),
 ):
     return cancel_pmm120_receipt(db, doc_no=doc_no, company_code=company_code, branch_code=branch_code, doc_year=doc_year)
+
+
+# ─── PMR110-PMR150 & PMQ110: รายงานและสอบถาม ────────────────────────────────────
+@router.get("/pmr110")
+def api_pmr110(
+    company_code: str = Query("99"),
+    branch_code: str = Query("ALL"),
+    from_date: Optional[str] = Query(None),
+    to_date: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    return get_pmr110_report(db, company_code=company_code, branch_code=branch_code, from_date=from_date, to_date=to_date, search=search)
+
+
+@router.get("/pmr120")
+@router.get("/pmq110")
+def api_pmr120_or_pmq110(
+    company_code: str = Query("99"),
+    branch_code: str = Query("ALL"),
+    sale_month: Optional[int] = Query(None),
+    sale_year: Optional[int] = Query(None),
+    track_year: Optional[int] = Query(None),
+    status_filter: str = Query("ALL"),
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    return get_pmr120_report(
+        db, company_code=company_code, branch_code=branch_code,
+        sale_month=sale_month, sale_year=sale_year, track_year=track_year,
+        status_filter=status_filter, search=search,
+    )
+
+
+@router.get("/pmr130")
+def api_pmr130(
+    company_code: str = Query("88"),
+    branch_code: str = Query("ALL"),
+    from_date: Optional[str] = Query(None),
+    to_date: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    return get_pmr130_report(db, company_code=company_code, branch_code=branch_code, from_date=from_date, to_date=to_date, search=search)
+
+
+@router.get("/pmr140")
+def api_pmr140(
+    company_code: str = Query("88"),
+    branch_code: str = Query("ALL"),
+    from_date: Optional[str] = Query(None),
+    to_date: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    return get_pmr140_report(db, company_code=company_code, branch_code=branch_code, from_date=from_date, to_date=to_date, search=search)
+
+
+@router.get("/pmr150")
+def api_pmr150(
+    company_code: str = Query("88"),
+    branch_code: str = Query("ALL"),
+    from_date: Optional[str] = Query(None),
+    to_date: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    return get_pmr150_report(db, company_code=company_code, branch_code=branch_code, from_date=from_date, to_date=to_date, search=search)
