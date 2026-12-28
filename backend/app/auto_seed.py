@@ -152,7 +152,7 @@ def _seed_table(engine: Engine, table: str) -> None:
                     record[col] = None
             elif is_num:
                 try:
-                    if "INT" in ptype:
+                    if "INT" in ptype or ("," not in ptype and "FLOAT" not in ptype and "DOUBLE" not in ptype and "REAL" not in ptype):
                         record[col] = int(float(val))
                     else:
                         record[col] = float(val)
@@ -177,6 +177,23 @@ def _seed_table(engine: Engine, table: str) -> None:
 def seed_missing_tables(engine: Engine) -> None:
     """Seed all available table CSVs if not yet populated."""
     print(f"[auto_seed] Checking and seeding all available database tables from {SEED_DIR}...")
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("""
+                DO $$
+                BEGIN
+                    IF EXISTS (
+                        SELECT 1 FROM information_schema.columns
+                        WHERE table_schema = 'iszdta' AND table_name = 'BIKYM1'
+                          AND column_name = 'INVYM1' AND data_type = 'character varying'
+                          AND COALESCE(character_maximum_length, 0) < 15
+                    ) THEN
+                        ALTER TABLE iszdta."BIKYM1" ALTER COLUMN "INVYM1" TYPE VARCHAR(15);
+                    END IF;
+                END $$;
+            """))
+    except Exception as e:
+        print(f"[auto_seed] Error widening BIKYM1.INVYM1: {e}")
     csv_files = list(SEED_DIR.glob("*.csv"))
     all_table_names = list(dict.fromkeys(PRIORITY_TABLES + [f.stem.upper() for f in csv_files]))
 

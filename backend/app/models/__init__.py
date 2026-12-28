@@ -1625,7 +1625,7 @@ class SetupApOutstanding(Base):
     prt_flag:   Mapped[str | None] = mapped_column("PRTYM1", String(1))
     abb_code:   Mapped[str | None] = mapped_column("ABBYM1", String(3))
     serial_no:  Mapped[str | None] = mapped_column("SERYM1", String(20))
-    inv_no:     Mapped[str | None] = mapped_column("INVYM1", String(6))
+    inv_no:     Mapped[str | None] = mapped_column("INVYM1", String(15))
     inv_type:   Mapped[str | None] = mapped_column("ITPYM1", String(1))
 
     # Payment fields
